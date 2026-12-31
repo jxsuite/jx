@@ -122,6 +122,8 @@ export function refusalSentence(branch: string): string {
 export interface RefusedPushOptions {
   refresh: () => Promise<void>;
   summary?: string;
+  /** Told why the new branch's own push failed. */
+  failed?: (reason: string) => void;
 }
 
 /**
@@ -174,6 +176,7 @@ export async function offerBranchForRefusedPush(
     // Re-read first: the branch may exist now, and a status read clears the error it would show.
     await refresh();
     shell.git.error = errorMessage(pushError);
+    options.failed?.(errorMessage(pushError));
     return false;
   }
   await openPullRequest({

@@ -476,15 +476,19 @@ export async function publishChanges(
         /* The commit landed and its push was refused. When the refusal is the branch's rules, the
            way on is a branch of its own and a pull request, which is offered rather than relayed. */
         shell.git.loading = false;
+        // What stopped the commit last: the new branch's push error, where one was tried.
+        let stopped = errorMessage(error);
         const moved = await offerBranchForRefusedPush(errorMessage(error), {
+          failed: (reason) => {
+            stopped = reason;
+          },
           refresh: refreshGitStatus,
           summary: message,
         });
         if (moved !== null) {
           if (!moved) {
             // No Push button: the branch's rules would refuse it again, or the new one has no upstream.
-            // What stopped it last: the new branch's push error, where one was tried.
-            reportRefusedPush(shell.git.error ?? errorMessage(error));
+            reportRefusedPush(stopped);
           }
           return moved;
         }

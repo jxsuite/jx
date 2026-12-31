@@ -437,6 +437,8 @@ describe("publishChanges", () => {
     expect(await pc.publishChanges("live")).toBe(false);
     expect(notes).toMatchObject([{ message: "Committed, but the push was refused." }]);
     expect(notes[0]!.options.action).toBeUndefined();
+    // The offer was declined, so the host's own output is what the Problem carries.
+    expect(notes[0]!.options.detail).toBe("(protected branch hook declined)");
   });
 
   test("…any other refused push is relayed as it stands", async () => {
