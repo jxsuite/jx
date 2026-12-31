@@ -415,6 +415,8 @@ A Function entry with a string `body` is a **computed value** when all three hol
 
 A body counts as returning a value only when something follows `return` on the same line. A bare `return;` is an early-exit guard, so a handler that begins `if (!x) return;` stays a handler; a newline after `return` is an ASI bare return and counts the same way. The test is textual, so a `return` inside a nested callback also counts; that matters only for an entry nothing calls or binds.
 
+**A body may `await`.** The function made of such a body is an `async` function, in the interpreter, in every compiled target and in the checkers (§23.3) alike, so calling it answers a promise. An `await` inside a function nested in the body is that function's and changes nothing. A computed value is read, not awaited, so a computed cannot usefully await, and the build does not evaluate one that does. An accessor and a class constructor are not Function entries, and a compiled class keeps them synchronous.
+
 ##### 4c — Function (External)
 
 ```json

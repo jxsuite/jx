@@ -16,7 +16,6 @@ import {
   inheritedStatuses,
   isRemoteEntry,
   newRemoteStore,
-  readsStateKey,
   remoteKey,
   stampStatuses,
 } from "../src/canvas/iframe-remote";
@@ -537,22 +536,24 @@ describe("entryStatuses and inheritedStatuses", () => {
     });
   });
 
-  test("readsStateKey tells a key from a longer name and from another object's member", () => {
-    expect(readsStateKey("${state.posts.length}", "posts")).toBe(true);
-    expect(readsStateKey("${state?.posts}", "posts")).toBe(true);
-    expect(readsStateKey('${state["my-posts"][0]}', "my-posts")).toBe(true);
-    expect(readsStateKey("#/state/posts/0", "posts")).toBe(true);
-    expect(readsStateKey("#/state/a~1b", "a/b")).toBe(true);
-    expect(readsStateKey("${state.postsCount}", "posts")).toBe(false);
-    expect(readsStateKey("${item.state.posts}", "posts")).toBe(false);
-    expect(readsStateKey("#/state/posts2", "posts")).toBe(false);
-    expect(readsStateKey("${state.a$b}", "a$b")).toBe(true);
-    // `state` at the end of a longer name is another name.
-    expect(readsStateKey("${mystate.posts}", "posts")).toBe(false);
-    expect(readsStateKey("${$state.posts}", "posts")).toBe(false);
-    // A spread is a read; a member of another object after one is still not.
-    expect(readsStateKey("${[...state.posts].length}", "posts")).toBe(true);
-    expect(readsStateKey("${[...item.state.posts]}", "posts")).toBe(false);
+  test("a function body's read counts however it is written, and its words do not", () => {
+    const entries = { "my-posts": { status: "pending" } } as const;
+    expect(
+      inheritedStatuses(entries, {
+        count: {
+          $prototype: "Function",
+          body: "const { 'my-posts': all } = state; return all.length;",
+        },
+        first: { $prototype: "Function", body: 'return state["my-posts"][0];' },
+        label: { $prototype: "Function", body: "return \"state['my-posts'] is loading\";" },
+        total: "${state.count()}",
+      }),
+    ).toEqual({
+      count: { status: "pending" },
+      first: { status: "pending" },
+      "my-posts": { status: "pending" },
+      total: { status: "pending" },
+    });
   });
 });
 
