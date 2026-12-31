@@ -408,6 +408,13 @@ describe("applyInlineInsert", () => {
     expect(kids()[0]!.tagName).toBe("h2");
   });
 
+  test("a link swapped into an empty block has the address a new link has", () => {
+    applyInlineCommit(tab, ["children", 0], null, "");
+    const link: SlashCommand = { description: "", label: "Link", tag: "a" };
+    applyInlineInsert(tab, ["children", 0], link, { textContent: "" });
+    expect(kids()[0]!.attributes).toEqual({ href: "#" });
+  });
+
   test("inserts a new element after when the node has content (returns the new path)", () => {
     const path = applyInlineInsert(tab, ["children", 0], h2, { textContent: "Hello" });
     expect(path).toEqual(["children", 1]);
