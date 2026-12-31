@@ -31,6 +31,7 @@
 
 import { environmentGaps } from "../settings/environment-section";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { isString } from "@jxsuite/schema/guards";
 import { flushAllCollab } from "../collab/collab-session";
 import { getPlatform, hasPlatform } from "../platform";
 import { remoteConflictsOf } from "../platform-errors";
@@ -48,7 +49,7 @@ import {
   refreshGitStatus,
   withGitVerb,
 } from "./source-control";
-import type { GitFileStatus } from "../types";
+import type { FsEvent, GitFileStatus } from "../types";
 import type { PublishDestination } from "./publish-ids";
 import type { AriaBoolean } from "../ui/surface-states";
 import { ariaBoolean } from "../ui/surface-states";
@@ -271,9 +272,34 @@ export interface PublishCheck {
   command: string;
 }
 
+/** No change set signs as this, not even an empty one. */
+const STALE_CHECK = "stale";
+
 /** The change set a build check is about: the changed paths and their letters. */
 function changeSignature(): string {
   return (shell.git.status?.files ?? []).map((file) => `${file.status}:${file.path}`).join("|");
+}
+
+/**
+ * A file was written, so no build check speaks for the tree any more: the status reads the same
+ * after a second save of a changed file. A check still running is forgotten too.
+ *
+ * @param events - What the watcher saw. A batch that is all the build's own output, or its cache,
+ *   keeps the check; without one, the check is forgotten.
+ */
+export function forgetBuildCheck(events?: readonly FsEvent[]): void {
+  const declared = projectState?.projectConfig?.build?.outDir;
+  const outDir = (isString(declared) ? declared : "").replace(/^\.\//, "").replace(/\/$/, "");
+  // A folder's own event carries its bare path.
+  const built = [outDir || "dist", ".cache"];
+  const isOutput = ({ isDir, path }: FsEvent) =>
+    built.some(
+      (dir) => path === dir || path.startsWith(`${dir}/`) || (isDir && dir.startsWith(`${path}/`)),
+    );
+  if (events?.every((event) => isOutput(event))) {
+    return;
+  }
+  shell.publish.build.for = STALE_CHECK;
 }
 
 /** Whether this host can build the site at all (`StudioPlatform.buildSite`). */
