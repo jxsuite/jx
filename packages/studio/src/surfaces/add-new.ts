@@ -24,7 +24,7 @@ import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
-import { selectValue } from "@jxsuite/ui/behaviors/textfield";
+import { focusField, selectValue } from "@jxsuite/ui/behaviors/textfield";
 import { whenReady } from "./dialog";
 import addNewDoc from "./add-new.json";
 import type { CreationKind } from "../create/add-new";
@@ -262,13 +262,12 @@ export function openAddNewSurface(options: AddNewSurfaceOptions): AddNewSurfaceH
   let mounted: SurfaceHandle | null = null;
 
   /**
-   * Put the caret in the name field, selected.
-   *
-   * On open only: the name is the only thing the dialog requires, so it is where the reader is
-   * about to type. A focus move is the one thing a surface may reach into its document for (`ui.md`
-   * §2 rule 5).
+   * Put the caret in the name field: the name is the only thing the dialog requires, so it is where
+   * the reader is about to type. Selected on open; left as it was after a kind is picked, so the
+   * next key does not replace a name already typed. A focus move is the one thing a surface may
+   * reach into its document for (`ui.md` §2 rule 5).
    */
-  const focusName = (): void => {
+  const focusName = (place: (control: HTMLElement) => void): void => {
     setTimeout(() => {
       const root = mounted?.root;
       if (closed || !(root instanceof HTMLElement)) {
@@ -276,7 +275,7 @@ export function openAddNewSurface(options: AddNewSurfaceOptions): AddNewSurfaceH
       }
       const control = root.querySelector<HTMLElement>('jx-textfield[part="name"]');
       if (control) {
-        selectValue(control, "all");
+        place(control);
       }
     }, 0);
   };
@@ -296,8 +295,16 @@ export function openAddNewSurface(options: AddNewSurfaceOptions): AddNewSurfaceH
     }
     showModal(element);
     if (scope.named) {
-      focusName();
+      focusName(selectValue);
     }
+    /* A pointer pick leaves focus on the kind's row, where typing goes nowhere. A click a key made,
+       the arrow walk down the kinds included, counts no presses, and keeps its focus. */
+    element.addEventListener("click", (event) => {
+      const { target } = event;
+      if (event.detail > 0 && target instanceof Element && target.closest('[part="kind"]')) {
+        focusName(focusField);
+      }
+    });
     return element;
   });
 
@@ -317,9 +324,10 @@ export function openAddNewSurface(options: AddNewSurfaceOptions): AddNewSurfaceH
     host: slot,
     ready,
     update(view) {
-      /* Never a focus move here. A kind switch from the keyboard is an arrow key inside the kinds
-         radiogroup, and pulling the caret into the name field would end the walk after one step;
-         the name keeps its value across kinds and Tab reaches it next. */
+      /* Never a focus move here (a pointer pick's is the click listener above). A kind switch from
+         the keyboard is an arrow key inside the kinds radiogroup, and pulling the caret into the
+         name field would end the walk after one step; the name keeps its value across kinds and Tab
+         reaches it next. */
       Object.assign(scope, derive(view));
     },
   };
