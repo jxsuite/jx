@@ -633,7 +633,8 @@ function panelDefects(
   const label = labelOf(node);
   const mode = popoverModeOf(node);
 
-  if (mode !== null && mode !== "" && !POPOVER_MODES.some((known) => known === mode)) {
+  const popoverModes: readonly string[] = POPOVER_MODES;
+  if (mode !== null && mode !== "" && !popoverModes.includes(mode)) {
     out.push({
       detail:
         "`popover` is an enumerated attribute taking `auto`, `manual` or `hint`. Anything else " +

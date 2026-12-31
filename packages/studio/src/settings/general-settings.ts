@@ -107,12 +107,7 @@ function headWithDescription(head: JxHeadEntry[], text: string): JxHeadEntry[] {
 function isIconLink(entry: JxHeadEntry): boolean {
   const rel = entry.attributes?.rel;
   return (
-    entry.tagName === "link" &&
-    isString(rel) &&
-    rel
-      .toLowerCase()
-      .split(/\s+/u)
-      .some((token) => token === "icon")
+    entry.tagName === "link" && isString(rel) && rel.toLowerCase().split(/\s+/u).includes("icon")
   );
 }
 
