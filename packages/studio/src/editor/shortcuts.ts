@@ -74,7 +74,7 @@ import {
   setDockCollapsed,
   shell,
 } from "../shell";
-import { REGION_FOR_FOCUS, resolveRegion } from "../ui/regions";
+import { focusRegionOf, REGION_FOR_FOCUS, resolveRegion } from "../ui/regions";
 import { getPlatform, hasPlatform } from "../platform";
 import { notify, toasts } from "../services/notify";
 import { panelFocusRoster } from "../panels/navigator-panels";
@@ -548,6 +548,22 @@ export function focusShellRegion(region: FocusRegion): boolean {
   host.tabIndex = -1;
   host.focus();
   return true;
+}
+
+/**
+ * A pointer press gives the keyboard back to the pane, wherever in the shell it lands. Only the
+ * keyboard doors (F6, the panel chords) park the record on a dock, and a mouse user has no other
+ * way back: the canvas is a frame, so its presses arrive through {@link returnKeysToPane} instead. A
+ * press outside every region is an overlay's and changes nothing.
+ */
+function followPointer(event: PointerEvent): void {
+  if (event.target instanceof Element && focusRegionOf(event.target) !== null) {
+    returnKeysToPane();
+  }
+}
+
+export function returnKeysToPane(): void {
+  shell.focusRegion = "pane";
 }
 
 function cycleRegion(direction: 1 | -1): void {
@@ -1028,6 +1044,7 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
 
   // Before the dispatcher and every surface handler: a key an input method is using is not ours.
   installCompositionGuard();
+  document.addEventListener("pointerdown", followPointer, true);
   document.addEventListener("keydown", (e) => {
     dispatchKey(registry, e);
     // Space is not a chord: it arms the stage pan only when nothing else has the key (§4.3).

@@ -219,7 +219,7 @@ import "./ui/panel-resize.js";
 // Built-in schema-form controls (schema-builder, secret) register on import
 import "./ui/form-controls.js";
 import { initLayers, isModalOpen, showAlertDialog } from "./ui/layers";
-import { initShortcuts, registerStudioCommands } from "./editor/shortcuts";
+import { initShortcuts, registerStudioCommands, returnKeysToPane } from "./editor/shortcuts";
 import type { ProjectOpenOutcome, ProjectOpenTarget } from "./editor/shortcuts";
 import { createCommandRegistry } from "./commands/registry";
 import { chordsInScopes } from "./commands/keymap";
@@ -640,6 +640,7 @@ setToolbarRefresh(renderBlockActionBar);
 // Canvas is in play again). It is the only signal that can, because clicking the SAME
 // Already-selected element changes nothing the render path can compare.
 setCanvasPointerDownHandler(() => {
+  returnKeysToPane();
   releaseBlockActionBar();
   /* A press in the canvas is a press outside the tag popover, which the platform's own light
      dismiss cannot see across the frame. A press on a chip opens its own popover with the click
