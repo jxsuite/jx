@@ -16,6 +16,7 @@ import type { ToggleState } from "@jxsuite/runtime/css";
 export interface DialogState {
   open: boolean;
   dismissible: boolean;
+  confirmLoading: boolean;
 }
 
 /** The `jx-dialog` an event belongs to. */
@@ -145,7 +146,11 @@ export function onCommand(_state: DialogState, event: Event): void {
 }
 
 /** The confirm button. The host decides whether the dialog closes: a refused value keeps it open. */
-export function onConfirm(_state: DialogState, event: Event): void {
+export function onConfirm(state: DialogState, event: Event): void {
+  /* A loading jx-button swallows a press on its inner control; one dispatched at the button still arrives. */
+  if (state.confirmLoading) {
+    return;
+  }
   emit(hostOf(event), "confirm");
 }
 

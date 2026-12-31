@@ -641,8 +641,19 @@ describe("jx-number-field's hint", () => {
   test("is the control's native title, so a disabled field can say why", async () => {
     const el = await field({ disabled: "", hint: "Wait for the picture to load" });
     expect(control(el).title).toBe("Wait for the picture to load");
-    el.removeAttribute("hint");
+    el.removeAttribute("disabled");
     await tick();
     expect(control(el).hasAttribute("title")).toBe(false);
+  });
+});
+
+describe("jx-number-field's hint on its stepper", () => {
+  test("a disabled field's stepping buttons say why too", async () => {
+    const el = await field({ stepper: "", disabled: "", hint: "Wait for the save to finish" });
+    for (const part of ["step-up", "step-down"]) {
+      expect(el.querySelector<HTMLButtonElement>(`[part="${part}"]`)!.title).toBe(
+        "Wait for the save to finish",
+      );
+    }
   });
 });

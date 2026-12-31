@@ -144,6 +144,8 @@ describe("jx-dialog", () => {
     expect(control.getAttribute("aria-busy")).toBe("true");
     expect(control.disabled).toBe(false);
     control.click();
+    // One dispatched at the jx-button itself passes the inner control's guard.
+    el.querySelector<HTMLElement>('[part="confirm"]')!.click();
     expect(heard).toEqual([]);
   });
 
@@ -319,7 +321,7 @@ describe("jx-dialog", () => {
   test("an invoker command off a jx-dialog does nothing, for a listener bound somewhere else", () => {
     // `onCommand` reads `hostOf` off the event's own `currentTarget`; a button with no jx-dialog
     // Ancestor at all is the shape of a listener a surface bound to the wrong element.
-    const state: DialogState = { dismissible: false, open: false };
+    const state: DialogState = { confirmLoading: false, dismissible: false, open: false };
     const stray = document.createElement("button");
     document.body.append(stray);
     const event = Object.assign(new Event("command", { bubbles: true }), { command: "--show" });

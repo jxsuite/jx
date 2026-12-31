@@ -220,7 +220,7 @@ interface AddRepoFlags {
   refreshHint: string;
   /** The pick was confirmed and is being adopted. */
   confirmLoading: boolean;
-  /** The confirm button's state, the inverse of `canConfirm`. */
+  /** Nothing can be confirmed yet. A confirm that is running is loading instead. */
   confirmDisabled: boolean;
 }
 

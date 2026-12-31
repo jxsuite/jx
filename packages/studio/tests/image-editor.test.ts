@@ -1319,7 +1319,7 @@ describe("the surface adapter", () => {
     const view: ImageEditorView = {
       alt: "",
       aspect: "free",
-      aspectHelp: "",
+      loadHint: "",
       flipHHint: "",
       flipVHint: "",
       redoHint: "",
