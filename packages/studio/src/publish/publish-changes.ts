@@ -226,6 +226,8 @@ export function publishLabel(destination: PublishDestination): string {
   return platformHostsGit() || firstRemote() !== "" ? "Commit and push" : "Commit";
 }
 
+const NOTHING_INCLUDED = "Include at least one change.";
+
 /** The files a publish would take: the included ones, or every change when `includeAll`. */
 function filesToPublish(includeAll: boolean): GitFileStatus[] {
   const files = shell.git.status?.files ?? [];
@@ -251,7 +253,7 @@ export function publishBlocker(destination: PublishDestination, includeAll = fal
     return "There is nothing to publish.";
   }
   if (filesToPublish(includeAll).length === 0) {
-    return "Include at least one change.";
+    return NOTHING_INCLUDED;
   }
   if (!shell.git.commitMessage.trim()) {
     return "Write a summary of the change first.";
@@ -462,7 +464,7 @@ export async function publishChanges(
         }
       } else if (!(await restageIncluded(plat))) {
         await refreshGitStatus();
-        shell.git.error = "Include at least one change.";
+        shell.git.error = NOTHING_INCLUDED;
         shell.git.loading = false;
         restoreSummary(message);
         return false;
