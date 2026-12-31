@@ -656,3 +656,25 @@ describe("missingExtensionsNotice", () => {
     expect(two).toContain("they are not loaded");
   });
 });
+
+describe("an extension installed after the first look", () => {
+  test("resolves without restarting the process", () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-late-install-"));
+    try {
+      writeFileSync(join(root, "package.json"), "{}");
+      expect(probeExtension(root, "@late/ext").project).toBeFalse();
+
+      const pkg = join(root, "node_modules", "@late", "ext");
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(
+        join(pkg, "package.json"),
+        JSON.stringify({ exports: { "./jx-extension.json": "./jx-extension.json" } }),
+      );
+      writeFileSync(join(pkg, "jx-extension.json"), "{}");
+
+      expect(probeExtension(root, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});

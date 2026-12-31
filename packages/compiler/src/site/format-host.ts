@@ -7,7 +7,7 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { buildExtensionRegistry, EXTENSION_MANIFEST } from "@jxsuite/schema/extension-registry";
@@ -108,6 +108,21 @@ export async function importImplementation(path: string): Promise<Implementation
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
+/** Whether a `node_modules` at or above the project holds the specifier's package. */
+function isInstalledFor(projectRoot: string, specifier: string): boolean {
+  const [first = "", second = ""] = specifier.split("/");
+  const name = first.startsWith("@") ? `${first}/${second}` : first;
+  let dir = resolve(projectRoot);
+  while (!existsSync(join(dir, "node_modules", name, "package.json"))) {
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return false;
+    }
+    dir = parent;
+  }
+  return true;
+}
+
 /**
  * Resolve a bare specifier from the PROJECT's own node_modules, and nowhere else.
  *
@@ -116,11 +131,18 @@ export async function importImplementation(path: string): Promise<Implementation
  * host that answered for `@jxsuite/parser` would let a project missing that dependency edit on one
  * machine and fail to build on the next.
  *
+ * A package that is not installed is refused here, without asking the runtime's resolver: Bun keeps
+ * a failed lookup for the life of the process, so asking before `install` has run would leave the
+ * package unresolvable until a restart, in a server that installed it itself.
+ *
  * @param {string} projectRoot
  * @param {string} specifier - Bare specifier, e.g. "@jxsuite/parser/jx-extension.json"
  * @returns {string} Absolute resolved path
  */
 export function resolveFromProject(projectRoot: string, specifier: string): string {
+  if (!isInstalledFor(projectRoot, specifier)) {
+    throw new Error(`Cannot find module "${specifier}" from "${projectRoot}"`);
+  }
   return createRequire(resolve(projectRoot, "package.json")).resolve(specifier);
 }
 
