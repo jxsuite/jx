@@ -132,8 +132,9 @@ export function findContentTypeSchema(
  *
  * Letters and digits of every script are kept, accents included, since CSS takes them in a custom
  * property and folding them would make "Café" and "Caf" one variable. The result is NFC, the form
- * every Jx reader puts names into. A mark stays only on the character it is written on, so an
- * emoji's variation selector does not survive the emoji. A name with no letter or digit gives
+ * every Jx reader puts names into. A mark stays only on the character it is written on. The marks
+ * that dress a character as an emoji (the variation selectors U+FE0E and U+FE0F, and the keycap)
+ * always go, since a keycap emoji is written on a digit. A name with no letter or digit gives
  * `""`.
  *
  * @param {string} name
@@ -145,6 +146,7 @@ export function friendlyNameToVar(name: string, prefix: string) {
     .trim()
     .toLowerCase()
     .normalize("NFC")
+    .replaceAll(/\uFE0E|\uFE0F|\p{Me}/gu, "")
     .replaceAll(/(?<![\p{L}\p{M}\p{N}])\p{M}+/gu, "")
     .replaceAll(/[^\p{L}\p{M}\p{N}\s-]/gu, "")
     .replaceAll(/\s+/g, "-")

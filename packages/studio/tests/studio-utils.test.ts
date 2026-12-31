@@ -139,6 +139,11 @@ describe("friendlyNameToVar", () => {
     expect(friendlyNameToVar("Brand ✔️", "--color-")).toBe("--color-brand");
   });
 
+  test("drops the selector and keycap from a keycap emoji, keeping its digit", () => {
+    /* "1" + U+FE0F + U+20E3, the keycap one. */
+    expect(friendlyNameToVar("1\uFE0F\u20E3 Install", "--color-")).toBe("--color-1-install");
+  });
+
   test("returns empty string for a name with no letter or digit", () => {
     for (const name of ["!!!", "$$$", "- -", "\u0301", "🎨"]) {
       expect(friendlyNameToVar(name, "--color-")).toBe("");
