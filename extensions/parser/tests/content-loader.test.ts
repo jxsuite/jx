@@ -184,6 +184,7 @@ interface FakeCall {
 interface FakeImplOptions {
   remote?: boolean;
   withDiscover?: boolean;
+  documentKinds?: FormatBlock["documentKinds"];
   discoverResult?: string[];
   loadImpl?: (source: string, options?: FakeCallOptions) => ContentLoaderEntry[];
 }
@@ -216,6 +217,9 @@ function makeFakeEntry(name: string, opts: FakeImplOptions = {}) {
   const format: FormatBlock = { extensions: [".fake"] };
   if (opts.remote) {
     format.remote = true;
+  }
+  if (opts.documentKinds) {
+    format.documentKinds = opts.documentKinds;
   }
   const classDef = {
     $defs: { methods },
@@ -354,11 +358,18 @@ describe("loadContentSection", () => {
     await expect(promise).rejects.toThrow(/No format class registered for "\.xyz"/);
   });
 
-  it("throws a directory-specific error for extensionless sources without a format", async () => {
-    const section = { docs: { source: "./content/docs/" } };
-    const promise = loadContentSection(section, TMP, makeRegistry());
-    // oxlint-disable-next-line typescript/await-thenable -- bun:test async matcher returns a Promise; type-aware engine misresolves its return type
-    await expect(promise).rejects.toThrow(/directory sources need an explicit "format"/);
+  it("reads each file of a folder source by its extension when no format is named", async () => {
+    mkdirSync(resolve(TMP, "content/mixed/sub"), { recursive: true });
+    writeFileSync(resolve(TMP, "content/mixed/a.json"), JSON.stringify({ name: "A" }));
+    writeFileSync(resolve(TMP, "content/mixed/sub/b.fake"), "raw fake body");
+    writeFileSync(resolve(TMP, "content/mixed/photo.png"), "png-bytes");
+    const { calls, entry } = makeFakeEntry("FakeFmt", { documentKinds: ["content"] });
+    const section = { mixed: { source: "./content/mixed/" } };
+    const result = await loadContentSection(section, TMP, makeRegistry(entry));
+    expect(entriesOf(result, "mixed").map((e) => e.id)).toEqual(["a", "fake-entry"]);
+    expect(calls.map((c) => c.args[0])).toEqual([
+      resolve(TMP, "content/mixed/sub/b.fake").split("\\").join("/"),
+    ]);
   });
 
   it("uses the discover capability to enumerate entry files", async () => {
@@ -751,6 +762,16 @@ describe("Content.projectData", () => {
     const reviewers = listOf(post.data.reviewers);
     expect(resolvedEntry(reviewers[0]).id).toBe("jane");
     expect(reviewers[1]).toBe("ghost");
+  });
+
+  it("loads a Markdown folder that names no format", async () => {
+    const registry = await buildFixtureRegistry();
+    const section: ContentSection = { tree: { source: "./content/tree/" } };
+    const data = await Content.projectData(section, { projectConfig: {}, registry, root: TMP });
+    const ids = entriesOf(data, "tree")
+      .map((e) => e.id)
+      .toSorted();
+    expect(ids).toEqual(["guides/deep", "guides/nested", "root"]);
   });
 
   it("derives path-based ids for markdown files in subdirectories of the source", async () => {
