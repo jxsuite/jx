@@ -62,6 +62,7 @@ const { openSelectorMenu } = await import("../src/surfaces/target-line");
 const { initCssData } = await import("../src/panels/style-utils");
 const { initLayers } = await import("../src/ui/layers");
 const { getNodeAtPath } = await import("../src/store");
+const { resetProjectConfigDocument } = await import("../src/tabs/project-config");
 const { resetSlotModeMemory } = await import("../src/ui/dynamic-slot");
 
 beforeAll(() => {
@@ -1505,6 +1506,34 @@ describe("keyword and font lists", () => {
     await keywordRows(row(c, "fontFamily"));
     const minted_row = row(c, "fontFamily")!.querySelector(`jx-option[value="${varName}"]`)!;
     expect(minted_row.getAttribute("description")).toBe(varName);
+  });
+
+  test("choosing a preset in a project saves the token to the project's style, not the page's", async () => {
+    const projectConfig = { name: "Site", style: { "--color-ink": "#111111" } };
+    const { state } = installMockPlatform({}, { "project.json": JSON.stringify(projectConfig) });
+    resetStudioState({ projectConfig: structuredClone(projectConfig) });
+    resetProjectConfigDocument();
+    const tab = resetWorkspaceWithTab({
+      children: [{ style: {}, tagName: "section" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    tab.session.ui.styleSections = { typography: true };
+    const c = await renderPanel();
+    await keywordRows(row(c, "fontFamily"));
+    row(c, "fontFamily")!
+      .querySelector<HTMLElement>('jx-option[value="--font-geometric-humanist"]')!
+      .click();
+    await flush(6);
+
+    /* SAFETY: the file is the JSON the commit just serialised from a config with a `style` object. */
+    const saved = JSON.parse(state.files.get("project.json")!) as { style: JsonObject };
+    expect(saved.style["--font-geometric-humanist"]).toContain("Avenir");
+    expect(saved.style["--color-ink"]).toBe("#111111");
+    expect(selectedNode().style?.fontFamily).toBe("var(--font-geometric-humanist)");
+    expect(tab.doc.document.style).toBeUndefined();
+    closeAllTabs();
+    resetProjectConfigDocument();
   });
 
   test("a typed stack is the value itself, a typed token name is a reference, and typing mints nothing", async () => {
