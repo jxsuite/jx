@@ -1,7 +1,15 @@
 /** The first commit of a newly created project (`specs/desktop.md` §4.5). */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFirstCommit } from "../first-commit";
@@ -96,11 +104,36 @@ describe("createFirstCommit", () => {
   });
 
   test("answers false, and leaves no repository, when no identity is configured", async () => {
-    writeFileSync(process.env.GIT_CONFIG_GLOBAL!, "[user]\n\tuseConfigOnly = true\n");
+    writeFileSync(process.env.GIT_CONFIG_GLOBAL!, "");
+    // Enough for git to guess an identity from, which is not the author's to sign with.
+    process.env.EMAIL = "guessed@example.com";
+    process.env.GIT_AUTHOR_NAME = "Tester";
+    process.env.GIT_COMMITTER_NAME = "Tester";
 
     expect(await createFirstCommit(project)).toBe(false);
 
     expect(existsSync(join(project, ".git"))).toBe(false);
+  });
+
+  test("answers false rather than throwing when the cleanup fails", async () => {
+    // A hook that refuses the commit and leaves part of .git undeletable.
+    const hooks = join(base, "hooks");
+    mkdirSync(hooks);
+    writeFileSync(
+      join(hooks, "pre-commit"),
+      "#!/bin/sh\nmkdir .git/held && touch .git/held/file && chmod 500 .git/held\nexit 1\n",
+      { mode: 0o755 },
+    );
+    git(base, "config", "--global", "core.hooksPath", hooks);
+
+    try {
+      expect(await createFirstCommit(project)).toBe(false);
+    } finally {
+      const held = join(project, ".git", "held");
+      if (existsSync(held)) {
+        chmodSync(held, 0o700);
+      }
+    }
   });
 
   test("answers false when git is not installed", async () => {

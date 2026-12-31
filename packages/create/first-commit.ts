@@ -73,13 +73,19 @@ export async function createFirstCommit(projectDir: string): Promise<boolean> {
     await git("init");
     initialized = true;
     await git("add", "--all");
-    // Signing can stop to ask for a passphrase, and there is nobody here to answer it.
-    await git("-c", "commit.gpgsign=false", "commit", "--message", "Initial commit");
+    // Signing can stop to ask for a passphrase, and there is nobody here to answer it. An identity
+    // Git would guess from the machine is refused: nobody chose it to sign a commit.
+    const settings = ["-c", "commit.gpgsign=false", "-c", "user.useConfigOnly=true"];
+    await git(...settings, "commit", "--message", "Initial commit");
     return true;
   } catch {
     // A repository with no commit is not what was asked for: put the folder back as it was.
     if (initialized) {
-      await rm(join(cwd, ".git"), { force: true, recursive: true });
+      try {
+        await rm(join(cwd, ".git"), { force: true, recursive: true });
+      } catch {
+        // A locked file leaves the folder as it is. The project is written either way.
+      }
     }
     return false;
   }
