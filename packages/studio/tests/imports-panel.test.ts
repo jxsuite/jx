@@ -386,6 +386,33 @@ describe("site-level imports (project.json)", () => {
     ]);
   });
 
+  test("an installed package is not reported as failed when redrawing after it throws", async () => {
+    resetNotifications();
+    const said = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const host = await draw({
+        ...siteCtx(),
+        renderLeftPanel: () => {
+          throw new Error("no panel");
+        },
+      });
+      const input = field(host, "package");
+      type(input, "new-pkg");
+      await flush(2);
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      await flush(4);
+      expect(calls.some((c) => c[0] === "addPackage" && c[1] === "new-pkg")).toBe(true);
+      expect(problems).toHaveLength(0);
+      expect(input.value).toBe("");
+      expect(said).toHaveBeenCalledWith(
+        "Failed to refresh after adding a package:",
+        expect.any(Error),
+      );
+    } finally {
+      said.mockRestore();
+    }
+  });
+
   test("a removed package is not reported as failed when tidying up after it throws", async () => {
     resetNotifications();
     const said = spyOn(console, "error").mockImplementation(() => {});

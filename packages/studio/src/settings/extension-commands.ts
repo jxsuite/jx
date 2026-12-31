@@ -233,6 +233,7 @@ export async function removeExtensionPackage(name: string): Promise<void> {
   notifySettingsDocument();
   try {
     await getPlatform().removePackage(name);
+    clearPackageFailure(name);
     // A toast, unlike enable/disable: this one leaves no Activity entry behind, and it is
     // Destructive and not undoable, so silence would be the wrong report.
     notify.success(`Removed ${name}.`);

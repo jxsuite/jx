@@ -265,15 +265,21 @@ async function onAddPackage(): Promise<void> {
   sync();
   try {
     await getPlatform().addPackage(name);
-    clearPackageFailure(name);
-    const { loadComponentRegistry } = await import("../files/components.js");
-    await loadComponentRegistry();
-    context()?.renderLeftPanel();
   } catch (error) {
     // Put the name back so it can be corrected, unless another has been typed since.
     _addPackage ||= name;
     sync();
     reportPackageFailure(`Could not add ${name}`, name, errorMessage(error));
+    return;
+  }
+  clearPackageFailure(name);
+  try {
+    const { loadComponentRegistry } = await import("../files/components.js");
+    await loadComponentRegistry();
+    context()?.renderLeftPanel();
+  } catch (error) {
+    // The package is installed; only the redraw is missing.
+    console.error("Failed to refresh after adding a package:", error);
   }
 }
 
