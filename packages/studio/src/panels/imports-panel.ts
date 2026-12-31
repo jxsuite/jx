@@ -21,8 +21,9 @@
  * turn, where a Navigator repaint is a frame away and would rebuild far more than one field.
  */
 
+import { clearPackageFailure, packageFailureKey } from "../services/package-problems";
 import { errorMessage } from "@jxsuite/schema/parse";
-import { clearProblems, notify } from "../services/notify";
+import { notify } from "../services/notify";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { nothing } from "lit-html";
 import { componentRegistry } from "../files/components";
@@ -244,19 +245,12 @@ async function onRemoveModule(name: string): Promise<void> {
   context()?.renderLeftPanel();
 }
 
-const failureKey = (pkg: string): string => `packages:${pkg}`;
-
-/** A change that now worked takes its earlier failure off the list. */
-function clearPackageFailure(pkg: string): void {
-  clearProblems((record) => record.key === failureKey(pkg));
-}
-
 /** One Problem per package: the first line says what happened, the rest is the installer's log. */
 function reportPackageFailure(headline: string, pkg: string, reason: string): void {
   const text = reason.trim();
   const [first = "", ...rest] = text.split("\n");
   notify("error", `${headline}: ${first}`, {
-    key: failureKey(pkg),
+    key: packageFailureKey(pkg),
     source: "Packages",
     ...(rest.length > 0 && { detail: text }),
   });

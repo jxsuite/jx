@@ -338,6 +338,36 @@ describe("site-level imports (project.json)", () => {
     expect(problems).toHaveLength(0);
   });
 
+  test("a package that works at another version, or is removed, clears its failure", async () => {
+    resetNotifications();
+    const working = platform.addPackage;
+    platform.addPackage = async () => {
+      throw new Error("no such version");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    const submit = async (spec: string) => {
+      type(input, spec);
+      await flush(2);
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      await flush(4);
+    };
+    await submit("@scope/pkg@bad");
+    await submit("@acme/kit@bad");
+    expect(problems).toHaveLength(2);
+    platform.addPackage = working;
+    await submit("@scope/pkg");
+    expect(problems).toHaveLength(1);
+    pointer(
+      host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
+      "click",
+    );
+    await flush();
+    topDialog()!.dispatchEvent(new Event("confirm"));
+    await flush(4);
+    expect(problems).toHaveLength(0);
+  });
+
   test("a failed removal says why", async () => {
     resetNotifications();
     platform.removePackage = async () => {

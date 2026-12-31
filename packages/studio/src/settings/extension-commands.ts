@@ -30,6 +30,7 @@
  * a latch the renderer owned would let a tool call and a click install concurrently.
  */
 
+import { clearPackageFailure } from "../services/package-problems";
 import {
   argsSchema,
   derivedEnumProperty,
@@ -151,6 +152,7 @@ export async function enableExtension(specifier: string): Promise<void> {
       });
       try {
         await getPlatform().addPackage(row.name);
+        clearPackageFailure(row.name);
         installed = true;
       } catch (error) {
         activity.fail(
