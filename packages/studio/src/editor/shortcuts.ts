@@ -553,17 +553,13 @@ export function focusShellRegion(region: FocusRegion): boolean {
 /**
  * A pointer press gives the keyboard back to the pane, wherever in the shell it lands. Only the
  * keyboard doors (F6, the panel chords) park the record on a dock, and a mouse user has no other
- * way back: the canvas is a frame, so its presses arrive through {@link returnKeysToPane} instead. A
- * press outside every region is an overlay's and changes nothing.
+ * way back. A canvas press is a frame's, so `studio.ts` does the same for those. A press outside
+ * every region is an overlay's and changes nothing.
  */
 function followPointer(event: PointerEvent): void {
   if (event.target instanceof Element && focusRegionOf(event.target) !== null) {
-    returnKeysToPane();
+    shell.focusRegion = "pane";
   }
-}
-
-export function returnKeysToPane(): void {
-  shell.focusRegion = "pane";
 }
 
 function cycleRegion(direction: 1 | -1): void {
