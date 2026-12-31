@@ -399,8 +399,8 @@ describe("publishChanges", () => {
   });
 
   test("…commits nothing when bringing the included files up to date leaves none", async () => {
-    // A new file that was included and then deleted: staging that leaves the index empty, and a
-    // Commit of an empty index would take every excluded change instead.
+    // A new file that was included and then deleted: staging that leaves the index empty.
+    // A commit of an empty index would take every excluded change instead.
     status([
       { path: "new.json", staged: true, status: "A" },
       { path: "new.json", staged: false, status: "D" },
