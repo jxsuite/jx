@@ -1,3 +1,4 @@
+import { errorMessage } from "@jxsuite/schema/parse";
 import { spawn } from "node:child_process";
 import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
@@ -324,15 +325,49 @@ export function createGitOps(
     }
   }
 
+  /** The remote git would push `branch` to, read in git's own order, else `origin`. */
+  async function pushDestination(branch: string): Promise<string> {
+    const keys = [`branch.${branch}.pushRemote`, "remote.pushDefault", `branch.${branch}.remote`];
+    for (const key of keys) {
+      const name = await git("config", "--get", key).then(
+        (out) => out.trim(),
+        () => "",
+      );
+      if (name) {
+        return name;
+      }
+    }
+    return "origin";
+  }
+
+  /** Push with tracking, to `remote` or to where git would push the branch. */
+  async function pushUpstream(remote?: string): Promise<void> {
+    const current = await repoGit("branch", "--show-current");
+    const branch = current.trim();
+    const target = remote ?? (await pushDestination(branch));
+    await requireHttpsRemote(target);
+    await repoGit("push", "-u", target, branch || "HEAD");
+  }
+
   async function gitPush(params?: { setUpstream?: boolean }): Promise<void> {
     if (params?.setUpstream) {
-      const branchRaw = await repoGit("rev-parse", "--abbrev-ref", "HEAD");
-      const branch = branchRaw.trim();
-      await requireHttpsRemote("origin");
-      await repoGit("push", "-u", "origin", branch);
-    } else {
-      await requireHttpsRemote();
+      await pushUpstream("origin");
+      return;
+    }
+    if (httpsOnly) {
+      // A plain push goes to the push remote, which need not be the branch's own.
+      const current = await repoGit("branch", "--show-current");
+      await requireHttpsRemote(await pushDestination(current.trim()));
+    }
+    try {
       await repoGit("push");
+    } catch (error) {
+      /* A branch never pushed. Where the repository's settings let git accept a plain push
+         (`push.autoSetupRemote`, say), it never gets here; a push remote alone does not. */
+      if (!errorMessage(error).includes("has no upstream branch")) {
+        throw error;
+      }
+      await pushUpstream();
     }
   }
 

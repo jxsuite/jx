@@ -377,6 +377,56 @@ describe("error handling", () => {
   });
 });
 
+describe("gitPush from a branch with no upstream", () => {
+  const work = join(import.meta.dir, "_fixtures_git_push");
+  const remote = join(import.meta.dir, "_fixtures_git_push_remote");
+  const sh = (args: string[], cwd = work) => Bun.spawnSync(["git", ...args], { cwd });
+
+  afterAll(() => {
+    rmSync(work, { force: true, recursive: true });
+    rmSync(remote, { force: true, recursive: true });
+  });
+
+  test("a plain push sends the branch and tracks it", async () => {
+    mkdirSync(work, { recursive: true });
+    mkdirSync(remote, { recursive: true });
+    sh(["init", "--bare"], remote);
+    sh(["init", "-b", "studio/new"]);
+    sh(["config", "user.email", "t@t"]);
+    sh(["config", "user.name", "t"]);
+    sh(["commit", "--allow-empty", "-m", "one"]);
+    sh(["remote", "add", "origin", remote]);
+    setProjectRoot(work);
+    await gitPush();
+    setProjectRoot(FIXTURES);
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/new@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("origin/studio/new");
+  });
+
+  test("goes to the remote the branch already names, not origin", async () => {
+    sh(["remote", "add", "fork", remote]);
+    sh(["checkout", "-b", "studio/forked"]);
+    sh(["config", "branch.studio/forked.remote", "fork"]);
+    setProjectRoot(work);
+    await gitPush();
+    setProjectRoot(FIXTURES);
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/forked@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("fork/studio/forked");
+  });
+
+  test("goes to `remote.pushDefault` when the branch names no remote", async () => {
+    // With one remote, git refuses the plain push although a push remote is set.
+    sh(["remote", "remove", "origin"]);
+    sh(["config", "remote.pushDefault", "fork"]);
+    sh(["checkout", "-b", "studio/default"]);
+    setProjectRoot(work);
+    await gitPush();
+    setProjectRoot(FIXTURES);
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/default@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("fork/studio/default");
+  });
+});
+
 describe("gitUnstage before the first commit", () => {
   const unborn = join(import.meta.dir, "_fixtures_git_unborn");
 

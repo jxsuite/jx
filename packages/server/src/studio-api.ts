@@ -1985,13 +1985,44 @@ export async function handleStudioApi(
           // SAFETY: `setUpstream` is the only member read, and only for truthiness.
           body = (await req.json()) as PushBody;
         } catch {}
-        const { setUpstream } = body;
-        if (setUpstream) {
-          const branchRaw = await runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
-          const branch = branchRaw.trim();
-          await runGit(["push", "-u", "origin", branch]);
-        } else {
+        // The remote git would push `branch` to, read in git's own order, else `origin`.
+        const pushDestination = async (branch: string) => {
+          const keys = [
+            `branch.${branch}.pushRemote`,
+            "remote.pushDefault",
+            `branch.${branch}.remote`,
+          ];
+          for (const key of keys) {
+            const name = await runGit(["config", "--get", key]).then(
+              (out) => out.trim(),
+              () => "",
+            );
+            if (name) {
+              return name;
+            }
+          }
+          return "origin";
+        };
+        // To `origin` when asked to set the upstream, else to where git would push.
+        const pushUpstream = async () => {
+          const current = await runGit(["branch", "--show-current"]);
+          const branch = current.trim();
+          const remote = body.setUpstream ? "origin" : await pushDestination(branch);
+          await runGit(["push", "-u", remote, branch || "HEAD"]);
+        };
+        if (body.setUpstream) {
+          await pushUpstream();
+          return Response.json({ ok: true });
+        }
+        try {
           await runGit(["push"]);
+        } catch (error) {
+          /* A branch never pushed. Where the repository's settings let git accept a plain push
+             (`push.autoSetupRemote`, say), it never gets here; a push remote alone does not. */
+          if (!errorMessage(error).includes("has no upstream branch")) {
+            throw error;
+          }
+          await pushUpstream();
         }
         return Response.json({ ok: true });
       }
