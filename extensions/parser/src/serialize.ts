@@ -461,6 +461,8 @@ function fitsInline(el: JxElement, tag: string, allowlist: ReadonlySet<string>):
   if ((tag === "h1" || tag === "h2") && elementOf(children[0])?.tagName === "br") {
     return false;
   }
+  // Below `h2` a heading is one line, so a line ending anywhere inside it (text, title, attribute),
+  // Or a hard break needs the directive.
   return !/^h[3-6]$/.test(tag) || !/\\n|"tagName":"br"/.test(JSON.stringify(el));
 }
 
@@ -676,8 +678,8 @@ const MARK_TAGS: ReadonlyMap<string, string> = new Map([
 /**
  * Keep a text directive apart from the text around it, which no escape of remark's does: a colon
  * before it would spell a leaf directive (`::name`), an empty one runs into whatever follows unless
- * it carries `[]`, and a `{` after one without attributes would be read as them. The `html` nodes
- * are written verbatim (`html` ones would turn a line ending before them into a space).
+ * it carries `[]`, and a `{` after one without attributes would be read as them. Those nodes are
+ * written verbatim (`html` ones would turn a line ending before them into a space).
  */
 function guardTextDirectives(nodes: MdastNode[]): MdastNode[] {
   const out: MdastNode[] = [];
@@ -786,11 +788,11 @@ function isInlineOnly(children: readonly ChildSlot[], allowlist: ReadonlySet<str
    attribute or a link's destination included, and remark does not escape them there. They are held
    as private-use characters and written as character references once the markdown exists. */
 const LABEL_HELD: readonly (readonly [string, string, string])[] = [
-  ["[", "\uE000", "&#x5B;"],
-  ["]", "\uE001", "&#x5D;"],
-  ["\n", "\uE002", "&#xA;"],
-  ["\r", "\uE003", "&#xD;"],
-  ["\\", "\uE004", "&#x5C;"],
+  ["[", "\uFDD0", "&#x5B;"],
+  ["]", "\uFDD1", "&#x5D;"],
+  ["\n", "\uFDD2", "&#xA;"],
+  ["\r", "\uFDD3", "&#xD;"],
+  ["\\", "\uFDD4", "&#x5C;"],
 ];
 
 function labelText(value: string): string {
@@ -801,10 +803,31 @@ function labelText(value: string): string {
   return text;
 }
 
+/* A bare address in a label swallows what follows it: `\]`, `&#xA;` or `>` becomes part of the link.
+   A character reference in the address stops the tokenizer there, and GFM still links the decoded
+   text, trimmed where it should be. */
+const ADDRESS_HELD: readonly (readonly [RegExp, string, string])[] = [
+  [/(?<=https?):(?=\/\/)/gi, "\uFDD5", "&#x3A;"],
+  [/(?<=\bwww)\./gi, "\uFDD6", "&#x2E;"],
+];
+
+/** Holds every bare address inside a directive label. */
+function holdAddresses(node: MdastNode, inLabel = false) {
+  const label = inLabel || node.type === "leafDirective" || node.type === "textDirective";
+  if (inLabel && node.type === "text") {
+    for (const [pattern, held] of ADDRESS_HELD) {
+      node.value = String(node.value ?? "").replace(pattern, held);
+    }
+  }
+  for (const child of node.children ?? []) {
+    holdAddresses(child, label);
+  }
+}
+
 /** The held characters written back as the character references markdown reads. */
 function releaseHeld(markdown: string): string {
   let text = markdown;
-  for (const [, held, entity] of LABEL_HELD) {
+  for (const [, held, entity] of [...LABEL_HELD, ...ADDRESS_HELD]) {
     text = text.replaceAll(held, entity);
   }
   return text;
@@ -1456,8 +1479,8 @@ const LABEL_UNSAFE = [
   ...LABEL_RULES.map((rule) =>
     Object.assign(rule, { inConstruct: ["leafDirectiveLabel", "containerDirectiveLabel"] }),
   ),
-  // A colon rule that remark-directive skips after an escaped character (`\*:em`), so it is
-  // Restated here for phrasing, without the `before` that lets that happen.
+  // The colon rule of remark-directive is skipped after an escaped character (`\*:em`), so it is
+  // Repeated here for phrasing, without the `before` that lets that happen.
   { after: "[A-Za-z]", character: ":", inConstruct: ["phrasing"] },
 ];
 
@@ -2559,6 +2582,7 @@ function serializeRoundtrip<ScopeValue>(
         unsafe: LABEL_UNSAFE,
       });
     // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
+    holdAddresses(mdast);
     lines.push(releaseHeld(processor.stringify(mdast)));
   }
 

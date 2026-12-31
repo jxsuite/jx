@@ -44,7 +44,7 @@ const PATTERNS = [
 
 const scan = (pattern: string) => [...new Glob(pattern).scanSync({ cwd: ROOT })];
 const tracked = PATTERNS.flatMap((pattern) => scan(pattern)).filter(
-  (path) => !path.split("/").includes("node_modules"),
+  (path) => !path.split("/").some((part) => part === "node_modules" || part === "dist"),
 );
 
 describe("tracked documents are fixed points", () => {
@@ -103,6 +103,19 @@ const EXACT: [string, JxElement][] = [
       text("span", "s", { className: "c" }),
       "z",
     ]),
+  ],
+  ["private-use characters, as an icon font writes them", text("p", "a \uE000\uE004 b")],
+  [
+    "every other state and pseudo-element name",
+    styled({
+      ":open": { opacity: "1" },
+      ":modal": { opacity: "1" },
+      ":focus-visible": { opacity: "1" },
+      ":active": { opacity: "1" },
+      "::selection": { color: "red" },
+      "::before": { content: "a" },
+      "::after": { content: "b" },
+    }),
   ],
   ["inline elements with no text", kids("div", [text("strong", "a"), text("em", "b")])],
   ["text, a space and an element", kids("div", [text("em", "a"), " ", text("strong", "b")])],
@@ -253,6 +266,26 @@ const NORMALIZED: [string, Slot[], JxElement[]][] = [
   ],
   ["pre text becomes pre > code", [text("pre", "a")], [kids("pre", [text("code", "a")])]],
 ];
+
+describe("an address inside a label does not swallow what follows it", () => {
+  const address = tag("a", { attributes: { href: "http://a.com" }, textContent: "http://a.com" });
+  const wwwAddress = tag("a", {
+    attributes: { href: "http://www.a.com" },
+    textContent: "www.a.com",
+  });
+  const cases: [string, string, Slot[]][] = [
+    ["a closing bracket", "[http://a.com]", ["[", address, "]"]],
+    ["a line ending", "Visit http://a.com\nor", ["Visit ", address, "\nor"]],
+    ["angle brackets", "see <http://a.com> now", ["see <", address, "> now"]],
+    ["a www address", "[www.a.com]", ["[", wwwAddress, "]"]],
+  ];
+
+  test.each(cases)("%s", (_name, textContent, children) => {
+    const saved = docOf(text("div", textContent));
+    const expected = docOf(kids("div", children));
+    expect(roundTrip(saved)).toEqual(expected);
+  });
+});
 
 describe("normalizations come back in the form §12.8 names", () => {
   test.each(NORMALIZED)("%s", (_name, input, expected) => {
