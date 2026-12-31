@@ -104,9 +104,13 @@ export async function restoreFromHead(
       continue;
     }
     const now = lstatSync(join(root, file), { throwIfNoEntry: false });
-    // What is on disk is compared by blob id too, after the filters that staging would apply
+    // What is on disk is compared by blob id too, after the filters that staging would apply. The id
+    // Says nothing of the mode, so git must also see no unstaged change, such as a new `+x`
     const held = now ? await git(["hash-object", "--", file]) : rename.blob;
-    const unchanged = rename.exact && held.trim() === rename.blob;
+    const unchanged =
+      rename.exact &&
+      held.trim() === rename.blob &&
+      (!now || (await git(["--literal-pathspecs", "diff", "--name-only", "--", file])) === "");
     const old = lstatSync(join(root, rename.from), { throwIfNoEntry: false });
     // Where names ignore case, a change of case finds the new file itself under the old name.
     const itself = old && now && old.dev === now.dev && old.ino === now.ino;

@@ -1,6 +1,6 @@
 // oxlint-disable typescript/await-thenable -- bun test .resolves/.rejects matchers are typed `void` but return real Promises at runtime; the await is required.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -280,6 +280,18 @@ describe("gitDiscard", () => {
     await gitDiscard({ files: ["reorder.txt"] });
     expect(await Bun.file(join(FIXTURES, "order.txt")).text()).toBe("alpha\nbravo\ncharlie\n");
     expect(await Bun.file(join(FIXTURES, "reorder.txt")).text()).toBe("charlie\nbravo\nalpha\n");
+  });
+
+  test("keeps a renamed file that was only made executable", async () => {
+    writeFileSync(join(FIXTURES, "tool.txt"), "run me\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "tool"]);
+    run(["git", "mv", "tool.txt", "script.txt"]);
+    chmodSync(join(FIXTURES, "script.txt"), 0o755);
+    await gitDiscard({ files: ["script.txt"] });
+    const { mode } = statSync(join(FIXTURES, "script.txt"));
+    expect((mode % 0o1000).toString(8)).toBe("755");
+    expect(await Bun.file(join(FIXTURES, "tool.txt")).text()).toBe("run me\n");
   });
 
   test("keeps the new file of an edited rename", async () => {
