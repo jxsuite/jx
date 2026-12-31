@@ -80,8 +80,14 @@ export function restateRefusedPush(detail: string, action?: "git.push"): void {
   }
 }
 
-/** A push reached the remote, so the refusal no longer stands. */
+/** The branch and its remote have met, so a sync that failed when the project opened is over. */
+export function clearSyncProblem(): void {
+  clearProblems((record) => record.key === "project.sync");
+}
+
+/** A push reached the remote, so neither the refusal nor a failed sync stands. */
 export function clearRefusedPush(): void {
+  clearSyncProblem();
   const key = refusedPushKey();
   clearProblems((record) => record.key === key);
 }

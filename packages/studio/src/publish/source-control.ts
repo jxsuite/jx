@@ -53,6 +53,7 @@ import { createGithubRepository } from "../github/github-publish";
 import { pullWithPackageSync } from "../packages/pull-package-sync";
 import {
   clearRefusedPush,
+  clearSyncProblem,
   offerBranchForRefusedPush,
   restateRefusedPush,
 } from "./protected-branch";
@@ -607,6 +608,7 @@ export async function pullRemote(): Promise<void> {
     await withGitVerb(async () => {
       try {
         await pullWithPackageSync();
+        clearSyncProblem();
         await refreshGitStatus();
         notify.success("Pulled the latest changes.", { key: "git.pull" });
       } catch (error) {

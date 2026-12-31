@@ -359,7 +359,7 @@ export async function autoSyncProjectOnOpen(): Promise<void> {
     await pullWithPackageSync();
   } catch (error) {
     // A skipped sync leaves the project behind its remote, which is a state to FIX rather than
-    // A moment to read about — it stays listed until a pull succeeds.
+    // A moment to read about — it stays listed until a pull or a push gets through.
     notify.warn("The project could not be synced with its remote.", {
       detail: errorMessage(error),
       key: "project.sync",
