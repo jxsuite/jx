@@ -657,16 +657,14 @@ function incomingLabel(behind: number): string {
 /** A disabled control names its reason (studio-ui-guidelines.md §10); while git runs, that is why. */
 const BUSY_REASON = "Wait for the current git operation to finish.";
 
-/** What a control here started and is still waiting on: a command id, or `publish`. */
-const _started = reactive({ id: "" });
+/** What the controls here started and are still waiting on: command ids, or `publish`. */
+const _started = reactive(new Set<string>());
 
-/** Name the control that spins until `work` settles. The first one started keeps the name. */
+/** Name a control that spins until its own `work` settles. */
 function start(id: string, work: Promise<unknown>): void {
-  _started.id ||= id;
+  _started.add(id);
   void work.finally(() => {
-    if (_started.id === id) {
-      _started.id = "";
-    }
+    _started.delete(id);
   });
 }
 
@@ -682,7 +680,7 @@ function sourceControls(busy: boolean, status: GitStatusResult | null): SourceCo
   const registry = activeRegistry();
   const control = (id: string, suffix = ""): SourceControl => {
     const view = commandControl(registry, id, suffix);
-    const loading = _started.id === id || (id === "git.pull" && shell.git.pulling);
+    const loading = _started.has(id) || (id === "git.pull" && shell.git.pulling);
     if (loading) {
       return { ...view, disabled: false, loading, reason: "" };
     }
@@ -751,7 +749,7 @@ export function publishWorkspaceView(
   const count = files.length;
   const items = layout === "home" ? [] : currentReviewItems();
   const review = { items, selected: selectedReviewItem(items, shell.publish.selected) };
-  const publishing = _started.id === "publish";
+  const publishing = _started.has("publish");
   const primaryOff = !publishing && (mood !== "repo" || blocker !== "");
   return {
     ...deploysState(),
@@ -767,7 +765,7 @@ export function publishWorkspaceView(
       : "",
     branchSummary: current ? `On ${current}` : "",
     branches: branches.map((name): BranchRow => {
-      const switching = _started.id === `git.checkout:${name}`;
+      const switching = _started.has(`git.checkout:${name}`);
       const switchDisabled = git.loading && !switching;
       return {
         current: name === current,

@@ -568,6 +568,46 @@ describe("Review changes", () => {
     expect(control().getAttribute("aria-busy")).toBeNull();
   });
 
+  test("each control started while another is running spins until its own work settles", async () => {
+    const releases = new Map<string, () => void>();
+    const reg = createCommandRegistry({
+      getContext: () =>
+        makeContext({ git: { hasRemote: true }, project: { isRepo: true, open: true } }),
+    });
+    for (const id of ["git.push", "git.refresh"]) {
+      reg.register({
+        category: "Publish",
+        id,
+        level: "project",
+        // Held, and leaves the git flag alone, so the other control stays enabled.
+        run: () =>
+          new Promise<void>((resolve) => {
+            releases.set(id, resolve);
+          }),
+        title: `Run ${id}`,
+      });
+    }
+    setActiveRegistry(reg);
+    await drawReview();
+    const busy = (name: string) => part(name)!.querySelector("button")!.getAttribute("aria-busy");
+
+    part("push")!.click();
+    await flush(4);
+    part("refresh")!.click();
+    await flush(4);
+    expect(busy("push")).toBe("true");
+    expect(busy("refresh")).toBe("true");
+
+    releases.get("git.push")!();
+    await flush(6);
+    expect(busy("push")).toBeNull();
+    expect(busy("refresh")).toBe("true");
+
+    releases.get("git.refresh")!();
+    await flush(6);
+    expect(busy("refresh")).toBeNull();
+  });
+
   test("a new file's discard button says why it is off", async () => {
     current = repo([{ path: "pages/new.json", staged: true, status: "U" }]);
     const { refreshGitStatus } = await import("../src/publish/source-control");
