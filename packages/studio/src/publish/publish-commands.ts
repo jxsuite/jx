@@ -118,6 +118,7 @@ export async function runDeploy(
   let before: Awaited<ReturnType<typeof listDeployments>> | undefined;
   let unread = "";
   if (deploy) {
+    activity.setStatus("Asking Cloudflare what it already holds…");
     try {
       // Bounded, so a Cloudflare that stalls cannot hold the push up.
       before = await within(listDeployments(deploy), options.readMs ?? DEPLOY_POLL.readMs);
