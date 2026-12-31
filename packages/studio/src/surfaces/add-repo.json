@@ -10,6 +10,9 @@
     "confirmLabel": {
       "$ref": "#/state/confirmLabel"
     },
+    "confirmLoading": {
+      "$ref": "#/state/confirmLoading"
+    },
     "confirmDisabled": {
       "$ref": "#/state/confirmDisabled"
     },

@@ -21,6 +21,7 @@
     "readonly",
     "required",
     "invalid",
+    "hint",
     "stepper",
     "step-up-label",
     "step-down-label",
@@ -93,6 +94,12 @@
       "default": false,
       "attribute": "required",
       "description": "Forwarded to the control, which is the element that validates: an empty required field fails the form's own check."
+    },
+    "hint": {
+      "type": "string",
+      "default": "",
+      "attribute": "hint",
+      "description": "The control's native title: what a disabled field says about why it is off, on hover and to assistive technology, taking no room in the row."
     },
     "invalid": {
       "type": "boolean",
@@ -363,6 +370,7 @@
             "aria-labelledby": "${state.labelledby || null}",
             "aria-describedby": "${state.describedby || null}",
             "aria-invalid": "${state.invalid ? 'true' : null}",
+            "title": "${state.hint || null}",
             "name": "${state.name || null}",
             "min": "${state.min || null}",
             "max": "${state.max || null}",

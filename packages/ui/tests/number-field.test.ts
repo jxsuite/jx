@@ -636,3 +636,13 @@ describe("jx-number-field as a form control", () => {
     ).toBe(true);
   });
 });
+
+describe("jx-number-field's hint", () => {
+  test("is the control's native title, so a disabled field can say why", async () => {
+    const el = await field({ disabled: "", hint: "Wait for the picture to load" });
+    expect(control(el).title).toBe("Wait for the picture to load");
+    el.removeAttribute("hint");
+    await tick();
+    expect(control(el).hasAttribute("title")).toBe(false);
+  });
+});

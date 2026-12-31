@@ -330,7 +330,8 @@ describe("add-repo modal gaps", () => {
     await flush();
     // The answer says it is running, and cannot be given again while it is.
     expect(primary()!.textContent.trim()).toBe("Adding…");
-    expect(primary()!.disabled).toBe(true);
+    expect(primary()!.getAttribute("aria-busy")).toBe("true");
+    primary()!.click();
     rows()[1]!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await flush();
     expect(imports).toBe(1);

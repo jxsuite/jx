@@ -134,6 +134,19 @@ describe("jx-dialog", () => {
     expect(heard).toEqual(["confirm"]);
   });
 
+  test("confirm-loading shows the answer as working and swallows another press", async () => {
+    const el = await dialog({ headline: "Add", "confirm-label": "Adding", "confirm-loading": "" });
+    showModal(el);
+    await tick();
+    const heard: string[] = [];
+    el.addEventListener("confirm", () => heard.push("confirm"));
+    const control = buttonIn(el, "confirm")!;
+    expect(control.getAttribute("aria-busy")).toBe("true");
+    expect(control.disabled).toBe(false);
+    control.click();
+    expect(heard).toEqual([]);
+  });
+
   test("open, the box is a column whose body scrolls and whose header and footer stay put", () => {
     /* The layout itself is the engine's to measure; what this pins is the rule set that produces
        it, because a dialog that scrolled as one drew a second scrollbar beside any list its body

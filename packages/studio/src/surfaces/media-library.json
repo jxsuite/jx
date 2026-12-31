@@ -2241,7 +2241,8 @@
                                         },
                                         "disabled": {
                                           "$ref": "#/state/recordBusy"
-                                        }
+                                        },
+                                        "hint": { "$ref": "#/state/recordHint" }
                                       },
                                       "onchange": {
                                         "$prototype": "Function",
@@ -2288,7 +2289,8 @@
                                         },
                                         "disabled": {
                                           "$ref": "#/state/recordBusy"
-                                        }
+                                        },
+                                        "hint": { "$ref": "#/state/recordHint" }
                                       },
                                       "onchange": {
                                         "$prototype": "Function",

@@ -6,6 +6,7 @@
     "headline",
     "confirm-label",
     "confirm-disabled",
+    "confirm-loading",
     "secondary-label",
     "cancel-label",
     "destructive",
@@ -29,6 +30,12 @@
       "default": "OK",
       "attribute": "confirm-label",
       "description": "The primary button's text; empty for no primary button."
+    },
+    "confirmLoading": {
+      "type": "boolean",
+      "default": false,
+      "attribute": "confirm-loading",
+      "description": "The primary answer was given and is being acted on: its button shows as working and swallows another press, and stays focusable."
     },
     "confirmDisabled": {
       "type": "boolean",
@@ -441,6 +448,9 @@
                     },
                     "disabled": {
                       "$ref": "#/state/confirmDisabled"
+                    },
+                    "loading": {
+                      "$ref": "#/state/confirmLoading"
                     }
                   },
                   "attributes": {

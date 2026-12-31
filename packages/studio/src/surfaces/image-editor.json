@@ -947,7 +947,8 @@
                     "min": "1",
                     "disabled": {
                       "$ref": "#/state/undecoded"
-                    }
+                    },
+                    "hint": { "$ref": "#/state/aspectHelp" }
                   },
                   "onchange": {
                     "$prototype": "Function",
@@ -1052,7 +1053,8 @@
                         "max": "100",
                         "disabled": {
                           "$ref": "#/state/undecoded"
-                        }
+                        },
+                        "hint": { "$ref": "#/state/aspectHelp" }
                       },
                       "onchange": {
                         "$prototype": "Function",
@@ -1139,7 +1141,8 @@
                     "max": "200",
                     "disabled": {
                       "$ref": "#/state/undecoded"
-                    }
+                    },
+                    "hint": { "$ref": "#/state/aspectHelp" }
                   },
                   "onchange": {
                     "$prototype": "Function",
@@ -1203,7 +1206,8 @@
                     "max": "200",
                     "disabled": {
                       "$ref": "#/state/undecoded"
-                    }
+                    },
+                    "hint": { "$ref": "#/state/aspectHelp" }
                   },
                   "onchange": {
                     "$prototype": "Function",
@@ -1267,7 +1271,8 @@
                     "max": "200",
                     "disabled": {
                       "$ref": "#/state/undecoded"
-                    }
+                    },
+                    "hint": { "$ref": "#/state/aspectHelp" }
                   },
                   "onchange": {
                     "$prototype": "Function",

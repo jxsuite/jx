@@ -218,6 +218,8 @@ interface AddRepoFlags {
   /** Refresh is loading while its own listing runs, and refused while an adoption does. */
   refreshDisabled: boolean;
   refreshHint: string;
+  /** The pick was confirmed and is being adopted. */
+  confirmLoading: boolean;
   /** The confirm button's state, the inverse of `canConfirm`. */
   confirmDisabled: boolean;
 }
@@ -262,7 +264,9 @@ function derive(view: AddRepoView): Omit<AddRepoView, "rows" | "locations"> & Ad
     ...view,
     activeLocationId: activeLocation?.id ?? "",
     activeRepoId: activeRow?.id ?? "",
-    confirmDisabled: !view.canConfirm,
+    /* A button that is working stays enabled, so it keeps focus and says so. */
+    confirmDisabled: !view.canConfirm && !view.busy,
+    confirmLoading: view.busy,
     folderInvalid: view.folderError !== "",
     hasAccess: view.access.length > 0,
     hasDetail: view.detailState !== "none",

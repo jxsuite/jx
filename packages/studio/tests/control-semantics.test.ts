@@ -96,6 +96,7 @@ const REASON_PROP = new Map([
   ["jx-button", "hint"],
   ["jx-combobox", "help"],
   ["jx-menu-item", "requires"],
+  ["jx-number-field", "hint"],
   ["jx-option", "description"],
   ["jx-select", "help"],
   ["jx-switch", "hint"],
