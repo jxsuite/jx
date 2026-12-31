@@ -30,6 +30,7 @@
  * a latch the renderer owned would let a tool call and a click install concurrently.
  */
 
+import { clearPackageFailure } from "../services/package-problems";
 import {
   argsSchema,
   derivedEnumProperty,
@@ -151,6 +152,7 @@ export async function enableExtension(specifier: string): Promise<void> {
       });
       try {
         await getPlatform().addPackage(row.name);
+        clearPackageFailure(row.name);
         installed = true;
       } catch (error) {
         activity.fail(
@@ -231,6 +233,7 @@ export async function removeExtensionPackage(name: string): Promise<void> {
   notifySettingsDocument();
   try {
     await getPlatform().removePackage(name);
+    clearPackageFailure(name);
     // A toast, unlike enable/disable: this one leaves no Activity entry behind, and it is
     // Destructive and not undoable, so silence would be the wrong report.
     notify.success(`Removed ${name}.`);
