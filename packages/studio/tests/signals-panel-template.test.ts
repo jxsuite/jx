@@ -776,8 +776,8 @@ describe("the value editor", () => {
     expect(docState().$int!.default).toBe(5);
     expect(error("$int")).toBe("Required.");
 
-    // An entry with no default, left empty, has nothing to refuse.
-    await commitDefault("$unset", "");
+    // An entry with no default, left blank, has nothing to refuse.
+    await commitDefault("$unset", "   ");
     expect(docState().$unset!.default).toBeUndefined();
     expect(error("$unset")).toBe("");
   });
