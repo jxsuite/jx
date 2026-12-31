@@ -29,6 +29,7 @@
  * @docs studio/projects/settings
  */
 
+import { clearPackageFailure } from "../services/package-problems";
 import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { removeExtensionPackage } from "./extension-commands";
@@ -130,6 +131,7 @@ async function onAdd() {
   };
   await withBusy(run, async () => {
     await getPlatform().addPackage(name);
+    clearPackageFailure(name);
     _addName = "";
     notify.success(`Added ${name}.`);
   });

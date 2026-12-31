@@ -1623,6 +1623,54 @@ describe("deliberate divergences", () => {
   });
 });
 
+describe("with the keyboard in the Outline", () => {
+  /* The Outline's own two elements, as `surfaces/panel-outline.json` names them. */
+  let outline: HTMLElement;
+  let row: HTMLElement;
+  beforeEach(() => {
+    outline = document.createElement("div");
+    outline.setAttribute("part", "outline");
+    outline.innerHTML = '<div part="tree"><div tabindex="0"></div></div>';
+    document.body.append(outline);
+    row = outline.querySelector<HTMLElement>("[tabindex]")!;
+    row.focus();
+    shell.focusRegion = "navigator";
+    activeTab.value!.session.selection = [["children", 0]];
+  });
+  afterEach(() => {
+    outline.remove();
+  });
+
+  function pressOn(target: Element, key: string, init: KeyboardEventInit = {}) {
+    const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...init });
+    target.dispatchEvent(e);
+    return e;
+  }
+
+  test.each([["Delete"], ["Backspace"]])("%s deletes the selected row's element", (key) => {
+    expect(pressOn(row, key).defaultPrevented).toBe(true);
+    expect(childCount()).toBe(2);
+  });
+
+  test("the duplicate chord duplicates the selected row's element", () => {
+    expect(pressOn(row, "d", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(childCount()).toBe(4);
+  });
+
+  test("the arrows stay the tree's", () => {
+    expect(pressOn(row, "ArrowLeft").defaultPrevented).toBe(false);
+    expect(activeTab.value!.session.selection).toEqual([["children", 0]]);
+  });
+
+  test("a text field in the Outline keeps Delete", () => {
+    const input = document.createElement("input");
+    row.append(input);
+    input.focus();
+    expect(pressOn(input, "Delete").defaultPrevented).toBe(false);
+    expect(childCount()).toBe(3);
+  });
+});
+
 // ─── The dispatcher itself ────────────────────────────────────────────────────
 
 describe("dispatcher", () => {
@@ -1826,6 +1874,21 @@ describe("focusShellRegion", () => {
     }
     expect(focusShellRegion("status")).toBe(true);
     expect(host.tabIndex).toBe(-1);
+  });
+
+  test("a press in any region gives the canvas keys back", () => {
+    for (const id of ["#left-panel", "#statusbar"]) {
+      shell.focusRegion = "navigator";
+      document.querySelector(id)!.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      // SAFETY: widens the value narrowed by the assignment above; the listener has since set it.
+      expect(shell.focusRegion as string).toBe("pane");
+    }
+  });
+
+  test("a press outside every region, such as in a menu, keeps the record", () => {
+    shell.focusRegion = "navigator";
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(shell.focusRegion).toBe("navigator");
   });
 
   test("an absent region is refused, and the record is left alone", () => {

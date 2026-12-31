@@ -265,6 +265,26 @@ export interface PullRequestInput {
    */
   titleSetting?: SquashTitleSetting | undefined;
   messageSetting?: SquashMessageSetting | undefined;
+  /**
+   * `false` for an integration batch: its commits reach the default branch by fast-forward, never
+   * as a squash, so the squash message GitHub would propose is not what lands and is not judged.
+   * Its branch commits still are.
+   */
+  squashed?: boolean | undefined;
+}
+
+/**
+ * Whether a pull request's head branch is one AutoCraft opened to land a merge batch:
+ * `integration-<repo>-<yyyymmdd>-<n>`. Such a branch is matched exactly, so no other branch is
+ * exempt.
+ */
+export function isIntegrationBatch(head: string, repo: string): boolean {
+  const name = repo.split("/").pop() ?? "";
+  if (!name) {
+    return false;
+  }
+  const escaped = name.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  return new RegExp(`^integration-${escaped}-\\d{8}-\\d+$`).test(head);
 }
 
 /**
@@ -300,6 +320,9 @@ export function checkPullRequest(input: PullRequestInput): PullRequestCheck {
     }
   }
 
+  if (input.squashed === false) {
+    return { checked, failures, override: false, warnings };
+  }
   const titleSetting = input.titleSetting ?? REPOSITORY_SQUASH_SETTINGS.titleSetting;
   const messageSetting = input.messageSetting ?? REPOSITORY_SQUASH_SETTINGS.messageSetting;
   const source = `squash message (${titleSetting}, ${messageSetting})`;

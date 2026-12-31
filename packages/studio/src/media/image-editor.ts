@@ -455,11 +455,7 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
     fitHint: waiting || fitReason,
     flipHHint: waiting || "Flip horizontally",
     flipVHint: waiting || "Flip vertically",
-    redoHint: session.saving
-      ? waiting
-      : session.history.future.length === 0
-        ? "Nothing to redo"
-        : "Redo",
+    redoHint: waiting || (session.history.future.length === 0 ? "Nothing to redo" : "Redo"),
     resetHint: waiting || (dirty ? "" : "No changes to reset"),
     rotateLeftHint: waiting || "Rotate left",
     rotateRightHint: waiting || "Rotate right",
@@ -468,11 +464,7 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
       : readOnly
         ? "This shared session is read-only"
         : waiting || (dirty ? "" : "No changes to save"),
-    undoHint: session.saving
-      ? waiting
-      : session.history.past.length === 0
-        ? "Nothing to undo"
-        : "Undo",
+    undoHint: waiting || (session.history.past.length === 0 ? "Nothing to undo" : "Undo"),
     fitLabel: fit === null ? "Fit for web" : `Fit for web (${fit} px)`,
     handleHelpId: `${paneRegion(pane.paneId, "image")}/handle-help`,
     handles: handleRows(pane),

@@ -537,7 +537,7 @@ describe("Review changes", () => {
     shell.git.loading = false;
   });
 
-  test("the control that started a git operation spins; the publish button says what it waits for", async () => {
+  test("the control that started a git operation spins and is off; the publish button says what it waits for", async () => {
     current = repo(FILES, { remotes: ["origin"] });
     let release = (): void => {};
     const held = new Promise<void>((resolve) => {
@@ -560,12 +560,53 @@ describe("Review changes", () => {
     await flush(4);
     const control = () => push().querySelector<HTMLButtonElement>("button")!;
     expect(control().getAttribute("aria-busy")).toBe("true");
-    expect(control().disabled).toBe(false);
+    expect(control().disabled).toBe(true);
+    expect(hintOf(push())).toBe("Wait for the current git operation to finish.");
     expect(part("publish-button")?.querySelector("button")?.disabled).toBe(true);
     expect(hintOf(part("publish-button"))).toBe("Wait for the current git operation to finish.");
     release();
     await flush(6);
     expect(control().getAttribute("aria-busy")).toBeNull();
+  });
+
+  test("each control started while another is running spins until its own work settles", async () => {
+    const releases = new Map<string, () => void>();
+    const reg = createCommandRegistry({
+      getContext: () =>
+        makeContext({ git: { hasRemote: true }, project: { isRepo: true, open: true } }),
+    });
+    for (const id of ["git.push", "git.refresh"]) {
+      reg.register({
+        category: "Publish",
+        id,
+        level: "project",
+        // Held, and leaves the git flag alone, so the other control stays enabled.
+        run: () =>
+          new Promise<void>((resolve) => {
+            releases.set(id, resolve);
+          }),
+        title: `Run ${id}`,
+      });
+    }
+    setActiveRegistry(reg);
+    await drawReview();
+    const busy = (name: string) => part(name)!.querySelector("button")!.getAttribute("aria-busy");
+
+    part("push")!.click();
+    await flush(4);
+    part("refresh")!.click();
+    await flush(4);
+    expect(busy("push")).toBe("true");
+    expect(busy("refresh")).toBe("true");
+
+    releases.get("git.push")!();
+    await flush(6);
+    expect(busy("push")).toBeNull();
+    expect(busy("refresh")).toBe("true");
+
+    releases.get("git.refresh")!();
+    await flush(6);
+    expect(busy("refresh")).toBeNull();
   });
 
   test("a new file's discard button says why it is off", async () => {
@@ -576,6 +617,30 @@ describe("Review changes", () => {
     const discard = host.querySelector<HTMLElement>('[part="discard"]')!;
     expect(discard.querySelector("button")?.disabled).toBe(true);
     expect(hintOf(discard)).toBe("A new file has no saved version to go back to");
+  });
+
+  test.each([
+    [
+      "a renamed file",
+      [{ path: "pages/moved.json", staged: true, status: "R" }],
+      "A renamed or copied file has no saved version to go back to",
+    ],
+    [
+      "a deleted file a new folder replaced",
+      [
+        { path: "pages/about", staged: true, status: "D" },
+        { path: "pages/about/index.json", staged: false, status: "U" },
+      ],
+      "Restoring this would delete the new file in its place",
+    ],
+  ])("the discard button on %s says why it is off", async (_name, files, reason) => {
+    current = repo(files);
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    await drawReview();
+    const discard = host.querySelector<HTMLElement>('[part="discard"]')!;
+    expect(discard.querySelector("button")?.disabled).toBe(true);
+    expect(hintOf(discard)).toBe(reason);
   });
 
   test("an error is the workspace's one failure line, on the home and beside the comparison", async () => {
@@ -694,6 +759,35 @@ describe("Branches", () => {
     host.querySelector<HTMLElement>('[part="switch"][data-branch="feature"]')!.click();
     await flush(4);
     expect(calls.find(([name]) => name === "gitCheckout")).toEqual(["gitCheckout", "feature"]);
+  });
+
+  test("builds the list when the tab is first opened, and keeps its rows for the next visit", async () => {
+    await draw();
+    expect(part("branches")).toBeNull();
+
+    shell.publish.tab = "branches";
+    await flush(4);
+    const rows = parts("branch");
+    expect(rows).toHaveLength(2);
+    expect(getComputedStyle(part("branches")!).display).toBe("flex");
+
+    shell.publish.tab = "hosting";
+    await flush(4);
+    expect(getComputedStyle(part("branches")!).display).toBe("none");
+    // A branch made while another tab is open is there on return.
+    shell.git.branches = { branches: ["main", "feature", "later"], current: "main" };
+    await flush(4);
+
+    shell.publish.tab = "branches";
+    await flush(4);
+    expect(getComputedStyle(part("branches")!).display).toBe("flex");
+    expect(parts("branch-name").map((name) => name.textContent)).toEqual([
+      "main",
+      "feature",
+      "later",
+    ]);
+    expect(parts("branch")[0]).toBe(rows[0]);
+    expect(parts("branch")[1]).toBe(rows[1]);
   });
 
   test("New branch asks for a name; on the cloud a switch says it reloads", async () => {

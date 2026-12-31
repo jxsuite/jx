@@ -37,6 +37,7 @@ import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import type { GridEditBatch, GridSource } from "../src/grid/grid-source";
 import type { CommandArgValues } from "../src/commands/command-args";
 import type { CommandContext } from "../src/commands/context";
+import type { KeyScope } from "../src/commands/levels";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 void mock.module("tabulator-tables", () => tabulatorMockModule);
@@ -66,6 +67,7 @@ const {
 } = await import("../src/grid/grid-layout");
 const { makeContext } = await import("../src/commands/context");
 const { createCommandRegistry } = await import("../src/commands/registry");
+const { paletteArgs } = await import("../src/panels/quick-search");
 
 beforeAll(() => {
   mountOverlayLayers();
@@ -1010,13 +1012,16 @@ describe("saved-view commands", () => {
     expect(records.map((r) => r.id).toSorted()).toEqual([
       "grid.applyView",
       "grid.deleteView",
+      "grid.fillDown",
       "grid.resetView",
       "grid.saveView",
     ]);
     for (const record of records) {
       expect(record.level).toBe("document");
       expect(record.menus).toEqual(["palette"]);
-      expect(record.requires).toBe("a grid on screen");
+      expect(record.requires).toBe(
+        record.args ? "a saved view of the grid on screen" : "a grid on screen",
+      );
       // Visible only inside a project, and enabled only with a grid on screen — two questions,
       // Asked separately, so a closed project hides the row and an open one explains the refusal.
       expect(record.when!(makeContext({ project: { open: true } }))).toBeTrue();
@@ -1058,6 +1063,22 @@ describe("saved-view commands", () => {
     expect(printedBy(part(wrap, "views")!)).toBe("View");
   });
 
+  test("the palette can ask which view to apply or delete", async () => {
+    await mountGrid(viewSource());
+    // Nothing saved: a list with nothing to pick is not offered.
+    expect(byId("grid.applyView").enablement!(makeContext())).toBeFalse();
+    expect(byId("grid.deleteView").enablement!(makeContext())).toBeFalse();
+    saveGridLayout(VIEW_GRID, {});
+    saveViewAs(VIEW_GRID, "Real");
+    for (const id of ["grid.applyView", "grid.deleteView"]) {
+      expect(paletteArgs(byId(id))).toEqual({
+        kind: "choice",
+        name: "name",
+        choices: [{ label: "Real", value: "Real" }],
+      });
+    }
+  });
+
   test("an unknown view name is refused by name, listing what the grid has", async () => {
     await mountGrid(viewSource());
     saveGridLayout(VIEW_GRID, {});
@@ -1067,7 +1088,7 @@ describe("saved-view commands", () => {
     );
   });
 
-  test("registerGridViewCommands puts all four into a registry", () => {
+  test("registerGridViewCommands puts all five into a registry", () => {
     const registry = createCommandRegistry({ getContext: () => makeContext() });
     registerGridViewCommands(registry);
     expect(registry.list().map((command) => command.id)).toEqual([
@@ -1075,7 +1096,21 @@ describe("saved-view commands", () => {
       "grid.applyView",
       "grid.deleteView",
       "grid.resetView",
+      "grid.fillDown",
     ]);
+  });
+
+  test("the Fill Down chord works with Caps Lock on, but only while the grid has the keys", async () => {
+    await mountGrid(viewSource());
+    const registry = createCommandRegistry({
+      getContext: () => makeContext({ project: { open: true } }),
+    });
+    registerGridViewCommands(registry);
+    const chord = (init: KeyboardEventInit, scopes: readonly KeyScope[]) =>
+      registry.handleKeyEvent(new KeyboardEvent("keydown", init), scopes);
+    expect(chord({ ctrlKey: true, key: "d" }, ["grid", "global"])).toBe("grid.fillDown");
+    expect(chord({ ctrlKey: true, key: "D" }, ["grid", "global"])).toBe("grid.fillDown");
+    expect(chord({ ctrlKey: true, key: "d" }, ["caret"])).toBeUndefined();
   });
 });
 

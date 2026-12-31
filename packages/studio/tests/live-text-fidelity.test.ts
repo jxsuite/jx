@@ -1032,13 +1032,31 @@ describe("a patch that redraws the caret's block", () => {
       path: ["children", 1],
       value: { $ref: "#/state/name" },
     };
-    expect(textOpRedraws(toBound, container)).toBe(true);
-    expect(textOpRedraws(onBound, container)).toBe(true);
-    expect(textOpRedraws(ref, container)).toBe(true);
-    expect(textOpRedraws(literal, container)).toBe(false);
+    expect(textOpRedraws(toBound, container, DOC)).toBe(true);
+    expect(textOpRedraws(onBound, container, DOC)).toBe(true);
+    expect(textOpRedraws(ref, container, DOC)).toBe(true);
+    expect(textOpRedraws(literal, container, DOC)).toBe(false);
     expect(
-      textOpRedraws({ key: "style", op: "set-key", path: ["children", 0], value: {} }, container),
+      textOpRedraws(
+        { key: "style", op: "set-key", path: ["children", 0], value: {} },
+        container,
+        DOC,
+      ),
     ).toBe(false);
+  });
+
+  test("clearing the text of a node with children replaces its element too", async () => {
+    const node = { children: ["Say ", { tagName: "em" }], tagName: "p" };
+    const doc = { children: [node, { tagName: "p", textContent: "x" }], tagName: "div" };
+    const { container } = await frame(doc);
+    const clear = (index: number): JxDocOp => ({
+      key: "textContent",
+      op: "set-key",
+      path: ["children", index],
+      value: undefined,
+    });
+    expect(textOpRedraws(clear(0), container, doc)).toBe(true);
+    expect(textOpRedraws(clear(1), container, doc)).toBe(false);
   });
 
   test("such an op disturbs a session on that block; an in-place one does not", async () => {
@@ -1057,9 +1075,9 @@ describe("a patch that redraws the caret's block", () => {
       value: BOUND,
     };
     expect(patchDisturbsActiveEdit([undo])).toBe(false);
-    expect(patchDisturbsActiveEdit([undo], (op) => textOpRedraws(op, container))).toBe(true);
+    expect(patchDisturbsActiveEdit([undo], (op) => textOpRedraws(op, container, DOC))).toBe(true);
     const style: JxDocOp = { key: "style", op: "set-key", path: ["children", 0], value: {} };
-    expect(patchDisturbsActiveEdit([style], (op) => textOpRedraws(op, container))).toBe(false);
+    expect(patchDisturbsActiveEdit([style], (op) => textOpRedraws(op, container, DOC))).toBe(false);
   });
 
   test("a block that was replaced under its session is never committed", async () => {

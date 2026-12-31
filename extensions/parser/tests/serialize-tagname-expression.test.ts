@@ -103,7 +103,7 @@ describe("serializableTag — a tag chosen at creation has no markdown spelling"
     // The refusal is narrow: only a declared-but-non-literal tag is refused. Elements that never
     // Declared one keep serializing through the existing `div` fallback.
     const mdast = jxToMdast({ children: [{ textContent: "plain" }] });
-    expect(mdast.children[0]).toMatchObject({ name: "div", type: "containerDirective" });
+    expect(mdast.children[0]).toMatchObject({ name: "div", type: "leafDirective" });
   });
 
   test("a literal tagName still serializes as markdown", () => {

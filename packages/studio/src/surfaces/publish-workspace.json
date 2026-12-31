@@ -69,6 +69,9 @@
     "& [part=\"deploys\"], & [part=\"branches\"], & [part=\"hosting\"]": {
       "maxWidth": "760px"
     },
+    "& [part=\"branches\"][hidden]": {
+      "display": "none"
+    },
     "& section": {
       "display": "flex",
       "flexDirection": "column",
@@ -1859,254 +1862,6 @@
                     }
                   ]
                 },
-                "branches": {
-                  "tagName": "div",
-                  "attributes": {
-                    "part": "branches"
-                  },
-                  "children": [
-                    {
-                      "tagName": "section",
-                      "attributes": {
-                        "part": "branch-list-section"
-                      },
-                      "children": [
-                        {
-                          "tagName": "div",
-                          "attributes": {
-                            "part": "section-head"
-                          },
-                          "children": [
-                            {
-                              "tagName": "h3",
-                              "attributes": {
-                                "part": "section-heading"
-                              },
-                              "textContent": "Branches"
-                            },
-                            {
-                              "tagName": "jx-button",
-                              "attributes": {
-                                "part": "new-branch"
-                              },
-                              "$props": {
-                                "size": "sm",
-                                "disabled": {
-                                  "$ref": "#/state/controls/newBranch/disabled"
-                                },
-                                "hint": {
-                                  "$ref": "#/state/controls/newBranch/hint"
-                                },
-                                "loading": {
-                                  "$ref": "#/state/controls/newBranch/loading"
-                                }
-                              },
-                              "onclick": {
-                                "$prototype": "Function",
-                                "body": [
-                                  {
-                                    "operator": "call",
-                                    "target": {
-                                      "$ref": "#/state/newBranch"
-                                    },
-                                    "value": []
-                                  }
-                                ]
-                              },
-                              "children": [
-                                {
-                                  "tagName": "jx-icon",
-                                  "$props": {
-                                    "name": "plus"
-                                  }
-                                },
-                                {
-                                  "tagName": "span",
-                                  "textContent": "${state.controls.newBranch.label}"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        {
-                          "tagName": "p",
-                          "attributes": {
-                            "part": "branch-summary"
-                          },
-                          "textContent": "${state.branchSummary}"
-                        },
-                        {
-                          "tagName": "div",
-                          "attributes": {
-                            "part": "branch-note-slot",
-                            "role": "none"
-                          },
-                          "style": {
-                            "display": "contents"
-                          },
-                          "$switch": {
-                            "$ref": "#/state/hasBranchNote"
-                          },
-                          "cases": {
-                            "true": {
-                              "tagName": "p",
-                              "attributes": {
-                                "part": "branch-note"
-                              },
-                              "textContent": "${state.branchNote}"
-                            }
-                          }
-                        },
-                        {
-                          "tagName": "div",
-                          "attributes": {
-                            "part": "branches-slot",
-                            "role": "none"
-                          },
-                          "style": {
-                            "display": "contents"
-                          },
-                          "$switch": {
-                            "$ref": "#/state/branchesState"
-                          },
-                          "cases": {
-                            "listed": {
-                              "tagName": "ul",
-                              "attributes": {
-                                "part": "branch-list"
-                              },
-                              "children": [
-                                {
-                                  "$prototype": "Array",
-                                  "items": {
-                                    "$ref": "#/state/branches"
-                                  },
-                                  "key": {
-                                    "$ref": "$map/item/key"
-                                  },
-                                  "map": {
-                                    "tagName": "li",
-                                    "attributes": {
-                                      "part": "branch",
-                                      "data-branch": "${$map.item.name}",
-                                      "data-current": "${$map.item.current}"
-                                    },
-                                    "children": [
-                                      {
-                                        "tagName": "jx-icon",
-                                        "attributes": {
-                                          "part": "branch-icon"
-                                        },
-                                        "$props": {
-                                          "name": "git-branch"
-                                        }
-                                      },
-                                      {
-                                        "tagName": "span",
-                                        "attributes": {
-                                          "part": "branch-name"
-                                        },
-                                        "textContent": "${$map.item.name}"
-                                      },
-                                      {
-                                        "tagName": "span",
-                                        "attributes": {
-                                          "part": "branch-state",
-                                          "role": "none"
-                                        },
-                                        "style": {
-                                          "display": "contents"
-                                        },
-                                        "$switch": {
-                                          "$ref": "$map/item/current"
-                                        },
-                                        "cases": {
-                                          "true": {
-                                            "tagName": "span",
-                                            "attributes": {
-                                              "part": "current"
-                                            },
-                                            "children": [
-                                              {
-                                                "tagName": "span",
-                                                "attributes": {
-                                                  "part": "current-tag"
-                                                },
-                                                "textContent": "Current"
-                                              },
-                                              {
-                                                "tagName": "span",
-                                                "attributes": {
-                                                  "part": "branch-sync"
-                                                },
-                                                "textContent": "${$map.item.note}"
-                                              }
-                                            ]
-                                          },
-                                          "false": {
-                                            "tagName": "jx-button",
-                                            "attributes": {
-                                              "part": "switch",
-                                              "data-branch": "${$map.item.name}"
-                                            },
-                                            "$props": {
-                                              "size": "sm",
-                                              "label": {
-                                                "$ref": "$map/item/switchName"
-                                              },
-                                              "disabled": {
-                                                "$ref": "$map/item/switchDisabled"
-                                              },
-                                              "hint": {
-                                                "$ref": "$map/item/switchHint"
-                                              },
-                                              "loading": {
-                                                "$ref": "$map/item/switching"
-                                              }
-                                            },
-                                            "onclick": {
-                                              "$prototype": "Function",
-                                              "body": [
-                                                {
-                                                  "operator": "call",
-                                                  "target": {
-                                                    "$ref": "#/state/checkout"
-                                                  },
-                                                  "value": [
-                                                    {
-                                                      "$ref": "$map/item/name"
-                                                    }
-                                                  ]
-                                                }
-                                              ]
-                                            },
-                                            "children": [
-                                              {
-                                                "tagName": "span",
-                                                "textContent": "${$map.item.switchLabel}"
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                }
-                              ]
-                            },
-                            "empty": {
-                              "tagName": "p",
-                              "attributes": {
-                                "part": "empty-message"
-                              },
-                              "textContent": "${state.branchesEmpty}"
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
                 "hosting": {
                   "tagName": "div",
                   "attributes": {
@@ -2589,6 +2344,273 @@
                               }
                             }
                           ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "$description": "Branches is built when its tab is first opened and hidden on the others, not rebuilt on each visit: every row is several kit elements, and a repository can hold dozens of branches.",
+              "tagName": "div",
+              "attributes": {
+                "part": "branches-slot-kept",
+                "role": "none"
+              },
+              "style": {
+                "display": "contents"
+              },
+              "$switch": {
+                "$ref": "#/state/branchesDrawn"
+              },
+              "cases": {
+                "true": {
+                  "hidden": {
+                    "$ref": "#/state/branchesHidden"
+                  },
+                  "tagName": "div",
+                  "attributes": {
+                    "part": "branches"
+                  },
+                  "children": [
+                    {
+                      "tagName": "section",
+                      "attributes": {
+                        "part": "branch-list-section"
+                      },
+                      "children": [
+                        {
+                          "tagName": "div",
+                          "attributes": {
+                            "part": "section-head"
+                          },
+                          "children": [
+                            {
+                              "tagName": "h3",
+                              "attributes": {
+                                "part": "section-heading"
+                              },
+                              "textContent": "Branches"
+                            },
+                            {
+                              "tagName": "jx-button",
+                              "attributes": {
+                                "part": "new-branch"
+                              },
+                              "$props": {
+                                "size": "sm",
+                                "disabled": {
+                                  "$ref": "#/state/controls/newBranch/disabled"
+                                },
+                                "hint": {
+                                  "$ref": "#/state/controls/newBranch/hint"
+                                },
+                                "loading": {
+                                  "$ref": "#/state/controls/newBranch/loading"
+                                }
+                              },
+                              "onclick": {
+                                "$prototype": "Function",
+                                "body": [
+                                  {
+                                    "operator": "call",
+                                    "target": {
+                                      "$ref": "#/state/newBranch"
+                                    },
+                                    "value": []
+                                  }
+                                ]
+                              },
+                              "children": [
+                                {
+                                  "tagName": "jx-icon",
+                                  "$props": {
+                                    "name": "plus"
+                                  }
+                                },
+                                {
+                                  "tagName": "span",
+                                  "textContent": "${state.controls.newBranch.label}"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tagName": "p",
+                          "attributes": {
+                            "part": "branch-summary"
+                          },
+                          "textContent": "${state.branchSummary}"
+                        },
+                        {
+                          "tagName": "div",
+                          "attributes": {
+                            "part": "branch-note-slot",
+                            "role": "none"
+                          },
+                          "style": {
+                            "display": "contents"
+                          },
+                          "$switch": {
+                            "$ref": "#/state/hasBranchNote"
+                          },
+                          "cases": {
+                            "true": {
+                              "tagName": "p",
+                              "attributes": {
+                                "part": "branch-note"
+                              },
+                              "textContent": "${state.branchNote}"
+                            }
+                          }
+                        },
+                        {
+                          "tagName": "div",
+                          "attributes": {
+                            "part": "branches-slot",
+                            "role": "none"
+                          },
+                          "style": {
+                            "display": "contents"
+                          },
+                          "$switch": {
+                            "$ref": "#/state/branchesState"
+                          },
+                          "cases": {
+                            "listed": {
+                              "tagName": "ul",
+                              "attributes": {
+                                "part": "branch-list"
+                              },
+                              "children": [
+                                {
+                                  "$prototype": "Array",
+                                  "items": {
+                                    "$ref": "#/state/branches"
+                                  },
+                                  "key": {
+                                    "$ref": "$map/item/key"
+                                  },
+                                  "map": {
+                                    "tagName": "li",
+                                    "attributes": {
+                                      "part": "branch",
+                                      "data-branch": "${$map.item.name}",
+                                      "data-current": "${$map.item.current}"
+                                    },
+                                    "children": [
+                                      {
+                                        "tagName": "jx-icon",
+                                        "attributes": {
+                                          "part": "branch-icon"
+                                        },
+                                        "$props": {
+                                          "name": "git-branch"
+                                        }
+                                      },
+                                      {
+                                        "tagName": "span",
+                                        "attributes": {
+                                          "part": "branch-name"
+                                        },
+                                        "textContent": "${$map.item.name}"
+                                      },
+                                      {
+                                        "tagName": "span",
+                                        "attributes": {
+                                          "part": "branch-state",
+                                          "role": "none"
+                                        },
+                                        "style": {
+                                          "display": "contents"
+                                        },
+                                        "$switch": {
+                                          "$ref": "$map/item/current"
+                                        },
+                                        "cases": {
+                                          "true": {
+                                            "tagName": "span",
+                                            "attributes": {
+                                              "part": "current"
+                                            },
+                                            "children": [
+                                              {
+                                                "tagName": "span",
+                                                "attributes": {
+                                                  "part": "current-tag"
+                                                },
+                                                "textContent": "Current"
+                                              },
+                                              {
+                                                "tagName": "span",
+                                                "attributes": {
+                                                  "part": "branch-sync"
+                                                },
+                                                "textContent": "${$map.item.note}"
+                                              }
+                                            ]
+                                          },
+                                          "false": {
+                                            "tagName": "jx-button",
+                                            "attributes": {
+                                              "part": "switch",
+                                              "data-branch": "${$map.item.name}"
+                                            },
+                                            "$props": {
+                                              "size": "sm",
+                                              "label": {
+                                                "$ref": "$map/item/switchName"
+                                              },
+                                              "disabled": {
+                                                "$ref": "$map/item/switchDisabled"
+                                              },
+                                              "hint": {
+                                                "$ref": "$map/item/switchHint"
+                                              },
+                                              "loading": {
+                                                "$ref": "$map/item/switching"
+                                              }
+                                            },
+                                            "onclick": {
+                                              "$prototype": "Function",
+                                              "body": [
+                                                {
+                                                  "operator": "call",
+                                                  "target": {
+                                                    "$ref": "#/state/checkout"
+                                                  },
+                                                  "value": [
+                                                    {
+                                                      "$ref": "$map/item/name"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            "children": [
+                                              {
+                                                "tagName": "span",
+                                                "textContent": "${$map.item.switchLabel}"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "empty": {
+                              "tagName": "p",
+                              "attributes": {
+                                "part": "empty-message"
+                              },
+                              "textContent": "${state.branchesEmpty}"
+                            }
+                          }
                         }
                       ]
                     }

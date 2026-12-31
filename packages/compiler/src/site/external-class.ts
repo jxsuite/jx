@@ -15,7 +15,6 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -33,7 +32,11 @@ import type {
   ProjectConfig,
 } from "@jxsuite/schema/types";
 import { compileClassJson } from "../targets/compile-class.ts";
-import { implementationFile, importClassImplementation } from "./format-host.ts";
+import {
+  implementationFile,
+  importClassImplementation,
+  resolveFromProject,
+} from "./format-host.ts";
 import type { ProjectSectionData } from "./project-sections.ts";
 
 /** The route a document is being resolved for, as far as a class reads it. */
@@ -130,14 +133,11 @@ export function locateClass(def: JxPrototypeDef, where: ClassLookup): LocatedCla
     return undefined;
   }
 
-  let classJsonPath: string;
-  if (src.startsWith("./") || src.startsWith("../")) {
-    classJsonPath = resolve(where.docDir ?? where.projectRoot, src);
-  } else {
-    // A bare specifier or an absolute path: resolved from the project root, walking node_modules.
-    const require = createRequire(resolve(where.projectRoot, "package.json"));
-    classJsonPath = require.resolve(src);
-  }
+  // A bare specifier or an absolute path resolves from the project root, walking node_modules.
+  const classJsonPath =
+    src.startsWith("./") || src.startsWith("../")
+      ? resolve(where.docDir ?? where.projectRoot, src)
+      : resolveFromProject(where.projectRoot, src);
 
   const classDef = parseClassFile(readFileSync(classJsonPath, "utf8"), classJsonPath);
   return {

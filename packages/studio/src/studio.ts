@@ -310,6 +310,7 @@ import { registerCollabCommands } from "./collab/collab-commands";
 import { registerContentViewCommands } from "./browse/library-commands";
 import { registerSearchCommands } from "./panels/search-panel";
 import { invalidateSearchIndex } from "./services/project-search";
+import { forgetBuildCheck } from "./publish/publish-changes";
 import { registerFileFormatCommands } from "./format/convert-file";
 import { registerFileMoveCommands } from "./files/file-move";
 import { registerPublishCommands } from "./publish/publish-commands";
@@ -640,6 +641,7 @@ setToolbarRefresh(renderBlockActionBar);
 // Canvas is in play again). It is the only signal that can, because clicking the SAME
 // Already-selected element changes nothing the render path can compare.
 setCanvasPointerDownHandler(() => {
+  shell.focusRegion = "pane";
   releaseBlockActionBar();
   /* A press in the canvas is a press outside the tag popover, which the platform's own light
      dismiss cannot see across the frame. A press on a chip opens its own popover with the click
@@ -1081,7 +1083,10 @@ function ensureFsSync() {
   fsUnsub = startFsSync({
     /* The Search index holds what each document SAYS rather than which files exist, so it takes
        the raw batch (echoes included: Studio's own saves, renames and deletes change what matches). */
-    onFileEvents: invalidateSearchIndex,
+    onFileEvents: (events) => {
+      invalidateSearchIndex(events);
+      forgetBuildCheck(events);
+    },
     /* The four caches keyed on the project's file listing. Each one is derived — the pages tree
        behind the Link-target picker, the layouts listing plus the effective layout's `$head`, the
        `$paths` value enumerations, and the context bar's own memo of the enumerations it has

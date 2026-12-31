@@ -1,6 +1,6 @@
 // oxlint-disable typescript/await-thenable -- bun test .resolves/.rejects matchers are typed `void` but return real Promises at runtime; the await is required.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -105,6 +105,37 @@ describe("gitBranches", () => {
     const result = await gitBranches();
     expect(result.current).toBe(defaultBranch);
     expect(result.branches).toContain(defaultBranch);
+  });
+
+  test("lists a branch that is only on the remote by its own name, and Switch tracks it", async () => {
+    run(["git", "remote", "add", "origin", join(FIXTURES, "no-such-remote")]);
+    run(["git", "update-ref", "refs/remotes/origin/elsewhere", "HEAD"]);
+    run(["git", "update-ref", `refs/remotes/origin/${defaultBranch}`, "HEAD"]);
+    run(["git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/elsewhere"]);
+    const { branches } = await gitBranches();
+    expect(branches.toSorted()).toEqual([defaultBranch, "elsewhere"].toSorted());
+
+    await gitCheckout({ branch: "elsewhere" });
+    expect(run(["git", "symbolic-ref", "--short", "HEAD"])).toBe("elsewhere");
+    expect(run(["git", "rev-parse", "--abbrev-ref", "elsewhere@{upstream}"])).toBe(
+      "origin/elsewhere",
+    );
+    run(["git", "checkout", defaultBranch]);
+    run(["git", "branch", "-D", "elsewhere"]);
+    run(["git", "remote", "remove", "origin"]);
+  });
+});
+
+describe("gitBranches beside a tag of the same name", () => {
+  test("names an unmerged branch as the list does", async () => {
+    run(["git", "checkout", "-b", "tagged-side"]);
+    run(["git", "commit", "--allow-empty", "-m", "side"]);
+    run(["git", "checkout", defaultBranch]);
+    run(["git", "tag", "tagged-side"]);
+    const result = await gitBranches();
+    run(["git", "tag", "-d", "tagged-side"]);
+    run(["git", "branch", "-D", "tagged-side"]);
+    expect(result.unmerged).toEqual(["tagged-side"]);
   });
 });
 
@@ -213,6 +244,105 @@ describe("gitDiscard", () => {
     const content = await Bun.file(join(FIXTURES, "committed.txt")).text();
     expect(content).toBe("data");
   });
+
+  test("reads a bracketed file name as a name, not a pattern", async () => {
+    writeFileSync(join(FIXTURES, "[slug].txt"), "route");
+    writeFileSync(join(FIXTURES, "s.txt"), "sibling");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "routes"]);
+    writeFileSync(join(FIXTURES, "[slug].txt"), "route edited");
+    writeFileSync(join(FIXTURES, "s.txt"), "sibling edited");
+    await gitDiscard({ files: ["[slug].txt"] });
+    expect(await Bun.file(join(FIXTURES, "[slug].txt")).text()).toBe("route");
+    expect(await Bun.file(join(FIXTURES, "s.txt")).text()).toBe("sibling edited");
+  });
+
+  test("does nothing for an empty list, and keeps the branch checked out", async () => {
+    await gitDiscard({ files: [] });
+    const status = await gitStatus();
+    expect(status.branch).toBe(defaultBranch);
+  });
+
+  test("refuses where a new file has taken a deleted folder's place", async () => {
+    mkdirSync(join(FIXTURES, "swap"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap/old.txt"), "old");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "swap"]);
+    rmSync(join(FIXTURES, "swap"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap"), "new work");
+    run(["git", "add", "-A"]);
+    await expect(gitDiscard({ files: ["swap/old.txt"] })).rejects.toThrow("taken its place");
+    expect(await Bun.file(join(FIXTURES, "swap")).text()).toBe("new work");
+  });
+
+  test("refuses an absolute path, and a swap that is only staged", async () => {
+    mkdirSync(join(FIXTURES, "swap2"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap2/old.txt"), "old");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "swap2"]);
+    rmSync(join(FIXTURES, "swap2"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap2"), "new work");
+    run(["git", "add", "-A"]);
+    await expect(gitDiscard({ files: [join(FIXTURES, "swap2/old.txt")] })).rejects.toThrow();
+    rmSync(join(FIXTURES, "swap2"));
+    await expect(gitDiscard({ files: ["swap2/old.txt"] })).rejects.toThrow("taken its place");
+    expect(run(["git", "show", ":swap2"])).toBe("new work");
+  });
+
+  test("restores a renamed file under its old name, which status carries", async () => {
+    writeFileSync(join(FIXTURES, "before.txt"), "one\ntwo\nthree\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "before"]);
+    run(["git", "mv", "before.txt", "after.txt"]);
+    const status = await gitStatus();
+    expect(status.files.find((f) => f.path === "after.txt")?.from).toBe("before.txt");
+    await gitDiscard({ files: ["after.txt"] });
+    expect(await Bun.file(join(FIXTURES, "before.txt")).text()).toBe("one\ntwo\nthree\n");
+    expect(await Bun.file(join(FIXTURES, "after.txt")).exists()).toBe(false);
+  });
+
+  test("keeps a renamed file whose lines were reordered", async () => {
+    writeFileSync(join(FIXTURES, "order.txt"), "alpha\nbravo\ncharlie\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "order"]);
+    run(["git", "mv", "order.txt", "reorder.txt"]);
+    writeFileSync(join(FIXTURES, "reorder.txt"), "charlie\nbravo\nalpha\n");
+    run(["git", "add", "-A"]);
+    await gitDiscard({ files: ["reorder.txt"] });
+    expect(await Bun.file(join(FIXTURES, "order.txt")).text()).toBe("alpha\nbravo\ncharlie\n");
+    expect(await Bun.file(join(FIXTURES, "reorder.txt")).text()).toBe("charlie\nbravo\nalpha\n");
+  });
+
+  test("keeps a renamed file that was only made executable", async () => {
+    writeFileSync(join(FIXTURES, "tool.txt"), "run me\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "tool"]);
+    run(["git", "mv", "tool.txt", "script.txt"]);
+    chmodSync(join(FIXTURES, "script.txt"), 0o755);
+    await gitDiscard({ files: ["script.txt"] });
+    const { mode } = statSync(join(FIXTURES, "script.txt"));
+    expect((mode % 0o1000).toString(8)).toBe("755");
+    expect(await Bun.file(join(FIXTURES, "tool.txt")).text()).toBe("run me\n");
+  });
+
+  test("keeps the new file of an edited rename", async () => {
+    writeFileSync(join(FIXTURES, "draft.txt"), "one\ntwo\nthree\nfour\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "draft"]);
+    run(["git", "mv", "draft.txt", "final.txt"]);
+    writeFileSync(join(FIXTURES, "final.txt"), "one\ntwo\nthree\nfour\nfive\n");
+    await gitDiscard({ files: ["final.txt"] });
+    expect(await Bun.file(join(FIXTURES, "draft.txt")).text()).toBe("one\ntwo\nthree\nfour\n");
+    expect(await Bun.file(join(FIXTURES, "final.txt")).text()).toContain("five");
+  });
+
+  test("throws a staged change away, back to the last commit", async () => {
+    writeFileSync(join(FIXTURES, "committed.txt"), "staged edit");
+    await gitStage({ files: ["committed.txt"] });
+    await gitDiscard({ files: ["committed.txt"] });
+    const content = await Bun.file(join(FIXTURES, "committed.txt")).text();
+    expect(content).toBe("data");
+  });
 });
 
 // ─── gitCreateBranch / gitCheckout ──────────────────────────────────────────
@@ -291,5 +421,28 @@ describe("error handling", () => {
 
   test("throws on invalid git operations", async () => {
     await expect(gitCheckout({ branch: "nonexistent-branch-xyz" })).rejects.toThrow();
+  });
+});
+
+describe("gitUnstage before the first commit", () => {
+  const unborn = join(import.meta.dir, "_fixtures_git_unborn");
+
+  afterAll(() => {
+    rmSync(unborn, { force: true, recursive: true });
+  });
+
+  test("a file can be left out again", async () => {
+    mkdirSync(unborn, { recursive: true });
+    Bun.spawnSync(["git", "init"], { cwd: unborn });
+    writeFileSync(join(unborn, "page.json"), "{}");
+    setProjectRoot(unborn);
+    await gitStage({ files: ["page.json"] });
+    await gitUnstage({ files: [] });
+    const staged = await gitStatus();
+    expect(staged.files[0]?.staged).toBe(true);
+    await gitUnstage({ files: ["page.json"] });
+    const { files } = await gitStatus();
+    setProjectRoot(FIXTURES);
+    expect(files).toEqual([{ path: "page.json", staged: false, status: "U" }]);
   });
 });

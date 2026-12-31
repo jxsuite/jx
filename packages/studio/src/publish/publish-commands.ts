@@ -34,15 +34,18 @@
 
 import { getPlatform } from "../platform";
 import { beginActivity } from "../panels/activity-panel";
-import { currentDeploy, noteDeployment } from "./deploy-checklist";
+import { currentDeploy, noteDeployment, noteLatestKnownDeployment } from "./deploy-checklist";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { pushRefusedByRule } from "../platform-errors";
-import { offerBranchForRefusedPush } from "./protected-branch";
+import { clearRefusedPush, offerBranchForRefusedPush } from "./protected-branch";
 import { refreshGitStatus, withGitVerb } from "./source-control";
-import { latestDeployment } from "./pages-service";
+import { listDeployments } from "./pages-service";
+import { shell } from "../shell";
 import { activeRegistry } from "../commands/active-registry";
 import { argsSchema, enumArg, enumProperty } from "../commands/command-args";
 import { PUBLISH_TABS } from "./publish-ids";
+import type { PagesDeploymentInfo } from "./pages-service";
+import type { GitStatusResult } from "../types";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { CommandArgValues } from "../commands/command-args";
 
@@ -53,8 +56,16 @@ import type { CommandArgValues } from "../commands/command-args";
  * — it is "wait for the deployment RECORD", which appears within seconds of the push. The activity
  * says which of the two it is waiting for, because a progress line that implies the former and
  * delivers the latter is the dishonesty §16.4 exists to end.
+ *
+ * `unchangedAttempts` is the shorter wait of a push with nothing to send, where no record is
+ * expected. It is not zero, because a push made just before may not be listed yet.
  */
-export const DEPLOY_POLL = { attempts: 6, delayMs: 5000 } as const;
+export const DEPLOY_POLL = {
+  attempts: 6,
+  unchangedAttempts: 2,
+  readMs: 10_000,
+  delayMs: 5000,
+} as const;
 
 /** Cloudflare's dashboard, for a connected project. */
 export function dashboardUrl(accountId: string, projectName: string): string {
@@ -69,6 +80,58 @@ async function sleep(ms: number): Promise<void> {
   }
 }
 
+class StalledError extends Error {
+  override name = "StalledError";
+}
+
+/** `work`, or a rejection once `ms` have passed without it. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new StalledError("Cloudflare did not answer in time."));
+        }, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * What git says is about to be pushed, or undefined when it cannot say.
+ *
+ * Read now, not off `shell.git.status`: the cached status is empty until something has asked for
+ * it, and can be older than the commit being deployed. Bounded, so it cannot hold the push up.
+ */
+async function statusBeforePush(ms: number): Promise<GitStatusResult | undefined> {
+  try {
+    return await within(getPlatform().gitStatus(), ms);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether the push has no commit to send, to a branch Cloudflare has already built.
+ *
+ * A host that holds the git pushes at commit time, so its count says nothing about what is new. A
+ * branch with no upstream counts none ahead too, which is why Cloudflare must know the branch.
+ */
+function pushAddsNothing(
+  status: GitStatusResult | undefined,
+  rows: readonly PagesDeploymentInfo[],
+): boolean {
+  return (
+    !getPlatform().gitHosted &&
+    status?.ahead === 0 &&
+    rows.some((row) => row.branch === status.branch)
+  );
+}
+
 /**
  * Push the current branch and report what Cloudflare made of it.
  *
@@ -77,7 +140,7 @@ async function sleep(ms: number): Promise<void> {
  * @returns Whether the push succeeded — NOT whether the build did, which is Cloudflare's to say.
  */
 export async function runDeploy(
-  options: { attempts?: number; delayMs?: number; summary?: string } = {},
+  options: { attempts?: number; readMs?: number; delayMs?: number; summary?: string } = {},
 ): Promise<boolean> {
   const deploy = currentDeploy();
   // Aborted by the activity's Cancel; the poll loop checks it between attempts.
@@ -92,9 +155,26 @@ export async function runDeploy(
     title: "Deploy",
   });
 
+  // What Cloudflare already holds, so an earlier push's deployment is never reported as this one's.
+  let before: Awaited<ReturnType<typeof listDeployments>> | undefined;
+  let unread = "";
+  if (deploy) {
+    activity.setStatus("Asking Cloudflare what it already holds…");
+    try {
+      // Bounded, so a Cloudflare that stalls cannot hold the push up.
+      before = await within(listDeployments(deploy), options.readMs ?? DEPLOY_POLL.readMs);
+    } catch (error) {
+      unread = errorMessage(error);
+    }
+  }
+
   activity.step("Push to the remote");
+  // Asked before the push, which leaves nothing ahead whatever it sent.
+  const status = before ? await statusBeforePush(options.readMs ?? DEPLOY_POLL.readMs) : undefined;
+  const unchanged = before ? pushAddsNothing(status, before) : false;
   try {
     await getPlatform().gitPush({ setUpstream: true });
+    clearRefusedPush();
     activity.log("Pushed the current branch.");
   } catch (error) {
     // Logged BEFORE the failure: `fail()` snapshots the log into the Problem's `detail`, so a line
@@ -128,7 +208,17 @@ export async function runDeploy(
   }
 
   activity.step("Ask Cloudflare for the deployment");
-  const attempts = options.attempts ?? DEPLOY_POLL.attempts;
+  if (!before) {
+    // With nothing to compare against, no row can be called this push's.
+    activity.log(unread);
+    activity.done("Pushed. Publish › Deploys lists what Cloudflare did with it.");
+    return true;
+  }
+  // With the branch unknown, only a deployment that names none can be claimed.
+  const branch = status?.branch ?? shell.git.status?.branch;
+  const seen = new Set(before.map((row) => row.id));
+  const fullAttempts = options.attempts ?? DEPLOY_POLL.attempts;
+  const attempts = unchanged ? Math.min(fullAttempts, DEPLOY_POLL.unchangedAttempts) : fullAttempts;
   const delayMs = options.delayMs ?? DEPLOY_POLL.delayMs;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (cancellation.signal.aborted) {
@@ -136,11 +226,15 @@ export async function runDeploy(
     }
     let info;
     try {
-      info = await latestDeployment(deploy);
+      const rows = await within(listDeployments(deploy), options.readMs ?? DEPLOY_POLL.readMs);
+      info = rows.find((row) => !seen.has(row.id) && (!row.branch || row.branch === branch));
     } catch (error) {
       activity.log(errorMessage(error));
-      activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
-      return false;
+      // A slow answer is asked for again; the push has already succeeded.
+      if (!(error instanceof StalledError)) {
+        activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
+        return false;
+      }
     }
     if (info) {
       noteDeployment(info);
@@ -153,8 +247,18 @@ export async function runDeploy(
   if (cancellation.signal.aborted) {
     return false;
   }
-  noteDeployment(null);
-  activity.done("Pushed. Cloudflare has not reported a deployment yet.");
+  // Not this push's, so the checklist keeps it as the latest known and says nothing newer came.
+  const [latest] = before;
+  if (latest) {
+    noteLatestKnownDeployment(latest);
+  } else {
+    noteDeployment(null);
+  }
+  activity.done(
+    before.length > 0
+      ? "Pushed. Cloudflare has not reported a new deployment yet."
+      : "Pushed. Cloudflare has not reported a deployment yet.",
+  );
   return true;
 }
 

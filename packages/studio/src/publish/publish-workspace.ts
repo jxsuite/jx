@@ -78,6 +78,7 @@ import {
   readGitDiff,
   refreshGitStatus,
   relativeDate,
+  discardRefusal,
 } from "./source-control";
 import type { EffectScope } from "@vue/reactivity";
 import type { CanvasSurface } from "../canvas/canvas-surface";
@@ -285,13 +286,10 @@ export function currentReviewItem(): ReviewItem | null {
 
 /** One change as the list draws it, every control named after the thing it acts on. */
 function reviewItemRow(item: ReviewItem, selected: string | null): ReviewItemRow {
-  const file = changedFiles().find((entry) => entry.path === item.path);
+  const refusal = discardRefusal(item.path);
   return {
-    cannotDiscard: file?.status === "U",
-    discardHint:
-      file?.status === "U"
-        ? "A new file has no saved version to go back to"
-        : `Discard changes to ${item.label}`,
+    cannotDiscard: refusal !== "",
+    discardHint: refusal || `Discard changes to ${item.label}`,
     discardLabel: `Discard changes to ${item.label}`,
     includeLabel: `Include ${item.label} in this publish`,
     included: item.included,
@@ -657,16 +655,14 @@ function incomingLabel(behind: number): string {
 /** A disabled control names its reason (studio-ui-guidelines.md §10); while git runs, that is why. */
 const BUSY_REASON = "Wait for the current git operation to finish.";
 
-/** What a control here started and is still waiting on: a command id, or `publish`. */
-const _started = reactive({ id: "" });
+/** What the controls here started and are still waiting on: command ids, or `publish`. */
+const _started = reactive(new Set<string>());
 
-/** Name the control that spins until `work` settles. The first one started keeps the name. */
+/** Name a control that spins until its own `work` settles. */
 function start(id: string, work: Promise<unknown>): void {
-  _started.id ||= id;
+  _started.add(id);
   void work.finally(() => {
-    if (_started.id === id) {
-      _started.id = "";
-    }
+    _started.delete(id);
   });
 }
 
@@ -676,17 +672,15 @@ function start(id: string, work: Promise<unknown>): void {
  * Read inside the mount's effect, so the registry holder (a `shallowRef`) and the gates (which read
  * `shell.git.status`) are both tracked. `busy` folds into `disabled`, with {@link BUSY_REASON} as
  * the hint, here, because the adapter decides and the document binds values. The control that
- * started the operation spins instead. A count is state, so it joins the label, not the title.
+ * started the operation is off too, and spins. A count is state, so it joins the label, not the
+ * title.
  */
 function sourceControls(busy: boolean, status: GitStatusResult | null): SourceControls {
   const registry = activeRegistry();
   const control = (id: string, suffix = ""): SourceControl => {
     const view = commandControl(registry, id, suffix);
-    const loading = _started.id === id || (id === "git.pull" && shell.git.pulling);
-    if (loading) {
-      return { ...view, disabled: false, loading, reason: "" };
-    }
-    if (busy) {
+    const loading = _started.has(id) || (id === "git.pull" && shell.git.pulling);
+    if (loading || busy) {
       return { ...view, disabled: true, hint: BUSY_REASON, loading, reason: BUSY_REASON };
     }
     return { ...view, loading, reason: view.disabled ? view.hint : "" };
@@ -751,7 +745,7 @@ export function publishWorkspaceView(
   const count = files.length;
   const items = layout === "home" ? [] : currentReviewItems();
   const review = { items, selected: selectedReviewItem(items, shell.publish.selected) };
-  const publishing = _started.id === "publish";
+  const publishing = _started.has("publish");
   const primaryOff = !publishing && (mood !== "repo" || blocker !== "");
   return {
     ...deploysState(),
@@ -767,8 +761,8 @@ export function publishWorkspaceView(
       : "",
     branchSummary: current ? `On ${current}` : "",
     branches: branches.map((name): BranchRow => {
-      const switching = _started.id === `git.checkout:${name}`;
-      const switchDisabled = git.loading && !switching;
+      const switching = _started.has(`git.checkout:${name}`);
+      const switchDisabled = git.loading || switching;
       return {
         current: name === current,
         key: name,

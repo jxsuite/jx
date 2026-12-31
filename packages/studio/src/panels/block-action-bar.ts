@@ -963,7 +963,8 @@ function showBarMenu(
   options: Parameters<typeof showSlashMenu>[2],
 ): void {
   const expanded = slotExpanded(slot);
-  showSlashMenu(anchor, "", { ...options, onDismiss: () => expanded(false) });
+  const closed = () => expanded(false);
+  showSlashMenu(anchor, "", { ...options, onDismiss: closed, onReplaced: closed });
   expanded(true);
 }
 

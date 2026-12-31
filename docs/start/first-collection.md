@@ -50,7 +50,7 @@ You should now see three field rows in the schema. These become the form every p
 
 ![The Content workspace showing a collection as cards with live previews, with the Collections panel on the left](https://jxsuite.com/content/docs/images/mode-manage.png)
 
-Studio creates `content/posts/hello-world.md` with every schema field pre-filled (the title with the name you typed, the rest with a sensible blank) and opens it in the [Content workspace](/docs/studio/projects/browse), where **Posts** is now listed in the Collections panel on the left.
+Studio creates `content/posts/hello-world.md` with the title filled in from the name you typed. **date** and **description** stay empty until you fill them. Studio then opens it in the [Content workspace](/docs/studio/projects/browse), where **Posts** is now listed in the Collections panel on the left.
 
 ## 4. Fill it in
 
@@ -85,8 +85,8 @@ You should see one row per post and one column per schema field, with the **Path
 
 ## 7. Fill in the blanks and save
 
-1. Double-click each empty **title** cell and type one. Cells are typed, so **date** cells give you a date field.
-2. Fill in the **date** and **description** cells the same way. Edited cells are highlighted, and nothing touches your files yet.
+1. The titles are already filled in. Double-click each empty **date** cell and pick a day. Cells are typed, so **date** cells give you a date field.
+2. Fill in the **description** cells the same way. Edited cells are highlighted, and nothing touches your files yet.
 3. Click **Save**, which counts your pending changes, or press :kbd[⌘S] (macOS) or :kbd[Ctrl+S] (Windows/Linux).
 
 Studio writes every change in one batch and reports what saved. Ranges, fill-down, and find & replace are covered in **[Grid mode](/docs/studio/editing/grid)**.
@@ -100,7 +100,7 @@ Saving a collection row rewrites that file's frontmatter block, which is exactly
 1. Press :kbd[⌘N] to open **Add new** again (in a browser, :kbd[⌘⌥N]), keep **Page**, type `Blog` and click **Create page**. Studio writes the page and opens it at your site's `/blog` address.
 2. In the **View** control on the pane's context bar, click **Design**.
 
-You should see the empty page on the design canvas, once per breakpoint.
+You should see the new page on the design canvas, with only its heading, once per breakpoint.
 
 ## 9. Design one post card
 
@@ -135,19 +135,19 @@ Open the **Data** panel and you should see `posts` worth `Array(3)`, which is yo
 
 ![The Repeat dialog with posts chosen as the items source](https://jxsuite.com/content/docs/images/blog-repeat-dialog.png)
 
-Your card is now the repeater's _template_, marked **↻** in Outline. On the design canvas it still renders once, which is the template view. Everything about repeaters lives in **[Repeaters](/docs/studio/design/repeaters)**.
+Your card is now the repeater's _template_, marked **↻** in Outline. On the design canvas it is drawn once for each post, so you see three. Everything about repeaters lives in **[Repeaters](/docs/studio/design/repeaters)**.
 
 ## 12. Bind the card to each post's fields
 
 Inside the template, each post's data is in scope:
 
 1. Double-click the heading, select the placeholder text, and delete it.
-2. Click **Insert data** on the floating toolbar and pick `item.data.title`. A live placeholder lands in the text.
-3. Do the same for the two paragraphs: `item.data.description` and `item.data.date`.
+2. Click **Insert dynamic tag** on the floating toolbar and pick **Title**. A live placeholder lands in the text.
+3. Do the same for the two paragraphs: **Description** and **Date**.
 
-![The Insert data list open over the card's heading, offering item.data fields](https://jxsuite.com/content/docs/images/blog-insert-data.png)
+![The Insert dynamic tag list open over the card's heading, offering the post's fields](https://jxsuite.com/content/docs/images/blog-insert-data.png)
 
-Each text now holds a placeholder that fills itself from the current post. (A collection entry's schema fields live under `item.data`; `item` and `index` are there too.)
+Each text now holds a placeholder that fills itself from the current post. (A collection entry's schema fields live under `item.data`; **Whole item** and **Row number** are in the list too.)
 
 ## 13. Check and save
 

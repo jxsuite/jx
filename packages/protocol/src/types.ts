@@ -320,6 +320,8 @@ export interface GitFileStatus {
   path: string;
   /** Whether this change is in the index. Absent reads as unstaged. */
   staged?: boolean;
+  /** The name a staged rename had in the last commit, relative to the project root. */
+  from?: string;
 }
 
 export interface GitStatusResult {
@@ -343,7 +345,8 @@ export interface GitBranchesResult {
   /**
    * The branches other than the current one that hold commits the current branch does not (`git
    * branch --no-merged`). Absent when the host cannot say, which is not the same as empty: a caller
-   * that needs the answer treats an absent list as unknown rather than as none.
+   * that needs the answer treats an absent list as unknown rather than as none. Only local branches
+   * are judged: a remote-only name in `branches` is never listed here.
    */
   unmerged?: string[];
 }

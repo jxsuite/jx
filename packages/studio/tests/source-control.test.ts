@@ -72,6 +72,7 @@ void mock.module("../src/services/notify.js", () => notifyModule((call) => notes
 
 const harness = await import("./harness");
 const { installMockPlatform, resetStudioState } = harness;
+const { problems } = await import("../src/services/notify");
 const { setProjectState } = await import("../src/state.js");
 const { resetProjectShell, shell } = await import("../src/shell.js");
 const { pinClock, unpinClock } = await import("../src/services/clock.js");
@@ -536,6 +537,100 @@ describe("the verbs", () => {
     expect(notes.at(-1)?.message).toBe("Could not pull the latest changes.");
     expect(shell.git.pulling).toBe(false);
     expect(shell.git.loading).toBe(false);
+  });
+
+  test("a Push that gets through takes the refused push down", async () => {
+    problems.push({
+      at: 0,
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    await sc.pushCurrentBranch();
+    expect(problems).toHaveLength(0);
+  });
+
+  test("a Push that fails again leaves its own output on the refused push", async () => {
+    problems.push({
+      action: "git.push",
+      at: 0,
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    shell.git.branches = { branches: ["main"], current: "main" };
+    install({ gitPush: () => Promise.reject(new Error("could not reach origin")) });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)).toMatchObject({
+      message: "Committed, but the push was refused.",
+      options: { action: "git.push", detail: "could not reach origin", key: "publish.push:/p" },
+    });
+    // The branch's rules refuse it now: the offer is declined, and a Push button would be no use.
+    install({ gitPush: () => Promise.reject(new Error("(protected branch hook declined)")) });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)?.options.detail).toBe("(protected branch hook declined)");
+    expect(notes.at(-1)?.options.action).toBeUndefined();
+    // And where the new branch's own push is what failed, that is the output that stands.
+    promptAnswer = "studio/fix";
+    install({
+      gitPush: (opts) =>
+        Promise.reject(
+          new Error(opts?.setUpstream ? "new branch: denied" : "(protected branch hook declined)"),
+        ),
+    });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)?.options.detail).toBe("new branch: denied");
+    problems.length = 0;
+  });
+
+  test("a Push from a branch with no upstream keeps the refused push as it was filed", async () => {
+    // A refused Send for review: filed with no button, the new branch tracking nothing.
+    problems.length = 0;
+    problems.push({
+      at: 0,
+      detail: "could not reach origin",
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    const noUpstream =
+      "git push failed: fatal: The current branch studio/fix has no upstream branch.";
+    install({ gitPush: () => Promise.reject(new Error(noUpstream)) });
+    await sc.pushCurrentBranch();
+    expect(notes).toEqual([]);
+    expect(shell.git.error).toBe(noUpstream);
+    problems.length = 0;
+  });
+
+  test("a failed Push gives a refused push filed without a button none", async () => {
+    problems.length = 0;
+    problems.push({
+      at: 0,
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    install({ gitPush: () => Promise.reject(new Error("offline")) });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)?.options.detail).toBe("offline");
+    expect(notes.at(-1)?.options.action).toBeUndefined();
+    problems.length = 0;
+  });
+
+  test("a Push that fails with no refused push listed files none", async () => {
+    problems.length = 0;
+    install({ gitPush: () => Promise.reject(new Error("offline")) });
+    await sc.pushCurrentBranch();
+    expect(notes).toEqual([]);
+    expect(shell.git.error).toBe("offline");
   });
 
   test("a push the branch's rules refuse is offered a branch, and declining says why", async () => {
