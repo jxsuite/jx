@@ -501,12 +501,16 @@ export async function publishChanges(
         return false;
       }
       if (destination === "review") {
-        await sendForReview(plat, message, () => {
+        await sendForReview(plat, message, async () => {
           committed = true;
+          await refreshGitStatus();
         });
       } else {
         await plat.gitCommit(message);
         committed = true;
+        /* Read now, not only when the push or deploy is done: a file saved again while that runs is
+           a new change, and Review changes includes it only if a read saw the committed one go. */
+        await refreshGitStatus();
         if (deployReady()) {
           /* The deploy is an Activity with its own steps, log and failure report (§16.4), and it
              pushes with an upstream itself, so it runs after the loading flag is down: a running
@@ -619,6 +623,7 @@ export async function publishAsBranch(
     try {
       const result = await commitBranch({ branch: name, message });
       committed = true;
+      await refreshGitStatus();
       const open = plat.createPullRequest;
       const base = currentBranch();
       const pr = open && base ? await open({ base, head: result.branch, title: message }) : null;
@@ -671,28 +676,28 @@ interface PullRequestRequest {
 async function commitForReview(
   plat: ReturnType<typeof getPlatform>,
   message: string,
-  onCommitted: () => void,
+  onCommitted: () => Promise<void>,
 ): Promise<PullRequestRequest> {
   if (reviewBranchesOff() && plat.gitCommitBranch) {
     /* Every commit to the default branch here is live, so the change set goes to a branch of its
        own, parented on the session's base, and leaves the session: it is the pull request's now. */
     const base = currentBranch();
     const { branch } = await plat.gitCommitBranch({ branch: reviewBranchName(message), message });
-    onCommitted();
+    await onCommitted();
     return { base, head: branch, title: message };
   }
   if (platformHostsGit()) {
     // `reviewRefusal` has already refused the default branch, so this commit is not a live one.
-    await plat.gitCommit(message);
-    onCommitted();
     const base = defaultBranch();
+    await plat.gitCommit(message);
+    await onCommitted();
     return base ? { base, title: message } : { title: message };
   }
   const base = currentBranch();
   const head = reviewBranchName(message);
   await plat.gitCreateBranch(head);
   await plat.gitCommit(message);
-  onCommitted();
+  await onCommitted();
   try {
     await plat.gitPush({ setUpstream: true });
   } catch (error) {
@@ -708,7 +713,7 @@ async function commitForReview(
 async function sendForReview(
   plat: ReturnType<typeof getPlatform>,
   message: string,
-  onCommitted: () => void,
+  onCommitted: () => Promise<void>,
 ): Promise<void> {
   const open = plat.createPullRequest;
   if (!open) {

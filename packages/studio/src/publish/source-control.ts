@@ -30,7 +30,7 @@
 import { onePerFile } from "./one-per-file";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isFunction } from "@jxsuite/schema/guards";
-import type { GitDiffState, GitFileStatus, StudioPlatform } from "../types";
+import type { GitDiffState, GitFileStatus, GitStatusResult, StudioPlatform } from "../types";
 import { getPlatform, hasPlatform } from "../platform";
 import { now } from "../services/clock";
 import { PAGES_COLLECTION, collectionKeyOfPath } from "../content/content-collections";
@@ -92,7 +92,7 @@ async function readStatusAndBranches(current: () => boolean): Promise<void> {
   if (!current()) {
     return;
   }
-  git.status = status;
+  setStatus(status);
   if (!status.isRepo) {
     git.branches = null;
     return;
@@ -105,6 +105,22 @@ async function readStatusAndBranches(current: () => boolean): Promise<void> {
   } catch (error) {
     if (current()) {
       git.error = errorMessage(error);
+    }
+  }
+}
+
+/**
+ * Draw a status just read, and forget the shown changes it no longer lists ({@link _shown}).
+ *
+ * Here, at the write, because a commit empties the change list and Review changes leaves the stage
+ * with it: nothing on screen is left to notice that the path went.
+ */
+function setStatus(status: GitStatusResult): void {
+  shell.git.status = status;
+  const listed = new Set(status.files.map((file) => file.path));
+  for (const path of _shown.paths) {
+    if (!listed.has(path)) {
+      _shown.paths.delete(path);
     }
   }
 }
@@ -689,12 +705,6 @@ export function unshownUnstagedChanges(): string[] {
     _shown = { paths: new Set(), root };
   }
   const files = shell.git.status?.files ?? [];
-  const listed = new Set(files.map((file) => file.path));
-  for (const path of _shown.paths) {
-    if (!listed.has(path)) {
-      _shown.paths.delete(path);
-    }
-  }
   const fresh = files.filter((file) => !_shown.paths.has(file.path));
   for (const file of fresh) {
     _shown.paths.add(file.path);
@@ -940,7 +950,7 @@ export function checkRemote(): Promise<void> {
         requestGitRefresh();
       } else if (drawn?.behind !== after.behind || drawn.ahead !== after.ahead) {
         // Written directly: a full refresh would clear the error line a refused push just wrote.
-        shell.git.status = after;
+        setStatus(after);
       }
     } catch {
       _retryAfter = now() + REMOTE_RETRY_DELAY;

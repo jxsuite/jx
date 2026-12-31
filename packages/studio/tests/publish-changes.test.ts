@@ -48,6 +48,7 @@ const { installMockPlatform, resetStudioState } = await import("./harness");
 const { resetProjectShell, shell } = await import("../src/shell.js");
 const { setProjectState } = await import("../src/state.js");
 const pc = await import("../src/publish/publish-changes.js");
+const { unshownUnstagedChanges } = await import("../src/publish/source-control.js");
 const { createMockCollabHub, HELLO_DOC, waitForCollab } = await import("./collab-mock");
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace.js");
 const { resetCollabForTests } = await import("../src/collab/collab-session.js");
@@ -404,6 +405,30 @@ describe("publishChanges", () => {
     ]);
     expect(shell.git.commitMessage).toBe("");
     expect(deploys).toBe(0);
+  });
+
+  test.each([
+    ["live", "gitPush"],
+    ["review", "gitPush"],
+  ] as const)("…%s: a file saved again while the push runs is included", async (destination) => {
+    const file = { path: "a.json", staged: false, status: "M" };
+    let files = [{ ...file, staged: true }];
+    install({
+      createPullRequest: async () => ({ number: 7, url: "u" }),
+      gitCommit: async () => {
+        files = [];
+      },
+      gitPush: async () => {
+        files = [file];
+      },
+      gitStatus: async () => ({ ...emptyStatus(), files, isRepo: true, remotes: ["origin"] }),
+    });
+    status(files);
+    // Review changes has shown the file, included, before it is published.
+    unshownUnstagedChanges();
+    shell.git.commitMessage = "Fix the header";
+    expect(await pc.publishChanges(destination)).toBe(true);
+    expect(unshownUnstagedChanges()).toEqual(["a.json"]);
   });
 
   test("…a push the branch's rules refuse offers a branch of its own instead", async () => {
