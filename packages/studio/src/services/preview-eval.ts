@@ -9,7 +9,7 @@
  * of the clone cannot retroactively change a badge.
  */
 
-import { evaluateExpression, isMutating } from "@jxsuite/runtime/expression";
+import { evaluateExpression, isAssignmentOperator, isMutating } from "@jxsuite/runtime/expression";
 import { isNonNullObject, isRef } from "@jxsuite/schema/guards";
 import { toRaw } from "../reactivity";
 // Imported for local use AND re-exported below so existing consumers keep their import site.
@@ -64,13 +64,17 @@ function awaitsTarget(operand: JxExpressionOperand | undefined): boolean {
 
 /**
  * What the editor shows of one evaluation, whichever realm ran it (`spec.md` §19.9). A formula
- * whose target is not picked yet is unfinished rather than broken, so it carries no error.
+ * whose target is not picked yet is unfinished rather than broken, so it carries no error. An
+ * assignment evaluates to nothing, so its own node reports no value rather than "undefined".
  */
 export function toPreview(
   node: JxExpressionNode,
   values: Map<string, string>,
   error: string | null,
 ): ExpressionPreview {
+  if (isAssignmentOperator(node.operator)) {
+    values.delete("");
+  }
   return {
     error: awaitsTarget(node) ? null : error,
     mutating: isMutating(node.operator),

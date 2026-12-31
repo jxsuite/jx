@@ -42,6 +42,14 @@ describe("previewExpression", () => {
     expect(scope.items).toEqual([1, 2]);
   });
 
+  test("an assignment has no value of its own, so its root reports none", () => {
+    const preview = previewExpression(
+      { operator: "+=", target: ref("#/state/count"), value: 1 },
+      { count: 0 },
+    );
+    expect([...preview!.values]).toEqual([["value", "1"]]);
+  });
+
   test("badge strings are captured at report time, before later mutation", () => {
     const preview = previewExpression(
       { operator: "push", target: ref("#/state/items"), value: 9 },
@@ -185,6 +193,16 @@ describe("the editor draws a preview's live values", () => {
     expect(host.textContent).toContain("If");
     expect(host.textContent).toContain("Then");
     expect(host.textContent).toContain("Else");
+  });
+
+  test("an assignment's chip carries no badge rather than reading undefined", async () => {
+    const node = { operator: "+=", target: ref("#/state/count"), value: 1 };
+    const host = await mount(node, {
+      preview: previewExpression(node, { count: 0 }),
+      stateDefs: ["count"],
+    });
+    const chips = [...host.querySelectorAll('[part="chip"]')].map((c) => c.textContent.trim());
+    expect(chips).toEqual(["count", "+="]);
   });
 
   test("renders without badges when preview is null", async () => {
