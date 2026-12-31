@@ -1041,7 +1041,7 @@ describe("saved-view commands", () => {
     );
   });
 
-  test("registerGridViewCommands puts all four into a registry", () => {
+  test("registerGridViewCommands puts all five into a registry", () => {
     const registry = createCommandRegistry({ getContext: () => makeContext() });
     registerGridViewCommands(registry);
     expect(registry.list().map((command) => command.id)).toEqual([
