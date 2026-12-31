@@ -348,7 +348,11 @@ export function createGitOps(
       await pushUpstream("origin");
       return;
     }
-    await requireHttpsRemote();
+    if (httpsOnly) {
+      // A plain push goes to the push remote, which need not be the branch's own.
+      const current = await repoGit("branch", "--show-current");
+      await requireHttpsRemote(await pushDestination(current.trim()));
+    }
     try {
       await repoGit("push");
     } catch (error) {
