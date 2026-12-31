@@ -28,6 +28,7 @@ import {
   transactDoc,
 } from "../tabs/transact";
 import { defaultDef } from "../panels/shared";
+import type { JxNodeValue } from "../tabs/transact";
 import {
   INNER_TEXT,
   holdsOpaqueLiteral,
@@ -760,6 +761,20 @@ function insertComponentBlock(
   return newPath;
 }
 
+/** The block a slash insert places. A new list's item is empty, since the caret opens in it. */
+function slashBlock(tag: string): JxMutableNode {
+  const block = defaultDef(tag);
+  if (tag === "ul" || tag === "ol") {
+    block.children = [{ tagName: "li" }];
+  }
+  return block;
+}
+
+/** Where the caret goes in a block placed at `path`: a list's item, else the block itself. */
+function caretPath(path: JxPath, tag: string): JxPath {
+  return tag === "ul" || tag === "ol" ? [...path, "children", 0] : path;
+}
+
 /**
  * Apply a slash-insert at `path` of `tab`'s document: swap the (empty) node's tag in place, or
  * commit pending content and insert a new element after it. Returns the path to edit next (the
@@ -795,26 +810,27 @@ export function applyInlineInsert(
     transactDoc(tab, (t) => {
       mutateUpdateProperty(t, path, "tagName", cmd.tag);
       dropMarkup(t, path, getNodeAtPath(t.doc.document, path));
-      mutateUpdateProperty(t, path, "children");
-      const def = defaultDef(cmd.tag);
+      const def = slashBlock(cmd.tag);
+      /* SAFETY: defaultDef builds literal elements only, so its children are plain JSON. */
+      mutateUpdateProperty(t, path, "children", def.children as JxNodeValue);
       if (def.textContent && def.textContent !== "Paragraph text") {
         mutateUpdateProperty(t, path, "textContent", def.textContent);
       } else {
         mutateUpdateProperty(t, path, "textContent");
       }
       if (isTabActive(tab)) {
-        t.session.selection = [path];
+        t.session.selection = [caretPath(path, cmd.tag)];
       }
     });
-    return path;
+    return caretPath(path, cmd.tag);
   }
 
   const { parentPath, index: idx } = blockSlot(path);
   const newPath = [...parentPath, "children", idx + 1];
   if (!tab) {
-    return newPath;
+    return caretPath(newPath, cmd.tag);
   }
-  const elementDef = defaultDef(cmd.tag);
+  const elementDef = slashBlock(cmd.tag);
 
   transactDoc(tab, (t) => {
     if (commitData?.children) {
@@ -828,10 +844,10 @@ export function applyInlineInsert(
     }
     mutateInsertNode(t, parentPath, idx + 1, structuredClone(elementDef));
     if (isTabActive(tab)) {
-      t.session.selection = [newPath];
+      t.session.selection = [caretPath(newPath, cmd.tag)];
     }
   });
-  return newPath;
+  return caretPath(newPath, cmd.tag);
 }
 
 /**

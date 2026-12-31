@@ -202,6 +202,21 @@ describe("applyIframePatch — set-style", () => {
 });
 
 describe("applyIframePatch — set-text", () => {
+  test("leaves a node's children in place when its text is cleared after they are set", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        { key: "children", op: "set-key", path: ["children", 0], value: [{ tagName: "em" }] },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).querySelector("em")).not.toBeNull();
+  });
+
   test("writes the node's display text and folds it into the shadow doc", () => {
     const { container, shadow } = mount(BASE);
     const op: JxDocOp = {

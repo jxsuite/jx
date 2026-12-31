@@ -699,6 +699,10 @@ function patchText(doc: JxMutableNode, path: (string | number)[], container: HTM
   requireElement(container, path);
   const node = getNodeAtPath(doc, path);
   const text = node?.textContent;
+  // A node with children has no text of its own to write, and writing none would take them away.
+  if (text == null && Array.isArray(node?.children) && node.children.length > 0) {
+    return;
+  }
   // Every row draws this node, and literal text is the same text in each.
   for (const el of instancesOf(container, path)) {
     el.textContent = text == null ? "" : String(text);
