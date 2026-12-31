@@ -32,7 +32,7 @@ import {
   saveViewAs,
   withVisibleOrder,
 } from "./grid-layout";
-import { argsSchema, stringArg, stringProperty } from "../commands/command-args";
+import { argsSchema, derivedEnumProperty, stringArg } from "../commands/command-args";
 import type { CommandArgValues } from "../commands/command-args";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { GridColumn } from "./grid-source";
@@ -363,6 +363,16 @@ function requireHost(commandId: string): ViewHost {
   return host;
 }
 
+/** The views saved for what is on screen: a list, so the palette can ask which. */
+function savedViewProperty() {
+  return derivedEnumProperty(savedViewNames, "The saved view's name.");
+}
+
+function savedViewNames(): string[] {
+  const host = viewHostIn(workspace.activePaneId);
+  return host ? listSavedViews(host.gridId).map((view) => view.name) : [];
+}
+
 /** A saved view, addressed by the grid it was saved for. */
 interface SavedViewRef {
   gridId: string;
@@ -411,15 +421,15 @@ export function gridViewCommands(): AnyCommand[] {
       title: "Save Grid View…",
     },
     {
-      args: argsSchema({ name: stringProperty("The saved view's name.") }),
+      args: argsSchema({ name: savedViewProperty() }),
       category: "View",
       id: "grid.applyView",
       level: "document",
       menus: ["palette"],
       group: "5_data",
-      requires: "a grid or the Content home on screen",
+      requires: "a saved view of the grid or the Content home on screen",
       when: (ctx) => ctx.project.open,
-      enablement: () => viewHostIn(workspace.activePaneId) !== null,
+      enablement: () => savedViewNames().length > 0,
       /* No `aiTool`, by studio-ui-guidelines.md §12.4's first deletion rule: chrome. */
       run: (_ctx, args) => {
         const { gridId, name } = viewNameArg("grid.applyView", args);
@@ -430,16 +440,16 @@ export function gridViewCommands(): AnyCommand[] {
       title: "Apply Grid View",
     },
     {
-      args: argsSchema({ name: stringProperty("The saved view's name.") }),
+      args: argsSchema({ name: savedViewProperty() }),
       category: "View",
       id: "grid.deleteView",
       level: "document",
       menus: ["palette"],
       group: "5_data",
-      requires: "a grid or the Content home on screen",
+      requires: "a saved view of the grid or the Content home on screen",
       destructive: true,
       when: (ctx) => ctx.project.open,
-      enablement: () => viewHostIn(workspace.activePaneId) !== null,
+      enablement: () => savedViewNames().length > 0,
       run: (_ctx, args) => {
         const { gridId, name } = viewNameArg("grid.deleteView", args);
         deleteSavedView(gridId, name);

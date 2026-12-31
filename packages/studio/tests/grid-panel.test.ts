@@ -62,6 +62,7 @@ const {
 } = await import("../src/grid/grid-layout");
 const { makeContext } = await import("../src/commands/context");
 const { createCommandRegistry } = await import("../src/commands/registry");
+const { paletteArgs } = await import("../src/panels/quick-search");
 
 beforeAll(() => {
   mountOverlayLayers();
@@ -986,9 +987,12 @@ describe("saved-view commands", () => {
     for (const record of records) {
       expect(record.level).toBe("document");
       expect(record.menus).toEqual(["palette"]);
-      // Filling down needs cells to select, which only a grid has.
+      // Filling down needs cells to select, which only a grid has. Applying and deleting also need
+      // A saved view to name.
+      const onScreen =
+        record.id === "grid.fillDown" ? "a grid on screen" : "a grid or the Content home on screen";
       expect(record.requires).toBe(
-        record.id === "grid.fillDown" ? "a grid on screen" : "a grid or the Content home on screen",
+        record.args ? "a saved view of the grid or the Content home on screen" : onScreen,
       );
       // Visible only inside a project, and enabled only with a grid on screen — two questions,
       // Asked separately, so a closed project hides the row and an open one explains the refusal.
@@ -1029,6 +1033,22 @@ describe("saved-view commands", () => {
     await flush(2);
     expect(listSavedViews(VIEW_GRID)).toEqual([]);
     expect(printedBy(part(wrap, "views")!)).toBe("View");
+  });
+
+  test("the palette can ask which view to apply or delete", async () => {
+    await mountGrid(viewSource());
+    // Nothing saved: a list with nothing to pick is not offered.
+    expect(byId("grid.applyView").enablement!(makeContext())).toBeFalse();
+    expect(byId("grid.deleteView").enablement!(makeContext())).toBeFalse();
+    saveGridLayout(VIEW_GRID, {});
+    saveViewAs(VIEW_GRID, "Real");
+    for (const id of ["grid.applyView", "grid.deleteView"]) {
+      expect(paletteArgs(byId(id))).toEqual({
+        kind: "choice",
+        name: "name",
+        choices: [{ label: "Real", value: "Real" }],
+      });
+    }
   });
 
   test("an unknown view name is refused by name, listing what the grid has", async () => {

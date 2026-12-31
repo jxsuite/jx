@@ -21,6 +21,7 @@ import {
 } from "../src/grid/grid-layout";
 import { activateTab, closeAllTabs, openTab, splitRight } from "../src/workspace/workspace";
 import { makeContext } from "../src/commands/context";
+import { paletteArgs } from "../src/panels/quick-search";
 import type { ViewHost } from "../src/grid/saved-views";
 import type { GridLayout } from "../src/grid/grid-layout";
 
@@ -103,6 +104,31 @@ describe("saved views over a view host", () => {
     expect(command("grid.fillDown").enablement!(makeContext())).toBeTrue();
     void run("grid.fillDown");
     expect(filled).toBe(1);
+  });
+
+  test("apply and delete offer the views of the host's record, whatever it is showing", () => {
+    let showing = GRID;
+    setViewHost("primary", {
+      ...host(),
+      get gridId() {
+        return showing;
+      },
+    });
+    for (const id of ["grid.applyView", "grid.deleteView"]) {
+      // Nothing saved: a list with nothing to pick is not offered.
+      expect(command(id).enablement!(makeContext())).toBeFalse();
+    }
+    saveViewAs(GRID, "Slow");
+    for (const id of ["grid.applyView", "grid.deleteView"]) {
+      expect(command(id).enablement!(makeContext())).toBeTrue();
+      expect(paletteArgs(command(id))).toEqual({
+        choices: [{ label: "Slow", value: "Slow" }],
+        kind: "choice",
+        name: "name",
+      });
+    }
+    showing = "grid://collection/pages";
+    expect(command("grid.applyView").enablement!(makeContext())).toBeFalse();
   });
 
   test("apply, delete and reset act on the host's record", async () => {

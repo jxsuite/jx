@@ -50,6 +50,12 @@ describe("createWatchIgnore", () => {
     expect(ignore(join(ROOT, "pages", "index.json"))).toBe(false);
   });
 
+  test("drops the throwaway entry a Bun bundle writes into the root", () => {
+    // A site build writes and removes it; reported, it reads as a change to the project.
+    expect(ignore(join(ROOT, ".jx-entry-4242.mjs"))).toBe(true);
+    expect(ignore(join(ROOT, ".env"))).toBe(false);
+  });
+
   test("drops a symlink whose target leaves the root, keeps one that stays inside", () => {
     // The `.wine/dosdevices/z:` case: following it is how one watcher became a filesystem walk.
     expect(ignore(escaping, lstatSync(escaping))).toBe(true);
