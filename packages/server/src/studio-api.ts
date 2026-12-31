@@ -7,6 +7,7 @@
  * All paths are relative to the project root. Directory traversal above root is rejected.
  */
 
+import { assertRestoreKeepsOtherFiles } from "./git-restore.ts";
 import { resolveProjectPaths } from "./resolve.ts";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
@@ -2085,7 +2086,10 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        await runGit(["checkout", "--", ...files]);
+        assertRestoreKeepsOtherFiles(cwd, files, await runGit(["ls-files", "-z"]));
+        // From the last commit, not the index: Review changes stages every change it shows.
+        // Literal: a route file such as `[slug].json` is a name, not a pattern.
+        await runGit(["--literal-pathspecs", "checkout", "HEAD", "--", ...files]);
         return Response.json({ ok: true });
       }
 
