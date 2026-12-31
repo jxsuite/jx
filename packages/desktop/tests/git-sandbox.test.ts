@@ -85,6 +85,14 @@ describe("git in the sandboxed build keeps HTTPS remotes only", () => {
     run("config", `branch.${branch}.remote`, "web");
   });
 
+  test("a plain push is refused when the push remote is SSH", async () => {
+    // The branch's own remote is the HTTPS `web`; the push goes to the SSH `origin`.
+    run("config", "remote.pushDefault", "origin");
+    const ops = createGitOps(session(), { httpsOnly: true });
+    await expect(ops.gitPush()).rejects.toThrow(/HTTPS only/);
+    run("config", "--unset", "remote.pushDefault");
+  });
+
   test("the ordinary build adds an SSH remote", async () => {
     const ops = createGitOps(session(), { httpsOnly: false });
     await ops.gitAddRemote({ name: "ssh2", url: "git@github.com:a/c.git" });

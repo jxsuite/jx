@@ -1,3 +1,4 @@
+import { errorMessage } from "@jxsuite/schema/parse";
 import { spawn } from "node:child_process";
 import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
@@ -98,9 +99,9 @@ interface GitRun {
 }
 
 /** Run `git` with `args` in `cwd`, collecting both streams; a spawn failure rejects. */
-function runGit(args: string[], cwd: string): Promise<GitRun> {
+function runGit(args: string[], cwd: string, env = process.env): Promise<GitRun> {
   return new Promise((resolvePromise, reject) => {
-    const proc = spawn("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const proc = spawn("git", args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     proc.stdout.on("data", (chunk: Buffer) => out.push(chunk));
@@ -151,12 +152,17 @@ export function createGitOps(
 ) {
   const httpsOnly = options ? options.httpsOnly === true : process.env.JX_STUDIO_SANDBOX === "1";
 
-  async function git(...args: string[]): Promise<string> {
+  function git(...args: string[]): Promise<string> {
+    return gitIn(process.env, args);
+  }
+
+  /** {@link git} under an environment of the caller's choosing. */
+  async function gitIn(env: NodeJS.ProcessEnv, args: string[]): Promise<string> {
     const root = session.projectRoot;
     if (!root) {
       throw new Error("No project open");
     }
-    const { exitCode, stderr, stdout } = await runGit(args, root);
+    const { exitCode, stderr, stdout } = await runGit(args, root, env);
     if (exitCode !== 0) {
       throw new Error(`git ${args[0]} failed: ${stderr.trim()}`);
     }
@@ -190,12 +196,16 @@ export function createGitOps(
 
   /** {@link git} for a command that acts on the project's repository, refused when it has none. */
   async function repoGit(...args: string[]): Promise<string> {
+    await requireRepository();
+    return git(...args);
+  }
+
+  async function requireRepository(): Promise<void> {
     if (!(await hasRepository())) {
       throw new Error(
         "This project is not a git repository of its own. Initialize one to use source control.",
       );
     }
-    return git(...args);
   }
 
   async function gitStatus(): Promise<GitStatusResult> {
@@ -330,15 +340,53 @@ export function createGitOps(
     }
   }
 
+  /** The remote git would push `branch` to, read in git's own order, else `origin`. */
+  async function pushDestination(branch: string): Promise<string> {
+    const keys = [`branch.${branch}.pushRemote`, "remote.pushDefault", `branch.${branch}.remote`];
+    for (const key of keys) {
+      const name = await git("config", "--get", key).then(
+        (out) => out.trim(),
+        () => "",
+      );
+      if (name) {
+        return name;
+      }
+    }
+    return "origin";
+  }
+
+  /** Push with tracking, to `remote` or to where git would push the branch. */
+  async function pushUpstream(remote?: string): Promise<void> {
+    const current = await repoGit("branch", "--show-current");
+    const branch = current.trim();
+    const target = remote ?? (await pushDestination(branch));
+    await requireHttpsRemote(target);
+    await repoGit("push", "-u", target, branch || "HEAD");
+  }
+
   async function gitPush(params?: { setUpstream?: boolean }): Promise<void> {
     if (params?.setUpstream) {
-      const branchRaw = await repoGit("rev-parse", "--abbrev-ref", "HEAD");
-      const branch = branchRaw.trim();
-      await requireHttpsRemote("origin");
-      await repoGit("push", "-u", "origin", branch);
-    } else {
-      await requireHttpsRemote();
-      await repoGit("push");
+      await pushUpstream("origin");
+      return;
+    }
+    if (httpsOnly) {
+      // A plain push goes to the push remote, which need not be the branch's own.
+      const current = await repoGit("branch", "--show-current");
+      await requireHttpsRemote(await pushDestination(current.trim()));
+    }
+    try {
+      await requireRepository();
+      /* The refusal below is told by git's words, so this push asks for them untranslated.
+         `LC_ALL` would override that, so it is kept for the character set only. */
+      const { LC_ALL, ...env } = process.env;
+      await gitIn({ ...env, ...(LC_ALL && { LC_CTYPE: LC_ALL }), LC_MESSAGES: "C" }, ["push"]);
+    } catch (error) {
+      /* A branch never pushed. Where the repository's settings let git accept a plain push
+         (`push.autoSetupRemote`, say), it never gets here; a push remote alone does not. */
+      if (!errorMessage(error).includes("has no upstream branch")) {
+        throw error;
+      }
+      await pushUpstream();
     }
   }
 

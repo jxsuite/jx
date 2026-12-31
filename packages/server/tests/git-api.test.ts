@@ -690,6 +690,97 @@ describe("a project inside a folder another repository ignores", () => {
   });
 });
 
+describe("push from a branch with no upstream", () => {
+  const work = resolve(import.meta.dir, "_git_push_fixture");
+  const remote = resolve(import.meta.dir, "_git_push_remote");
+  const run = (cmd: string) => execSync(`git ${cmd}`, { cwd: work, encoding: "utf8" });
+
+  beforeAll(() => {
+    rmSync(work, { force: true, recursive: true });
+    rmSync(remote, { force: true, recursive: true });
+    mkdirSync(work, { recursive: true });
+    execSync(`git init --bare -b main ${remote}`);
+    run("init -b main");
+    run("config user.email t@t");
+    run("config user.name t");
+    run("commit --allow-empty -m one");
+    run(`remote add origin ${remote}`);
+    run("checkout -b studio/new");
+  });
+
+  afterAll(() => {
+    rmSync(work, { force: true, recursive: true });
+    rmSync(remote, { force: true, recursive: true });
+  });
+
+  test("a plain push sends the branch and tracks it", async () => {
+    const url = "http://localhost/__studio/git/push";
+    const request = new Request(url, { body: "{}", method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/new@{upstream}").trim()).toBe("origin/studio/new");
+  });
+
+  test("goes to the remote the branch already names, not origin", async () => {
+    run(`remote add fork ${remote}`);
+    run("checkout -b studio/forked");
+    run("config branch.studio/forked.remote fork");
+    const url = "http://localhost/__studio/git/push";
+    const request = new Request(url, { body: "{}", method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/forked@{upstream}").trim()).toBe(
+      "fork/studio/forked",
+    );
+  });
+
+  test("goes to `remote.pushDefault` when the branch names no remote", async () => {
+    // With one remote, git refuses the plain push although a push remote is set.
+    run("remote remove origin");
+    run("config remote.pushDefault fork");
+    run("checkout -b studio/default");
+    const url = "http://localhost/__studio/git/push";
+    const request = new Request(url, { body: "{}", method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/default@{upstream}").trim()).toBe(
+      "fork/studio/default",
+    );
+  });
+
+  test("goes through where git speaks another language", () => {
+    run("checkout -b studio/german");
+    const bin = join(work, ".git", "german-bin");
+    mkdirSync(bin);
+    // Stands for a git with a German catalogue: like gettext, it translates unless messages are "C".
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh
+real='${Bun.which("git")}'
+[ "$1" = push ] && [ "\${LC_ALL:-\${LC_MESSAGES:-$LANG}}" != C ] || exec "$real" "$@"
+said=$("$real" "$@" 2>&1); code=$?
+printf '%s\\n' "$said" | sed 's/has no upstream branch/hat keinen Upstream-Branch/' >&2
+exit $code
+`,
+      { mode: 0o755 },
+    );
+    // A process of its own: `Bun.spawn` finds git on the `PATH` its process started with.
+    const script = `
+      const { handleStudioApi } = await import(${JSON.stringify(resolve(import.meta.dir, "../src/studio-api"))});
+      const url = "http://localhost/__studio/git/push";
+      const request = new Request(url, { body: "{}", method: "POST" });
+      const res = await handleStudioApi(request, new URL(url), ${JSON.stringify(work)});
+      console.log(res.status);`;
+    const child = Bun.spawnSync([process.execPath, "-e", script], {
+      env: { ...process.env, LC_ALL: "de_DE.UTF-8", PATH: `${bin}:${process.env.PATH}` },
+    });
+    expect(child.stdout.toString().trim()).toBe("200");
+    expect(run("rev-parse --abbrev-ref studio/german@{upstream}").trim()).toBe(
+      "fork/studio/german",
+    );
+  });
+});
+
 // ── A rename from elsewhere in the repository into the project ──────────────
 
 describe("a rename from outside the project into it", () => {
