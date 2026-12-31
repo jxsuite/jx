@@ -40,7 +40,8 @@ import { previewFileSrc } from "../files/media-paths";
 import { isViewableMedia } from "../media/media-open";
 import { workspace } from "../workspace/workspace";
 import { workspaceHomeTabId } from "../workspace/workspace-ids";
-import { onePerFile, reviewItems, selectedReviewItem } from "./review-changes";
+import { onePerFile } from "./one-per-file";
+import { reviewItems, selectedReviewItem } from "./review-changes";
 import type { ReviewItem } from "./review-changes";
 import { createTab, disposeTab } from "../tabs/tab";
 import {

@@ -559,7 +559,7 @@ Every source-control control is a rendering of a `Source Control:` record (`git.
 Review changes is two columns, the changes on the left and the publish card on the right; below 760px of pane the card drops under the list.
 
 1. **Sync bar** — **Check for updates** (a fetch and a status read), the ahead/behind status with the last-updated time, then **Push**. There is no separate Fetch or Pull in the bar (see Pulling updates, below). With no remote it reads "Local only (no remote)" and offers **Create GitHub repository**.
-2. **Changes** — "N of M included" and an **Include all** checkbox, then the changed files grouped by component, each row a checkbox that includes it in the next publish (stages it) or leaves it out (unstages it), its name and folder, its status badge, **Before and after** (the comparison, §21) and **Discard**.
+2. **Changes** — "N of M included" and an **Include all** checkbox, then the changed files grouped by component, each row a checkbox that includes it in the next publish (stages it) or leaves it out (unstages it; an included file saved again is staged again as it publishes, so one file is one row), its name and folder, its status badge, **Before and after** (the comparison, §21) and **Discard**.
 3. **Recent commits** — the recent commits (short hash, message, author, how long ago), or the sentence that says what a commit is before the first one exists. They are read the first time Review changes is shown.
 4. **The publish card** — the checks, the destination, the summary that becomes the commit message, and the one primary button (§22.8).
 5. **A busy line and a refusal**, at the foot, each drawn only while there is one. The refusal is `failure`, not `error`, for the reason `studio-ui-guidelines.md` §10 gives.

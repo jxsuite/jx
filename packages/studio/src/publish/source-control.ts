@@ -27,6 +27,7 @@
  * @docs studio/publish/source-control
  */
 
+import { onePerFile } from "./one-per-file";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isFunction } from "@jxsuite/schema/guards";
 import type { GitDiffState, GitFileStatus, StudioPlatform } from "../types";
@@ -273,7 +274,9 @@ async function rereadOpenComparison(current: () => boolean): Promise<void> {
   if (!state || state.fileStatus === DISK_COMPARISON_STATUS) {
     return;
   }
-  const change = shell.git.status?.files.find((file) => file.path === state.filePath);
+  const change = onePerFile(shell.git.status?.files ?? []).find(
+    (file) => file.path === state.filePath,
+  );
   if (!change || !isDiffableStatus(change.status)) {
     shell.git.diffState = null;
     return;

@@ -17,6 +17,7 @@
  * @docs studio/publish
  */
 
+import { onePerFile } from "./one-per-file";
 import { effect, effectScope, reactive } from "../reactivity";
 import { runActiveReported } from "../commands/run-reported";
 import { shell } from "../shell";
@@ -102,7 +103,7 @@ function readReach(items: readonly ReviewItem[]): void {
 
 /** What the dialog draws right now. */
 export function quickPublishView(): PublishQuickView {
-  const files = shell.git.status?.files ?? [];
+  const files = onePerFile(shell.git.status?.files ?? []);
   const items = reviewItems(files);
   const chosen = shell.publish.destination;
   const destination = effectiveDestination(chosen);

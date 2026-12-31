@@ -14,6 +14,7 @@
  * @docs studio/publish
  */
 
+import { onePerFile } from "./one-per-file";
 import { fileToRoute } from "@jxsuite/site/routes";
 import { comparisonRefusal } from "../panels/git-diff-open";
 import { humanize, pageLabel } from "../panels/site-model";
@@ -225,25 +226,6 @@ export function reviewItem(file: GitFileStatus, i18n: ResolvedI18n | null = null
     tagLabel: TAG_LABELS.get(tag) ?? "EDIT",
     url: subject.url,
   };
-}
-
-/**
- * One row per file. The status lists a file included and then changed again twice, once for what is
- * staged and once for what came after. It stays one change: included, and deleted if it now is.
- */
-export function onePerFile(files: readonly GitFileStatus[]): GitFileStatus[] {
-  const byPath = new Map<string, GitFileStatus>();
-  for (const file of files) {
-    const seen = byPath.get(file.path);
-    if (!seen) {
-      byPath.set(file.path, file);
-    } else if (!file.staged && file.status === "D") {
-      byPath.set(file.path, { ...seen, status: "D" });
-    } else if (file.staged && !seen.staged) {
-      byPath.set(file.path, file);
-    }
-  }
-  return [...byPath.values()];
 }
 
 /** Where each kind of change sorts: pages first, then entries, components, templates, the rest. */
