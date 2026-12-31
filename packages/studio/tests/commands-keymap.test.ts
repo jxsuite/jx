@@ -431,6 +431,41 @@ describe("the digit row, and the platform decision made once", () => {
     ).toBe("file.save");
   });
 
+  test("Ctrl+Shift+, reaches `mod+shift+,` though ⇧ turns the key into another glyph", () => {
+    const keymap = createKeymap({ mac: false });
+    keymap.add({ id: "settings.open", keybinding: "mod+shift+," });
+    // US and UK send "<", as does Dvorak from another position; German and Nordic send ";".
+    for (const [key, code] of [
+      ["<", "Comma"],
+      ["<", "KeyW"],
+      [";", "Comma"],
+    ] as const) {
+      expect(
+        keymap.resolveEvent({ ...keyEvent(key, { ctrl: true, shift: true }), code }, ["global"])
+          ?.commandId,
+      ).toBe("settings.open");
+    }
+  });
+
+  test("a `;` that ⇧ did not make from the comma key stays `;`", () => {
+    // French prints ";" UNSHIFTED on the Comma position; US keeps ";" on the Semicolon key.
+    expect(chordFromEvent({ ...keyEvent(";", { ctrl: true }), code: "Comma" }, false)).toBe(
+      "mod+;",
+    );
+    expect(
+      chordFromEvent({ ...keyEvent(";", { ctrl: true, shift: true }), code: "Semicolon" }, false),
+    ).toBe("mod+shift+;");
+    // ⇧ on the French Comma position types ".", which is not the comma.
+    expect(
+      chordFromEvent({ ...keyEvent(".", { ctrl: true, shift: true }), code: "Comma" }, false),
+    ).toBe("mod+shift+.");
+  });
+
+  test("a rebinding stored as `mod+shift+<` is the same chord as `mod+shift+,`", () => {
+    // What the Keyboard sheet recorded for this key press before ⇧, resolved to the comma.
+    expect(normalizeChord("mod+shift+<")).toBe("mod+shift+,");
+  });
+
   test("the keymap exposes its platform decision, and formats an arbitrary chord with it", () => {
     // ONE function styles a chord. Every surface that prints one asks here rather than re-detecting
     // — which is what killed the hardcoded ⌘P the old toolbar showed Windows and Linux users.
