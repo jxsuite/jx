@@ -7,7 +7,7 @@
  * All paths are relative to the project root. Directory traversal above root is rejected.
  */
 
-import { assertRestoreKeepsOtherFiles } from "./git-restore.ts";
+import { restoreFromHead } from "./git-restore.ts";
 import { resolveProjectPaths } from "./resolve.ts";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
@@ -22,8 +22,10 @@ import {
   buildExtensionsPayload,
   buildInstalledExtensionRegistry,
   missingExtensionsNotice,
+  resolveFromProject,
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
+import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
@@ -269,15 +271,15 @@ export async function projectHasRepository(dir: string): Promise<boolean> {
  * path holding a byte outside printable ASCII (`72” Grapple.md` arrives as `"72\342\200\235
  * Grapple.md"`), so Studio listed octal escapes inside stray quotes and asked git to stage a file
  * that does not exist. With `-z` each record ends in NUL and every path is verbatim; a rename's
- * original path is the record after it, which is skipped. Newline-separated output is still read,
- * for callers and tests that hand it plain text.
+ * original path is the record after it, kept as `from` on a staged rename. Newline-separated output
+ * is still read, for callers and tests that hand it plain text.
  *
  * @param {string} out
  * @returns {{
  *   branch: string;
  *   ahead: number;
  *   behind: number;
- *   files: { path: string; status: string; staged: boolean }[];
+ *   files: { path: string; status: string; staged: boolean; from?: string }[];
  *   isRepo?: boolean;
  *   remotes?: string[];
  * }}
@@ -286,8 +288,7 @@ export function parseGitStatus(out: string) {
   let branch = "";
   let ahead = 0;
   let behind = 0;
-  /** @type {{ path: string; status: string; staged: boolean }[]} */
-  const files = [];
+  const files: { path: string; status: string; staged: boolean; from?: string }[] = [];
 
   const nulTerminated = out.includes("\0");
   const records = out.split(nulTerminated ? "\0" : "\n");
@@ -311,10 +312,12 @@ export function parseGitStatus(out: string) {
       const stagedCode = xy[0]!;
       const unstagedCode = xy[1]!;
       let filePath;
+      let from: string | undefined;
       if (line.startsWith("2 ") && nulTerminated) {
         // `2 XY sub mH mI mW hH hI Xscore path`, then the original path as its own record.
         filePath = parts.slice(9).join(" ");
         index += 1;
+        from = records[index];
       } else if (line.startsWith("2 ")) {
         const tabIdx = line.indexOf("\t");
         const pathPart = line.slice(tabIdx + 1);
@@ -328,6 +331,7 @@ export function parseGitStatus(out: string) {
           path: filePath,
           staged: true,
           status: stagedCode,
+          ...(stagedCode === "R" && from !== undefined && { from }),
         });
       }
       if (unstagedCode !== ".") {
@@ -1695,8 +1699,7 @@ export async function handleStudioApi(
         // Npm/bare specifier — the project's own install, never the server's
         // (specs/extensions.md §3): before the project's install this answers "not resolvable".
         const projectRoot = activeProjectRoot || root;
-        const { createRequire } = await import("node:module");
-        moduleAbsPath = createRequire(resolve(projectRoot, "package.json")).resolve(src);
+        moduleAbsPath = resolveFromProject(projectRoot, src);
       }
     } catch (error) {
       return Response.json({
@@ -1854,6 +1857,9 @@ export async function handleStudioApi(
         const status = parseGitStatus(out);
         for (const file of status.files) {
           file.path = projectRelativePath(prefix, file.path);
+          if (file.from !== undefined) {
+            file.from = projectRelativePath(prefix, file.from);
+          }
         }
         const fullStatus = {
           ...status,
@@ -1891,19 +1897,10 @@ export async function handleStudioApi(
       }
 
       if (gitCmd === "branches" && req.method === "GET") {
-        const out = await runGit(["branch", "--format=%(refname:short)\t%(HEAD)"]);
-        let current = "";
-        const branches = [];
-        for (const line of out.trim().split("\n")) {
-          if (!line) {
-            continue;
-          }
-          const [name, head] = line.split("\t");
-          branches.push(name!);
-          if (head === "*") {
-            current = name!;
-          }
-        }
+        const branches = await listBranches(runGit);
+        const out = await runGit(["branch", "--format=%(refname:lstrip=2)\t%(HEAD)"]);
+        const head = out.split("\n").find((line) => line.endsWith("\t*"));
+        const current = head?.split("\t")[0] ?? "";
         /* Branches holding commits the current one lacks. A repository with no commits, or a
            detached HEAD, cannot answer, and the member is left out rather than sent empty. */
         let unmerged: string[] | undefined;
@@ -1912,7 +1909,7 @@ export async function handleStudioApi(
             "branch",
             "--no-merged",
             "HEAD",
-            "--format=%(refname:short)",
+            "--format=%(refname:lstrip=2)",
           ]);
           unmerged = behind.split("\n").filter(Boolean);
         } catch {
@@ -2018,7 +2015,8 @@ export async function handleStudioApi(
       }
 
       if (gitCmd === "fetch" && req.method === "POST") {
-        await runGit(["fetch"]);
+        // A branch deleted on the remote would otherwise stay offered in Branches.
+        await runGit(["fetch", "--prune"]);
         return Response.json({ ok: true });
       }
 
@@ -2028,7 +2026,7 @@ export async function handleStudioApi(
         if (!branch || !isString(branch)) {
           return problem("invalidRequest", "Missing branch");
         }
-        await runGit(["checkout", branch]);
+        await switchBranch(runGit, branch);
         return Response.json({ ok: true });
       }
 
@@ -2086,10 +2084,7 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        assertRestoreKeepsOtherFiles(cwd, files, await runGit(["ls-files", "-z"]));
-        // From the last commit, not the index: Review changes stages every change it shows.
-        // Literal: a route file such as `[slug].json` is a name, not a pattern.
-        await runGit(["--literal-pathspecs", "checkout", "HEAD", "--", ...files]);
+        await restoreFromHead(cwd, files, runGit);
         return Response.json({ ok: true });
       }
 

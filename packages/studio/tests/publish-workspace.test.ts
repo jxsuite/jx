@@ -655,6 +655,35 @@ describe("Branches", () => {
     expect(calls.find(([name]) => name === "gitCheckout")).toEqual(["gitCheckout", "feature"]);
   });
 
+  test("builds the list when the tab is first opened, and keeps its rows for the next visit", async () => {
+    await draw();
+    expect(part("branches")).toBeNull();
+
+    shell.publish.tab = "branches";
+    await flush(4);
+    const rows = parts("branch");
+    expect(rows).toHaveLength(2);
+    expect(getComputedStyle(part("branches")!).display).toBe("flex");
+
+    shell.publish.tab = "hosting";
+    await flush(4);
+    expect(getComputedStyle(part("branches")!).display).toBe("none");
+    // A branch made while another tab is open is there on return.
+    shell.git.branches = { branches: ["main", "feature", "later"], current: "main" };
+    await flush(4);
+
+    shell.publish.tab = "branches";
+    await flush(4);
+    expect(getComputedStyle(part("branches")!).display).toBe("flex");
+    expect(parts("branch-name").map((name) => name.textContent)).toEqual([
+      "main",
+      "feature",
+      "later",
+    ]);
+    expect(parts("branch")[0]).toBe(rows[0]);
+    expect(parts("branch")[1]).toBe(rows[1]);
+  });
+
   test("New branch asks for a name; on the cloud a switch says it reloads", async () => {
     install({ gitHosted: true });
     shell.publish.tab = "branches";

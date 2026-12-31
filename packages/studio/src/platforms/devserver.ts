@@ -251,6 +251,21 @@ interface DataRowWrite {
   row: JsonObject;
 }
 
+/** What a refused request says: the problem body's detail, else the body as it came. */
+async function failureText(res: Response): Promise<string> {
+  const text = await res.text();
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return problemMessage(text, res.status);
+  }
+  /* SAFETY: `problemDetail` checks the shape of what it is handed. */
+  return (
+    problemDetail(body as Parameters<typeof problemDetail>[0]) ?? problemMessage(text, res.status)
+  );
+}
+
 /**
  * Create a DevServerPlatform instance.
  *
@@ -986,7 +1001,7 @@ export function createDevServerPlatform() {
         method: "POST",
       });
       if (!res.ok) {
-        throw new Error(await res.text());
+        throw new Error(await failureText(res));
       }
       return await res.json();
     },
@@ -999,7 +1014,7 @@ export function createDevServerPlatform() {
         method: "POST",
       });
       if (!res.ok) {
-        throw new Error(await res.text());
+        throw new Error(await failureText(res));
       }
       return await res.json();
     },

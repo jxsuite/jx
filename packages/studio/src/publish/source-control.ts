@@ -51,7 +51,11 @@ import { notify } from "../services/notify";
 import { authenticateGithub } from "../github/github-auth";
 import { createGithubRepository } from "../github/github-publish";
 import { pullWithPackageSync } from "../packages/pull-package-sync";
-import { offerBranchForRefusedPush } from "./protected-branch";
+import {
+  clearRefusedPush,
+  offerBranchForRefusedPush,
+  restateRefusedPush,
+} from "./protected-branch";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import {
   argsSchema,
@@ -466,13 +470,15 @@ export function runCloneRepository(): void {
 
 /**
  * Whether discarding this path has something to go back to and costs nothing else. The last commit
- * does not hold an untracked file, a newly staged one, a copy or a rename's new name. And where a
- * new file has taken a folder's place, or the reverse, restoring the old one would delete the new.
+ * does not hold an untracked file, a newly staged one or a copy. A rename's new name goes back to
+ * the old one where the status carries it. And where a new file has taken a folder's place, or the
+ * reverse, restoring the old one would delete the new.
  */
 export function canDiscard(path: string): boolean {
   return !(shell.git.status?.files ?? []).some(
     (file: GitFileStatus) =>
       ["U", "A", "R", "C"].includes(file.status) &&
+      !(file.status === "R" && file.from !== undefined && file.path === path) &&
       (file.path === path || file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`)),
   );
 }
@@ -533,12 +539,24 @@ export async function pushCurrentBranch(): Promise<void> {
   await withGitVerb(async () => {
     try {
       await plat.gitPush();
+      clearRefusedPush();
       await refreshGitStatus();
     } catch (error) {
       shell.git.loading = false;
       const message = errorMessage(error);
-      if ((await offerBranchForRefusedPush(message, { refresh: refreshGitStatus })) === null) {
+      // What stopped the commit last: the new branch's push error, where one was tried.
+      let stopped = message;
+      const moved = await offerBranchForRefusedPush(message, {
+        failed: (reason) => {
+          stopped = reason;
+        },
+        refresh: refreshGitStatus,
+      });
+      if (moved === null) {
         shell.git.error = message;
+        restateRefusedPush(message, "git.push");
+      } else if (!moved) {
+        restateRefusedPush(stopped);
       }
     }
   });
@@ -693,7 +711,11 @@ export async function discardFile(path: string): Promise<void> {
   if (!canDiscard(path)) {
     return;
   }
-  const confirmed = await showConfirmDialog("Discard Changes", `Discard changes to ${path}?`, {
+  const from = shell.git.status?.files.find((file) => file.path === path && file.from)?.from;
+  const question = from
+    ? `Restore ${from}? ${path} is removed if nothing in it changed, and kept otherwise.`
+    : `Discard changes to ${path}?`;
+  const confirmed = await showConfirmDialog("Discard Changes", question, {
     confirmLabel: "Discard",
     destructive: true,
   });
@@ -1200,7 +1222,7 @@ export function sourceControlCommands(): AnyCommand[] {
         args: argsSchema({
           branch: derivedEnumProperty(
             () => shell.git.branches?.branches ?? [],
-            "A local branch of the repository.",
+            "A branch of the repository, local or only on a remote.",
           ),
         }),
       },

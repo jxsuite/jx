@@ -17,6 +17,7 @@ code:
   - packages/studio/src/surfaces/diff-toolbar.ts
   - packages/studio/src/canvas/diff-view.ts
   - packages/protocol/src/git-scope.ts
+  - packages/protocol/src/git-branches.ts
   - packages/protocol/src/git-pull.ts
 ---
 
@@ -40,7 +41,7 @@ Review changes is three columns. **Changes** on the left lists everything that c
 
 - **Pick a row** to see its change in the middle column. The change you are looking at stays picked while you work; once it is published or discarded, the first change in the list takes its place.
 - The checkbox **includes** the change in your next publish, and clearing it leaves it out. A change is included the first time Review changes shows it, so an untouched change set reads "5 of 5 included"; one you clear stays out until you check it again, and a file that changes for the first time after that comes in checked. **Include all** at the top checks or clears every row. Including a change is staging its file. Save it again and Studio stages the new version when you publish, so what you see is what git will commit.
-- **Discard** (the arrow that appears on a row as you point at it) throws its changes away. Studio asks for confirmation first. A new, renamed or copied file has no copy in the last commit to go back to, so its Discard is disabled rather than offering to throw the file away. It is also disabled where a new file has taken a folder's place, or a folder a file's, because restoring the old one would delete the new.
+- **Discard** (the arrow that appears on a row as you point at it) throws its changes away. Studio asks for confirmation first. A new or copied file has no copy in the last commit to go back to, so its Discard is disabled rather than offering to throw the file away. Discarding a renamed file brings it back under its old name. The file under the new name is removed only if nothing in it changed. Otherwise it stays as a new file, because it may hold your edits, or be a different page that git mistook for a rename. It is also disabled where a new file has taken a folder's place, or a folder a file's, because restoring the old one would delete the new.
 
 The foot of the column holds the checks and the sync controls.
 
@@ -94,7 +95,7 @@ A project with no remote yet shows **Local only (no remote)** here, with a **Cre
 
 ## Branches
 
-**Publish › Branches** lists your branches. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **Create Branch…** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Branches let you try a redesign on the side and only merge it when it's ready.
+**Publish › Branches** lists your branches, including any that exist only on the remote; switching to one of those makes a local branch that follows it. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **Create Branch…** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Branches let you try a redesign on the side and only merge it when it's ready.
 
 :::doc-note
 In Jx Cloud each branch opens in a session of its own, so switching reloads Studio on that branch. The button there reads **Switch and reload**, and Studio asks before it does.

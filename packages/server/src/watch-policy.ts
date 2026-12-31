@@ -21,9 +21,13 @@
  * the root — or dangling, which is what `find -xtype l -delete` leaves behind in a nix bundle — is
  * dropped.
  *
+ * The compiler's own throwaway bundle entry is dropped too: the Bun backend writes it into the
+ * project root for the length of one bundle, and it is no change to the project.
+ *
  * @docs framework/build/dev-server
  */
 
+import { isTransientEntry } from "@jxsuite/compiler/bundler";
 import { realpathSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import type { Stats } from "node:fs";
@@ -59,7 +63,7 @@ export function createWatchIgnore(
 ): (path: string, stats?: Stats) => boolean {
   let base: string | null = null;
   return (path: string, stats?: Stats): boolean => {
-    if (isIgnoredPath(path)) {
+    if (isTransientEntry(path) || isIgnoredPath(path)) {
       return true;
     }
     if (!stats) {

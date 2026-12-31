@@ -37,7 +37,12 @@ void mock.module("../src/publish/publish-commands.js", () => ({
 }));
 
 const notes: NotifyCall[] = [];
-void mock.module("../src/services/notify.js", () => notifyModule((call) => notes.push(call)));
+const cleared: string[] = [];
+void mock.module("../src/services/notify.js", () => ({
+  ...notifyModule((call) => notes.push(call)),
+  clearProblems: (match: (record: { key: string }) => boolean) =>
+    cleared.push(...["publish.push:/p", "publish.push:/other"].filter((key) => match({ key }))),
+}));
 
 const { installMockPlatform, resetStudioState } = await import("./harness");
 const { resetProjectShell, shell } = await import("../src/shell.js");
@@ -94,6 +99,7 @@ beforeEach(() => {
   deploys = 0;
   deployResult = true;
   notes.length = 0;
+  cleared.length = 0;
   promptAnswer = null;
   prompts.length = 0;
 });
@@ -300,6 +306,53 @@ describe("checks", () => {
     expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
   });
 
+  test("a passed check is forgotten once a file is written again", async () => {
+    status([{ path: "a.json", staged: false, status: "M" }]);
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    // The same file saved again: the status reads exactly as it did.
+    pc.forgetBuildCheck();
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+    // Even with nothing changed, which is what an empty status signs as.
+    status([]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
+  test("what the build itself writes does not forget its check", async () => {
+    status([]);
+    resetStudioState({
+      name: "Demo",
+      projectConfig: { build: { outDir: "./public/" }, name: "Demo" },
+      projectRoot: "/p",
+    });
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    pc.forgetBuildCheck([
+      { isDir: true, path: "public", type: "add" },
+      { isDir: false, path: "public/index.html", type: "change" },
+      { isDir: false, path: ".cache/images/a.webp", type: "add" },
+    ]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    pc.forgetBuildCheck([{ isDir: false, path: "pages/index.json", type: "change" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
+  test("making the parent of a nested output folder keeps the check", async () => {
+    status([]);
+    resetStudioState({
+      name: "Demo",
+      projectConfig: { build: { outDir: "build/site" }, name: "Demo" },
+      projectRoot: "/p",
+    });
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    pc.forgetBuildCheck([{ isDir: true, path: "build", type: "add" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    pc.forgetBuildCheck([{ isDir: false, path: "build/notes.txt", type: "add" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
   test("a build with errors fails the check; a live preview says it is not a build", async () => {
     status([]);
     install({ buildSite: async () => ({ errors: ["pages/a.json: bad"], files: 0, routes: 0 }) });
@@ -372,6 +425,67 @@ describe("publishChanges", () => {
     shell.git.commitMessage = "Fix the header";
     expect(await pc.publishChanges("live")).toBe(true);
     expect(asked()).toContain("gitCreateBranch");
+  });
+
+  test("…a refused push stays in Problems after the status is read again", async () => {
+    let refuse = true;
+    install({
+      gitPush: () => (refuse ? Promise.reject(new Error("non-fast-forward")) : Promise.resolve()),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      message: "Committed, but the push was refused.",
+      options: { action: "git.push", detail: "non-fast-forward", key: "publish.push:/p" },
+      severity: "error",
+    });
+    // A later publish that reaches the remote takes the Problem down.
+    refuse = false;
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Again";
+    expect(await pc.publishChanges("live")).toBe(true);
+    expect(cleared).toEqual(["publish.push:/p"]);
+  });
+
+  test("…and when the new branch's push fails too, Problems says why that one did", async () => {
+    install({
+      gitPush: (opts) =>
+        Promise.reject(
+          new Error(
+            opts?.setUpstream ? "could not reach origin" : "protected branch hook declined",
+          ),
+        ),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    promptAnswer = "studio/fix";
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.options.detail).toBe("could not reach origin");
+  });
+
+  test("a refused push on the way to review stays in Problems", async () => {
+    install({
+      createPullRequest: async () => ({ number: 1, url: "u" }),
+      gitPush: () => Promise.reject(new Error("could not reach origin")),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("review")).toBe(false);
+    expect(notes).toMatchObject([{ options: { detail: "could not reach origin" } }]);
+  });
+
+  test("…a protected branch left unmoved stays in Problems, with no Push button", async () => {
+    install({ gitPush: () => Promise.reject(new Error("(protected branch hook declined)")) });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toMatchObject([{ message: "Committed, but the push was refused." }]);
+    expect(notes[0]!.options.action).toBeUndefined();
+    // The offer was declined, so the host's own output is what the Problem carries.
+    expect(notes[0]!.options.detail).toBe("(protected branch hook declined)");
   });
 
   test("…any other refused push is relayed as it stands", async () => {
