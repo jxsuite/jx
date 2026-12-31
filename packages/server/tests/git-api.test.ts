@@ -678,3 +678,34 @@ describe("a rename from outside the project into it", () => {
     expect(data.files[0]).not.toHaveProperty("from");
   });
 });
+
+describe("unstage before the first commit", () => {
+  const unborn = resolve(import.meta.dir, "_git_unborn_fixture");
+  const call = async (path: string, body?: JsonObject) => {
+    const url = `http://localhost${path}`;
+    const init = body ? { body: JSON.stringify(body), method: "POST" } : {};
+    return (await handleStudioApi(new Request(url, init), new URL(url), unborn))!;
+  };
+
+  beforeAll(() => {
+    rmSync(unborn, { force: true, recursive: true });
+    mkdirSync(unborn, { recursive: true });
+    execSync("git init -b main && git config user.email t@t && git config user.name t", {
+      cwd: unborn,
+    });
+    writeFileSync(join(unborn, "page.json"), "{}");
+  });
+
+  afterAll(() => {
+    rmSync(unborn, { force: true, recursive: true });
+  });
+
+  test("a file can be left out again", async () => {
+    await call("/__studio/git/stage", { files: ["page.json"] });
+    const res = await call("/__studio/git/unstage", { files: ["page.json"] });
+    expect(res.status).toBe(200);
+    const after = await call("/__studio/git/status");
+    const status: GitStatusResult = await after.json();
+    expect(status.files).toEqual([{ path: "page.json", staged: false, status: "U" }]);
+  });
+});

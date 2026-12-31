@@ -292,7 +292,12 @@ export function createGitOps(
   }
 
   async function gitUnstage(params: { files: string[] }): Promise<void> {
-    await repoGit("restore", "--staged", "--", ...params.files);
+    // With no paths, `reset` would unstage everything.
+    if (params.files.length === 0) {
+      return;
+    }
+    // `reset` rather than `restore --staged`, which fails before the first commit.
+    await repoGit("reset", "-q", "--", ...params.files);
   }
 
   async function gitCommit(params: { message: string }): Promise<void> {

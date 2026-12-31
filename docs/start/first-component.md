@@ -28,7 +28,7 @@ You should now see your project open on the canvas, with **Design** selected amo
 2. Choose **Component**.
 3. Click **Component name**, type `counter-card`, leave **Start from** on **Blank**, and click **Create component**.
 
-Studio writes `components/counter-card.json`, lists it under **Components** in the Site panel, and opens it in a new tab, an empty canvas ready to fill. Components belong to the Design workspace, so you stay where you are. (When to reach for a component versus a page or layout is covered in **[Pages, layouts, and components](/docs/studio/projects/pages-layouts-components)**.)
+Studio writes `components/counter-card.jxn`, lists it under **Components** in the Site panel, and opens it in a new tab, an empty canvas ready to fill. Components belong to the Design workspace, so you stay where you are. (When to reach for a component versus a page or layout is covered in **[Pages, layouts, and components](/docs/studio/projects/pages-layouts-components)**.)
 
 ## 3. Switch to the Design view
 
@@ -132,12 +132,12 @@ A working, reusable component, and every piece of the interactive toolkit in one
 - **Open in Browser**, the **Data** panel's resolved values, and **test values** are three ways to watch it run.
 
 :::doc-note
-Everything landed in one plain file, `components/counter-card.json`: the entry in its `state` object, the paragraph's text as a `${}` template, and the button's `onclick` as an `$expression`. The formats are documented in **[State](/docs/framework/concepts/state)** and **[Reactivity](/docs/framework/concepts/reactivity)**.
+Everything landed in one plain file, `components/counter-card.jxn`: the entry in its `state` object, the paragraph's text as a `${}` template, and the button's `onclick` as an `$expression`. The formats are documented in **[State](/docs/framework/concepts/state)** and **[Reactivity](/docs/framework/concepts/reactivity)**.
 :::
 
 ## Next steps
 
-- Drag the card onto any page from **Components** in the Site panel, or insert it from the **[Insert palette](/docs/studio/design/elements)**, where your components appear at the top.
+- Drag the card onto any page from **Components** in the Site panel, or insert it from the **[Insert palette](/docs/studio/design/elements)**, which lists your components on its **Components** tab.
 - Style its spacing, color and hover states with the **[Style inspector](/docs/studio/design/style-inspector)**.
 - When one step isn't enough, build multi-step handlers as **[statements](/docs/studio/logic/statements)**.
 - Keep going: **[Tutorial: a blog with content collections](/docs/start/first-collection)**.

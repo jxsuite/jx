@@ -626,6 +626,21 @@ describe("selection snapshot + applyFormat", () => {
     stop();
   });
 
+  test("a format is written to the document on the idle tick, as typing is", async () => {
+    const { channel, deliver, posts } = fakeChannel();
+    const { container, el } = editableContainer();
+    const stop = boot(channel, container);
+
+    clickInto(el);
+    selectContents(el.firstChild!);
+    document.dispatchEvent(new Event("selectionchange"));
+    posts.length = 0;
+    deliver({ intent: { command: "bold" }, kind: "applyFormat" });
+    await Bun.sleep(700);
+    expect(posts.some((p) => p.kind === "editCommit")).toBe(true);
+    stop();
+  });
+
   test("applyFormat is a no-op when no session is active", () => {
     const { channel, deliver, posts } = fakeChannel();
     const { container } = editableContainer();

@@ -727,6 +727,8 @@ export async function handleStudioApi(
         projectOptions.design = design;
       }
       await generateProject(destPath, projectOptions);
+      const { createFirstCommit } = await import("@jxsuite/create/first-commit");
+      await createFirstCommit(destPath);
 
       // It was just written by generateProject, and is relayed to the client, not interpreted.
       const configPath = projectFilePath(destPath);
@@ -1974,7 +1976,8 @@ export async function handleStudioApi(
         if (!Array.isArray(files) || files.length === 0) {
           return problem("invalidRequest", "Missing files");
         }
-        await runGit(["restore", "--staged", "--", ...files]);
+        // `reset` rather than `restore --staged`, which fails before the first commit.
+        await runGit(["reset", "-q", "--", ...files]);
         return Response.json({ ok: true });
       }
 

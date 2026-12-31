@@ -392,3 +392,26 @@ describe("error handling", () => {
     await expect(gitCheckout({ branch: "nonexistent-branch-xyz" })).rejects.toThrow();
   });
 });
+
+describe("gitUnstage before the first commit", () => {
+  const unborn = join(import.meta.dir, "_fixtures_git_unborn");
+
+  afterAll(() => {
+    rmSync(unborn, { force: true, recursive: true });
+  });
+
+  test("a file can be left out again", async () => {
+    mkdirSync(unborn, { recursive: true });
+    Bun.spawnSync(["git", "init"], { cwd: unborn });
+    writeFileSync(join(unborn, "page.json"), "{}");
+    setProjectRoot(unborn);
+    await gitStage({ files: ["page.json"] });
+    await gitUnstage({ files: [] });
+    const staged = await gitStatus();
+    expect(staged.files[0]?.staged).toBe(true);
+    await gitUnstage({ files: ["page.json"] });
+    const { files } = await gitStatus();
+    setProjectRoot(FIXTURES);
+    expect(files).toEqual([{ path: "page.json", staged: false, status: "U" }]);
+  });
+});

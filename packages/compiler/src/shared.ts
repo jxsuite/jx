@@ -6,6 +6,7 @@
  * compilation targets (static, client, element, server).
  */
 
+import { bodyAwaits, bodyFunction } from "@jxsuite/schema/body-analysis";
 import {
   classifyFunctionEntries,
   declaresBodyAndSrc,
@@ -1693,12 +1694,16 @@ export function buildInitialScope(
         const { body } = def;
         // One parameter list in every tier (spec.md §5.3 4d): `state` first, then the other declared
         // Names in order, so a call site's `(state, event)` binds by position.
-        /* SAFETY: `new Function` returns an ordinary function of exactly those parameters; a call
-           never checks its arguments, and what the body returns is one more scope member. */
-        const fn = new Function(...handlerParamNames(def), body) as (
+        /* SAFETY: the function takes exactly those parameters; a call never checks its arguments,
+           and what the body returns is one more scope member. */
+        const fn = bodyFunction(handlerParamNames(def), body) as (
           ...args: (JxScope | Event | undefined)[]
         ) => JxScope[string];
-        if (roles.get(key) === "computed") {
+        if (roles.get(key) === "computed" && bodyAwaits(body)) {
+          // A computed that awaits answers a promise, which is no value to prerender.
+          setOwnScopeValue(scope, key, null);
+          runtimeOnly.add(key);
+        } else if (roles.get(key) === "computed") {
           defineLazyScopeValue(scope, key, () => fn(scope));
           computedBodies.push([key, body]);
         } else {

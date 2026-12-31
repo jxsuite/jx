@@ -30,6 +30,7 @@
  * @docs studio/logic/data
  */
 
+import { stateReads } from "@jxsuite/schema/body-analysis";
 import { isJsonObject, isRef, isString, isTemplateString } from "@jxsuite/schema/guards";
 import type { RemoteLookup, RemoteLookupAnswer } from "@jxsuite/runtime";
 import type { JxScope } from "@jxsuite/runtime/types";
@@ -419,7 +420,7 @@ export function entryStatuses(
 ) {
   const asked = store.asked.get(scope);
   const out: Record<string, EntryStatus> = {};
-  const unasked: [string, string][] = [];
+  const unasked: [string, JxDocumentValue][] = [];
   for (const [key, def] of Object.entries(state ?? {})) {
     if (!isRemoteEntry(def)) {
       continue;
@@ -427,14 +428,14 @@ export function entryStatuses(
     const last = asked?.get(key);
     out[key] = askedStatus(store, last);
     if (!last && def.manual !== true) {
-      unasked.push([key, JSON.stringify(def)]);
+      unasked.push([key, def]);
     }
   }
   for (let grew = unasked.length > 0; grew;) {
     grew = false;
     const unresolved = inheritedStatuses(out, state);
-    for (const [key, text] of unasked) {
-      const held = out[key]?.status === "not-run" ? statusOfText(text, unresolved) : null;
+    for (const [key, def] of unasked) {
+      const held = out[key]?.status === "not-run" ? statusOfReads(def, unresolved) : null;
       if (held && held.status !== "not-run") {
         out[key] = held;
         grew = true;
@@ -442,21 +443,6 @@ export function entryStatuses(
     }
   }
   return out;
-}
-
-/** A regular expression's metacharacters, escaped. */
-function escapeRegExp(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-}
-
-/** Whether `text` reads the state entry `key`: `state.key`, `state["key"]`, or `#/state/key`. */
-export function readsStateKey(text: string, key: string): boolean {
-  const name = escapeRegExp(key);
-  const quoted = escapeRegExp(JSON.stringify(key).slice(1, -1));
-  return new RegExp(
-    String.raw`(?<![\w$])(?<!(?<!\.\.)\.)state\s*(?:\??\.\s*${name}(?![\w$])|\??\.?\[\s*["']${quoted}["']\s*\])` +
-      String.raw`|#/state/${escapeRegExp(key.replaceAll("~", "~0").replaceAll("/", "~1"))}(?![\w$~-])`,
-  ).test(text);
 }
 
 /** Which of two unresolved states a binding that reads both shows. */
@@ -478,14 +464,14 @@ export function inheritedStatuses(
   }
   const defs = Object.entries(state ?? {})
     .filter(([key]) => !(key in entries))
-    .map(([key, def]): [string, string] => [key, def === undefined ? "" : JSON.stringify(def)]);
+    .map(([key, def]): [string, Set<string>] => [key, stateReads(def)]);
   for (let grew = true; grew;) {
     grew = false;
-    for (const [key, text] of defs) {
+    for (const [key, reads] of defs) {
       if (key in out) {
         continue;
       }
-      const status = statusOfText(text, out);
+      const status = weightiest(reads, out);
       if (status) {
         out[key] = status;
         grew = true;
@@ -495,23 +481,25 @@ export function inheritedStatuses(
   return out;
 }
 
-/** The weightiest unresolved state among the entries `text` reads, or null when it reads none. */
-function statusOfText(
-  text: string,
+/** The weightiest unresolved state among the entries `reads` names, or null when it names none. */
+function weightiest(
+  reads: ReadonlySet<string>,
   unresolved: Readonly<Record<string, EntryStatus>>,
 ): EntryStatus | null {
   let found: EntryStatus | null = null;
   for (const [key, status] of Object.entries(unresolved)) {
-    if (
-      (!found || WEIGHT[status.status] > WEIGHT[found.status]) &&
-      text.includes("state") &&
-      readsStateKey(text, key)
-    ) {
+    if ((!found || WEIGHT[status.status] > WEIGHT[found.status]) && reads.has(key)) {
       found = status;
     }
   }
   return found;
 }
+
+/** {@link weightiest}, of the entries a template, a pointer or a part of a document reads. */
+const statusOfReads = (
+  value: JxDocumentValue | undefined,
+  unresolved: Readonly<Record<string, EntryStatus>>,
+): EntryStatus | null => weightiest(stateReads(value), unresolved);
 
 /** The few words drawn for an unresolved state. */
 function noteOf(status: EntryStatus): string {
@@ -590,7 +578,7 @@ export function stampStatuses(container: Element, ctx: StatusContext): BindingSt
   for (const chip of container.querySelectorAll(`[${TAG_ATTR}]`)) {
     const ref = chip.getAttribute(TAG_REF_ATTR);
     const source = chip.getAttribute(TAG_ATTR) ?? "";
-    let status = any ? statusOfText(ref ?? source, ctx.unresolved) : null;
+    let status = any ? statusOfReads(ref ?? source, ctx.unresolved) : null;
     let thrown = false;
     // A chip that drew nothing and reads nothing unresolved is asked why: its expression may throw.
     if (
@@ -631,7 +619,7 @@ export function stampStatuses(container: Element, ctx: StatusContext): BindingSt
       /* The block's own properties. What its children hold is theirs to report, and its text is
          drawn as chips, which carry their own. */
       const { children: _children, map: _map, cases: _cases, textContent: _text, ...own } = node;
-      status = statusOfText(JSON.stringify(own), ctx.unresolved);
+      status = statusOfReads(own, ctx.unresolved);
     }
     mark(block, status);
     if (status && path) {
@@ -652,7 +640,7 @@ export function stampStatuses(container: Element, ctx: StatusContext): BindingSt
       }
       continue;
     }
-    const status = any && isRef(items) ? statusOfText(items.$ref, ctx.unresolved) : null;
+    const status = any && isRef(items) ? statusOfReads(items.$ref, ctx.unresolved) : null;
     mark(row, status);
     if (status && path) {
       out.push({ path: path.slice(0, -1), source: JSON.stringify(items), ...status });

@@ -137,6 +137,7 @@ interface FormatStatics {
 }
 
 interface FormatBlockLike {
+  documentKinds?: ("content" | "page")[];
   extensions: string[];
   store?: boolean;
 }
@@ -146,7 +147,7 @@ let given: { source: string; options: FormatLoadOptions } | null = null;
 let answer: (options: FormatLoadOptions) => Promise<ContentLoaderEntry[]>;
 
 const formats = new FormatRegistry([
-  format("Markdown", { extensions: [".md"] }, Markdown),
+  format("Markdown", { documentKinds: ["content"], extensions: [".md"] }, Markdown),
   format("Csv", { extensions: [".csv"] }, Csv),
   format(
     "Albums",
@@ -428,7 +429,15 @@ test("a definition that names its store or source wrongly says so", async () => 
   expect(await failure({ ...posts, store: "media" })).toContain('{ "$ref": "#/storage/<name>" }');
   expect(await failure({ ...posts, source: "../up" })).toContain("is not a path in a store");
   expect(await failure({ ...posts, source: "_jx/variants" })).toContain("is not a path in a store");
-  expect(await failure({ source: "blog", store: media })).toContain('need an explicit "format"');
+});
+
+test("a folder in a store that names no format is read by each file's extension", async () => {
+  files.set("blog/hello.md", "Hi");
+  files.set("blog/ann.json", '{"id":"ann"}');
+  files.set("blog/photo.jpg", "a photo");
+  const entries = await load({ source: "blog", store: media });
+  expect(entries.map(({ id }) => id).toSorted()).toEqual(["ann", "hello"]);
+  expect(calls).not.toContain("get blog/photo.jpg");
 });
 
 test("a host that loads on demand gets whole entries", async () => {
