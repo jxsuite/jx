@@ -106,6 +106,37 @@ describe("gitBranches", () => {
     expect(result.current).toBe(defaultBranch);
     expect(result.branches).toContain(defaultBranch);
   });
+
+  test("lists a branch that is only on the remote by its own name, and Switch tracks it", async () => {
+    run(["git", "remote", "add", "origin", join(FIXTURES, "no-such-remote")]);
+    run(["git", "update-ref", "refs/remotes/origin/elsewhere", "HEAD"]);
+    run(["git", "update-ref", `refs/remotes/origin/${defaultBranch}`, "HEAD"]);
+    run(["git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/elsewhere"]);
+    const { branches } = await gitBranches();
+    expect(branches.toSorted()).toEqual([defaultBranch, "elsewhere"].toSorted());
+
+    await gitCheckout({ branch: "elsewhere" });
+    expect(run(["git", "symbolic-ref", "--short", "HEAD"])).toBe("elsewhere");
+    expect(run(["git", "rev-parse", "--abbrev-ref", "elsewhere@{upstream}"])).toBe(
+      "origin/elsewhere",
+    );
+    run(["git", "checkout", defaultBranch]);
+    run(["git", "branch", "-D", "elsewhere"]);
+    run(["git", "remote", "remove", "origin"]);
+  });
+});
+
+describe("gitBranches beside a tag of the same name", () => {
+  test("names an unmerged branch as the list does", async () => {
+    run(["git", "checkout", "-b", "tagged-side"]);
+    run(["git", "commit", "--allow-empty", "-m", "side"]);
+    run(["git", "checkout", defaultBranch]);
+    run(["git", "tag", "tagged-side"]);
+    const result = await gitBranches();
+    run(["git", "tag", "-d", "tagged-side"]);
+    run(["git", "branch", "-D", "tagged-side"]);
+    expect(result.unmerged).toEqual(["tagged-side"]);
+  });
 });
 
 // ─── gitLog ─────────────────────────────────────────────────────────────────

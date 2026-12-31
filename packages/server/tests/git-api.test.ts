@@ -326,6 +326,50 @@ describe("git endpoints", () => {
     expect(branchData.current).toBe("main");
   });
 
+  test("a branch that is only on the remote is listed, and checkout tracks it", async () => {
+    git("remote add elsewhere-remote ./no-such-remote");
+    git("update-ref refs/remotes/elsewhere-remote/only-remote HEAD");
+    const listed = await studioGitReq("/__studio/git/branches");
+    const data = /** @type {{ branches: string[] }} */ await listed.json();
+    expect(data.branches).toContain("only-remote");
+
+    await studioGitReq("/__studio/git/checkout", "POST", { branch: "only-remote" });
+    const after = await studioGitReq("/__studio/git/branches");
+    const afterData = /** @type {{ current: string }} */ await after.json();
+    expect(afterData.current).toBe("only-remote");
+
+    git("checkout main");
+    git("branch -D only-remote");
+    git("remote remove elsewhere-remote");
+  });
+
+  test("fetch stops offering a branch the remote has deleted", async () => {
+    git("init -q --bare .git/pruned.git");
+    git("remote add pruned .git/pruned.git");
+    git("push -q pruned HEAD:refs/heads/short-lived");
+    git("--git-dir=.git/pruned.git branch -D short-lived");
+
+    await studioGitReq("/__studio/git/fetch", "POST");
+    const res = await studioGitReq("/__studio/git/branches");
+    const data = /** @type {{ branches: string[] }} */ await res.json();
+    git("remote remove pruned");
+    expect(data.branches).not.toContain("short-lived");
+  });
+
+  test("a tag with a branch's name does not rename it in current or unmerged", async () => {
+    git("checkout -b tagged-side");
+    git("commit --allow-empty -m side");
+    git("checkout main");
+    git("tag main");
+    git("tag tagged-side");
+    const res = await studioGitReq("/__studio/git/branches");
+    const data = /** @type {{ current: string; unmerged: string[] }} */ await res.json();
+    git("tag -d main tagged-side");
+    git("branch -D tagged-side");
+    expect(data.current).toBe("main");
+    expect(data.unmerged).toContain("tagged-side");
+  });
+
   test("GET branches lists a branch holding commits the current one lacks as unmerged", async () => {
     git("checkout -b unmerged-x");
     git("commit --allow-empty -m side");

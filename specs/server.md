@@ -100,6 +100,8 @@ SSE (Server-Sent Events) endpoint backed by `src/watch.ts`. A chokidar watcher o
 
 The second rule is a containment invariant, not a convenience: **a watcher never emits an event for a path outside the root it was given.**
 
+Both watchers also drop the compiler's throwaway bundle entry (`.jx-entry-<pid>.mjs`), which the Bun bundler backend writes into the project root for the length of one bundle: a build is not a change to the project.
+
 Two event streams share the connection: the default (unnamed) `reload` message that the injected client (`injectSSE`) turns into `location.reload()`, and named `fs` events — coalesced structured filesystem events that the Studio shell subscribes to for its sidebar while the preview iframe ignores them. Heartbeats every 15 s keep connections alive.
 
 **The stream itself is `src/sse.ts`, and this is one of two surfaces speaking it.** The live preview origin (§3.4) has a channel of its own, and what the two share is not "an SSE endpoint" but this specific reading of the contract, which took a defect report to arrive at. Re-deriving it per surface is how one of them silently stops reconnecting.

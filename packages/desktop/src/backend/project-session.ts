@@ -52,6 +52,7 @@ import {
   buildExtensionsPayload,
   buildInstalledExtensionRegistry,
   missingExtensionsNotice,
+  resolveFromProject,
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
@@ -1476,8 +1477,7 @@ export function createProjectSession(
         // Npm/bare specifier (e.g. "@jxsuite/parser/ContentCollection.class.json") — resolve
         // Through the project's node_modules only: the app ships no extension (specs/extensions.md
         // §3), so before the project's install this answers null.
-        const { createRequire } = await import("node:module");
-        moduleAbsPath = createRequire(resolve(root, "package.json")).resolve(params.src);
+        moduleAbsPath = resolveFromProject(root, params.src);
       }
     } catch {
       return null;
