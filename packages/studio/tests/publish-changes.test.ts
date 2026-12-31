@@ -332,6 +332,21 @@ describe("checks", () => {
     expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
   });
 
+  test("making the parent of a nested output folder keeps the check", async () => {
+    status([]);
+    resetStudioState({
+      name: "Demo",
+      projectConfig: { build: { outDir: "build/site" }, name: "Demo" },
+      projectRoot: "/p",
+    });
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    pc.forgetBuildCheck([{ isDir: true, path: "build", type: "add" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    pc.forgetBuildCheck([{ isDir: false, path: "build/notes.txt", type: "add" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
   test("a build with errors fails the check; a live preview says it is not a build", async () => {
     status([]);
     install({ buildSite: async () => ({ errors: ["pages/a.json: bad"], files: 0, routes: 0 }) });

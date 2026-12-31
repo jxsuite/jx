@@ -292,8 +292,10 @@ export function forgetBuildCheck(events?: readonly FsEvent[]): void {
   const outDir = (isString(declared) ? declared : "").replace(/^\.\//, "").replace(/\/$/, "");
   // A folder's own event carries its bare path.
   const built = [outDir || "dist", ".cache"];
-  const isOutput = ({ path }: FsEvent) =>
-    built.some((dir) => path === dir || path.startsWith(`${dir}/`));
+  const isOutput = ({ isDir, path }: FsEvent) =>
+    built.some(
+      (dir) => path === dir || path.startsWith(`${dir}/`) || (isDir && dir.startsWith(`${path}/`)),
+    );
   if (events?.every((event) => isOutput(event))) {
     return;
   }
