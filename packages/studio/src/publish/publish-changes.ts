@@ -481,6 +481,10 @@ export async function publishChanges(
           summary: message,
         });
         if (moved !== null) {
+          if (!moved) {
+            // No Push button: the branch's rules would refuse it again, or the new one has no upstream.
+            reportRefusedPush(errorMessage(error));
+          }
           return moved;
         }
       }

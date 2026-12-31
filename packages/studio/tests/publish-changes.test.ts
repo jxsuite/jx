@@ -402,6 +402,15 @@ describe("publishChanges", () => {
     expect(cleared).toEqual(["publish.push:/p"]);
   });
 
+  test("…a protected branch left unmoved stays in Problems, with no Push button", async () => {
+    install({ gitPush: () => Promise.reject(new Error("(protected branch hook declined)")) });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toMatchObject([{ message: "Committed, but the push was refused." }]);
+    expect(notes[0]!.options.action).toBeUndefined();
+  });
+
   test("…any other refused push is relayed as it stands", async () => {
     install({ gitPush: () => Promise.reject(new Error("non-fast-forward")) });
     status([{ path: "a.json", staged: true, status: "M" }]);

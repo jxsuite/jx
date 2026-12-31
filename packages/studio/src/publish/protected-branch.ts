@@ -173,8 +173,6 @@ export async function offerBranchForRefusedPush(
   } catch (pushError) {
     // Re-read first: the branch may exist now, and a status read clears the error it would show.
     await refresh();
-    // No Push button: a plain push of this branch has no upstream to go to.
-    reportRefusedPush(errorMessage(pushError));
     shell.git.error = errorMessage(pushError);
     return false;
   }
