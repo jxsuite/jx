@@ -21,7 +21,7 @@ import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 import { getConvertTargets } from "../src/editor/convert-targets";
-import { dismissSlashMenu, isSlashMenuOpen } from "../src/editor/slash-menu";
+import { dismissSlashMenu, isSlashMenuOpen, showSlashMenu } from "../src/editor/slash-menu";
 import { componentRegistry } from "../src/files/components";
 import { initLayers } from "../src/ui/layers";
 import { setTransactGate } from "../src/tabs/transact";
@@ -956,6 +956,19 @@ describe("block action bar", () => {
     dismissSlashMenu();
     await flush(3);
     expect(state()).toBe("false");
+  });
+
+  test("the insert-data button reports closed once another opener takes the menu over", async () => {
+    await setupEditingWithState({ title: "Hello" });
+    const state = () => control(part("insert-data"))?.getAttribute("aria-expanded");
+    press(part("insert-data"));
+    await flush(3);
+    expect(state()).toBe("true");
+    showSlashMenu(document.body, "", { onSelect: () => {} });
+    await flush(3);
+    expect(state()).toBe("false");
+    expect(isSlashMenuOpen()).toBe(true);
+    dismissSlashMenu();
   });
 
   test("Insert data rides with the format group, disabled without a range", async () => {

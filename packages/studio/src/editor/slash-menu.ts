@@ -82,6 +82,12 @@ export interface SlashMenuCallbacks {
   onSelect: (cmd: SlashCommand) => void;
   /** Fired whenever the menu closes (outside click, Escape, no matches, and just before select). */
   onDismiss?: () => void;
+  /**
+   * Fired when a later show hands the open menu to other callbacks, so an opener that says its menu
+   * is up can stop saying so. Not {@link onDismiss}: the canvas re-shows with fresh callbacks on
+   * every filter keystroke, and nothing has closed then.
+   */
+  onReplaced?: () => void;
   showFilter?: boolean;
   commands?: SlashCommand[];
 }
@@ -221,7 +227,9 @@ function showAt(
   cbs: SlashMenuCallbacks,
   anchor?: Element | null,
 ) {
+  const replaced = callbacks;
   callbacks = cbs;
+  replaced?.onReplaced?.();
   _anchorRect = rect;
 
   filteredItems = matching(filter, cbs.commands || standardCommands());
