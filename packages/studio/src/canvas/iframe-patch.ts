@@ -50,7 +50,6 @@ import { reapplyStyle, replaceListRow, updateInstanceProps } from "@jxsuite/runt
 import {
   isJsonObject,
   isMappedArray,
-  isNodeObject,
   isNumber,
   isRef,
   isTemplateString,
@@ -303,7 +302,7 @@ function applyOpToDom(
         return;
       }
       if (op.key === "textContent") {
-        patchText(doc, op.path, container);
+        patchText(doc, op.path, container, ctx);
         return;
       }
       // Event bindings are stripped from the design/edit render — nothing to patch.
@@ -696,30 +695,26 @@ function patchStyle(
  * Write a LITERAL node's text, syncing the empty-placeholder class like the full render. Never
  * reached for a bound node ({@link isBoundNode}): its text is the runtime's to write.
  */
-function patchText(doc: JxMutableNode, path: (string | number)[], container: HTMLElement): void {
+function patchText(
+  doc: JxMutableNode,
+  path: (string | number)[],
+  container: HTMLElement,
+  ctx: IframeRenderCtx | undefined,
+): void {
   requireElement(container, path);
   const node = getNodeAtPath(doc, path);
   const text = node?.textContent;
-  // A node with children may have had them drawn by an earlier op of the batch: clear only its text.
-  const keepsChildren = text == null && Array.isArray(node?.children) && node.children.length > 0;
+  /* Text cleared from a node that has children, which an earlier op of the batch may have drawn:
+     writing "" would wipe them, and no text node says whether it is the old text or a string child,
+     so the node is drawn again. */
+  const children = node?.children;
+  if (text == null && children != null && !(Array.isArray(children) && children.length === 0)) {
+    replaceSubtree(doc, path, container, requireCtx(ctx));
+    return;
+  }
   // Every row draws this node, and literal text is the same text in each.
   for (const el of instancesOf(container, path)) {
-    if (keepsChildren) {
-      // A string child is a text node too, so where there is one the text nodes are the children.
-      if (Array.isArray(node.children) && node.children.some((entry) => !isNodeObject(entry))) {
-        continue;
-      }
-      let child = el.firstChild;
-      while (child) {
-        const next = child.nextSibling;
-        if (child.nodeType === Node.TEXT_NODE) {
-          child.remove();
-        }
-        child = next;
-      }
-    } else {
-      el.textContent = text == null ? "" : String(text);
-    }
+    el.textContent = text == null ? "" : String(text);
     syncPlaceholderClass(el, node);
   }
 }

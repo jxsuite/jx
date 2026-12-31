@@ -218,6 +218,21 @@ describe("applyIframePatch — set-text", () => {
     expect(elAt(container, ["children", 0]).textContent).toBe("");
   });
 
+  test("drops the old text beside a string child inserted before the text was cleared", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        { index: 0, node: "Say ", op: "insert-child", parentPath: ["children", 0] },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).textContent).toBe("Say ");
+  });
+
   test("keeps the text runs among children that were set before the text was cleared", () => {
     const { container, shadow } = mount(BASE);
     applyIframePatch(
