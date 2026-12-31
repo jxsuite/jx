@@ -47,7 +47,7 @@ Edited cells are highlighted, and nothing touches your files yet. Everything wai
 - **Fill Down** copies the range's first row into every row below it (:kbd[⌘D] / :kbd[Ctrl+D]).
 - **Replace** opens find & replace across all text cells; **Replace All** buffers the whole replacement as one undoable change; save to apply it.
 - **Filter rows** searches across every column, including ones you've hidden, because the rows still carry those values.
-- Each column header has its own filter box, and clicking a header re-sorts what's on screen. Those are quick looks, not part of the arrangement Studio remembers.
+- Column headers have their own filter boxes (except on/off columns), and clicking a header's sort arrow re-sorts what's on screen. Those are quick looks, not part of the arrangement Studio remembers.
 - Drag column headers, or use the move buttons in **View** › **Columns**, to reorder them and drag their edges to resize. Those do stick, along with everything in the next section.
 
 ## Arrange the table
@@ -106,7 +106,7 @@ Saving with rows marked for deletion permanently deletes those entry files. Stud
 A collection grid shows one row per entry file and one column per field of the collection's content type, plus any extra fields found in the entries. The **Path** column stays pinned at the left. The pages grid does the same for every Markdown page under `pages/`, with title and description first. Editing a cell edits that entry's **[frontmatter](/docs/studio/editing/frontmatter)**; collections themselves are defined in **[Content types](/docs/studio/projects/content-types)**.
 
 :::doc-note
-Saving a collection or pages row rewrites that file's frontmatter block from scratch, so hand-written comments and key order inside it aren't preserved. The "rewrites frontmatter" note in the grid toolbar is the reminder.
+Saving a collection or pages row keeps the order of the fields, and the exact text of the ones you did not change, comments included. A field you changed is written fresh.
 :::
 
 A collection whose entries are JSON files (`format: "json"`) opens here too: each entry's fields are the document's own properties, and a save writes the file back in the layout it was read in, with no frontmatter to rewrite. An entry the grid cannot read is left out of the rows and named in Problems, never dropped silently.
