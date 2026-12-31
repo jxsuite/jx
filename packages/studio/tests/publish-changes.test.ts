@@ -313,6 +313,24 @@ describe("checks", () => {
     expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
   });
 
+  test("what the build itself writes does not forget its check", async () => {
+    status([]);
+    resetStudioState({
+      name: "Demo",
+      projectConfig: { build: { outDir: "./public/" }, name: "Demo" },
+      projectRoot: "/p",
+    });
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    pc.forgetBuildCheck([
+      { isDir: false, path: "public/index.html", type: "change" },
+      { isDir: false, path: ".cache/images/a.webp", type: "add" },
+    ]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    pc.forgetBuildCheck([{ isDir: false, path: "pages/index.json", type: "change" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
   test("a build with errors fails the check; a live preview says it is not a build", async () => {
     status([]);
     install({ buildSite: async () => ({ errors: ["pages/a.json: bad"], files: 0, routes: 0 }) });

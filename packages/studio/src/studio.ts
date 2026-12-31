@@ -1084,7 +1084,7 @@ function ensureFsSync() {
        the raw batch (echoes included: Studio's own saves, renames and deletes change what matches). */
     onFileEvents: (events) => {
       invalidateSearchIndex(events);
-      forgetBuildCheck();
+      forgetBuildCheck(events);
     },
     /* The four caches keyed on the project's file listing. Each one is derived — the pages tree
        behind the Link-target picker, the layouts listing plus the effective layout's `$head`, the
