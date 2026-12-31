@@ -1036,6 +1036,8 @@ describe("block action bar", () => {
     expect(isLinkPopoverOpen()).toBe(true);
     const field = linkField()!;
     expect(field.value).toBe("");
+    // The address is typed next, so the keyboard is in the field and not on the selected words.
+    expect(document.activeElement).toBe(field.closest("jx-textfield")!.querySelector("input"));
     expect(linkButtons().map((b) => b.textContent!.trim())).toEqual(["Apply"]);
 
     type(field, "https://example.com");

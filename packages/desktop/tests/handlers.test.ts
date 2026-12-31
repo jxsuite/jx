@@ -1,6 +1,7 @@
 // oxlint-disable typescript/await-thenable -- bun test .resolves/.rejects matchers are typed `void` but return real Promises at runtime; the await is required.
 import { describe, expect, mock, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ComponentMeta, DirEntry } from "../src/shared/rpc-schema";
 import type { StudioSchema } from "./_session";
@@ -1680,5 +1681,34 @@ describe("openExternal", () => {
 
   test("reports ok: false when the opener refuses", async () => {
     expect(await openExternal({ url: "ftp://example.com" })).toEqual({ ok: false });
+  });
+});
+
+describe("createProject's first commit", () => {
+  test("a new project outside any repository starts with one commit", async () => {
+    const parent = mkdtempSync(join(tmpdir(), "jx-create-commit-"));
+    const saved = { ...process.env };
+    Object.assign(process.env, {
+      GIT_AUTHOR_EMAIL: "tester@example.com",
+      GIT_AUTHOR_NAME: "Tester",
+      GIT_COMMITTER_EMAIL: "tester@example.com",
+      GIT_COMMITTER_NAME: "Tester",
+    });
+    try {
+      await createProject({
+        destination: { kind: "path", parent },
+        directory: "site",
+        name: "Site",
+      });
+      const log = Bun.spawnSync(["git", "log", "--format=%s"], { cwd: join(parent, "site") });
+      expect(log.stdout.toString()).toBe("Initial commit\n");
+    } finally {
+      for (const name of Object.keys(process.env)) {
+        if (!(name in saved)) {
+          delete process.env[name];
+        }
+      }
+      rmSync(parent, { force: true, recursive: true });
+    }
   });
 });

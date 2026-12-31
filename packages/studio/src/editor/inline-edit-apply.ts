@@ -760,6 +760,20 @@ function insertComponentBlock(
   return newPath;
 }
 
+/** The blocks a caret opens in, where a sample word would end up beside what the author types. */
+/* Not `blockquote` or `pre`: the caret cannot always enter them, so emptied they could not be
+   filled (editable-tags.ts). */
+const TYPED_INTO = /^(h[1-6]|p)$/;
+
+/** The block a slash insert places: the palette's default, without sample words to type around. */
+function slashBlock(tag: string): JxMutableNode {
+  const block = defaultDef(tag);
+  if (TYPED_INTO.test(tag)) {
+    delete block.textContent;
+  }
+  return block;
+}
+
 /**
  * Apply a slash-insert at `path` of `tab`'s document: swap the (empty) node's tag in place, or
  * commit pending content and insert a new element after it. Returns the path to edit next (the
@@ -794,14 +808,15 @@ export function applyInlineInsert(
     }
     transactDoc(tab, (t) => {
       mutateUpdateProperty(t, path, "tagName", cmd.tag);
+      // What a new element of this tag starts with (a link's address), under what the block had.
+      const starts = defaultDef(cmd.tag).attributes;
+      if (starts) {
+        const had = getNodeAtPath(t.doc.document, path)?.attributes;
+        mutateUpdateProperty(t, path, "attributes", { ...starts, ...had });
+      }
       dropMarkup(t, path, getNodeAtPath(t.doc.document, path));
       mutateUpdateProperty(t, path, "children");
-      const def = defaultDef(cmd.tag);
-      if (def.textContent && def.textContent !== "Paragraph text") {
-        mutateUpdateProperty(t, path, "textContent", def.textContent);
-      } else {
-        mutateUpdateProperty(t, path, "textContent");
-      }
+      mutateUpdateProperty(t, path, "textContent", slashBlock(cmd.tag).textContent);
       if (isTabActive(tab)) {
         t.session.selection = [path];
       }
@@ -814,7 +829,7 @@ export function applyInlineInsert(
   if (!tab) {
     return newPath;
   }
-  const elementDef = defaultDef(cmd.tag);
+  const elementDef = slashBlock(cmd.tag);
 
   transactDoc(tab, (t) => {
     if (commitData?.children) {
