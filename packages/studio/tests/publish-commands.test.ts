@@ -334,6 +334,22 @@ describe("runDeploy", () => {
     expect(problems).toHaveLength(0);
   });
 
+  test("a Cloudflare that stalls before the push does not hold the push up", async () => {
+    connect();
+    let reads = 0;
+    const { state } = installMockPlatform({
+      cfApi: () => {
+        reads += 1;
+        return reads === 1 ? new Promise(() => {}) : Promise.resolve([DEPLOYMENT_WIRE]);
+      },
+    });
+    expect(await runDeploy({ attempts: 1, baselineMs: 1, delayMs: 0 })).toBe(true);
+    expect(state.calls.some((call) => call[0] === "gitPush")).toBe(true);
+    expect(activities[0]!.status).toBe(
+      "Pushed. Publish › Deploys lists what Cloudflare did with it.",
+    );
+  });
+
   test("another branch's deployment is not this push's", async () => {
     connect();
     shell.git.status = {

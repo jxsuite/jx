@@ -55,7 +55,7 @@ import type { CommandArgValues } from "../commands/command-args";
  * says which of the two it is waiting for, because a progress line that implies the former and
  * delivers the latter is the dishonesty §16.4 exists to end.
  */
-export const DEPLOY_POLL = { attempts: 6, delayMs: 5000 } as const;
+export const DEPLOY_POLL = { attempts: 6, baselineMs: 10_000, delayMs: 5000 } as const;
 
 /** Cloudflare's dashboard, for a connected project. */
 export function dashboardUrl(accountId: string, projectName: string): string {
@@ -70,6 +70,23 @@ async function sleep(ms: number): Promise<void> {
   }
 }
 
+/** `work`, or a rejection once `ms` have passed without it. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error("Cloudflare did not answer in time."));
+        }, ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Push the current branch and report what Cloudflare made of it.
  *
@@ -78,7 +95,7 @@ async function sleep(ms: number): Promise<void> {
  * @returns Whether the push succeeded — NOT whether the build did, which is Cloudflare's to say.
  */
 export async function runDeploy(
-  options: { attempts?: number; delayMs?: number; summary?: string } = {},
+  options: { attempts?: number; baselineMs?: number; delayMs?: number; summary?: string } = {},
 ): Promise<boolean> {
   const deploy = currentDeploy();
   // Aborted by the activity's Cancel; the poll loop checks it between attempts.
@@ -98,7 +115,8 @@ export async function runDeploy(
   let unread = "";
   if (deploy) {
     try {
-      before = await listDeployments(deploy);
+      // Bounded, so a Cloudflare that stalls cannot hold the push up.
+      before = await within(listDeployments(deploy), options.baselineMs ?? DEPLOY_POLL.baselineMs);
     } catch (error) {
       unread = errorMessage(error);
     }
