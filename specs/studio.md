@@ -906,7 +906,7 @@ One control: a search input that matches a property by its name as the document 
 Add, remove, rename, and edit `state` entries. All four shapes supported:
 
 - Naked values — inline editing
-- Typed values — type constraints displayed. A string, number or integer entry carries an **Options** field, comma-separated values written as the entry's `enum` (numbers only for a numeric type, whole ones for an integer); with options the **Default** is a select among them, and clearing the field removes the `enum` (`stateFields` in `panels/signals-panel.ts`)
+- Typed values — type constraints displayed. A string, number or integer entry carries an **Options** field, comma-separated values written as the entry's `enum` (numbers only for a numeric type, whole ones for an integer); with options the **Default** is a select among them, and clearing the field removes the `enum`. A number or integer entry's **Default** refuses text that is not a number (a whole one for an integer): the stored value is kept and the field says why (`stateFields` in `panels/signals-panel.ts`)
 - Template strings — expression editing
 - Functions — opens code editor
 
