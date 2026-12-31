@@ -12,6 +12,7 @@
     ".": "./src/schema.ts",
     "./asset-paths": "./src/asset-paths.ts",
     "./asset-store": "./src/asset-store.ts",
+    "./body-analysis": "./src/body-analysis.ts",
     "./cem-manifest": "./src/cem-manifest.ts",
     "./component-meta": "./src/component-meta.ts",
     "./npm-components": "./src/npm-components.ts",

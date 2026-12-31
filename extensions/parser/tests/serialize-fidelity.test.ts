@@ -182,7 +182,8 @@ describe("tables", () => {
       // SAFETY: each fixture is a Jx element tree written out by hand above.
       tree.children = [table as JxElement];
       const out = serializeJxMarkdown(tree);
-      expect(out).toStartWith(":::");
+      expect(out).toStartWith("::");
+      expect(serializeJxMarkdown(transpileJxMarkdown(out))).toBe(out);
       expect(out).not.toContain("| -");
     }
   });

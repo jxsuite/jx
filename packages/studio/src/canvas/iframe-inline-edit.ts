@@ -491,6 +491,7 @@ export function startIframeInlineEdit(
       sel?.addRange(lastNonEmptyRange);
     }
 
+    const before = el.innerHTML;
     if (intent.command === "link") {
       // A binding the link held that the author just replaced is their deletion, like a chip's.
       removedTags.push(...applyLink(el, intent.href));
@@ -514,6 +515,12 @@ export function startIframeInlineEdit(
       if (tag) {
         toggleInlineFormat(tag, el);
       }
+    }
+
+    /* A format or a link changes the DOM from script, which fires no `input`: without one the idle
+       commit is never scheduled, and ⌘S writes the block as it was. */
+    if (intent.command !== "insertData" && el.innerHTML !== before) {
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
     }
 
     // Re-emit so the parent's pressed-state/position updates. The parent guards re-render of an

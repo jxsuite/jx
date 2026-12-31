@@ -52,13 +52,13 @@ const JX_DOLLAR_KEYS = new Set(["prototype", "ref", "component", "props", "switc
  * `$prototype` element types that serialize as a directive named after the prototype (no tagName),
  * e.g. `:::Array`. On parse the synthetic tagName is dropped and `$prototype` is restored.
  */
-const PROTOTYPE_DIRECTIVE_NAMES = new Set(["Array"]);
+export const PROTOTYPE_DIRECTIVE_NAMES: ReadonlySet<string> = new Set(["Array"]);
 
 /**
  * Annotation keys written as `--key` in markdown directives, mapped to `$key` in JX JSON. These use
  * `--` prefix to avoid collision with HTML attributes like `title`.
  */
-const JX_ANNOTATION_KEYS = new Set(["title", "description"]);
+const JX_ANNOTATION_KEYS = new Set(["title", "description", "id"]);
 
 /**
  * Re-add `$` prefix to known Jx reserved keywords and annotation keys.
@@ -145,7 +145,7 @@ export function collapseDotPaths(obj: JsonObject) {
 
   function walk(node: JsonObject, prefix: string) {
     for (const [key, value] of Object.entries(node)) {
-      const path = prefix ? `${prefix}.${key}` : key;
+      const path = prefix ? `${prefix}.${mdKey(key)}` : mdKey(key);
       if (isJsonObject(value)) {
         walk(value, path);
       } else {
@@ -247,6 +247,19 @@ export function expandStylePaths(attrs: Record<string, string>) {
   return applyStyleKeyMapping(expandDotPaths(attrs));
 }
 
+/** The attribute spelling of a style key that holds a block: its `:`, `::` or `@` prefix removed. */
+export function styleAttributeName(key: string): string {
+  /* `::` before `:`, or a pseudo-element would match the pseudo-class arm on its second colon and
+     be re-emitted with one colon. */
+  if (key.startsWith("::") && CSS_PSEUDO_ELEMENTS.has(key.slice(2))) {
+    return key.slice(2);
+  }
+  if (key.startsWith(":") && CSS_PSEUDO_NAMES.has(key.slice(1))) {
+    return key.slice(1);
+  }
+  return key.startsWith("@--") ? key.slice(1) : key;
+}
+
 function unmapStyleKeys(obj: JsonObject): JsonObject {
   const normalized: JsonObject = {};
   for (const [key, raw] of Object.entries(obj)) {
@@ -254,18 +267,7 @@ function unmapStyleKeys(obj: JsonObject): JsonObject {
       normalized[key] = raw;
       continue;
     }
-    const value = unmapStyleKeys(raw);
-    /* `::` before `:`, or a pseudo-element would match the pseudo-class arm on its second colon
-       and be re-emitted with one colon. */
-    if (key.startsWith("::") && CSS_PSEUDO_ELEMENTS.has(key.slice(2))) {
-      normalized[key.slice(2)] = value;
-    } else if (key.startsWith(":") && CSS_PSEUDO_NAMES.has(key.slice(1))) {
-      normalized[key.slice(1)] = value;
-    } else if (key.startsWith("@--")) {
-      normalized[key.slice(1)] = value;
-    } else {
-      normalized[key] = value;
-    }
+    normalized[styleAttributeName(key)] = unmapStyleKeys(raw);
   }
   return normalized;
 }
@@ -347,7 +349,7 @@ export function isElementLevelKey(key: string): boolean {
  * container directives, paragraph children from the markdown parser are unwrapped (their inline
  * children promoted directly).
  */
-const PHRASING_ELEMENTS = new Set([
+export const PHRASING_ELEMENTS: ReadonlySet<string> = new Set([
   "p",
   "h1",
   "h2",

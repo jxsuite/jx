@@ -20,14 +20,9 @@
  * @docs studio/interface/canvas
  */
 
+import { stateReads } from "@jxsuite/schema/body-analysis";
 import { parseStateRef, STATE_POINTER } from "../ui/state-pointer";
-import {
-  isJsonObject,
-  isNodeObject,
-  isRef,
-  isString,
-  templateExpressions,
-} from "@jxsuite/schema/guards";
+import { isJsonObject, isNodeObject, isRef, isString } from "@jxsuite/schema/guards";
 import { getPlatform } from "../platform";
 import { withWorkingLanguage } from "../i18n/working-language";
 import { REMOTE_TIMEOUT_MS } from "./iframe-protocol";
@@ -210,17 +205,6 @@ export function extensionClassKeys(doc: JxMutableNode, classes: ClassPaths): str
     .map(([key]) => key);
 }
 
-/** Every state key a template reads by name: `state.key`, `state?.key`, `state["key"]`. */
-const STATE_READ =
-  /(?<![\w$])(?<!(?<!\.\.)\.)state\s*(?:\??\.\s*([A-Za-z_$][\w$]*)|\??\.?\[\s*["']([^"']+)["']\s*\])/g;
-
-/** The state keys the expressions of one template string read. Its literal runs name nothing. */
-function templateStateKeys(text: string): string[] {
-  return templateExpressions(text).flatMap(({ start, end }) =>
-    [...text.slice(start, end).matchAll(STATE_READ)].flatMap((match) => match[1] ?? match[2] ?? []),
-  );
-}
-
 /**
  * The state keys `doc`'s lists read their items from, among them only the class-backed entries
  * {@link bakeRepeaterSources} can resolve.
@@ -234,7 +218,7 @@ function templateStateKeys(text: string): string[] {
 export function repeaterSourceKeys(doc: JxMutableNode): string[] {
   const keys = new Set<string>();
   const read = (text: string): void => {
-    for (const key of templateStateKeys(text)) {
+    for (const key of stateReads(text)) {
       keys.add(key);
     }
   };

@@ -15,6 +15,7 @@
     "bin/",
     "dist",
     "index.ts",
+    "first-commit.ts",
     "generate.ts",
     "cli-args.ts",
     "templates.ts",
@@ -29,6 +30,7 @@
     ".": "./index.ts",
     "./generate": "./generate.ts",
     "./templates": "./templates.ts",
+    "./first-commit": "./first-commit.ts",
     "./scaffold": "./scaffold.ts",
     "./template-versions.json": "./template-versions.json"
   },
