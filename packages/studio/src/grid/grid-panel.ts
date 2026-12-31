@@ -799,10 +799,12 @@ function requireSurface(commandId: string) {
 
 /** The views saved for the grid on screen: a list, so the palette can ask which. */
 function savedViewProperty() {
-  return derivedEnumProperty(() => {
-    const surface = activeGridSurface();
-    return surface ? listSavedViews(surface.controller.source.id).map((view) => view.name) : [];
-  }, "The saved view's name.");
+  return derivedEnumProperty(savedViewNames, "The saved view's name.");
+}
+
+function savedViewNames(): string[] {
+  const surface = activeGridSurface();
+  return surface ? listSavedViews(surface.controller.source.id).map((view) => view.name) : [];
 }
 
 /** A saved view, addressed by the grid it was saved for. */
@@ -861,9 +863,9 @@ export function gridViewCommands(): AnyCommand[] {
       level: "document",
       menus: ["palette"],
       group: "5_data",
-      requires: "a grid on screen",
+      requires: "a saved view of the grid on screen",
       when: (ctx) => ctx.project.open,
-      enablement: () => activeGridSurface() !== null,
+      enablement: () => savedViewNames().length > 0,
       /* No `aiTool`, by studio-ui-guidelines.md §12.4's first deletion rule: chrome. */
       run: (_ctx, args) => {
         const { gridId, name } = viewNameArg("grid.applyView", args);
@@ -879,10 +881,10 @@ export function gridViewCommands(): AnyCommand[] {
       level: "document",
       menus: ["palette"],
       group: "5_data",
-      requires: "a grid on screen",
+      requires: "a saved view of the grid on screen",
       destructive: true,
       when: (ctx) => ctx.project.open,
-      enablement: () => activeGridSurface() !== null,
+      enablement: () => savedViewNames().length > 0,
       run: (_ctx, args) => {
         const { gridId, name } = viewNameArg("grid.deleteView", args);
         deleteSavedView(gridId, name);

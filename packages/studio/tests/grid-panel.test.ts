@@ -989,7 +989,9 @@ describe("saved-view commands", () => {
     for (const record of records) {
       expect(record.level).toBe("document");
       expect(record.menus).toEqual(["palette"]);
-      expect(record.requires).toBe("a grid on screen");
+      expect(record.requires).toBe(
+        record.args ? "a saved view of the grid on screen" : "a grid on screen",
+      );
       // Visible only inside a project, and enabled only with a grid on screen — two questions,
       // Asked separately, so a closed project hides the row and an open one explains the refusal.
       expect(record.when!(makeContext({ project: { open: true } }))).toBeTrue();
@@ -1033,6 +1035,9 @@ describe("saved-view commands", () => {
 
   test("the palette can ask which view to apply or delete", async () => {
     await mountGrid(viewSource());
+    // Nothing saved: a list with nothing to pick is not offered.
+    expect(byId("grid.applyView").enablement!(makeContext())).toBeFalse();
+    expect(byId("grid.deleteView").enablement!(makeContext())).toBeFalse();
     saveGridLayout(VIEW_GRID, {});
     saveViewAs(VIEW_GRID, "Real");
     for (const id of ["grid.applyView", "grid.deleteView"]) {
