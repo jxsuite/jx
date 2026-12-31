@@ -343,6 +343,20 @@ describe("git endpoints", () => {
     git("remote remove elsewhere-remote");
   });
 
+  test("a tag with a branch's name does not rename it in current or unmerged", async () => {
+    git("checkout -b tagged-side");
+    git("commit --allow-empty -m side");
+    git("checkout main");
+    git("tag main");
+    git("tag tagged-side");
+    const res = await studioGitReq("/__studio/git/branches");
+    const data = /** @type {{ current: string; unmerged: string[] }} */ await res.json();
+    git("tag -d main tagged-side");
+    git("branch -D tagged-side");
+    expect(data.current).toBe("main");
+    expect(data.unmerged).toContain("tagged-side");
+  });
+
   test("GET branches lists a branch holding commits the current one lacks as unmerged", async () => {
     git("checkout -b unmerged-x");
     git("commit --allow-empty -m side");

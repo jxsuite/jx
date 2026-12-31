@@ -1890,7 +1890,7 @@ export async function handleStudioApi(
 
       if (gitCmd === "branches" && req.method === "GET") {
         const branches = await listBranches(runGit);
-        const out = await runGit(["branch", "--format=%(refname:short)\t%(HEAD)"]);
+        const out = await runGit(["branch", "--format=%(refname:lstrip=2)\t%(HEAD)"]);
         const head = out.split("\n").find((line) => line.endsWith("\t*"));
         const current = head?.split("\t")[0] ?? "";
         /* Branches holding commits the current one lacks. A repository with no commits, or a
@@ -1901,7 +1901,7 @@ export async function handleStudioApi(
             "branch",
             "--no-merged",
             "HEAD",
-            "--format=%(refname:short)",
+            "--format=%(refname:lstrip=2)",
           ]);
           unmerged = behind.split("\n").filter(Boolean);
         } catch {

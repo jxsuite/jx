@@ -248,7 +248,7 @@ export function createGitOps(
     const current = currentRaw.trim();
     const branches = await listBranches((args) => repoGit(...args));
     try {
-      const behind = await repoGit("branch", "--no-merged", "HEAD", "--format=%(refname:short)");
+      const behind = await repoGit("branch", "--no-merged", "HEAD", "--format=%(refname:lstrip=2)");
       return { branches, current, unmerged: behind.split("\n").filter(Boolean) };
     } catch {
       // A repository with no commits, or a detached HEAD, cannot say: leave the answer unknown.

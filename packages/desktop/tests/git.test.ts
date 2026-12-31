@@ -126,6 +126,19 @@ describe("gitBranches", () => {
   });
 });
 
+describe("gitBranches beside a tag of the same name", () => {
+  test("names an unmerged branch as the list does", async () => {
+    run(["git", "checkout", "-b", "tagged-side"]);
+    run(["git", "commit", "--allow-empty", "-m", "side"]);
+    run(["git", "checkout", defaultBranch]);
+    run(["git", "tag", "tagged-side"]);
+    const result = await gitBranches();
+    run(["git", "tag", "-d", "tagged-side"]);
+    run(["git", "branch", "-D", "tagged-side"]);
+    expect(result.unmerged).toEqual(["tagged-side"]);
+  });
+});
+
 // ─── gitLog ─────────────────────────────────────────────────────────────────
 
 describe("gitLog", () => {
