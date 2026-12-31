@@ -47,7 +47,7 @@ Edited cells are highlighted, and nothing touches your files yet. Everything wai
 - **Fill Down** copies the range's first row into every row below it (:kbd[⌘D] / :kbd[Ctrl+D]).
 - **Replace** opens find & replace across all text cells; **Replace All** buffers the whole replacement as one undoable change; save to apply it.
 - **Filter rows** searches across every column, including ones you've hidden, because the rows still carry those values.
-- Column headers have their own filter boxes (except on/off columns), and clicking a header's sort arrow re-sorts what's on screen. Those are quick looks, not part of the arrangement Studio remembers.
+- In a file or collection grid, column headers have their own filter boxes (except on/off columns), and clicking a header's sort arrow re-sorts what's on screen. Those are quick looks, not part of the arrangement Studio remembers.
 - Drag column headers, or use the move buttons in **View** › **Columns**, to reorder them and drag their edges to resize. Those do stick, along with everything in the next section.
 
 ## Arrange the table
