@@ -93,7 +93,7 @@ Four steps, in the order they have to be done, each ticked off or explained:
 | **Connect a deploy provider**   | **Set Up Publishing**                       |
 | **Deploy**                      | **Deploy**                                  |
 
-Every step carries the command that satisfies it as a button, rather than a sentence telling you to go and find one. The button wears that command's own name, so it's disabled with a reason when it isn't available yet. A step that's done says what is true now (the branch you're on, the Pages project you're connected to); a step that isn't says what satisfying it buys you.
+Every step carries the command that satisfies it as a button, rather than a sentence telling you to go and find one. The button wears that command's own name, so it's disabled with a reason when it isn't available yet. A step that's done says what is true now (the branch you're on, the Pages project you're connected to); a step that isn't says what satisfying it buys you. When a Deploy ends with no new deployment reported, the **Deploy** step shows the latest one known and says that Cloudflare has not reported a newer one.
 
 :::doc-note
 A step Studio can't answer says so with a **?** rather than guessing. "Nothing has deployed" and "nobody has asked Cloudflare" look the same from inside the app, and a checklist that renders the second as the first would tell you to redo a deploy that already worked.
@@ -118,7 +118,7 @@ Four commands are in [Quick Access](/docs/studio/interface/quick-access) under *
 
 **Go to Publish** (:kbd[⌘5]) opens the workspace on the view you left it on.
 
-**Deploy runs as an Activity, not a toast.** The row shows its two steps (pushing, then asking for the deployment) with the log underneath, and it's honest about which one it's on: it waits for the deployment _record_, which appears within seconds, not for the build, which takes minutes. If the push fails, the failure becomes a Problem that outlives the operation, carrying the log and a recovery button: **Push**, the real command, so it can be run straight from the row. If nothing has been reported yet when the wait is over, the activity says exactly that instead of claiming a result.
+**Deploy runs as an Activity, not a toast.** The row shows its two steps (pushing, then asking for the deployment) with the log underneath, and it's honest about which one it's on: it waits for the deployment _record_, which appears within seconds, not for the build, which takes minutes. If the push fails, the failure becomes a Problem that outlives the operation, carrying the log and a recovery button: **Push**, the real command, so it can be run straight from the row. It reports only a deployment your provider started since the push, never an earlier one, and not one your provider names another branch for. A deployment with no branch named is accepted, as is one for any branch when Studio does not yet know which branch it pushed. If nothing new has been reported when the wait is over, the activity says exactly that instead of claiming a result. The wait is shorter when there is nothing to push on a branch your provider has already built, except on a host that keeps your git for you.
 
 :::doc-note
 Rolling a deployment back is not in Studio yet: no host API is wired to it. Use your host's dashboard (**Open Deployment Dashboard**) to promote an earlier deployment.
