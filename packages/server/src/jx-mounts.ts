@@ -132,13 +132,20 @@ async function getRuntime(projectRoot: string): Promise<MountRuntime | null> {
       return runtime;
     }
   }
-  const runtime = buildRuntime(projectRoot, stamp.path).catch((error) => {
-    console.warn(
-      `jx-mounts: failed to build extension mounts for ${projectRoot}:`,
-      error instanceof Error ? error.message : String(error),
-    );
-    return null;
-  });
+  const runtime: Promise<MountRuntime | null> = buildRuntime(projectRoot, stamp.path).catch(
+    (error) => {
+      console.warn(
+        `jx-mounts: failed to build extension mounts for ${projectRoot}:`,
+        error instanceof Error ? error.message : String(error),
+      );
+      /* A failed build is not kept: the usual one is a project whose install has not finished, and
+         an install leaves `project.json` as it was. */
+      if (runtimeCache.get(projectRoot)?.runtime === runtime) {
+        runtimeCache.delete(projectRoot);
+      }
+      return null;
+    },
+  );
   runtimeCache.set(projectRoot, { ...stamp, documents, runtime });
   return runtime;
 }

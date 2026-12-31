@@ -121,12 +121,13 @@ function projectPackageName(projectRoot: string): string | undefined {
   }
 }
 
-/** The directories an install is writing `node_modules` into now. */
-const installing = new Set<string>();
+/** The directories an install is writing `node_modules` into now, each with how many are. */
+const installing = new Map<string, number>();
 
 /**
- * Run an install into `root`, refusing lookups in its `node_modules` until it settles. A package
- * can be on disk before the ones it imports, and Bun keeps a failed import as well.
+ * Run an install into `root`, refusing lookups in any `node_modules` at or under it until it
+ * settles. A package can be on disk before the ones it imports, and Bun keeps a failed import as
+ * well.
  *
  * @param {string} root - The directory being installed into
  * @param {() => Promise<T>} install
@@ -137,28 +138,48 @@ export async function refusingLookupsDuring<T>(
   install: () => Promise<T>,
 ): Promise<T> {
   const dir = resolve(root);
-  installing.add(dir);
+  installing.set(dir, (installing.get(dir) ?? 0) + 1);
   try {
     return await install();
   } finally {
-    installing.delete(dir);
+    const rest = (installing.get(dir) ?? 1) - 1;
+    if (rest > 0) {
+      installing.set(dir, rest);
+    } else {
+      installing.delete(dir);
+    }
   }
 }
 
+/** Whether `dir` is, or sits under, a directory being installed into. */
+function isBeingInstalled(dir: string): boolean {
+  let at = dir;
+  while (!installing.has(at)) {
+    const parent = dirname(at);
+    if (parent === at) {
+      return false;
+    }
+    at = parent;
+  }
+  return true;
+}
+
 /**
- * Whether an installed package holds the file a subpath names, as far as its `package.json` says.
- * Answers true where only the resolver can tell (export patterns and conditions).
+ * Whether an installed package holds the one file a subpath names, as far as its `package.json`
+ * says. Nothing else is checked: not the package's other files, and not what it imports. Answers
+ * true where only the resolver can tell (a bare name, export patterns, folders and conditions).
  */
 function holdsSubpath(packageDir: string, subpath: string): boolean {
   let exports: JsonValue | undefined;
   try {
     const file = join(packageDir, "package.json");
-    const manifest = parseJson(readFileSync(file, "utf8"), file);
-    exports = isJsonObject(manifest) ? manifest.exports : undefined;
+    const manifest = parseJson(readFileSync(file, "utf8").replace(/^\uFEFF/, ""), file);
+    exports = isJsonObject(manifest) ? (manifest.exports ?? undefined) : undefined;
   } catch {
     return false; // Still being written.
   }
-  if (subpath === "") {
+  // Bun resolves `package.json` whatever the exports say, and it has just been read.
+  if (subpath === "" || subpath === "package.json") {
     return true;
   }
   if (exports === undefined) {
@@ -167,9 +188,12 @@ function holdsSubpath(packageDir: string, subpath: string): boolean {
   if (!isJsonObject(exports)) {
     return false;
   }
-  const target = exports[`./${subpath}`];
+  const asked = `./${subpath}`;
+  const target = exports[asked];
   if (target === undefined) {
-    return Object.keys(exports).some((key) => key.includes("*"));
+    return Object.keys(exports).some(
+      (key) => key.includes("*") || (key.endsWith("/") && asked.startsWith(key)),
+    );
   }
   return !isString(target) || existsSync(join(packageDir, target));
 }
@@ -193,7 +217,7 @@ function isInstalledFor(projectRoot: string, specifier: string): boolean {
     dir = parent;
   }
   return (
-    !installing.has(dir) &&
+    !isBeingInstalled(dir) &&
     holdsSubpath(join(dir, "node_modules", name), specifier.slice(name.length + 1))
   );
 }
@@ -206,10 +230,11 @@ function isInstalledFor(projectRoot: string, specifier: string): boolean {
  * host that answered for `@jxsuite/parser` would let a project missing that dependency edit on one
  * machine and fail to build on the next.
  *
- * A package that is not installed, or only partly, is refused here without asking the runtime's
- * resolver: Bun keeps a failed lookup for the life of the process, so asking before `install` has
- * finished would leave the package unresolvable until a restart, in a server that installed it
- * itself.
+ * Some lookups are refused here without asking the runtime's resolver, because Bun keeps a failed
+ * one for the life of the process: a package that is not there, one whose named file is not there
+ * yet, and anything in a `node_modules` that {@link refusingLookupsDuring} is holding. Under
+ * another installer, a half-written package can still get through by a bare name, an export
+ * pattern, folder or condition, or through what it imports.
  *
  * @param {string} projectRoot
  * @param {string} specifier - Bare specifier, e.g. "@jxsuite/parser/jx-extension.json"

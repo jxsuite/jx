@@ -750,3 +750,70 @@ describe("a lookup while an install is writing", () => {
     }
   });
 });
+
+/** A project with `@late/ext` whole, at `root` or in a directory under it. */
+function installed(manifest: string, ...under: string[]) {
+  const root = mkdtempSync(join(tmpdir(), "jx-held-"));
+  const project = join(root, ...under);
+  const pkg = join(project, "node_modules", "@late", "ext");
+  mkdirSync(join(pkg, "lib"), { recursive: true });
+  writeFileSync(join(project, "package.json"), "{}");
+  writeFileSync(join(pkg, "package.json"), manifest);
+  for (const file of ["jx-extension.json", "lib/data.json"]) {
+    writeFileSync(join(pkg, file), "{}");
+  }
+  return { pkg, project, root };
+}
+
+describe("what an install holds", () => {
+  test("a node_modules nested under the directory being installed into", async () => {
+    const { project, root } = installed(MANIFEST_EXPORT, "sites", "a");
+    try {
+      await refusingLookupsDuring(root, async () => {
+        expect(probeExtension(project, "@late/ext").project).toBeFalse();
+      });
+      expect(probeExtension(project, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("until the last of two installs into one directory settles", async () => {
+    const { project, root } = installed(MANIFEST_EXPORT);
+    try {
+      const first = Promise.withResolvers<null>();
+      const second = Promise.withResolvers<null>();
+      const one = refusingLookupsDuring(root, () => first.promise);
+      const two = refusingLookupsDuring(`${root}/`, () => second.promise);
+
+      first.resolve(null);
+      await one;
+      expect(probeExtension(project, "@late/ext").project).toBeFalse();
+
+      second.resolve(null);
+      await two;
+      expect(probeExtension(project, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+describe("a package.json the resolver accepts", () => {
+  test.each([
+    ["exports is null", '{"exports":null}', "jx-extension.json"],
+    ["it opens with a byte order mark", `\uFEFF${MANIFEST_EXPORT}`, "jx-extension.json"],
+    ["string exports are asked for it", '{"exports":"./index.js"}', "package.json"],
+    ["object exports leave it out", MANIFEST_EXPORT, "package.json"],
+    ["a folder is exported", '{"exports":{"./lib/":"./lib/"}}', "lib/data.json"],
+  ])("is not refused when %s", (_case, manifest, subpath) => {
+    const { pkg, project, root } = installed(manifest);
+    try {
+      expect(resolveFromProject(project, `@late/ext/${subpath}`)).toBe(
+        realpathSync(join(pkg, subpath)),
+      );
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});

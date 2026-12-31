@@ -8,8 +8,10 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { installWorkspaceExtension } from "@jxsuite/test-support/install-extension";
+import { join, resolve } from "node:path";
 import {
   classifyStatement,
   deleteDataRow,
@@ -685,5 +687,29 @@ describe("push with a non-auth section owner (warnings and failures)", () => {
     const result = await pushDataSchema(resolve(TMP, "ledgerfail"), {});
     expect(result.errors).toEqual(["ledger: ledger exploded"]);
     expect(result.applied).toBe(false);
+  });
+});
+
+describe("a console call made before the extension is installed", () => {
+  test("does not keep failing once it is", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-late-data-"));
+    try {
+      writeFileSync(join(root, "package.json"), "{}");
+      writeFileSync(
+        join(root, "project.json"),
+        JSON.stringify({
+          connections: { main: { provider: "sqlite" } },
+          extensions: ["@jxsuite/connector"],
+        }),
+      );
+      await expect(listDataConnections(root)).rejects.toThrow("@jxsuite/connector");
+
+      installWorkspaceExtension(root, "@jxsuite/connector");
+
+      const { connections } = await listDataConnections(root);
+      expect(connections.map((connection) => connection.name)).toEqual(["main"]);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 });
