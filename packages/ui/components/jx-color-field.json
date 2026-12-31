@@ -143,7 +143,7 @@
     "solid": {
       "type": "string",
       "default": "",
-      "description": "The current colour at full opacity, as hex. Two things need it and neither can compute it: the alpha track fades from it, and a native input type=color accepts the six-digit form and nothing else."
+      "description": "The current colour at full opacity, as hex, and empty while nothing here can read it (a var() with no resolved colour). Two things need it and neither can compute it: the alpha track fades from it, and a native input type=color accepts the six-digit form and nothing else."
     },
     "uid": {
       "type": "string",
@@ -452,15 +452,13 @@
                 "data-jx-channel": "system",
                 "type": "color",
                 "aria-label": "Choose ${state.label} in the system picker",
-                "value": "${state.solid}",
+                "value": "${state.solid || '#000000'}",
                 "tabindex": "${state.tabindex ? '-1' : null}",
                 "disabled": {
                   "$ref": "#/state/disabled"
                 }
               },
-              "value": {
-                "$ref": "#/state/solid"
-              }
+              "value": "${state.solid || '#000000'}"
             }
           }
         }

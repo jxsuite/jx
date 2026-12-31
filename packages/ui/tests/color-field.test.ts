@@ -43,7 +43,54 @@ const ENGINE_COLOURS = new Set([
   "rgb(34 197 94)",
   "#22C55E",
   "#22c55e80",
+  /* A real engine closes what the text left open, so it says yes to all of these. */
+  "rgb(1, 2, 3",
+  "color-mix(in srgb, red, blue",
+  "var(--x",
+  "red /*",
 ]);
+/**
+ * What the pretend canvas answers for a colour it is handed: the serialization a `fillStyle` read
+ * gives back, and the sRGB pixel a fill with it leaves. Anything else it ignores, as a canvas
+ * does.
+ */
+const PAINTED = new Map<string, { pixel?: number[]; style: string }>([
+  ["#000000", { style: "#000000" }],
+  ["#ffffff", { style: "#ffffff" }],
+  ["color-mix(in srgb, red, blue)", { pixel: [128, 0, 128, 255], style: "color(srgb 0.5 0 0.5)" }],
+  ["hsl(200, 80%, 40%)", { style: "#1481b8" }],
+  ["navy", { style: "#000080" }],
+  ["rebeccapurple", { style: "#663399" }],
+  ["red", { style: "#ff0000" }],
+  ["transparent", { style: "rgba(0, 0, 0, 0)" }],
+]);
+
+/** A canvas holds no pixels here: the fill and the clear have nothing to do. */
+const keepNothing = () => {
+  /* The pixel is answered from the table. */
+};
+
+/* A function rather than a class: `new` on one that returns an object hands back that object. */
+function PretendCanvas() {
+  return {
+    getContext() {
+      let style = "#000000";
+      return {
+        clearRect: keepNothing,
+        fillRect: keepNothing,
+        get fillStyle() {
+          return style;
+        },
+        set fillStyle(next: string) {
+          style = PAINTED.get(next)?.style ?? style;
+        },
+        getImageData: () => ({
+          data: [...PAINTED.values()].find((painted) => painted.style === style)?.pixel,
+        }),
+      };
+    },
+  };
+}
 /* The shim exposes `CSS` through a read-only accessor that answers a new object every time, so the
    global is redefined rather than the method. */
 const shimCss = Object.getOwnPropertyDescriptor(globalThis, "CSS")!;
@@ -52,6 +99,7 @@ beforeAll(async () => {
   await registerUi();
 });
 beforeEach(() => {
+  Object.assign(globalThis, { OffscreenCanvas: PretendCanvas });
   Object.defineProperty(globalThis, "CSS", {
     configurable: true,
     value: {
@@ -64,6 +112,7 @@ afterEach(() => {
   Object.defineProperty(globalThis, "CSS", shimCss);
   document.body.replaceChildren();
   Reflect.deleteProperty(globalThis, "EyeDropper");
+  Reflect.deleteProperty(globalThis, "OffscreenCanvas");
 });
 
 async function field(attrs: Record<string, string> = {}): Promise<JxColorField> {
@@ -312,6 +361,82 @@ describe("jx-color-field", () => {
     await tick();
     expect(el.resolved).toBe("");
     expect(el.style.getPropertyValue("--jx-color-field-preview")).toBe("red");
+  });
+
+  test.each(["rgb(1, 2, 3", "color-mix(in srgb, red, blue", "var(--x", "red /*"])(
+    "%s is left open, so it is refused although the engine reads it",
+    async (typed) => {
+      const el = await field({ value: "#3b82f6" });
+      const heard = record(el);
+      const input = textInput(el);
+      input.value = typed;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await tick();
+      expect(el.value).toBe("#3b82f6");
+      expect(el.invalid).toBe(true);
+      expect(heard.change).toEqual([]);
+    },
+  );
+
+  /** Type a colour into the text field and commit it. */
+  async function typeColour(el: JxColorField, typed: string): Promise<void> {
+    const input = textInput(el);
+    input.value = typed;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    await tick();
+  }
+
+  test.each([
+    ["red", "#ff0000", "#ff000080"],
+    ["hsl(200, 80%, 40%)", "#1481b8", "#1481b880"],
+    ["color-mix(in srgb, red, blue)", "#800080", "#80008080"],
+  ])("a typed %s moves the picker, so opacity applies to it", async (typed, solid, half) => {
+    const el = await field({ alpha: "", value: "#3b82f6" });
+    await typeColour(el, typed);
+    expect(el.value).toBe(typed);
+    expect(el.solid).toBe(solid);
+    move(trackOf(el, "opacity"), 50);
+    await tick();
+    expect(el.value).toBe(half);
+  });
+
+  test("opacity over a colour nothing here can read writes nothing, never the colour before it", async () => {
+    const el = await field({ alpha: "", value: "#3b82f680" });
+    await typeColour(el, "var(--color-primary-blue)");
+    expect(el.solid).toBe("");
+    expect(el.ink).toBe("");
+    expect(el.opacity).toBe(100);
+    const heard = record(el);
+    move(trackOf(el, "opacity"), 40);
+    await tick();
+    expect(el.value).toBe("var(--color-primary-blue)");
+    expect(heard.change).toEqual([]);
+    /* The square then picks a colour, at the opacity the reader chose for it. */
+    const area = areaOf(el);
+    area.saturation = 0;
+    area.brightness = 0;
+    area.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(el.value).toBe("#00000066");
+  });
+
+  test("a colour only the page knows, or a canvas with no context, leaves the picker unread", async () => {
+    const el = await field({ value: "#3b82f6" });
+    await typeColour(el, "var(--color-primary-blue)");
+    el.value = "currentColor";
+    await tick();
+    expect(el.solid).toBe("");
+    Object.assign(globalThis, {
+      OffscreenCanvas: function OffscreenCanvas() {
+        return { getContext: () => null };
+      },
+    });
+    el.value = "navy";
+    await tick();
+    expect(el.solid).toBe("");
   });
 
   test("typing is not committing: a half-typed colour is neither taken nor refused", async () => {
