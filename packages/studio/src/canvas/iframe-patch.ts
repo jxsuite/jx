@@ -404,7 +404,30 @@ function insertChild(
   // Remap existing siblings BEFORE attaching the new subtree so it isn't itself remapped.
   remapChildPaths(container, parentPath, index, 1);
   insertAt(parentEl, newEl, domChildReference(parentEl, parentNode, index));
+  reopenSlotted(newEl);
   syncPlaceholderClass(parentEl, parentNode);
+}
+
+/**
+ * Open to the caret the author's own content that has landed inside a component instance.
+ *
+ * The full render closes an instance and reopens the content slotted into it (`makeStamper`). A
+ * subtree drawn or moved on its own lands under an instance that render closed, which may be in the
+ * page or in the layout around it, so only the DOM it joins can say. Without this it inherits
+ * `contenteditable="false"` and what is typed into it is lost. An instance inside stays closed.
+ */
+function reopenSlotted(root: Node): void {
+  if (!(root instanceof HTMLElement)) {
+    return;
+  }
+  const stamped = root.querySelectorAll<HTMLElement>("[data-jx-path], [data-jx-echo-path]");
+  for (const el of [root, ...stamped]) {
+    const closed =
+      el.parentElement?.closest("[contenteditable]")?.getAttribute("contenteditable") === "false";
+    if (closed && !el.tagName.includes("-")) {
+      el.contentEditable = "true";
+    }
+  }
 }
 
 /**
@@ -455,12 +478,14 @@ function replaceInstance(
     carryRowMarks(oldEl, newEl);
     ctx.rows.known.add(newEl);
     if (replaceListRow(oldEl, newEl, () => disposeSubtree(newEl))) {
+      reopenSlotted(newEl);
       disposeSubtree(oldEl);
       return;
     }
   }
   disposeSubtree(oldEl);
   oldEl.replaceWith(newEl);
+  reopenSlotted(newEl);
 }
 
 /**
@@ -555,6 +580,7 @@ function moveChild(
 
   const toParentNode = getNodeAtPath(doc, toPrefix);
   insertAt(toParentEl, el, domChildReference(toParentEl, toParentNode, toIndex));
+  reopenSlotted(el);
 
   // Emptiness may have changed at either end (e.g. moved the last/only child out, or into an empty
   // Container) — keep both parents' placeholder classes in sync with the folded doc.
