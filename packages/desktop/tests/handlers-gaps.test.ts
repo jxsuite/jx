@@ -86,6 +86,7 @@ void mock.module("@jxsuite/compiler/format-host", () => ({
   implementationFile: (path: string) => path,
   importClassImplementation: async () => ({}),
   missingExtensionsNotice: (names: string[]) => `not installed: ${names.join(", ")}`,
+  refusingLookupsDuring: <T>(_root: string, install: () => T) => install(),
   resolveFromProject: (root: string, specifier: string) =>
     createRequire(join(root, "package.json")).resolve(specifier),
 }));

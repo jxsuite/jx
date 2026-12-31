@@ -15,6 +15,7 @@ import {
   importImplementation,
   missingExtensionsNotice,
   probeExtension,
+  refusingLookupsDuring,
   resolveFromProject,
   unknownFormatError,
 } from "../src/site/format-host";
@@ -693,6 +694,57 @@ describe("specifiers that need no install", () => {
 
       expect(resolveFromProject(root, file)).toBe(realpathSync(file));
       expect(resolveFromProject(root, "my-site/thing.json")).toBe(realpathSync(file));
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+/** A project with `@late/<name>` half installed: its `package.json` and none of the files. */
+function halfInstalled(name: string, manifest: string) {
+  const root = mkdtempSync(join(tmpdir(), "jx-mid-install-"));
+  writeFileSync(join(root, "package.json"), "{}");
+  const pkg = join(root, "node_modules", "@late", name);
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, "package.json"), manifest);
+  return { pkg, root };
+}
+
+const MANIFEST_EXPORT = JSON.stringify({
+  exports: { "./jx-extension.json": "./jx-extension.json" },
+});
+
+describe("a lookup while an install is writing", () => {
+  test.each([
+    ["the manifest is not there yet", MANIFEST_EXPORT],
+    ["package.json is half written", '{"exports":'],
+    ["the package exports no manifest", '{"exports":{"./other.json":"./other.json"}}'],
+    ["the package has no exports map", "{}"],
+  ])("does not outlive the install when %s", (_case, early) => {
+    const { pkg, root } = halfInstalled("ext", early);
+    try {
+      expect(probeExtension(root, "@late/ext").project).toBeFalse();
+
+      writeFileSync(join(pkg, "package.json"), MANIFEST_EXPORT);
+      writeFileSync(join(pkg, "jx-extension.json"), "{}");
+
+      expect(probeExtension(root, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("a directory being installed into answers for nothing until the install settles", async () => {
+    const { pkg, root } = halfInstalled("held", MANIFEST_EXPORT);
+    try {
+      writeFileSync(join(pkg, "jx-extension.json"), "{}");
+      const install = refusingLookupsDuring(root, async () => {
+        expect(probeExtension(root, "@late/held").project).toBeFalse();
+        throw new Error("install failed");
+      });
+
+      await expect(install).rejects.toThrow("install failed");
+      expect(probeExtension(root, "@late/held").project).toBeTrue();
     } finally {
       rmSync(root, { force: true, recursive: true });
     }

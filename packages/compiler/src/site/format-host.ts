@@ -121,7 +121,63 @@ function projectPackageName(projectRoot: string): string | undefined {
   }
 }
 
-/** Whether a `node_modules` at or above the project holds the specifier's package. */
+/** The directories an install is writing `node_modules` into now. */
+const installing = new Set<string>();
+
+/**
+ * Run an install into `root`, refusing lookups in its `node_modules` until it settles. A package
+ * can be on disk before the ones it imports, and Bun keeps a failed import as well.
+ *
+ * @param {string} root - The directory being installed into
+ * @param {() => Promise<T>} install
+ * @returns {Promise<T>} What `install` answers
+ */
+export async function refusingLookupsDuring<T>(
+  root: string,
+  install: () => Promise<T>,
+): Promise<T> {
+  const dir = resolve(root);
+  installing.add(dir);
+  try {
+    return await install();
+  } finally {
+    installing.delete(dir);
+  }
+}
+
+/**
+ * Whether an installed package holds the file a subpath names, as far as its `package.json` says.
+ * Answers true where only the resolver can tell (export patterns and conditions).
+ */
+function holdsSubpath(packageDir: string, subpath: string): boolean {
+  let exports: JsonValue | undefined;
+  try {
+    const file = join(packageDir, "package.json");
+    const manifest = parseJson(readFileSync(file, "utf8"), file);
+    exports = isJsonObject(manifest) ? manifest.exports : undefined;
+  } catch {
+    return false; // Still being written.
+  }
+  if (subpath === "") {
+    return true;
+  }
+  if (exports === undefined) {
+    return !subpath.endsWith(".json") || existsSync(join(packageDir, subpath));
+  }
+  if (!isJsonObject(exports)) {
+    return false;
+  }
+  const target = exports[`./${subpath}`];
+  if (target === undefined) {
+    return Object.keys(exports).some((key) => key.includes("*"));
+  }
+  return !isString(target) || existsSync(join(packageDir, target));
+}
+
+/**
+ * Whether a `node_modules` at or above the project holds the specifier's package, with the file it
+ * names, and no install is writing there.
+ */
 function isInstalledFor(projectRoot: string, specifier: string): boolean {
   const [first = "", second = ""] = specifier.split("/");
   const name = first.startsWith("@") ? `${first}/${second}` : first;
@@ -136,7 +192,10 @@ function isInstalledFor(projectRoot: string, specifier: string): boolean {
     }
     dir = parent;
   }
-  return true;
+  return (
+    !installing.has(dir) &&
+    holdsSubpath(join(dir, "node_modules", name), specifier.slice(name.length + 1))
+  );
 }
 
 /**
@@ -147,9 +206,10 @@ function isInstalledFor(projectRoot: string, specifier: string): boolean {
  * host that answered for `@jxsuite/parser` would let a project missing that dependency edit on one
  * machine and fail to build on the next.
  *
- * A package that is not installed is refused here, without asking the runtime's resolver: Bun keeps
- * a failed lookup for the life of the process, so asking before `install` has run would leave the
- * package unresolvable until a restart, in a server that installed it itself.
+ * A package that is not installed, or only partly, is refused here without asking the runtime's
+ * resolver: Bun keeps a failed lookup for the life of the process, so asking before `install` has
+ * finished would leave the package unresolvable until a restart, in a server that installed it
+ * itself.
  *
  * @param {string} projectRoot
  * @param {string} specifier - Bare specifier, e.g. "@jxsuite/parser/jx-extension.json"
