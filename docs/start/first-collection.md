@@ -50,7 +50,7 @@ You should now see three field rows in the schema. These become the form every p
 
 ![The Content workspace showing a collection as cards with live previews, with the Collections panel on the left](https://jxsuite.com/content/docs/images/mode-manage.png)
 
-Studio creates `content/posts/hello-world.md` with every schema field in place (the title filled with the name you typed, the rest blank) and opens it in the [Content workspace](/docs/studio/projects/browse), where **Posts** is now listed in the Collections panel on the left.
+Studio creates `content/posts/hello-world.md` with the title filled in from the name you typed. **date** and **description** stay empty until you fill them, and opens it in the [Content workspace](/docs/studio/projects/browse), where **Posts** is now listed in the Collections panel on the left.
 
 ## 4. Fill it in
 
@@ -147,7 +147,7 @@ Inside the template, each post's data is in scope:
 
 ![The Insert dynamic tag list open over the card's heading, offering the post's fields](https://jxsuite.com/content/docs/images/blog-insert-data.png)
 
-Each text now holds a placeholder that fills itself from the current post. (A collection entry's schema fields live under `item.data`; `item` and `index` are there too.)
+Each text now holds a placeholder that fills itself from the current post. (A collection entry's schema fields live under `item.data`; **Whole item** and **Row number** are in the list too.)
 
 ## 13. Check and save
 
