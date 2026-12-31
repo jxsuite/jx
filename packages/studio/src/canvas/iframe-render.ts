@@ -1176,14 +1176,22 @@ export function injectHead(doc: JxDocument, assets: AssetContext | null = null):
  * `iframe-rows.ts`). Each stamped node's scope is kept in `view`, so a patch can draw the node
  * again with the row it was drawn in. A caller with no rows to keep passes no view and gets one of
  * its own.
+ *
+ * `islandsAbove` names the component instances standing over what is about to be drawn, by render
+ * path: a subtree drawn on its own never creates them, and its nodes are still their slotted
+ * content.
  */
-export function makeStamper(ctx: PathMapCtx, view: RowView = newRowView()) {
+export function makeStamper(
+  ctx: PathMapCtx,
+  view: RowView = newRowView(),
+  islandsAbove: readonly (readonly (string | number)[])[] = [],
+) {
   /*
    * Paths of the component instances frozen below. Nodes arrive parent-first and `onNodeCreated`
    * fires straight after `createElement`, BEFORE the node is attached — so there is no ancestor to
    * walk at stamp time, and the path is the only way to know a node landed inside an island.
    */
-  const islands: (string | number)[][] = [];
+  const islands: (readonly (string | number)[])[] = [...islandsAbove];
   const insideIsland = (path: (string | number)[]): boolean =>
     islands.some(
       (island) => path.length > island.length && island.every((seg, i) => path[i] === seg),

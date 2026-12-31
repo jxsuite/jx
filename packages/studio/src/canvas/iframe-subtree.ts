@@ -80,7 +80,13 @@ export function renderSubtreeIframe(
         ...ctx.hooks,
         _ctx: frameContext(ctx.docBase),
         _path: docPathToRenderPath(withRowIndices(docPath, instance?.rows ?? []), ctx),
-        onNodeCreated: makeStamper(ctx.mapperCtx, ctx.rows),
+        onNodeCreated: makeStamper(
+          ctx.mapperCtx,
+          ctx.rows,
+          instancesAbove(shadowDoc, docPath).map((path) =>
+            docPathToRenderPath(withRowIndices(path, instance?.rows ?? []), ctx),
+          ),
+        ),
       }),
     );
   } finally {
@@ -94,6 +100,21 @@ export function renderSubtreeIframe(
     elScope.set(rendered, stop);
   }
   return rendered;
+}
+
+/** The component instances above `docPath`, by document path. The document's own root is not one. */
+function instancesAbove(shadowDoc: JxMutableNode, docPath: JxPath): JxPath[] {
+  const found: JxPath[] = [];
+  for (let end = 1; end < docPath.length; end++) {
+    const path = docPath.slice(0, end);
+    /* SAFETY: a proper prefix of a patch path addresses an element or one of its `children` arrays,
+       and an array has no `tagName`. */
+    const node = getNodeAtPath(shadowDoc, path) as JxMutableNode | undefined;
+    if (node && isString(node.tagName) && node.tagName.includes("-")) {
+      found.push(path);
+    }
+  }
+  return found;
 }
 
 /**
