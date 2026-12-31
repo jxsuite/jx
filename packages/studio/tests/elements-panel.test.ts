@@ -433,6 +433,40 @@ describe("Insert panel — element insertion", () => {
     expect(childAt(parent, 1).tagName).toBe("img");
   });
 
+  test("a block clicked in with a paragraph selected lands after it, not inside the sentence", async () => {
+    resetWorkspaceWithTab({
+      children: [
+        { children: ["Hi ", { tagName: "em", textContent: "there" }], tagName: "p" },
+        { tagName: "p", textContent: "after" },
+      ],
+      tagName: "div",
+    });
+    activeTab.value!.session.selection = [["children", 0, "children", 1]];
+    await renderElements();
+    hostElement('[data-block-tag="img"]').click();
+    const root = activeTab.value?.doc.document;
+    expect(childrenOf(root).length).toBe(3);
+    expect(childAt(root, 1).tagName).toBe("img");
+    expect(childrenOf(childAt(root, 0)).length).toBe(2);
+  });
+
+  test("text-level content clicked in with a paragraph selected joins the sentence", async () => {
+    resetWorkspaceWithTab({ children: [{ children: ["Hi"], tagName: "p" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="strong"]').click();
+    expect(childAt(childAt(activeTab.value?.doc.document, 0), 1).tagName).toBe("strong");
+  });
+
+  test("an element clicked in with a void element selected lands after it", async () => {
+    resetWorkspaceWithTab({ children: [{ tagName: "img" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="h1"]').click();
+    expect(childAt(activeTab.value?.doc.document, 1).tagName).toBe("h1");
+    expect(childAt(activeTab.value?.doc.document, 0).children).toBeUndefined();
+  });
+
   test("a click with no open document inserts nothing rather than throwing", async () => {
     await renderElements();
     closeAllTabs();

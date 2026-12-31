@@ -135,6 +135,24 @@ function phrasingHostOf(el: HTMLElement, shadowDoc: JxMutableNode): HTMLElement 
 }
 
 /**
+ * The path a new `tag` element goes beside when it cannot go inside the node at `path`: the
+ * outermost phrasing host at or above it (a paragraph takes only text-level content), or a void
+ * element, which takes nothing. Null when it can go inside. The rule a drop applies, for insertion
+ * that has no pointer to aim with.
+ */
+export function insertBesidePath(doc: JxMutableNode, path: JxPath, tag: string): JxPath | null {
+  if (!TEXT_LEVEL_TAGS.has(tag.toLowerCase())) {
+    for (let end = 2; end <= path.length; end += 2) {
+      const host = path.slice(0, end);
+      if (PHRASING_HOSTS.has(tagOf(getNodeAtPath(doc, host)))) {
+        return host;
+      }
+    }
+  }
+  return path.length > 0 && VOID_TAGS.has(tagOf(getNodeAtPath(doc, path))) ? path : null;
+}
+
+/**
  * Point hit-test in iframe-viewport coords (`x`,`y`): the topmost element, then walk to the nearest
  * ancestor drawn for a document node, in the active row of a repeater or an echo row alike: a drop
  * is aimed at a document node, and every row draws the same ones. CDP-ONLY — happy-dom's
