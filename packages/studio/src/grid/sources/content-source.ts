@@ -30,6 +30,7 @@ import { markLocalMutation, markLocalWrite } from "../../files/fs-events";
 import {
   defaultContentFormat,
   documentExtensions,
+  formatByExtension,
   formatByName,
   formatForPath,
   formatSerialize,
@@ -160,8 +161,11 @@ export function collectionInfo(typeName: string): CollectionInfo | null {
       : (formatByName(def.format)?.extensions[0] ??
         defaultContentFormat()?.extensions[0] ??
         ".json");
-  // With no format the build reads each file by its own extension (site-architecture.md §6)
-  const exts = def.format ? [ext] : [...new Set([ext, ".json", ...documentExtensions("content")])];
+  // With no format the build reads each file by its own extension (site-architecture.md §6). A
+  // Format that cannot write a document holds many records in a file (CSV): deleting its row would
+  // Delete them all, so those files are not rows here.
+  const documents = documentExtensions("content").filter((e) => formatByExtension(e, "serialize"));
+  const exts = def.format ? [ext] : [...new Set([ext, ".json", ...documents])];
   return { def, dir, ext, exts, name: typeName };
 }
 
