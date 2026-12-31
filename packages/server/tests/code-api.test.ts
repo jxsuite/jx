@@ -173,13 +173,19 @@ describe("code-api", () => {
       expect(Array.isArray(data.diagnostics)).toBe(true);
     });
 
-    test("a body that awaits is told so, as the function a document's body becomes is not async", async () => {
-      const { req, url } = codeRequest("lint", { code: "const r = await load();\nreturn r;" });
-      const res = await handleCodeApi(req, url);
-      const data = await handled(res).json();
+    test("a body that awaits is linted as the async function it becomes", async () => {
+      const code = "const r: number = await load();\nreturn r;";
+      const { req, url } = codeRequest("lint", { args: ["load"], code });
+      const data = await handled(await handleCodeApi(req, url)).json();
       expect(data.error).toBeUndefined();
+      expect(data.diagnostics).toEqual([]);
+    });
+
+    test("an await a function inside the body cannot have is still told", async () => {
+      const code = "function save() {\n  await load();\n}\nreturn save;";
+      const { req, url } = codeRequest("lint", { args: ["load"], code });
+      const data = await handled(await handleCodeApi(req, url)).json();
       expect(JSON.stringify(data.diagnostics)).toContain("await");
-      expect(data.diagnostics[0].labels[0].span.line).toBe(1);
     });
 
     test("accepts custom args for lint", async () => {

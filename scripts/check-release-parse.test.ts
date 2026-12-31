@@ -21,6 +21,7 @@ import {
   checkPullRequest,
   composeSquashMessage,
   findParseFailures,
+  isIntegrationBatch,
   overrideMessage,
   splitMessages,
   stripGitComments,
@@ -318,6 +319,44 @@ describe("checkPullRequest", () => {
       titleSetting: "PR_TITLE",
     });
     expect(result.failures.map((f) => f.line)).toEqual([1]);
+  });
+
+  test("an integration batch's squash title is not judged, its commits are", () => {
+    const batch = {
+      body: "",
+      commits: [commit("feat(a): one"), commit("fix(b): two", "b".repeat(40))],
+      messageSetting: "BLANK" as const,
+      number: 44,
+      title: "Integration batch integration-jx-20261231-1",
+      titleSetting: "PR_TITLE" as const,
+    };
+    expect(checkPullRequest(batch).failures.map((f) => f.line)).toEqual([1]);
+    const landed = checkPullRequest({ ...batch, squashed: false });
+    expect(landed.failures).toEqual([]);
+    expect(landed.checked).toEqual(["commit aaaaaaaa", "commit bbbbbbbb"]);
+  });
+
+  test("a batch with a commit that does not parse still fails", () => {
+    const result = checkPullRequest({
+      body: "",
+      commits: [
+        commit("feat(a): one"),
+        commit("fix(b): two\n\n`toBe(strip())` printed both", "b".repeat(40)),
+      ],
+      number: 44,
+      squashed: false,
+      title: "Integration batch integration-jx-20261231-1",
+    });
+    expect(result.failures.map((f) => f.source)).toEqual(["commit bbbbbbbb"]);
+  });
+
+  test("only AutoCraft's own batch branches of this repository are integration batches", () => {
+    expect(isIntegrationBatch("integration-jx-20261231-1", "jxsuite/jx")).toBe(true);
+    expect(isIntegrationBatch("integration-jx-20261230-12", "jxsuite/jx")).toBe(true);
+    expect(isIntegrationBatch("integration-other-20261231-1", "jxsuite/jx")).toBe(false);
+    expect(isIntegrationBatch("integration-jx-20261231-1-fix", "jxsuite/jx")).toBe(false);
+    expect(isIntegrationBatch("feature/integration-jx-20261231-1", "jxsuite/jx")).toBe(false);
+    expect(isIntegrationBatch("integration-jx-20261231-1", "")).toBe(false);
   });
 });
 

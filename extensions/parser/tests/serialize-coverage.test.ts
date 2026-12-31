@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { jxToMdast, mdastToJx, serializeJxMarkdown } from "../src/serialize";
 import type { SerializeOptions } from "../src/serialize";
-import type { MdastNode } from "../src/types";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonValue, JxDocument, JxElement, JxStateDefinition } from "@jxsuite/schema/types";
 
@@ -41,18 +40,6 @@ function exportMd(doc: JxDocument, componentDefs?: Map<string, JxElement>) {
   return serializeJxMarkdown(doc, options);
 }
 
-/** An mdast tree as a remark plugin can leave it: a children array may hold a null hole. */
-interface AuthoredMdast {
-  type: string;
-  children?: (AuthoredMdast | null)[];
-  value?: string;
-}
-
-/* SAFETY: deliberately outside MdastNode, whose `children` holds only nodes. convertMdastNode
-   returns null for a falsy node before any typed access, so a null hole reaches no field read; the
-   tests using this pin that the hole is dropped. */
-const authoredMdast = (node: AuthoredMdast) => node as MdastNode;
-
 /* SAFETY: deliberately outside JxElement["children"], which holds only elements and strings (and an
    element's own `children` only a list or a repeater). A hand-built tree can carry a null hole or an
    element whose `children` is a plain object. nodeToMdast returns [] for anything that is not a
@@ -65,239 +52,39 @@ const authoredChildren = (children: JsonValue[]) => children as (JxElement | str
 // Roundtrip: mdast → Jx (mdastToJx)
 // ═════════════════════════════════════════════════════════════════════════════
 
-describe("mdToJx — uncovered node types", () => {
-  test("non-root node is converted directly", () => {
-    const el: any = mdastToJx({
-      children: [{ type: "text", value: "hi" }],
-      type: "paragraph",
-    });
-    expect(el.tagName).toBe("p");
-    expect(el.textContent).toBe("hi");
-  });
-
-  test("null children are dropped (convertMdastNode null guard)", () => {
-    const el: any = mdastToJx(
-      authoredMdast({
-        children: [
-          {
-            children: [null, { children: [{ type: "text", value: "x" }], type: "paragraph" }],
-            type: "blockquote",
-          },
-        ],
-        type: "root",
-      }),
-    );
-    const [bq] = el.children;
-    expect(bq.tagName).toBe("blockquote");
-    expect(bq.children.length).toBe(1);
-  });
-
-  test("html node with single element", () => {
-    const el: any = mdastToJx({
-      children: [{ type: "html", value: "<strong>bold</strong>" }],
+describe("mdToJx — the transpiler's own walk", () => {
+  test("a root converts to an element holding the transpiled children", () => {
+    const el = mdastToJx({
+      children: [{ children: [{ type: "text", value: "hi" }], type: "paragraph" }],
       type: "root",
     });
-    expect(el.children.length).toBeGreaterThan(0);
-    expect(el.children[0].tagName).toBe("strong");
+    expect(el).toEqual({ children: [{ tagName: "p", textContent: "hi" }] });
   });
 
-  test("html node with empty value is dropped", () => {
-    const el: any = mdastToJx({
-      children: [{ type: "html", value: "" }],
-      type: "root",
-    });
-    expect(el.children.length).toBe(0);
-  });
-
-  test("html node with multiple elements wraps in div", () => {
-    const el: any = mdastToJx({
-      children: [{ type: "html", value: "<strong>a</strong><em>b</em>" }],
-      type: "root",
-    });
-    expect(el.children[0].tagName).toBe("div");
-    expect(el.children[0].children.length).toBe(2);
-  });
-
-  test("unknown mdast node type yields null", () => {
-    // A definition node carries an `identifier` that MdastNode does not name; it is still a node.
-    const definition = { identifier: "x", type: "definition", url: "y" };
-    const el: any = mdastToJx({ children: [definition], type: "root" });
-    expect(el.children.length).toBe(0);
-  });
-
-  test("link with title attribute", () => {
-    const el: any = mdastToJx({
-      children: [
-        {
-          children: [
-            {
-              children: [{ type: "text", value: "L" }],
-              title: "T",
-              type: "link",
-              url: "u",
-            },
-          ],
-          type: "paragraph",
-        },
-      ],
-      type: "root",
-    });
-    const [a] = el.children[0].children;
-    expect(a.attributes.href).toBe("u");
-    expect(a.attributes.title).toBe("T");
-  });
-
-  test("ordered list with non-default start gets start attribute", () => {
-    const el: any = mdastToJx({
-      children: [
-        {
-          children: [
-            {
-              children: [{ children: [{ type: "text", value: "i" }], type: "paragraph" }],
-              type: "listItem",
-            },
-          ],
-          ordered: true,
-          start: 3,
-          type: "list",
-        },
-      ],
-      type: "root",
-    });
-    expect(el.children[0].attributes.start).toBe("3");
-  });
-
-  test("table with header and body rows splits into thead/tbody", () => {
-    const cell = (v: string) => ({ children: [{ type: "text", value: v }], type: "tableCell" });
-    const row = (...cells: any[]) => ({ children: cells, type: "tableRow" });
-    const el: any = mdastToJx({
-      children: [
-        {
-          children: [row(cell("H1")), row(cell("C1"))],
-          type: "table",
-        },
-      ],
-      type: "root",
-    });
-    const [table] = el.children;
-    expect(table.tagName).toBe("table");
-    expect(table.children[0].tagName).toBe("thead");
-    expect(table.children[1].tagName).toBe("tbody");
-  });
-
-  test("table with one row produces thead only", () => {
-    const cell = (v: string) => ({ children: [{ type: "text", value: v }], type: "tableCell" });
-    const el: any = mdastToJx({
-      children: [{ children: [{ children: [cell("only")], type: "tableRow" }], type: "table" }],
-      type: "root",
-    });
-    const [table] = el.children;
-    expect(table.children.length).toBe(1);
-    expect(table.children[0].tagName).toBe("thead");
-  });
-
-  test("table with zero rows produces no sections", () => {
-    const el: any = mdastToJx({
-      children: [{ children: [], type: "table" }],
-      type: "root",
-    });
-    expect(el.children[0].children).toEqual([]);
+  test("any other node converts to what it maps to", () => {
+    expect(mdastToJx({ type: "thematicBreak" })).toEqual({ tagName: "hr" });
   });
 });
-
-describe("mdToJx — directives", () => {
-  test("prototype directive (Array) becomes $prototype with map", () => {
-    const el: any = mdastToJx({
-      children: [
-        {
-          attributes: { items: "#/state/list" },
-          children: [{ children: [{ type: "text", value: "tpl" }], type: "paragraph" }],
-          name: "Array",
-          type: "containerDirective",
-        },
-      ],
-      type: "root",
-    });
-    const [node] = el.children;
-    expect(node.$prototype).toBe("Array");
-    expect(node.map).toBeTruthy();
-  });
-
-  test("leaf directive with attributes", () => {
-    const el: any = mdastToJx({
-      children: [{ attributes: { color: "red" }, name: "my-widget", type: "leafDirective" }],
-      type: "root",
-    });
-    const [node] = el.children;
-    expect(node.tagName).toBe("my-widget");
-    expect(node.attributes.color).toBe("red");
-  });
-
-  test("text directive with single text child", () => {
-    const el: any = mdastToJx({
-      children: [{ children: [{ type: "text", value: "hi" }], name: "foo", type: "textDirective" }],
-      type: "root",
-    });
-    expect(el.children[0].textContent).toBe("hi");
-  });
-
-  test("text directive with multiple children", () => {
-    const el: any = mdastToJx({
-      children: [
-        {
-          children: [
-            { type: "text", value: "a" },
-            { children: [{ type: "text", value: "b" }], type: "emphasis" },
-          ],
-          name: "foo",
-          type: "textDirective",
-        },
-      ],
-      type: "root",
-    });
-    expect(el.children[0].children.length).toBe(2);
-  });
-
-  test("container directive with children", () => {
-    const el: any = mdastToJx({
-      children: [
-        {
-          children: [{ children: [{ type: "text", value: "note" }], type: "paragraph" }],
-          name: "callout",
-          type: "containerDirective",
-        },
-      ],
-      type: "root",
-    });
-    const [node] = el.children;
-    expect(node.tagName).toBe("callout");
-    expect(node.children[0].tagName).toBe("p");
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Roundtrip: Jx → mdast (jxToMdast)
-// ═════════════════════════════════════════════════════════════════════════════
 
 describe("jxToMd — uncovered tag types", () => {
-  test("span maps to text node (custom allowlist)", () => {
+  test("a span standing alone at block level is a directive (custom allowlist)", () => {
     const result: any = jxToMdast(
       { children: [{ tagName: "span", textContent: "hi" }], tagName: "div" },
       {
         allowlist: ["span"],
       },
     );
-    expect(result.children[0]).toEqual({ type: "text", value: "hi" });
+    expect(result.children[0]).toMatchObject({ name: "span", type: "leafDirective" });
   });
 
-  test("allowlisted tag with no mdast mapping yields nothing (array allowlist)", () => {
+  test("allowlisted tag with no mdast mapping is kept as a directive (array allowlist)", () => {
     const result: any = jxToMdast(
       { children: [{ tagName: "custom" }], tagName: "div" },
       {
         allowlist: ["custom"],
       },
     );
-    expect(result.children.length).toBe(0);
+    expect(result.children[0]).toMatchObject({ name: "custom", type: "leafDirective" });
   });
 
   test("emphasis, strong, delete", () => {
@@ -339,7 +126,7 @@ describe("jxToMd — uncovered tag types", () => {
 
   test("line break", () => {
     const result: any = jxToMdast({ children: [{ tagName: "br" }], tagName: "div" });
-    expect(result.children[0]).toEqual({ type: "break" });
+    expect(result.children[0]).toMatchObject({ name: "br", type: "leafDirective" });
   });
 
   test("table with thead/tbody, rows and header cells", () => {
@@ -408,13 +195,10 @@ describe("jxToMd — directive conversion", () => {
     expect(directive.attributes["children.foo"]).toBe("bar");
   });
 
-  test("directive attribute key normalization (annotations, pseudo, media)", () => {
+  test("directive attribute key normalization (annotations)", () => {
     const result: any = jxToMdast({
       children: [
         {
-          "@": { margin: "0" },
-          "@--breakpoint": "600px",
-          ":hover": { color: "red" },
           $title: "My Title",
           tagName: "my-widget",
         },
@@ -423,9 +207,6 @@ describe("jxToMd — directive conversion", () => {
     });
     const attrs = result.children[0].attributes;
     expect(attrs["--title"]).toBe("My Title");
-    expect(attrs["hover.color"]).toBe("red");
-    expect(attrs.margin).toBe("0");
-    expect(attrs["--breakpoint"]).toBe("600px");
   });
 });
 

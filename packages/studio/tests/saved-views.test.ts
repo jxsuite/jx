@@ -88,6 +88,23 @@ describe("saved views over a view host", () => {
     expect(command("grid.saveView").enablement!(makeContext())).toBeFalse();
   });
 
+  test("Fill Down is offered only by a host that can fill", () => {
+    setViewHost("primary", host());
+    expect(command("grid.fillDown").enablement!(makeContext())).toBeFalse();
+    expect(() => run("grid.fillDown")).toThrow("needs a grid on screen");
+
+    let filled = 0;
+    setViewHost("primary", {
+      ...host(),
+      fillDown: () => {
+        filled += 1;
+      },
+    });
+    expect(command("grid.fillDown").enablement!(makeContext())).toBeTrue();
+    void run("grid.fillDown");
+    expect(filled).toBe(1);
+  });
+
   test("apply, delete and reset act on the host's record", async () => {
     setViewHost("primary", host());
     saveGridLayout(GRID, { filter: "slow" });

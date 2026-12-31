@@ -51,7 +51,7 @@ Drag files into the Media workspace and they land in your project's `public/medi
 
 ## Plugins
 
-This is the gap. Jx has an [extension system](/docs/extending), and first-party extensions like the Markdown parser use the same public hooks yours would; Studio can also pull in npm packages of ready-made components through the [Imports panel](/docs/studio/projects/dependencies). But there is no plugin marketplace yet, and the catalog is a fraction of the WordPress directory's.
+This is the gap. Jx has an [extension system](/docs/extending), and first-party extensions like the Markdown parser use the same public hooks yours would; Studio can also pull in npm packages of ready-made components through the [Packages panel](/docs/studio/projects/dependencies). But there is no plugin marketplace yet, and the catalog is a fraction of the WordPress directory's.
 
 The counterweight: much of what plugins did for you is built in (image optimization, SEO metadata, forms UI, and caching, since a prebuilt page _is_ the cache) or unnecessary (security scanners and backup plugins, when your repository is the backup). The server-backed ones, a members area or a form that stores what visitors send, are a third case: the parts ship with Jx, as [database tables](/docs/studio/data/tables) and [accounts and sessions](/docs/studio/data/auth-and-secrets), but you assemble the feature instead of activating someone else's.
 

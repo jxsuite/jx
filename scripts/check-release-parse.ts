@@ -37,6 +37,7 @@ import {
   SQUASH_TITLE_SETTINGS,
   checkPullRequest,
   describeFailures,
+  isIntegrationBatch,
 } from "./lib/release-please-commits.ts";
 import type {
   BranchCommit,
@@ -155,6 +156,7 @@ if (import.meta.main) {
   let input: PullRequestInput = { body: "", commits, number: 0, title: "" };
   if (pr > 0) {
     const pulls = `repos/${repo}/pulls/${pr}`;
+    const head = ghValue(pulls, ".head.ref // empty") ?? "";
     const ts = titleSetting(ghValue(`repos/${repo}`, ".squash_merge_commit_title // empty"));
     const ms = messageSetting(ghValue(`repos/${repo}`, ".squash_merge_commit_message // empty"));
     input = {
@@ -162,6 +164,8 @@ if (import.meta.main) {
       commits,
       messageSetting: ms,
       number: pr,
+      // An integration batch lands by fast-forward, so its squash title is never on the default branch.
+      squashed: !isIntegrationBatch(head, repo),
       title: ghValue(pulls, ".title") ?? process.env.PR_TITLE ?? "",
       titleSetting: ts,
     };

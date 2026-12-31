@@ -5,6 +5,8 @@
  * CLI) a function body. A body may be TypeScript (`spec.md` §23.1), so both read it as `.ts`.
  */
 
+import { eraseBody } from "@jxsuite/erase";
+import { asyncPrefix } from "@jxsuite/schema/body-analysis";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -118,15 +120,13 @@ export function formatterLoads(): Promise<boolean> {
 
 /**
  * A body inside a function with its parameters, so the linter knows each name it is called with.
- * The function is not `async`, as the one a document's body becomes is not, so a body that awaits
- * is told so here and not first when it runs.
- *
- * @param {string} body
- * @param {string[]} [args]
+ * The function is `async` where the body awaits, as the one a document's body becomes is (`spec.md`
+ * §5.3).
  */
 function wrapBody(body: string, args: string[] = ["state", "event"]) {
   const params = args.join(", ");
-  return `function __jx_fn__(${params}) {\n${body}\n}`;
+  // Asked of the JavaScript the body runs as, since TypeScript does not parse here.
+  return `${asyncPrefix(eraseBody(body).code)}function __jx_fn__(${params}) {\n${body}\n}`;
 }
 
 /**

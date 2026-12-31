@@ -36,6 +36,7 @@ import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import type { GridEditBatch, GridSource } from "../src/grid/grid-source";
 import type { CommandArgValues } from "../src/commands/command-args";
 import type { CommandContext } from "../src/commands/context";
+import type { KeyScope } from "../src/commands/levels";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 
 void mock.module("tabulator-tables", () => tabulatorMockModule);
@@ -978,13 +979,17 @@ describe("saved-view commands", () => {
     expect(records.map((r) => r.id).toSorted()).toEqual([
       "grid.applyView",
       "grid.deleteView",
+      "grid.fillDown",
       "grid.resetView",
       "grid.saveView",
     ]);
     for (const record of records) {
       expect(record.level).toBe("document");
       expect(record.menus).toEqual(["palette"]);
-      expect(record.requires).toBe("a grid or the Content home on screen");
+      // Filling down needs cells to select, which only a grid has.
+      expect(record.requires).toBe(
+        record.id === "grid.fillDown" ? "a grid on screen" : "a grid or the Content home on screen",
+      );
       // Visible only inside a project, and enabled only with a grid on screen — two questions,
       // Asked separately, so a closed project hides the row and an open one explains the refusal.
       expect(record.when!(makeContext({ project: { open: true } }))).toBeTrue();
@@ -1035,7 +1040,7 @@ describe("saved-view commands", () => {
     );
   });
 
-  test("registerGridViewCommands puts all four into a registry", () => {
+  test("registerGridViewCommands puts all five into a registry", () => {
     const registry = createCommandRegistry({ getContext: () => makeContext() });
     registerGridViewCommands(registry);
     expect(registry.list().map((command) => command.id)).toEqual([
@@ -1043,7 +1048,21 @@ describe("saved-view commands", () => {
       "grid.applyView",
       "grid.deleteView",
       "grid.resetView",
+      "grid.fillDown",
     ]);
+  });
+
+  test("the Fill Down chord works with Caps Lock on, but only while the grid has the keys", async () => {
+    await mountGrid(viewSource());
+    const registry = createCommandRegistry({
+      getContext: () => makeContext({ project: { open: true } }),
+    });
+    registerGridViewCommands(registry);
+    const chord = (init: KeyboardEventInit, scopes: readonly KeyScope[]) =>
+      registry.handleKeyEvent(new KeyboardEvent("keydown", init), scopes);
+    expect(chord({ ctrlKey: true, key: "d" }, ["grid", "global"])).toBe("grid.fillDown");
+    expect(chord({ ctrlKey: true, key: "D" }, ["grid", "global"])).toBe("grid.fillDown");
+    expect(chord({ ctrlKey: true, key: "d" }, ["caret"])).toBeUndefined();
   });
 });
 

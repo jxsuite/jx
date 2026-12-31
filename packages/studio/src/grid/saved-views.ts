@@ -1,6 +1,7 @@
 /**
  * Saved views over any surface that shows a set of rows: the View panel, its flow and the four
- * `grid.*View` commands (site-architecture.md §7.2).
+ * `grid.*View` commands (site-architecture.md §7.2), beside which `grid.fillDown` is registered for
+ * the one surface that can fill.
  *
  * A surface takes part by registering a {@link ViewHost} for its pane. The grid panel and the
  * Content home both do, over the record `grid-layout.ts` keeps for a collection, so a view named in
@@ -65,6 +66,8 @@ export interface ViewHost {
   arrangesBy?: (field: string) => boolean;
   /** Write into the record what the surface draws but has never had to store. */
   beforeSave?: () => void;
+  /** Copy the selected range's first row down it. Absent where cells cannot be range-selected. */
+  fillDown?: () => void;
 }
 
 /** The open View panel of a pane, and where it was opened. */
@@ -367,7 +370,7 @@ interface SavedViewRef {
 }
 
 /**
- * Saved views, as commands.
+ * The grid's commands: its saved views, and filling down.
  *
  * A view is named, so it is addressable, so it belongs in the palette, on the `__jxAutomation`
  * surface and in front of the assistant — not only behind a panel the author has to find. The
@@ -462,6 +465,28 @@ export function gridViewCommands(): AnyCommand[] {
         shareWithPeers(host);
       },
       title: "Reset Grid View",
+    },
+    {
+      category: "View",
+      id: "grid.fillDown",
+      level: "document",
+      keyScope: "grid",
+      keybinding: "mod+d",
+      menus: ["palette"],
+      group: "5_data",
+      requires: "a grid on screen",
+      when: (ctx) => ctx.project.open,
+      enablement: () => viewHostIn(workspace.activePaneId)?.fillDown !== undefined,
+      /* No `aiTool`, by studio-ui-guidelines.md §12.4's first deletion rule: it acts on the range
+         the author has dragged out. */
+      run: () => {
+        const fillDown = viewHostIn(workspace.activePaneId)?.fillDown;
+        if (!fillDown) {
+          throw new Error('command "grid.fillDown" needs a grid on screen');
+        }
+        fillDown();
+      },
+      title: "Fill Down",
     },
   ];
 }

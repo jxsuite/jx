@@ -323,6 +323,7 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
     },
     bump: () => panel.bump(),
     columns: () => engine.state.columns,
+    fillDown: () => panel.view?.fillDown(),
     gridId: engine.source.id,
     grouping: () => engine.state.grouping,
     label: engine.source.label,

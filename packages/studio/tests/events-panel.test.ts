@@ -20,6 +20,7 @@
  *   instead of a helper a caller could disagree with.
  */
 import { answerPromptDialog, flush, installMockPlatform, pause, pointer } from "./harness";
+import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
@@ -808,29 +809,114 @@ describe("Logic tab — repeating list", () => {
     expect(htmlAt(row(c, "filter")!, '[part="dot"]')?.dataset.state).toBe("unset");
   });
 
-  test("typing a filter sets it; emptying it removes the key", async () => {
-    const c = await logic(repeaterDoc());
-    commit(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
-    await settle();
-    expect(repeaterNow().filter).toBe("a > 1");
+  /** A repeater over a document that declares functions a Filter or Sort can name. */
+  const named = () => ({
+    ...repeaterDoc(),
+    state: {
+      byName: { $expression: { operator: "-", target: 0, value: 0 }, parameters: ["a", "b"] },
+      isLive: { $prototype: "Function", body: "return true;", parameters: ["item"] },
+      isNew: { $prototype: "Function", body: "return true;", parameters: ["item"] },
+      posts: { default: ["a"] },
+    },
+  });
 
-    commit(row(c, "filter")!.querySelector('[part="text"]'), "");
+  test("typing a function's name binds the filter to it; emptying it removes the key", async () => {
+    const c = await logic(named());
+    commit(row(c, "filter")!.querySelector('[part="text"]'), " isLive ");
+    await settle();
+    expect(repeaterNow().filter).toEqual({ $ref: "#/state/isLive" });
+    // The row now reads From data…, and its list holds the functions, not the plain values.
+    const options = [
+      ...row(c, "filter")!.querySelectorAll('[part="select"] [part="option"] [part="text"]'),
+    ].map((o) => o.textContent);
+    expect(options).toEqual(["byName", "isLive", "isNew"]);
+    press(row(c, "filter")!.querySelector('[part="set"]'));
     await settle();
     expect(repeaterNow().filter).toBeUndefined();
+
+    commit(row(c, "sort")!.querySelector('[part="text"]'), "byName");
+    await settle();
+    expect(repeaterNow().sort).toEqual({ $ref: "#/state/byName" });
+  });
+
+  test("text that names no function is not saved, and says so", async () => {
+    resetNotifications();
+    const c = await logic(named());
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "posts");
+    await settle();
+    expect(repeaterNow().filter).toBeUndefined();
+    expect(controlAt(row(c, "filter"), '[part="text"] [part="input"]').value).toBe("");
+    expect([...toasts, ...problems].map((n) => n.message)).toEqual([
+      "Filter takes the name of a function in this document. “posts” is not one.",
+    ]);
   });
 
   test("a repeater field's keystroke waits out INPUT_DEBOUNCE and its change writes at once", async () => {
-    const c = await logic(repeaterDoc());
-    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 1");
+    // SAFETY: typed text in Items is a string, which `Bindable<JsonValue[]>` does not model.
+    const c = await logic(repeaterDoc({ items: "a" as never }));
+    type(row(c, "items")!.querySelector('[part="text"]'), "ab");
+    await settle();
+    expect<JxDocumentValue | undefined>(repeaterNow().items).toBe("a");
+    await pause(INPUT_DEBOUNCE + 60);
+    expect<JxDocumentValue | undefined>(repeaterNow().items).toBe("ab");
+
+    type(row(c, "items")!.querySelector('[part="text"]'), "abc");
+    commit(row(c, "items")!.querySelector('[part="text"]'), "abcd");
+    await settle();
+    expect<JxDocumentValue | undefined>(repeaterNow().items).toBe("abcd");
+  });
+
+  test("Filter binds when the entry is finished, not on a pause", async () => {
+    const doc = named();
+    const c = await logic({
+      ...doc,
+      state: { ...doc.state, isNewest: { $prototype: "Function", body: "", parameters: ["a"] } },
+    });
+    type(row(c, "filter")!.querySelector('[part="text"]'), "isNew");
+    await pause(INPUT_DEBOUNCE + 60);
+    expect(repeaterNow().filter).toBeUndefined();
+
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "isNewest");
+    await settle();
+    expect(repeaterNow().filter).toEqual({ $ref: "#/state/isNewest" });
+  });
+
+  test.each([[""], ["   "]])("emptying the text field to %p removes the key", async (text) => {
+    resetNotifications();
+    const c = await logic(repeaterDoc({ filter: "a > 1" }));
+    commit(row(c, "filter")!.querySelector('[part="text"]'), text);
     await settle();
     expect(repeaterNow().filter).toBeUndefined();
-    await pause(INPUT_DEBOUNCE + 60);
-    expect(repeaterNow().filter).toBe("a > 1");
+    expect([...toasts, ...problems]).toHaveLength(0);
+  });
 
-    type(row(c, "filter")!.querySelector('[part="text"]'), "a > 2");
-    commit(row(c, "filter")!.querySelector('[part="text"]'), "a > 3");
+  test.each([
+    ["a $src entry without parameters", { $prototype: "Function", $src: "./f.js" }],
+    ["a body that returns, without parameters", { $prototype: "Function", body: "return 1;" }],
+  ])("%s is callable once a Filter names it", async (_name, entry) => {
+    const doc = named();
+    const c = await logic({ ...doc, state: { ...doc.state, later: entry } });
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "later");
     await settle();
-    expect(repeaterNow().filter).toBe("a > 3");
+    expect(repeaterNow().filter).toEqual({ $ref: "#/state/later" });
+  });
+
+  test("From data… with no function to pick writes nothing, and says so", async () => {
+    resetNotifications();
+    const c = await logic(repeaterDoc());
+    await pick(row(c, "filter")!.querySelector('[part="source"]'), "ref");
+    expect(repeaterNow().filter).toBeUndefined();
+    expect([...toasts, ...problems].map((n) => n.message)).toEqual([
+      "This document has no function for Filter to use.",
+    ]);
+  });
+
+  test("a Filter bound to something that is not a function still shows it", async () => {
+    const c = await logic(repeaterDoc({ filter: { $ref: "#/state/posts" } }));
+    const options = [
+      ...row(c, "filter")!.querySelectorAll('[part="select"] [part="option"] [part="text"]'),
+    ].map((o) => o.textContent);
+    expect(options).toEqual(["posts"]);
   });
 
   test("the Filter row's set dot removes the key outright", async () => {

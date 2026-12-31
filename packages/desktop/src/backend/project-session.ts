@@ -1155,6 +1155,8 @@ export function createProjectSession(
       options.design = opts.design;
     }
     await generateProject(destPath, options);
+    const { createFirstCommit } = await import("@jxsuite/create/first-commit");
+    await createFirstCommit(destPath);
 
     // It was just written by generateProject, from the options above.
     const configPath = projectFilePath(destPath);

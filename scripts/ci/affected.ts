@@ -69,6 +69,18 @@ export interface ExtraEdge {
 
 const EXTRA_EDGES: ExtraEdge[] = [
   {
+    patterns: [
+      "examples/**/*.md",
+      "packages/create/template/**/*.md",
+      "packages/create/templates/**/*.md",
+      "packages/starters/sites/**/*.md",
+      "specs/jx-markdown.md",
+    ],
+    seeds: ["extensions/parser"],
+    evidence: ["extensions/parser/tests/roundtrip-corpus.test.ts"],
+    why: "The parser's round-trip corpus reads every tracked Markdown document under these globs, and every fenced example in the jx-markdown spec, and holds each to a fixed point of serialize then transpile. No package.json edge records that.",
+  },
+  {
     patterns: ["specs/schema.md"],
     seeds: ["packages/schema"],
     evidence: ["packages/schema/tests/project-schema-spec.test.ts"],

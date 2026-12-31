@@ -378,6 +378,62 @@ describe("git endpoints", () => {
     expect(modified).toBeUndefined();
   });
 
+  test("POST discard throws a staged change away, back to the last commit", async () => {
+    writeFileSync(join(GIT_FIXTURE, "kept.txt"), "committed");
+    git("add kept.txt");
+    git("commit -m kept");
+    writeFileSync(join(GIT_FIXTURE, "kept.txt"), "edited");
+    git("add kept.txt");
+    await studioGitReq("/__studio/git/discard", "POST", { files: ["kept.txt"] });
+    expect(await Bun.file(join(GIT_FIXTURE, "kept.txt")).text()).toBe("committed");
+    const res = await studioGitReq("/__studio/git/status");
+    const data: GitStatusResult = await res.json();
+    expect(data.files.find((f) => f.path === "kept.txt")).toBeUndefined();
+  });
+
+  test("POST discard reads a bracketed file name as a name, not a pattern", async () => {
+    writeFileSync(join(GIT_FIXTURE, "[slug].txt"), "route");
+    writeFileSync(join(GIT_FIXTURE, "s.txt"), "sibling");
+    git("add -A");
+    git("commit -m routes");
+    writeFileSync(join(GIT_FIXTURE, "[slug].txt"), "route edited");
+    writeFileSync(join(GIT_FIXTURE, "s.txt"), "sibling edited");
+    git("add -A");
+    await studioGitReq("/__studio/git/discard", "POST", { files: ["[slug].txt"] });
+    expect(await Bun.file(join(GIT_FIXTURE, "[slug].txt")).text()).toBe("route");
+    expect(await Bun.file(join(GIT_FIXTURE, "s.txt")).text()).toBe("sibling edited");
+  });
+
+  test("POST discard refuses where a new folder has taken a deleted file's place", async () => {
+    writeFileSync(join(GIT_FIXTURE, "swapped"), "old");
+    git("add -A");
+    git("commit -m swapped");
+    rmSync(join(GIT_FIXTURE, "swapped"));
+    mkdirSync(join(GIT_FIXTURE, "swapped"));
+    writeFileSync(join(GIT_FIXTURE, "swapped/new.txt"), "new work");
+    git("add -A");
+    const res = await studioGitReq("/__studio/git/discard", "POST", { files: ["swapped"] });
+    expect(res.status).not.toBe(200);
+    expect(await Bun.file(join(GIT_FIXTURE, "swapped/new.txt")).text()).toBe("new work");
+  });
+
+  test("POST discard refuses an absolute path, and a swap that is only staged", async () => {
+    mkdirSync(join(GIT_FIXTURE, "swap2"));
+    writeFileSync(join(GIT_FIXTURE, "swap2/old.txt"), "old");
+    git("add -A");
+    git("commit -m swap2");
+    rmSync(join(GIT_FIXTURE, "swap2"), { recursive: true });
+    writeFileSync(join(GIT_FIXTURE, "swap2"), "new work");
+    git("add -A");
+    const absolute = join(GIT_FIXTURE, "swap2/old.txt");
+    const first = await studioGitReq("/__studio/git/discard", "POST", { files: [absolute] });
+    expect(first.status).not.toBe(200);
+    rmSync(join(GIT_FIXTURE, "swap2"));
+    const res = await studioGitReq("/__studio/git/discard", "POST", { files: ["swap2/old.txt"] });
+    expect(res.status).not.toBe(200);
+    expect(git("show :swap2")).toBe("new work");
+  });
+
   test("POST push fails without remote (500)", async () => {
     const res = await studioGitReq("/__studio/git/push", "POST");
     expect(res.status).toBe(500);
@@ -510,5 +566,36 @@ describe("a project inside a folder another repository ignores", () => {
     const data: GitStatusResult = await res.json();
     expect(data.isRepo).toBe(true);
     expect(data.files.map((file) => file.path)).toContain("project.json");
+  });
+});
+
+describe("unstage before the first commit", () => {
+  const unborn = resolve(import.meta.dir, "_git_unborn_fixture");
+  const call = async (path: string, body?: JsonObject) => {
+    const url = `http://localhost${path}`;
+    const init = body ? { body: JSON.stringify(body), method: "POST" } : {};
+    return (await handleStudioApi(new Request(url, init), new URL(url), unborn))!;
+  };
+
+  beforeAll(() => {
+    rmSync(unborn, { force: true, recursive: true });
+    mkdirSync(unborn, { recursive: true });
+    execSync("git init -b main && git config user.email t@t && git config user.name t", {
+      cwd: unborn,
+    });
+    writeFileSync(join(unborn, "page.json"), "{}");
+  });
+
+  afterAll(() => {
+    rmSync(unborn, { force: true, recursive: true });
+  });
+
+  test("a file can be left out again", async () => {
+    await call("/__studio/git/stage", { files: ["page.json"] });
+    const res = await call("/__studio/git/unstage", { files: ["page.json"] });
+    expect(res.status).toBe(200);
+    const after = await call("/__studio/git/status");
+    const status: GitStatusResult = await after.json();
+    expect(status.files).toEqual([{ path: "page.json", staged: false, status: "U" }]);
   });
 });
