@@ -2083,6 +2083,8 @@ One reactive record (`commands/context.ts`), derived from the reactive `shell` r
 
 **A pointer press returns `focus.region` to `pane`.** F6 and the `panel.focus.*` commands can park it on a region other than the pane, where the element chords are off; a press in any shell region or in the canvas puts it back. A press in an overlay leaves it.
 
+**F6 steps from the region last used.** `view.cycleRegion` and `view.cycleRegionBack` start at the region the person last pressed in, typed in or moved the keyboard to, whatever `focus.region` says after a press. A canvas press counts as the pane. A press or a keystroke in an overlay, or anywhere else outside the ring's regions, leaves the starting point alone.
+
 **Project-level keys are never sourced from the focused document.** Git status is a property of the project, so it lives on the `shell` record: sourcing it from `activeTab` made the rail's Source Control badge vanish when the last tab closed, and let two tabs disagree about the branch.
 
 **`caret.active` and `caret.inCanvas` are two facts, deliberately.** The scope stack asks "is something being typed into" and folds a parent-realm text field in with the canvas caret, which is what stops element-level chords firing over a half-typed field. A RECORD asks a narrower question: `format.bold` acts on a run of text inside the selected node and means nothing while the caret is in the Inspector's href field, so the `format.*` family gates on `inCanvas`, which is sourced from the canvas bridge alone.

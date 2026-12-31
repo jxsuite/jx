@@ -537,6 +537,7 @@ export function focusShellRegion(region: FocusRegion): boolean {
     return false;
   }
   shell.focusRegion = region;
+  shell.lastUsedRegion = region;
   const inner = host.querySelector<HTMLElement>(REGION_FOCUSABLE);
   if (inner) {
     inner.focus();
@@ -557,13 +558,27 @@ export function focusShellRegion(region: FocusRegion): boolean {
  * does the same for those. A press outside every region is an overlay's and changes nothing.
  */
 function followPointer(event: PointerEvent): void {
-  if (event.target instanceof Element && focusRegionOf(event.target) !== null) {
+  if (followUse(event)) {
     shell.focusRegion = "pane";
   }
 }
 
+/**
+ * Note the region an event happened in as the one F6 steps from. A press is not the only way into
+ * one: Tab moves focus there (`focusin`), and typing can carry on in a field a press elsewhere left
+ * focused (`input`). False outside every region, which leaves the note alone.
+ */
+function followUse(event: Event): boolean {
+  const region = event.target instanceof Element ? focusRegionOf(event.target) : null;
+  if (region === null) {
+    return false;
+  }
+  shell.lastUsedRegion = region;
+  return true;
+}
+
 function cycleRegion(direction: 1 | -1): void {
-  const target = nextRegion(shell.focusRegion, direction, (region) =>
+  const target = nextRegion(shell.lastUsedRegion, direction, (region) =>
     Boolean(resolveRegion(REGION_FOR_FOCUS[region])),
   );
   if (target) {
@@ -1063,6 +1078,8 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
   // Before the dispatcher and every surface handler: a key an input method is using is not ours.
   installCompositionGuard();
   document.addEventListener("pointerdown", followPointer, true);
+  document.addEventListener("focusin", followUse, true);
+  document.addEventListener("input", followUse, true);
   document.addEventListener("keydown", (e) => {
     dispatchKey(registry, e);
     // Space is not a chord: it arms the stage pan only when nothing else has the key (§4.3).

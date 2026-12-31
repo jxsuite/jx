@@ -1897,9 +1897,12 @@ describe("parent-chrome commit guard", () => {
 
   test("a press in the canvas gives the keys back to the pane", () => {
     shell.focusRegion = "navigator";
+    shell.lastUsedRegion = "navigator";
     canvasPointerDown?.();
     // SAFETY: widens the value narrowed by the assignment above; the handler has since set it.
     expect(shell.focusRegion as string).toBe("pane");
+    // SAFETY: the same widening, for the second record the handler sets.
+    expect(shell.lastUsedRegion as string).toBe("pane");
   });
 });
 
