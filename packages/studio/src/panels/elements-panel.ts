@@ -31,7 +31,7 @@ import { partitionComponents } from "../files/component-scope";
 import { mutateImportComponent } from "../editor/insert-component";
 import { childList, getNodeAtPath } from "../store";
 import { childIndex, parentElementPath } from "../state";
-import { insertBesidePath } from "../canvas/iframe-drop";
+import { insertBesidePath, takesNoBlock } from "../canvas/iframe-drop";
 import { notify } from "../services/notify";
 import { getEffectiveElements } from "../site-context";
 import { mountElementsSurface } from "../surfaces/panel-elements";
@@ -286,7 +286,8 @@ function insertAtSelection(def: JxMutableNode): void {
     return;
   }
   const selected = primarySelection(tab.session.selection) ?? [];
-  const beside = insertBesidePath(tab.doc.document, selected, displayTagName(def.tagName) || "div");
+  const tag = displayTagName(def.tagName) || "div";
+  const beside = insertBesidePath(tab.doc.document, selected, tag);
   const at = beside ? childIndex(beside) : undefined;
   const above = beside && isNumber(at) ? parentElementPath(beside) : null;
   if (beside && !above) {
@@ -296,12 +297,10 @@ function insertAtSelection(def: JxMutableNode): void {
   const parentPath = above ?? selected;
   const index =
     above && isNumber(at) ? at + 1 : childList(getNodeAtPath(tab.doc.document, parentPath)).length;
-  const takesNoBlock =
-    insertBesidePath({ children: [def], tagName: "div" }, ["children", 0], "div") !== null;
   transactDoc(tab, (tr) => {
     mutateInsertNode(tr, parentPath, index, structuredClone(def));
     mutateImportComponent(tr, def.tagName);
-    if (above || takesNoBlock) {
+    if (above || takesNoBlock(tag)) {
       tr.session.selection = [[...parentPath, "children", index]];
     }
   });

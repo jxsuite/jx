@@ -745,6 +745,43 @@ describe("the value editor", () => {
     expect(shown("$num")).toEqual({ error: "Enter a number.", text: "abc" });
   });
 
+  test("a refused Default is forgotten when the Type changes", async () => {
+    const { panel } = await drawSignals({ $int: { default: 5, type: "integer" } });
+    const editor = await openEntry(panel, "$int");
+    await commitText(control(editor, "Default", "text"), "abc");
+    await pick(control(editorFor(panel, "$int"), "Type", "select"), "string");
+    const row = editorFor(panel, "$int").querySelector('[data-prop="Default"]')!;
+    expect(row.querySelector('[part="field-error"]')!.textContent).toBe("");
+    const field = control(editorFor(panel, "$int"), "Default", "text");
+    expect(nativeInput(field).value).toBe("5");
+  });
+
+  test("an empty numeric Default is refused, never written as 0", async () => {
+    const { panel } = await drawSignals({
+      $int: { default: 5, type: "integer" },
+      $unset: { type: "number" },
+    });
+    const commitDefault = async (name: string, value: string) => {
+      await commitText(control(await openEntry(panel, name), "Default", "text"), value);
+    };
+    const error = (name: string) =>
+      editorFor(panel, name).querySelector('[data-prop="Default"] [part="field-error"]')!
+        .textContent;
+
+    await commitDefault("$int", "");
+    expect(docState().$int!.default).toBe(5);
+    expect(error("$int")).toBe("Required.");
+
+    await commitDefault("$int", "   ");
+    expect(docState().$int!.default).toBe(5);
+    expect(error("$int")).toBe("Required.");
+
+    // An entry with no default, left empty, has nothing to refuse.
+    await commitDefault("$unset", "");
+    expect(docState().$unset!.default).toBeUndefined();
+    expect(error("$unset")).toBe("");
+  });
+
   test("an object default reads as JSON", async () => {
     const { panel } = await drawSignals({ $obj: { default: { a: 1 }, type: "object" } });
     const editor = await openEntry(panel, "$obj");

@@ -817,7 +817,7 @@ These are SETTERS. The cycle chords once proposed for the size and scheme axes (
 The last declared section, `other`, files no property. It is drawn last, labelled as declared, after one section the metadata does not declare:
 
 - **Relative Styling** lists the nested rules declared at the current coordinate: a state such as `:hover`, or a rule for elements inside this one such as `th`. Opening one points the tab at it, compounded onto the active selector, as choosing it on the Target Line would, and the element stays selected. A compound resolves through the rules the style declares, so a rule inside a state (`:hover`, then `.icon`) or one whose own name has a space (`& > tr`) opens on its own block. In Project Styles it selects that tag path, as a Layers row does (§7.3). **+ Add** names a rule through the prompt dialog (`studio-ui-guidelines.md` §8.7) and opens it without writing anything, by the rule under Nested Selector Context. The section is drawn only when there is a rule to list.
-- **Custom** (`other`) lists every declaration css-meta does not describe, a `--*` custom property included. Each is a name and a value, both editable, with the CSS initial value as the placeholder. The section ends in a field that adds a property by name. A declaration css-meta describes belongs to its own section and never to Custom.
+- **Custom** (`other`) lists every declaration css-meta does not describe, a `--*` custom property included. Each is a name and a value, both editable, with the CSS initial value as the placeholder. The section ends in a field that adds a property by name, in the camelCase spelling the document uses: it writes the property's initial value, or the `initial` keyword where the CSS specification only describes one in words (as it does for `border`), and a name with no known initial value, a `--*` custom property included, writes nothing. A declaration css-meta describes belongs to its own section and never to Custom, so adding one there files it in that section.
 
 #### Input Types
 
@@ -906,7 +906,7 @@ One control: a search input that matches a property by its name as the document 
 Add, remove, rename, and edit `state` entries. All four shapes supported:
 
 - Naked values — inline editing
-- Typed values — type constraints displayed. A string, number or integer entry carries an **Options** field, comma-separated values written as the entry's `enum` (numbers only for a numeric type, whole ones for an integer); with options the **Default** is a select among them, and clearing the field removes the `enum`. A number or integer entry's **Default** refuses text that is not a number (a whole one for an integer): the stored value is kept and the field says why (`stateFields` in `panels/signals-panel.ts`)
+- Typed values — type constraints displayed. A string, number or integer entry carries an **Options** field, comma-separated values written as the entry's `enum` (numbers only for a numeric type, whole ones for an integer); with options the **Default** is a select among them, and clearing the field removes the `enum`. A number or integer entry's **Default** refuses an emptied field and text that is not a number (a whole one for an integer): the stored value is kept and the field says why until the entry is written again, by a new Type for one (`stateFields` in `panels/signals-panel.ts`)
 - Template strings — expression editing
 - Functions — opens code editor
 

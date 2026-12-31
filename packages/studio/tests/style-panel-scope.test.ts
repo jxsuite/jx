@@ -4,6 +4,7 @@ import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { shell } from "../src/shell";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import type { UsageState } from "../src/services/references";
+import webdata from "../data/webdata.json";
 
 /**
  * The scope chip's affected count, against a host that CAN answer.
@@ -236,5 +237,29 @@ describe("project.json is the widest scope, not the narrowest", () => {
     const c = await renderPanel();
     expect(c.querySelector('[part="scope"]')!.textContent).toContain("this element");
     expect(c.querySelector('[part="warning"]')).toBeNull();
+  });
+});
+
+describe("the Custom section's add field", () => {
+  test("adds a property that has a field of its own, though its initial value is only prose", async () => {
+    initCssData(webdata);
+    resetStudioState();
+    const tab = resetWorkspaceWithTab({ children: [{ tagName: "section" }], tagName: "div" });
+    tab.session.selection = [["children", 0]];
+    tab.session.ui.styleSections = { other: true };
+    const host = document.createElement("div");
+    document.body.append(host);
+    painted.push(host);
+    bindStyleHost(host, { getCanvasMode: () => "edit" });
+    await flush(4);
+
+    const adder = host.querySelector<HTMLInputElement>('[part="kv-add"] [part="input"]')!;
+    adder.value = "border";
+    adder.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await settle();
+
+    // SAFETY: the fixture above gives the root one element child, so `children` is a node array.
+    const [section] = activeTab.value!.doc.document.children as JxMutableNode[];
+    expect(section!.style?.border).toBe("initial");
   });
 });

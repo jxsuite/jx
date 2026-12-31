@@ -39,7 +39,7 @@ describe("initCssData / getCssInitialMap", () => {
     expect(map.get("unknownProp")).toBeUndefined();
   });
 
-  test("a value the specs give as prose is not a placeholder, and not something to write", () => {
+  test("a value the specs give as prose reads as the CSS `initial` keyword", () => {
     initCssData({
       cssProps: [
         ["fontFamily", "depends on user agent"],
@@ -50,10 +50,9 @@ describe("initCssData / getCssInitialMap", () => {
       ],
     });
     const map = getCssInitialMap();
-    // A property with a field of its own shows an empty one.
-    expect(map.get("fontFamily")).toBe("");
-    expect(map.get("textDecoration")).toBe("");
-    // The Custom section writes this value when such a property is added by name.
+    // Shown as a placeholder, and written when the Custom section adds the property by name.
+    expect(map.get("fontFamily")).toBe("initial");
+    expect(map.get("textDecoration")).toBe("initial");
     expect(map.get("placeItems")).toBe("initial");
     expect(map.get("voiceFamily")).toBe("initial");
     // Keywords that read like a sentence are still the CSS value.

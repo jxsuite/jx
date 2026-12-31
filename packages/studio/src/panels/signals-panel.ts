@@ -213,7 +213,8 @@ let renameError: { name: string; message: string; typed: string } | null = null;
 
 /**
  * The numeric Default that was refused, and why. Held against the entry it was typed into, so it
- * shows on no other, and an edit to the document drops it.
+ * shows on no other, and any write from the entry's fields drops it (a new Type changes what the
+ * text had to be).
  */
 let defaultRefusal: { def: SignalDef; message: string; typed: string } | null = null;
 
@@ -767,6 +768,7 @@ function coercionType(S: SignalsPanelState, def: SignalDef): string | undefined 
 /** A plain value entry: its type, its default, and the CEM facts a custom element adds. */
 function stateFields(S: SignalsPanelState, name: string, def: SignalDef): SignalFieldView[] {
   const patch = (value: DefPatch): void => {
+    defaultRefusal = null;
     transactDoc(activeTab.value, (t) => mutateUpdateDef(t, name, value));
   };
   const defaultVal = asText(def.default);
@@ -837,8 +839,14 @@ function stateFields(S: SignalsPanelState, name: string, def: SignalDef): Signal
     const write = (v: string): void => {
       const coerced = coercionType(S, def);
       const numeric = coerced === "integer" || coerced === "number";
-      /* Text that is not a number is refused and said so, never written as 0. */
-      const message = numeric ? validateFieldValue({ type: coerced }, v, false) : "";
+      /* An empty field on an entry with no default has nothing to refuse. */
+      if (numeric && v.trim() === "" && def.default == null) {
+        defaultRefusal = null;
+        repaint();
+        return;
+      }
+      /* Empty text, or text that is not a number, is refused and said so, never written as 0. */
+      const message = numeric ? validateFieldValue({ type: coerced }, v.trim(), true) : "";
       if (message) {
         defaultRefusal = { def, message, typed: v };
         repaint();
