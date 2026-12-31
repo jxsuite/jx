@@ -387,7 +387,6 @@ describe("repeater map template round trip", () => {
           children: [
             {
               $prototype: "Array",
-              children: ["text", null],
               items: { $ref: "#/state/x" },
             },
             {

@@ -17,6 +17,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import Arborist from "@npmcli/arborist";
 import npa from "npm-package-arg";
+import { commitLockfile } from "@jxsuite/create/first-commit";
 import { isNumber, isString } from "@jxsuite/schema/guards";
 import type { PackageInfo, PackageOpResult, PackageVersionInfo } from "@jxsuite/protocol";
 import type { JsonValue } from "@jxsuite/schema/types";
@@ -282,12 +283,19 @@ function reify(
 /** What `reify` accepts beyond the constructor's options. */
 type ReifyOptions = NonNullable<Parameters<Arborist["reify"]>[0]>;
 
-/** Install the dependencies `package.json` declares, writing `package-lock.json`. */
-export function installDependencies(
+/**
+ * Install the dependencies `package.json` declares, writing `package-lock.json`. A project still at
+ * the first commit Studio gave it gets the lockfile committed too (specs/desktop.md §4.5).
+ */
+export async function installDependencies(
   root: string,
   options: PackageOpOptions = {},
 ): Promise<PackageOpResult> {
-  return reify(root, options, async () => ({}));
+  const result = await reify(root, options, async () => ({}));
+  if (result.ok) {
+    await commitLockfile(root);
+  }
+  return result;
 }
 
 /**
