@@ -244,6 +244,17 @@ async function onRemoveModule(name: string): Promise<void> {
   context()?.renderLeftPanel();
 }
 
+/** One Problem per package: the first line says what happened, the rest is the installer's log. */
+function reportPackageFailure(headline: string, pkg: string, reason: string): void {
+  const text = reason.trim();
+  const [first = "", ...rest] = text.split("\n");
+  notify("error", `${headline}: ${first}`, {
+    key: `packages:${pkg}`,
+    source: "Packages",
+    ...(rest.length > 0 && { detail: text }),
+  });
+}
+
 async function onAddPackage(): Promise<void> {
   const name = _addPackage.trim();
   if (!name) {
@@ -260,7 +271,7 @@ async function onAddPackage(): Promise<void> {
     // Put the name back so it can be corrected, unless another has been typed since.
     _addPackage ||= name;
     sync();
-    notify("error", `Could not add ${name}: ${errorMessage(error)}`);
+    reportPackageFailure(`Could not add ${name}`, name, errorMessage(error));
   }
 }
 
@@ -274,6 +285,11 @@ async function onRemovePackage(pkg: string): Promise<void> {
   }
   try {
     await getPlatform().removePackage(pkg);
+  } catch (error) {
+    reportPackageFailure(`Could not remove ${pkg}`, pkg, errorMessage(error));
+    return;
+  }
+  try {
     /* …including the legacy whole-package entry. The hand-rolled filter this replaced kept it, so
        removing a package left `@acme/ui` importing a package that was gone. */
     const updated = removePackageElements(siteElements(), pkg);
@@ -282,7 +298,8 @@ async function onRemovePackage(pkg: string): Promise<void> {
     await updateSiteConfig({ $elements: updated });
     context()?.renderLeftPanel();
   } catch (error) {
-    notify("error", `Could not remove ${pkg}: ${errorMessage(error)}`);
+    // The package is gone; a refused config write has already filed its own Problem.
+    console.error("Failed to tidy up after removing a package:", error);
   }
 }
 

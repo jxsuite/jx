@@ -265,6 +265,17 @@ interface DataRowWrite {
  * untouched. Stripping one of those is not a harmless no-op: it would eat the first segment of any
  * path that begins with the project root's own name.
  */
+/** What a refused request says: the problem body's detail, else the body as plain text. */
+async function failureText(res: Response): Promise<string> {
+  const text = await res.text();
+  try {
+    /* SAFETY: `problemMessage` checks the shape of what it is handed. */
+    return problemMessage(JSON.parse(text) as Parameters<typeof problemMessage>[0], res.status);
+  } catch {
+    return problemMessage(text, res.status);
+  }
+}
+
 export function createDevServerPlatform() {
   let _projectRoot = "";
   /**
@@ -986,7 +997,7 @@ export function createDevServerPlatform() {
         method: "POST",
       });
       if (!res.ok) {
-        throw new Error(await res.text());
+        throw new Error(await failureText(res));
       }
       return await res.json();
     },
@@ -999,7 +1010,7 @@ export function createDevServerPlatform() {
         method: "POST",
       });
       if (!res.ok) {
-        throw new Error(await res.text());
+        throw new Error(await failureText(res));
       }
       return await res.json();
     },

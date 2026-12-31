@@ -300,6 +300,25 @@ describe("site-level imports (project.json)", () => {
     expect(input.value).toBe("no-such-pkg");
   });
 
+  test("a retried failure is one Problem, with a long log behind its first line", async () => {
+    resetNotifications();
+    platform.addPackage = async () => {
+      throw new Error("ERESOLVE unable to resolve\nwhile resolving x\nconflicting peer y");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      type(input, "x");
+      await flush(2);
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      await flush(4);
+    }
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not add x: ERESOLVE unable to resolve",
+    ]);
+    expect(problems[0]?.detail).toContain("conflicting peer y");
+  });
+
   test("a failed removal says why", async () => {
     resetNotifications();
     platform.removePackage = async () => {
