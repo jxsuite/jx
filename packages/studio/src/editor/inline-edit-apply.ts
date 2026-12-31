@@ -761,7 +761,9 @@ function insertComponentBlock(
 }
 
 /** The blocks a caret opens in, where a sample word would end up beside what the author types. */
-const TYPED_INTO = /^(h[1-6]|p|blockquote|pre)$/;
+/* Not `blockquote` or `pre`: the caret cannot always enter them, so emptied they could not be
+   filled (editable-tags.ts). */
+const TYPED_INTO = /^(h[1-6]|p)$/;
 
 /** The block a slash insert places: the palette's default, without sample words to type around. */
 function slashBlock(tag: string): JxMutableNode {

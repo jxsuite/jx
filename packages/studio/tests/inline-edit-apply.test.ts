@@ -422,7 +422,7 @@ describe("applyInlineInsert", () => {
     applyInlineInsert(tab, ["children", 0], h2, { textContent: "" });
     expect(kids()[0]).toEqual({ tagName: "h2" });
 
-    for (const tag of ["h1", "p", "blockquote", "pre"]) {
+    for (const tag of ["h1", "p"]) {
       const path = applyInlineInsert(
         tab,
         ["children", 0],
@@ -430,6 +430,20 @@ describe("applyInlineInsert", () => {
         { textContent: "Kept" },
       );
       expect(getNodeAtPath(tab.doc.document, path)).toEqual({ tagName: tag });
+    }
+  });
+
+  /* `pre` never holds a caret, and a Markdown `blockquote` does not either: emptied, the block
+     could not be typed into or clicked on. */
+  test("keeps the words of a block the caret cannot enter", () => {
+    for (const tag of ["blockquote", "pre"]) {
+      const path = applyInlineInsert(
+        tab,
+        ["children", 0],
+        { description: "", label: tag, tag },
+        { textContent: "Kept" },
+      );
+      expect(getNodeAtPath(tab.doc.document, path)?.textContent).toBeTruthy();
     }
   });
 });
