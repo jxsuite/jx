@@ -422,6 +422,15 @@ describe("git endpoints", () => {
     expect(modified).toBeUndefined();
   });
 
+  test("POST stage takes a bracketed file name as a name, not a pattern", async () => {
+    writeFileSync(join(GIT_FIXTURE, "[g].txt"), "route");
+    writeFileSync(join(GIT_FIXTURE, "g.txt"), "sibling");
+    await studioGitReq("/__studio/git/stage", "POST", { files: ["[g].txt"] });
+    const res = await studioGitReq("/__studio/git/status");
+    const data: GitStatusResult = await res.json();
+    expect(data.files.find((f) => f.path === "g.txt")?.staged).toBe(false);
+  });
+
   test("POST discard throws a staged change away, back to the last commit", async () => {
     writeFileSync(join(GIT_FIXTURE, "kept.txt"), "committed");
     git("add kept.txt");
@@ -842,5 +851,16 @@ describe("unstage before the first commit", () => {
     const after = await call("/__studio/git/status");
     const status: GitStatusResult = await after.json();
     expect(status.files).toEqual([{ path: "page.json", staged: false, status: "U" }]);
+  });
+
+  test("a bracketed file name is left out as a name, not a pattern", async () => {
+    writeFileSync(join(unborn, "[g].json"), "{}");
+    writeFileSync(join(unborn, "g.json"), "{}");
+    await call("/__studio/git/stage", { files: ["[g].json", "g.json"] });
+    await call("/__studio/git/unstage", { files: ["[g].json"] });
+    const after = await call("/__studio/git/status");
+    const status: GitStatusResult = await after.json();
+    expect(status.files.find((file) => file.path === "g.json")?.staged).toBe(true);
+    expect(status.files.find((file) => file.path === "[g].json")?.staged).toBe(false);
   });
 });

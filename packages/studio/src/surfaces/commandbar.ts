@@ -38,6 +38,7 @@
  * @docs studio/interface
  */
 
+import { onePerFile } from "../publish/one-per-file";
 import { commandTooltip } from "../commands/projection";
 import { presenceProjection } from "../collab/presence-chips";
 import { effect, effectScope, reactive } from "../reactivity";
@@ -623,7 +624,7 @@ function projectWorkspaces(registry: CommandRegistry | null): WorkspaceTabProjec
   if (!registry?.get("view.setWorkspace") || !registry.isEnabled("view.setWorkspace")) {
     return [];
   }
-  const dirty = shell.git.status?.files.length ?? 0;
+  const dirty = onePerFile(shell.git.status?.files ?? []).length;
   return SWITCHER_WORKSPACES.map((entry) => {
     const badge = entry.id === "publish" && dirty > 0 ? String(dirty) : "";
     const chord = registry.keymap.formatBinding(`workspace.focus.${entry.id}`);

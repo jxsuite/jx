@@ -53,6 +53,7 @@
  * @docs studio/interface
  */
 
+import { onePerFile } from "../publish/one-per-file";
 import { projectState, statusbarEl } from "../store";
 import { attachJumpBarHost, mountJumpBar, unmountJumpBar } from "../panels/jump-bar";
 import { shell } from "../shell";
@@ -220,7 +221,7 @@ function projectField_(registry: CommandRegistry | null): ProjectedField | null 
           args: { tab: "review" },
           command: "publish.open",
           label: `⑂ ${status.branch}${aheadBehindLabel(status.ahead, status.behind)}`,
-          title: `${changedFilesLabel(status.files.length)} on ${status.branch}`,
+          title: `${changedFilesLabel(onePerFile(status.files).length)} on ${status.branch}`,
         }
       : null,
     // Where the project stands with shipping — ambient state, so it belongs beside the branch and

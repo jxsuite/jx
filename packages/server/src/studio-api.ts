@@ -1958,7 +1958,7 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        await runGit(["add", "--", ...files]);
+        await runGit(["--literal-pathspecs", "add", "--", ...files]);
         return Response.json({ ok: true });
       }
 
@@ -1970,7 +1970,7 @@ export async function handleStudioApi(
           return problem("invalidRequest", "Missing files");
         }
         // `reset` rather than `restore --staged`, which fails before the first commit.
-        await runGit(["reset", "-q", "--", ...files]);
+        await runGit(["--literal-pathspecs", "reset", "-q", "--", ...files]);
         return Response.json({ ok: true });
       }
 

@@ -524,4 +524,16 @@ describe("gitUnstage before the first commit", () => {
     setProjectRoot(FIXTURES);
     expect(files).toEqual([{ path: "page.json", staged: false, status: "U" }]);
   });
+
+  test("a bracketed file name is left out as a name, not a pattern", async () => {
+    writeFileSync(join(unborn, "[g].json"), "{}");
+    writeFileSync(join(unborn, "g.json"), "{}");
+    setProjectRoot(unborn);
+    await gitStage({ files: ["[g].json", "g.json"] });
+    await gitUnstage({ files: ["[g].json"] });
+    const { files } = await gitStatus();
+    setProjectRoot(FIXTURES);
+    expect(files.find((file) => file.path === "g.json")?.staged).toBe(true);
+    expect(files.find((file) => file.path === "[g].json")?.staged).toBe(false);
+  });
 });

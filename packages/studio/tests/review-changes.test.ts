@@ -27,6 +27,31 @@ beforeEach(() => {
   });
 });
 
+describe("one row per file", () => {
+  test("a new file removed again is no change, and a rewritten one is an edit", () => {
+    const items = reviewItems([
+      { path: "pages/gone.json", staged: true, status: "A" },
+      { path: "pages/gone.json", staged: false, status: "D" },
+      { path: "pages/back.json", staged: true, status: "D" },
+      { path: "pages/back.json", staged: false, status: "U" },
+    ]);
+    expect(items.map((item) => [item.path, item.status])).toEqual([["pages/back.json", "M"]]);
+  });
+
+  test("a file included and then saved again is one change, still included", () => {
+    const items = reviewItems([
+      { path: "pages/about.json", staged: true, status: "A" },
+      { path: "pages/about.json", staged: false, status: "M" },
+      { path: "pages/index.json", staged: true, status: "M" },
+      { path: "pages/index.json", staged: false, status: "D" },
+    ]);
+    expect(items.map((item) => [item.path, item.status, item.included])).toEqual([
+      ["pages/about.json", "A", true],
+      ["pages/index.json", "D", true],
+    ]);
+  });
+});
+
 describe("tags", () => {
   test("say what happened in the site's words: new, edited, deleted, renamed", () => {
     expect(["A", "U", "M", "D", "R", "X"].map((status) => reviewTag(status))).toEqual([
