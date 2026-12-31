@@ -151,6 +151,12 @@
                     "variant": "accent",
                     "loading": {
                       "$ref": "#/state/connecting"
+                    },
+                    "disabled": {
+                      "$ref": "#/state/connectOff"
+                    },
+                    "hint": {
+                      "$ref": "#/state/connectHint"
                     }
                   },
                   "attributes": {
@@ -199,6 +205,12 @@
                   "$props": {
                     "loading": {
                       "$ref": "#/state/connecting"
+                    },
+                    "disabled": {
+                      "$ref": "#/state/connectOff"
+                    },
+                    "hint": {
+                      "$ref": "#/state/connectHint"
                     }
                   },
                   "attributes": {
@@ -679,6 +691,12 @@
                     "variant": "accent",
                     "loading": {
                       "$ref": "#/state/submitting"
+                    },
+                    "disabled": {
+                      "$ref": "#/state/submitOff"
+                    },
+                    "hint": {
+                      "$ref": "#/state/submitHint"
                     }
                   },
                   "attributes": {
@@ -862,6 +880,12 @@
                         "variant": "negative",
                         "loading": {
                           "$ref": "#/state/disconnecting"
+                        },
+                        "disabled": {
+                          "$ref": "#/state/disconnectOff"
+                        },
+                        "hint": {
+                          "$ref": "#/state/disconnectHint"
                         }
                       },
                       "attributes": {

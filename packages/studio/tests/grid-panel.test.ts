@@ -569,6 +569,17 @@ describe("renderGridMode", () => {
     expect(queries.at(-1)).toEqual({ limit: 50, offset: 0 });
   });
 
+  test("a page button's reason never names a save, which does not turn it off", async () => {
+    const source = stubSource("grid://data/main/pages");
+    source.capabilities = { delete: true, insert: true, remotePaging: true, remoteSort: true };
+    const { controller, wrap } = await mountGrid(source);
+
+    controller.state.saving = true;
+    await flush(2);
+    expect(hintOf(part(wrap, "prev"))).toBe("This is the first page");
+    expect(hintOf(part(wrap, "next"))).toBe("This is the last page");
+  });
+
   test("a local source has no pager at all", async () => {
     const { wrap } = await mountGrid(stubSource("grid://collection/local"));
     expect(part(wrap, "pager")).toBeNull();
