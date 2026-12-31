@@ -39,7 +39,7 @@ import { errorMessage } from "@jxsuite/schema/parse";
 import { pushRefusedByRule } from "../platform-errors";
 import { offerBranchForRefusedPush } from "./protected-branch";
 import { refreshGitStatus, withGitVerb } from "./source-control";
-import { latestDeployment } from "./pages-service";
+import { listDeployments } from "./pages-service";
 import { activeRegistry } from "../commands/active-registry";
 import { argsSchema, enumArg, enumProperty } from "../commands/command-args";
 import { PUBLISH_TABS } from "./publish-ids";
@@ -92,6 +92,17 @@ export async function runDeploy(
     title: "Deploy",
   });
 
+  // What Cloudflare already holds, so an earlier push's deployment is never reported as this one's.
+  let before: Awaited<ReturnType<typeof listDeployments>> | undefined;
+  let unread = "";
+  if (deploy) {
+    try {
+      before = await listDeployments(deploy);
+    } catch (error) {
+      unread = errorMessage(error);
+    }
+  }
+
   activity.step("Push to the remote");
   try {
     await getPlatform().gitPush({ setUpstream: true });
@@ -128,6 +139,12 @@ export async function runDeploy(
   }
 
   activity.step("Ask Cloudflare for the deployment");
+  if (!before) {
+    activity.log(unread);
+    activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
+    return false;
+  }
+  const seen = new Set(before.map((row) => row.id));
   const attempts = options.attempts ?? DEPLOY_POLL.attempts;
   const delayMs = options.delayMs ?? DEPLOY_POLL.delayMs;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -136,13 +153,13 @@ export async function runDeploy(
     }
     let info;
     try {
-      info = await latestDeployment(deploy);
+      [info] = await listDeployments(deploy);
     } catch (error) {
       activity.log(errorMessage(error));
       activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
       return false;
     }
-    if (info) {
+    if (info && !seen.has(info.id)) {
       noteDeployment(info);
       activity.log(`${info.stage}: ${info.status} — ${info.url}`);
       activity.done(`${info.stage}: ${info.status}`);
@@ -153,8 +170,12 @@ export async function runDeploy(
   if (cancellation.signal.aborted) {
     return false;
   }
-  noteDeployment(null);
-  activity.done("Pushed. Cloudflare has not reported a deployment yet.");
+  noteDeployment(before[0] ?? null);
+  activity.done(
+    before.length > 0
+      ? "Pushed. Cloudflare has not reported a new deployment yet."
+      : "Pushed. Cloudflare has not reported a deployment yet.",
+  );
   return true;
 }
 

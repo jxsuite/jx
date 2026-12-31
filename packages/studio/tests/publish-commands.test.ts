@@ -39,6 +39,18 @@ const DEPLOYMENT_WIRE = {
   created_on: "2026-07-06T00:00:00Z",
 };
 
+/** A host with nothing deployed before the push, and one deployment after it. */
+function deploysAfterPush() {
+  let reads = 0;
+  return async (path: string) => {
+    if (!path.includes("/deployments")) {
+      return {};
+    }
+    reads += 1;
+    return reads > 1 ? [DEPLOYMENT_WIRE] : [];
+  };
+}
+
 function command(id: string) {
   return publishCommands().find((candidate) => candidate.id === id)!;
 }
@@ -194,7 +206,7 @@ describe("the records", () => {
   test("Deploy's run wrapper drives the same activity the direct call does", async () => {
     connect();
     installMockPlatform({
-      cfApi: async (path: string) => (path.includes("/deployments") ? [DEPLOYMENT_WIRE] : {}),
+      cfApi: deploysAfterPush(),
     });
     await runCommand("publish.deploy");
     expect(activities).toHaveLength(1);
@@ -267,7 +279,7 @@ describe("runDeploy", () => {
   test("pushes, reads the deployment back, and records it for the checklist", async () => {
     connect();
     const { state } = installMockPlatform({
-      cfApi: async (path: string) => (path.includes("/deployments") ? [DEPLOYMENT_WIRE] : {}),
+      cfApi: deploysAfterPush(),
     });
     expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
     expect(state.calls.some((call) => call[0] === "gitPush")).toBe(true);
@@ -277,6 +289,29 @@ describe("runDeploy", () => {
     expect(activities[0]!.status).toBe("deploy: success");
     expect(activities[0]!.steps.every((step) => step.state === "done")).toBe(true);
     expect(problems).toHaveLength(0);
+  });
+
+  test("a deployment that was there before the push is not reported as this push's", async () => {
+    connect();
+    installMockPlatform({ cfApi: async () => [DEPLOYMENT_WIRE] });
+    expect(await runDeploy({ attempts: 2, delayMs: 0 })).toBe(true);
+    expect(activities[0]!.status).toBe("Pushed. Cloudflare has not reported a new deployment yet.");
+    // The older deployment is still the latest one known.
+    expect(observedDeployment()?.id).toBe(DEPLOYMENT_WIRE.id);
+  });
+
+  test("the deployment that appears after the push is the one reported", async () => {
+    connect();
+    let reads = 0;
+    const newer = { ...DEPLOYMENT_WIRE, id: "newer", url: "https://newer.example" };
+    installMockPlatform({
+      cfApi: async () => {
+        reads += 1;
+        return reads < 3 ? [DEPLOYMENT_WIRE] : [newer, DEPLOYMENT_WIRE];
+      },
+    });
+    expect(await runDeploy({ attempts: 3, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()?.id).toBe("newer");
   });
 
   test("a failed push is one Problem carrying the log, and no toast beside it", async () => {
