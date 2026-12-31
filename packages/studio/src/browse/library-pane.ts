@@ -107,14 +107,27 @@ import {
   libraryLocales,
   projectLocales,
 } from "./library-model";
-import { loadGridLayout, saveGridLayout } from "../grid/grid-layout";
+import { applyGridLayout, loadGridLayout, saveGridLayout } from "../grid/grid-layout";
+import { orderRowKeys, rowMatchesText } from "../grid/row-order";
+import {
+  openViewPanel,
+  refreshViewPanel,
+  setViewHost,
+  viewButtonLabel,
+  viewPanelOpen,
+} from "../grid/saved-views";
+import { PATH_FIELD } from "../grid/sources/content-source";
+import type { ViewHost } from "../grid/saved-views";
+import type { GridColumn, GridCellValue } from "../grid/grid-source";
 import { makeGridTabId } from "../grid/grid-source";
-import type { GridLayout } from "../grid/grid-layout";
+import { kindForProp } from "../grid/schema-columns";
+import type { GridLayout, GridSortSpec } from "../grid/grid-layout";
 import {
   createLibrarySource,
   entryFieldColumns,
   fieldTitle,
   libraryColumns,
+  viewFieldOf,
 } from "./library-source";
 import {
   createPreviewCache,
@@ -132,6 +145,8 @@ import {
   boardFieldOf,
   boardView,
   calendarView,
+  cellText,
+  columnStyle,
   columnsAt,
   entryFactsFrom,
   fieldValues,
@@ -145,7 +160,7 @@ import type { EffectScope } from "@vue/reactivity";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import type { LibraryFile, LibraryLayout } from "./library-model";
 import type { BoardField, EntryFacts, EntryFactsOf } from "./library-layouts";
-import type { LibrarySource } from "./library-source";
+import type { EntryFieldColumn, EntryFieldNames, LibrarySource } from "./library-source";
 import type { CommandArgValues } from "../commands/command-args";
 import type {
   LibraryChip,
@@ -231,9 +246,12 @@ export function collectionView(key: string = shownCollectionKey()): CollectionVi
  * a layout, search, grouping or named view set in either surface is the other's too.
  */
 export function savedViewId(key: string): string {
-  return key === PAGES_COLLECTION
-    ? makeGridTabId({ kind: "pages" })
-    : makeGridTabId({ kind: "collection", name: key });
+  if (key === PAGES_COLLECTION) {
+    return makeGridTabId({ kind: "pages" });
+  }
+  // A collection stored in one CSV file is edited in that file's grid, whose id is its path.
+  const file = collectionSourceFile(key);
+  return file?.endsWith(".csv") ? file : makeGridTabId({ kind: "collection", name: key });
 }
 
 /** The layout a saved record names, or the default when it names none this version draws. */
@@ -246,17 +264,23 @@ function storedLayout(stored: GridLayout | null): LibraryLayout {
  * Take the stored layout and search back onto a collection's view.
  *
  * The grid writes the same record: applying a saved view there, or resetting it, changes what the
- * home should show, and the home's own copy is a session cache of it. Only a stored facet is
- * adopted, so a reset (which stores none) leaves the view as the reader has it.
+ * home should show, and the home's own copy is a session cache of it. A record with no facets at
+ * all is a reset one, which is the default layout; a record that names no layout leaves it be.
  */
 function adoptStoredView(key: string): void {
   const stored = loadGridLayout(savedViewId(key));
-  const view = collectionView(key);
-  if (stored?.layout !== undefined && storedLayout(stored) !== view.layout) {
-    view.layout = storedLayout(stored);
+  if (stored === null) {
+    return;
   }
-  if (stored?.filter !== undefined && stored.filter !== view.query) {
-    view.query = stored.filter;
+  const view = collectionView(key);
+  const reset = Object.keys(stored).length === 0;
+  const layout = stored.layout === undefined && !reset ? view.layout : storedLayout(stored);
+  if (layout !== view.layout) {
+    view.layout = layout;
+  }
+  const query = stored.filter ?? "";
+  if (query !== view.query) {
+    view.query = query;
   }
 }
 
@@ -568,6 +592,7 @@ export function detachLibraryPane(paneId: string): void {
   panel.scope.stop();
   panel.surface.dispose();
   _active.delete(paneId);
+  setViewHost(paneId, null);
 }
 
 // ─── Geometry ────────────────────────────────────────────────────────────────
@@ -886,6 +911,8 @@ async function duplicateLibraryFile(file: LibraryFile) {
  * is the posts the reader is looking at.
  */
 function listing(collection: ReturnType<typeof shownCollection>, view: CollectionViewState) {
+  /* The record the collection's grid saves too: columns, sort and grouping set on either. */
+  const saved = loadGridLayout(savedViewId(collection.key));
   const current = librarySource();
   const working = workingLanguage();
   const all = filterLibrary(current.files(), { collection: collection.key, query: "" });
@@ -903,40 +930,172 @@ function listing(collection: ReturnType<typeof shownCollection>, view: Collectio
   const def = collection.kind === "collection" ? entryCollection(collection.key)?.def : null;
   const fieldColumns = entryFieldColumns(schema, listedElsewhere(schema, def));
   const enums = fieldEnums(schema);
-  /* A grouping set in the collection's saved view (its grid's View panel writes the same record)
-     is the field the Board groups by; with none, the schema's own choice. */
-  const groupBy = loadGridLayout(savedViewId(collection.key))?.groupBy ?? null;
-  const grouped = fieldColumns.find((column) => column.name === groupBy);
+  /* A grouping set in the collection's saved view is the field the Board groups by; with none, the
+     schema's own choice. */
+  const grouped = chosenField(saved?.groupBy ?? null, fieldColumns, schema);
   const boardField = grouped
     ? { ...grouped, order: enums.get(grouped.name) ?? [] }
     : boardFieldOf(fieldColumns, enums, facts);
+  const locales = libraryLocales(all);
+  const columns = libraryColumns(collection.key, {
+    // A date the schema declares is a column even before an entry fills it in.
+    date: declaredDateField(schema) !== null || facts.some((entry) => (entry?.date ?? "") !== ""),
+    fields: fieldColumns,
+    // Under one working language every row would read the same language.
+    locale: working === "" && locales.length > 1,
+    status: facts.some((entry) => (entry?.status ?? "") !== ""),
+  });
+  const names = {
+    date: declaredDateField(schema) ?? "date",
+    status: holdSwitch(def)?.field ?? "status",
+    title: titleFieldOf(schema) ?? "title",
+  };
+  /* The same columns under the grid's field names, which is what a saved view records. */
+  const viewColumns = columns.map((column) => gridNamed(column, names));
   // Pages are listed by route; the Filter is a collection's, over what its entries say.
   const filterField = collection.kind === "collection" ? filterFieldOf(facts, boardField) : null;
   const filterValue =
     filterField !== null && filterField.values.includes(view.filter) ? view.filter : "";
-  const searched = filterLibrary(current.files(), {
-    collection: collection.key,
-    locale: working,
-    query: view.query,
-  });
-  const filtered =
-    filterField === null || filterValue === ""
-      ? searched
-      : searched.filter((file) => filterField.matches(factsOf(file), filterValue));
+  const statusField = holdSwitch(def) ? names.status : null;
+  const valueOf = rowValues(viewColumns, schema, factsOf);
+  /* The search box is the view's filter: every column's text and the path, as in the grid. The
+     file facts the grid has no column for are left out. */
+  /* The hold field is searched by the label a reader sees, not by the value behind it. */
+  const searchable = viewColumns
+    .filter((column) => !["modified", "locale", "status"].includes(column.homeField))
+    .map((column) => column.field);
+  const matching = scoped.filter(
+    (file) =>
+      rowMatchesText(
+        (field) => (field === STATUS_LABEL ? (factsOf(file)?.status ?? "") : valueOf(file, field)),
+        [
+          PATH_FIELD,
+          "name",
+          STATUS_LABEL,
+          ...searchable,
+          ...Object.keys(factsOf(file)?.fields ?? {}).filter((field) => field !== statusField),
+        ],
+        view.query,
+      ) &&
+      (filterField === null ||
+        filterValue === "" ||
+        filterField.matches(factsOf(file), filterValue)),
+  );
+  // Only the Table and Cards are flat lists, which grouping gathers; the others group themselves.
+  const gathers = view.layout === "table" || view.layout === "cards";
+  const filtered = arranged(
+    collection.kind === "pages" ? inRouteOrder(matching) : matching,
+    valueOf,
+    schema,
+    saved?.sort ?? null,
+    gathers ? (saved?.groupBy ?? null) : null,
+  );
   return {
     all,
     boardField,
-    boardChosen: grouped !== undefined,
+    // Grouped by the hold field, the Board names its columns by status, as it does unasked.
+    boardChosen: grouped !== null && grouped.name !== statusField,
     factsOf,
     facts,
-    fieldColumns,
     filterField,
     filterValue,
     filtered,
     schema,
+    saved,
     scoped,
+    viewColumns,
     working,
   };
+}
+
+/** The field a saved grouping names, when the collection has it. */
+function chosenField(
+  name: string | null,
+  listed: readonly EntryFieldColumn[],
+  schema: ContentTypeSchema | null,
+): EntryFieldColumn | null {
+  if (name === null) {
+    return null;
+  }
+  const column = listed.find((candidate) => candidate.name === name);
+  if (column) {
+    return column;
+  }
+  const field = schema?.properties?.[name];
+  return field ? { list: field.type === "array", name, title: fieldTitle(name) } : null;
+}
+
+/** A column of the home, keyed by the grid's field name, remembering the home's own. */
+type HomeColumn = GridColumn & { homeField: string };
+
+/** The search's stand-in field for the status a reader sees. */
+const STATUS_LABEL = "__status";
+
+/** A home column under the field name the grid and a saved view know it by. */
+function gridNamed<C extends { field: string }>(column: C, names: EntryFieldNames) {
+  return { ...column, field: viewFieldOf(column.field, names), homeField: column.field };
+}
+
+/** The same column back under the home's own key, which the stylesheet sizes by. */
+function homeNamed<C extends { field: string; homeField: string }>(column: C): C {
+  return { ...column, field: column.homeField };
+}
+
+/** The kind a schema field sorts as. */
+function sortKind(schema: ContentTypeSchema | null, field: string): GridColumn["kind"] {
+  const prop = schema?.properties?.[field];
+  const kind = prop ? kindForProp(prop) : "string";
+  return kind === "number" || kind === "boolean" ? kind : "string";
+}
+
+/** What a listed file holds in a grid field, typed as the schema types it. */
+function rowValues(
+  columns: readonly HomeColumn[],
+  schema: ContentTypeSchema | null,
+  factsOf: EntryFactsOf,
+): (file: LibraryFile, field: string) => GridCellValue {
+  const homeKeys = new Map(columns.map((column) => [column.field, column.homeField]));
+  return (file, field) => {
+    if (field === PATH_FIELD || field === "name") {
+      return cellText(file, field === "name" ? "name" : "path");
+    }
+    const entry = factsOf(file);
+    const key = homeKeys.get(field);
+    // The Status column shows a label; the grid's column holds the field behind it.
+    const text =
+      key === undefined || key === "status"
+        ? String(entry?.fields?.[field] ?? "")
+        : cellText(file, key, entry);
+    const kind = sortKind(schema, field);
+    if (text === "" || kind === "string") {
+      return text;
+    }
+    return kind === "number" ? Number(text) : text === "true";
+  };
+}
+
+/** The files in a saved view's order: by its sort, then gathered by its grouping. */
+function arranged(
+  files: readonly LibraryFile[],
+  valueOf: (file: LibraryFile, field: string) => GridCellValue,
+  schema: ContentTypeSchema | null,
+  sort: GridSortSpec | null,
+  grouping: string | null,
+): readonly LibraryFile[] {
+  if (sort === null && grouping === null) {
+    return files;
+  }
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  return orderRowKeys(
+    [...byPath.keys()],
+    (path, field) => valueOf(byPath.get(path)!, field),
+    sort ? [{ field: sort.field, kind: sortKind(schema, sort.field) }] : [],
+    sort,
+    grouping,
+  ).flatMap((path) => {
+    const file = byPath.get(path);
+    return file ? [file] : [];
+  });
 }
 
 /**
@@ -1418,6 +1577,24 @@ function dateTitleOf(schema: ContentTypeSchema | null): string | null {
   return field === null ? null : fieldTitle(field);
 }
 
+/** The Calendar, dated by the date column the view sorts by when it sorts by one. */
+function sortedCalendar(
+  files: readonly LibraryFile[],
+  factsOf: EntryFactsOf,
+  schema: ContentTypeSchema | null,
+  sorted: string | undefined,
+) {
+  const prop = sorted === undefined ? undefined : schema?.properties?.[sorted];
+  if (sorted === undefined || !prop || kindForProp(prop) !== "date") {
+    return calendarView(files, factsOf, dateTitleOf(schema));
+  }
+  const dated: EntryFactsOf = (file) => {
+    const facts = factsOf(file);
+    return facts && { ...facts, date: entryDay(facts.fields?.[sorted]) };
+  };
+  return calendarView(files, dated, fieldTitle(sorted));
+}
+
 /** Everything the home draws in a pane, as one value. */
 function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView {
   const current = librarySource();
@@ -1429,16 +1606,15 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
     boardField,
     boardChosen,
     factsOf,
-    facts,
-    fieldColumns,
     filterField,
     filterValue,
-    filtered,
+    filtered: files,
+    saved,
     schema,
     scoped,
+    viewColumns,
     working,
   } = listing(collection, view);
-  const files = collection.kind === "pages" ? inRouteOrder(filtered) : filtered;
   // What the working language admits is the whole of the collection here (§20.6).
   const total = scoped.length;
   const kind = viewKind(current, layout, files.length, total);
@@ -1449,18 +1625,16 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
   /* A collection whose files carry a language, in a project with more than one: the toolbar's
      language picker is drawn over it, as a second door to the working language. */
   const localized = locales.length > 0 && declaredLocales().length > 1;
-  const columns = libraryColumns(collection.key, {
-    // A date the schema declares is a column even before an entry fills it in.
-    date: declaredDateField(schema) !== null || facts.some((entry) => (entry?.date ?? "") !== ""),
-    fields: fieldColumns,
-    // Under one working language every row would read the same language.
-    locale: working === "" && locales.length > 1,
-    status: facts.some((entry) => (entry?.status ?? "") !== ""),
-  });
+  /* The Table draws the columns as the saved view has them: its order, without the hidden ones,
+     at its widths. Cells keep the home's own keys, which the stylesheet sizes by. */
+  const columns = applyGridLayout(
+    viewColumns.map((column): HomeColumn & { width?: number } => column),
+    saved,
+  ).map((column) => homeNamed(column));
   const live = kind === "cards";
   const calendar =
     kind === "calendar"
-      ? calendarView(files, factsOf, dateTitleOf(schema))
+      ? sortedCalendar(files, factsOf, schema, saved?.sort?.field)
       : { dateNote: "", groups: [], truncated: "" };
   const pages = collection.kind === "pages";
   const plural = pages ? "pages" : collection.title.toLowerCase();
@@ -1488,7 +1662,10 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
           } could not be read (${failures[0]!.dir}${failures.length > 1 ? ", …" : ""}).`,
     calendarNote: calendar.dateNote,
     calendarNoteState: shownWhen(calendar.dateNote !== ""),
-    columns: kind === "table" ? columns.map((c) => ({ field: c.field, title: c.title })) : [],
+    columns:
+      kind === "table"
+        ? columns.map((c) => ({ field: c.field, style: columnStyle(c.width), title: c.title }))
+        : [],
     emptyDetail:
       kind === "incomplete"
         ? `${failures.length} ${
@@ -1576,6 +1753,8 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
     truncated: calendar.truncated,
     truncatedState: shownWhen(calendar.truncated !== ""),
     view: kind,
+    viewLabel: viewButtonLabel(savedViewId(collection.key)),
+    viewsOpen: viewPanelOpen(paneId),
   };
 }
 
@@ -1583,6 +1762,60 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
 function defaultLayoutPath(): string | null {
   // Read at call time: `projectState` is replaced wholesale on a project switch.
   return projectState?.projectConfig?.defaults?.layout ?? null;
+}
+
+// ─── Saved views ──────────────────────────────────────────────────────────────
+
+/**
+ * The home as a saved-view host (`grid/saved-views.ts`), over the shown collection. The panel has
+ * already written the record the projection reads, so a change only has to repaint; applying a
+ * whole view also takes its layout and search.
+ */
+function contentViewHost(paneId: string, tabId: string): ViewHost {
+  const gridId = () => savedViewId(shownCollectionKey());
+  return {
+    alsoSaves: "layout",
+    /* A layout nobody switched is not in the record, and a view saved without one keeps whatever
+       the reader is on when it is applied. */
+    beforeSave() {
+      const key = shownCollectionKey();
+      saveGridLayout(savedViewId(key), { layout: collectionView(key).layout });
+    },
+    applyLayout(layout) {
+      const view = collectionView(shownCollectionKey());
+      if (layout === null) {
+        view.layout = DEFAULT_LAYOUT;
+      } else if (layout.layout !== undefined) {
+        view.layout = storedLayout(layout);
+      }
+      view.query = layout?.filter ?? "";
+      bump();
+    },
+    arrangesBy(field) {
+      const collection = shownCollection();
+      const { viewColumns } = listing(collection, collectionView(collection.key));
+      const key = viewColumns.find((column) => column.field === field)?.homeField ?? field;
+      // Read off the file or its page rather than stored in a field, so the grid has no column.
+      return !["modified", "locale", "url", "template"].includes(key);
+    },
+    bump,
+    columns: () => {
+      const collection = shownCollection();
+      return listing(collection, collectionView(collection.key)).viewColumns;
+    },
+    get gridId() {
+      return gridId();
+    },
+    grouping: () => loadGridLayout(gridId())?.groupBy ?? null,
+    get label() {
+      return shownCollection().title;
+    },
+    paneId,
+    remount: bump,
+    setGrouping: bump,
+    setSort: bump,
+    tabId,
+  };
 }
 
 // ─── Mount ───────────────────────────────────────────────────────────────────
@@ -1614,10 +1847,12 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
   const draw = () => {
     if (panel !== null && activeIn(paneId) === panel) {
       panel.surface.update(homeView(panel, paneId));
+      refreshViewPanel(paneId);
       scheduleSettle(panel);
     }
   };
 
+  let viewHost: ViewHost | null = null;
   const mounted = mountLibrarySurface(canvasWrap, homeView(null, paneId), {
     addPage: () => {
       void addCollectionPageFor(shownCollection().key);
@@ -1656,6 +1891,11 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
     },
     openFile: (path) => {
       openLibraryFile(fileAt(path) ?? { collection: shownCollectionKey(), path });
+    },
+    openViews: (anchor) => {
+      if (viewHost) {
+        openViewPanel(viewHost, anchor);
+      }
     },
     openNew: () => {
       const collection = shownCollection();
@@ -1741,6 +1981,8 @@ export function renderLibraryMode(surface: CanvasSurface, tab: Tab): void {
     wrap: canvasWrap,
   };
   _active.set(paneId, panel);
+  viewHost = contentViewHost(paneId, tab.id);
+  setViewHost(paneId, viewHost);
 
   scope.run(() => {
     effect(() => {

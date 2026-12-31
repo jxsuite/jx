@@ -33,10 +33,8 @@
  * operations, not five controls that each half-remember what the others did.
  */
 import { effect, effectScope, reactive } from "../reactivity";
-import { showConfirmDialog, showPromptDialog } from "../ui/layers";
 import { notify } from "../services/notify";
 import { rectOf } from "../utils/geometry";
-import { activeTab, workspace } from "../workspace/workspace";
 import { createGridController, getGridController } from "./grid-controller";
 import { createCsvFileSource } from "./sources/csv-file-source";
 import { collectionInfo } from "./sources/content-source";
@@ -44,38 +42,29 @@ import { loadedGridEngine, loadGridEngine } from "./grid-lazy";
 import { parseGridTabId } from "./grid-source";
 import { clearGridReveal, pendingGridReveal } from "./grid-reveal";
 import { mountGridPanelSurface } from "../surfaces/grid-panel";
-import { openGridViewsSurface } from "../surfaces/grid-views";
 import { openGridReplaceSurface } from "../surfaces/grid-replace";
+import { loadGridLayout, saveGridLayout } from "./grid-layout";
 import {
-  activeViewModified,
-  activeViewName,
-  applySavedView,
-  deleteSavedView,
-  listSavedViews,
-  loadGridLayout,
-  moveInOrder,
-  orderedFields,
-  resetGridLayout,
-  saveGridLayout,
-  saveViewAs,
-} from "./grid-layout";
-import { argsSchema, stringArg, derivedEnumProperty } from "../commands/command-args";
-import type { CommandArgValues } from "../commands/command-args";
+  openViewPanel,
+  refreshViewPanel,
+  setViewHost,
+  viewButtonLabel,
+  viewPanelOpen,
+} from "./saved-views";
+import type { ViewHost } from "./saved-views";
 import type { EffectScope } from "@vue/reactivity";
 import type { GridController } from "./grid-controller";
-import type { GridLayout, GridSortSpec } from "./grid-layout";
+import type { GridLayout } from "./grid-layout";
 import type { GridView } from "./grid-view";
 import type { Tab } from "../tabs/tab";
 import type { CanvasSurface } from "../canvas/canvas-surface";
-import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type {
   GridPanelActions,
   GridPanelSurfaceHandle,
   GridPanelView,
 } from "../surfaces/grid-panel";
-import type { GridViewsSurfaceHandle, GridViewsView } from "../surfaces/grid-views";
 import type { PopoverSurfaceHandle } from "../ui/popover-surface";
-import { ariaBoolean, listedWhen, shownWhen } from "../ui/surface-states";
+import { shownWhen } from "../ui/surface-states";
 
 interface ActiveGridPanel {
   /** The pane whose stage this grid is drawn on. */
@@ -86,10 +75,6 @@ interface ActiveGridPanel {
   wrap: HTMLElement;
   /** The mounted frame, or null while the mount is still in flight. */
   surface: GridPanelSurfaceHandle | null;
-  /** The saved-view panel while it is open. */
-  views: GridViewsSurfaceHandle | null;
-  /** Where that panel was opened, so a re-projection cannot move it back to the origin. */
-  viewsAt: { x: number; y: number };
   /** Find & replace while it is open. */
   replace: PopoverSurfaceHandle | null;
   /**
@@ -100,8 +85,6 @@ interface ActiveGridPanel {
    * dirty flag all live in the controller, and the engine is a rendering of them.
    */
   remount: () => void;
-  /** Apply a whole layout — sort, grouping, columns, filter — in one order of operations. */
-  applyLayout: (layout: GridLayout | null) => void;
   /** Re-project. `localStorage` is not reactive, so a view edit has to say so. */
   bump: () => void;
 }
@@ -137,7 +120,7 @@ export function detachGridPanel(paneId: string) {
   if (!panel) {
     return;
   }
-  panel.views?.close();
+  setViewHost(paneId, null);
   panel.replace?.close();
   panel.view?.destroy();
   panel.scope.stop();
@@ -152,20 +135,6 @@ export function gridPanelMounted(paneId: string, tab: Tab): boolean {
 }
 
 // ─── Projection ───────────────────────────────────────────────────────────────
-
-/**
- * The View button's label: the applied view's name, with a dot when the layout has since drifted.
- *
- * "View" alone when nothing is applied — the grid still remembers its columns, and claiming a name
- * for a layout the author never named would make Save-as look like a no-op.
- */
-function viewButtonLabel(gridId: string): string {
-  const name = activeViewName(gridId);
-  if (!name) {
-    return "View";
-  }
-  return activeViewModified(gridId) ? `${name} •` : name;
-}
 
 /**
  * Whether saving this grid re-serializes frontmatter, so the toolbar says so. A JSON collection's
@@ -228,235 +197,6 @@ function projectPanel(controller: GridController): GridPanelView {
     view: "grid",
     viewLabel: viewButtonLabel(gridId),
   };
-}
-
-// ─── Saved views ──────────────────────────────────────────────────────────────
-
-/** What the View panel shows: the saved views, and the four facets one of them is made of. */
-function projectViews(controller: GridController, at: { x: number; y: number }): GridViewsView {
-  const gridId = controller.source.id;
-  const layout = loadGridLayout(gridId) ?? {};
-  const saved = listSavedViews(gridId);
-  const activeName = activeViewName(gridId);
-  const hidden = new Set(layout.hidden);
-  const sort = layout.sort ?? null;
-  const { columns } = controller.state;
-  const fields = columns.map((column) => ({ label: column.title, value: column.field }));
-  /* In the table's own order, so top to bottom is left to right and the list never disagrees with
-     the grid it controls. */
-  const byField = new Map(columns.map((column) => [column.field, column]));
-  const drawn = orderedFields(
-    columns.map((column) => column.field),
-    layout.order,
-  ).map((field) => byField.get(field)!);
-  return {
-    columns: drawn.map((column, place) => {
-      const first = place === 0;
-      const last = place === drawn.length - 1;
-      return {
-        downDisabled: last,
-        downHint: last
-          ? `${column.title} is already the last column`
-          : `Move ${column.title} right`,
-        downLabel: `Move ${column.title} right`,
-        field: column.field,
-        title: column.title,
-        upDisabled: first,
-        upHint: first ? `${column.title} is already the first column` : `Move ${column.title} left`,
-        upLabel: `Move ${column.title} left`,
-        visible: !hidden.has(column.field),
-      };
-    }),
-    dirOptions: [
-      { label: "Ascending", value: "asc" },
-      { label: "Descending", value: "desc" },
-    ],
-    fieldOptions: [{ label: "Source order", value: "" }, ...fields],
-    groupField: controller.state.grouping ?? "",
-    groupOptions: [{ label: "Ungrouped", value: "" }, ...fields],
-    saveLabel: activeName ? "Save as…" : "Save view…",
-    sortDir: sort?.dir ?? "asc",
-    sortDirDisabled: sort === null,
-    sortField: sort?.field ?? "",
-    views: saved.map((view) => ({
-      active: ariaBoolean(view.name === activeName),
-      current: ariaBoolean(view.name === activeName),
-      deleteLabel: `Delete the saved view ${view.name}`,
-      key: view.name,
-      name: view.name,
-    })),
-    viewsState: listedWhen(saved.length > 0),
-    x: at.x,
-    y: at.y,
-  };
-}
-
-/**
- * The View panel: saved views, then the four facets one of them is made of.
- *
- * One control rather than four, because the chrome budget is a cap on named things in the toolbar
- * (studio-ui-guidelines.md §12.2) and these four are only ever adjusted together. Each edit writes
- * the working layout and applies immediately — there is no Apply button, so there is no state in
- * which the panel shows something the grid is not already doing.
- */
-function openViewPopover(
-  controller: GridController,
-  panel: ActiveGridPanel,
-  anchor: HTMLElement,
-): void {
-  /* A second press on the button TOGGLES. The platform does not light-dismiss a popover from its
-     own invoker — that is what passing the anchor as the popover's source buys — so without this
-     the button stacks a second panel into the same layer slot, and the first one's `toggle` tears
-     down the slot the second was just mounted into. */
-  if (panel.views?.isOpen()) {
-    panel.views.close();
-    panel.views = null;
-    panel.bump();
-    return;
-  }
-  const rect = rectOf(anchor);
-  const at = { x: Math.max(4, rect.left), y: rect.bottom + 4 };
-  panel.viewsAt = at;
-  const gridId = controller.source.id;
-  const close = () => {
-    panel.views?.close();
-    panel.views = null;
-    panel.bump();
-  };
-
-  /** Persist one facet, put it on screen, and refresh both the panel and the toolbar. */
-  const change = (patch: GridLayout, apply: () => void) => {
-    saveGridLayout(gridId, patch);
-    apply();
-    panel.bump();
-  };
-
-  const setSort = (spec: GridSortSpec | null) =>
-    change({ sort: spec }, () => {
-      void controller.setSort(spec);
-    });
-
-  panel.views = openGridViewsSurface(
-    projectViews(controller, at),
-    {
-      applyView: (name) => {
-        panel.applyLayout(applySavedView(gridId, name));
-        close();
-      },
-      deleteView: (name) => {
-        void confirmDeleteView(gridId, name, panel);
-      },
-      dismissed: () => {
-        panel.views = null;
-        panel.bump();
-      },
-      reset: () => {
-        resetGridLayout(gridId);
-        panel.applyLayout(null);
-        close();
-      },
-      saveView: () => {
-        void promptSaveView(controller, panel);
-      },
-      setGroup: (field) => {
-        change({ groupBy: field || null }, () => controller.setGrouping(field || null));
-      },
-      setSortDir: (dir) => {
-        const sort = loadGridLayout(gridId)?.sort ?? null;
-        if (sort) {
-          setSort({ dir: dir === "desc" ? "desc" : "asc", field: sort.field });
-        }
-      },
-      setSortField: (field) => {
-        const sort = loadGridLayout(gridId)?.sort ?? null;
-        setSort(field === "" ? null : { dir: sort?.dir ?? "asc", field });
-      },
-      moveColumn: (field, step) => {
-        const order = orderedFields(
-          controller.state.columns.map((column) => column.field),
-          loadGridLayout(gridId)?.order,
-        );
-        const next = moveInOrder(order, field, step);
-        // Null at either end, where the button is drawn disabled: this guards a scripted call.
-        if (next !== null) {
-          const title =
-            controller.state.columns.find((column) => column.field === field)?.title ?? field;
-          change({ order: next }, () => panel.remount());
-          notify.success(`Moved ${title} ${step < 0 ? "left" : "right"}`, {
-            key: "grid-column-move",
-            source: "Grid",
-          });
-        }
-      },
-      toggleColumn: (field, visible) => {
-        const hidden = new Set(loadGridLayout(gridId)?.hidden);
-        if (visible) {
-          hidden.delete(field);
-        } else {
-          hidden.add(field);
-        }
-        change({ hidden: [...hidden] }, () => panel.remount());
-      },
-    },
-    anchor,
-  );
-
-  /* The button's label is derived from storage, and storage is ALSO written by the engine — a
-     column drag or resize goes straight to `saveGridLayout` from `grid-view.ts`. Refreshing the
-     toolbar as the control opens is what stops the drift dot lagging a resize by one interaction,
-     and it is what puts the freshly-read projection into the panel that just opened. */
-  panel.bump();
-}
-
-/** Ask before forgetting a named view, and re-project when one is actually gone. */
-async function confirmDeleteView(
-  gridId: string,
-  name: string,
-  panel: ActiveGridPanel,
-): Promise<void> {
-  const confirmed = await showConfirmDialog(
-    "Delete View",
-    `Delete the saved view "${name}"? The grid keeps its current layout.`,
-    { confirmLabel: "Delete", destructive: true },
-  );
-  if (confirmed && deleteSavedView(gridId, name)) {
-    panel.bump();
-  }
-}
-
-/**
- * Name the current layout.
- *
- * An existing name overwrites that view — the author who types it means "update this one", and a
- * confirmation for replacing something they can re-save in two clicks is chrome for its own sake. A
- * blank name is refused in the field, so the dialog never returns one.
- */
-async function promptSaveView(
-  controller: GridController,
-  panel: ActiveGridPanel,
-): Promise<string | null> {
-  const gridId = controller.source.id;
-  const name = await showPromptDialog("Save Grid View", {
-    confirmLabel: "Save View",
-    message: `Columns, sort, grouping and filter, saved for ${controller.source.label}.`,
-    placeholder: "Recent drafts",
-    validate: (candidate) => (candidate.trim() === "" ? "Name the view." : ""),
-    value: activeViewName(gridId) ?? "",
-  });
-  if (name === null) {
-    return null;
-  }
-  const saved = saveViewAs(gridId, name);
-  if (!saved) {
-    // Storage is off (privacy mode): the layout still works, it just cannot be remembered.
-    notify.warn("Views cannot be saved — this browser has local storage disabled.", {
-      key: "grid.saveView",
-      source: "Data",
-    });
-    return null;
-  }
-  panel.bump();
-  return saved.name;
 }
 
 /** Find & replace panel — buffers all replacements as one undo group. */
@@ -564,12 +304,6 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
   }
 
   const panel: ActiveGridPanel = {
-    applyLayout(layout) {
-      void engine.setSort(layout?.sort ?? null);
-      engine.setGrouping(layout?.groupBy ?? null);
-      rebuildView((view) => view.setSearch(layout?.filter ?? ""));
-      panel.bump();
-    },
     bump() {
       local.views += 1;
     },
@@ -582,11 +316,32 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
     surface: null,
     tabId: tab.id,
     view: null,
-    views: null,
-    viewsAt: { x: 0, y: 0 },
     wrap: canvasWrap,
   };
   _active.set(paneId, panel);
+
+  const viewHost: ViewHost = {
+    applyLayout(layout) {
+      void engine.setSort(layout?.sort ?? null);
+      engine.setGrouping(layout?.groupBy ?? null);
+      rebuildView((view) => view.setSearch(layout?.filter ?? ""));
+      panel.bump();
+    },
+    bump: () => panel.bump(),
+    columns: () => engine.state.columns,
+    fillDown: () => panel.view?.fillDown(),
+    gridId: engine.source.id,
+    grouping: () => engine.state.grouping,
+    label: engine.source.label,
+    paneId,
+    remount: () => panel.remount(),
+    setGrouping: (field) => engine.setGrouping(field),
+    setSort: (sort) => {
+      void engine.setSort(sort);
+    },
+    tabId: tab.id,
+  };
+  setViewHost(paneId, viewHost);
 
   panel.surface = mountGridPanelSurface(canvasWrap, projectPanel(engine), {
     addRow: () => engine.addRow(),
@@ -607,7 +362,7 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
       openReplacePopover(engine, panel, element);
     },
     openViews: (element) => {
-      openViewPopover(engine, panel, element);
+      openViewPanel(viewHost, element);
     },
     prevPage: () => {
       const limit = engine.state.query.limit ?? 50;
@@ -659,8 +414,8 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
       void engine.buffer.dirtyCount();
       void local.views;
 
-      panel.surface?.update({ ...projectPanel(engine), viewsOpen: panel.views !== null });
-      panel.views?.update(projectViews(engine, panel.viewsAt));
+      panel.surface?.update({ ...projectPanel(engine), viewsOpen: viewPanelOpen(paneId) });
+      refreshViewPanel(paneId);
 
       // Create the engine once the columns exist and the host div is in the DOM.
       if (!panel.view && !engine.state.loading && engine.state.columns.length > 0 && hostEl) {
@@ -771,172 +526,4 @@ function missingActions(): GridPanelActions {
     save: nothing,
     setFilter: nothing,
   };
-}
-
-// ─── Commands ─────────────────────────────────────────────────────────────────
-
-/**
- * The live grid surface, or null.
- *
- * Both halves are required: a controller says the active tab HAS a grid, and a mounted panel says
- * the grid is what is on screen. A view command that ran against a grid tab currently showing its
- * Monaco source mode would remount an engine into a host that is not there.
- */
-function activeGridSurface(): { controller: GridController; panel: ActiveGridPanel } | null {
-  const controller = getGridController(activeTab.value);
-  const active = activeIn(workspace.activePaneId);
-  if (!controller || !active || active.tabId !== controller.tab.id) {
-    return null;
-  }
-  return { controller, panel: active };
-}
-
-/** The saved-view verbs. Every one of them is also a control in the View panel. */
-function requireSurface(commandId: string) {
-  const surface = activeGridSurface();
-  if (!surface) {
-    throw new Error(`command "${commandId}" needs a grid on screen`);
-  }
-  return surface;
-}
-
-/** The views saved for the grid on screen: a list, so the palette can ask which. */
-function savedViewProperty() {
-  return derivedEnumProperty(savedViewNames, "The saved view's name.");
-}
-
-function savedViewNames(): string[] {
-  const surface = activeGridSurface();
-  return surface ? listSavedViews(surface.controller.source.id).map((view) => view.name) : [];
-}
-
-/** A saved view, addressed by the grid it was saved for. */
-interface SavedViewRef {
-  gridId: string;
-  name: string;
-}
-
-/**
- * The grid's commands: its saved views, and filling down.
- *
- * A view is named, so it is addressable, so it belongs in the palette, on the `__jxAutomation`
- * surface and in front of the assistant — not only behind a panel the author has to find. The
- * refusals name what the grid actually holds, in the idiom of `collection.editInGrid`: an unknown
- * view lists the views that exist rather than doing nothing.
- *
- * @returns {AnyCommand[]}
- */
-export function gridViewCommands(): AnyCommand[] {
-  const viewNameArg = (commandId: string, args: CommandArgValues): SavedViewRef => {
-    const { controller } = requireSurface(commandId);
-    const gridId = controller.source.id;
-    const name = stringArg(commandId, args, "name");
-    const known = listSavedViews(gridId).map((view) => view.name);
-    if (!known.includes(name)) {
-      throw new RangeError(
-        `command "${commandId}" argument "name": "${name}" is not a saved view of ` +
-          `${controller.source.label} — it has: ${known.length > 0 ? known.join(", ") : "none"}`,
-      );
-    }
-    return { gridId, name };
-  };
-
-  return [
-    {
-      category: "View",
-      id: "grid.saveView",
-      level: "document",
-      menus: ["palette"],
-      group: "5_data",
-      requires: "a grid on screen",
-      when: (ctx) => ctx.project.open,
-      enablement: () => activeGridSurface() !== null,
-      /* No `aiTool`, by studio-ui-guidelines.md §12.4's second deletion rule: it prompts for a
-         name. */
-      run: async () => {
-        const { controller, panel } = requireSurface("grid.saveView");
-        await promptSaveView(controller, panel);
-      },
-      title: "Save Grid View…",
-    },
-    {
-      args: argsSchema({ name: savedViewProperty() }),
-      category: "View",
-      id: "grid.applyView",
-      level: "document",
-      menus: ["palette"],
-      group: "5_data",
-      requires: "a saved view of the grid on screen",
-      when: (ctx) => ctx.project.open,
-      enablement: () => savedViewNames().length > 0,
-      /* No `aiTool`, by studio-ui-guidelines.md §12.4's first deletion rule: chrome. */
-      run: (_ctx, args) => {
-        const { gridId, name } = viewNameArg("grid.applyView", args);
-        const { panel } = requireSurface("grid.applyView");
-        panel.applyLayout(applySavedView(gridId, name));
-      },
-      title: "Apply Grid View",
-    },
-    {
-      args: argsSchema({ name: savedViewProperty() }),
-      category: "View",
-      id: "grid.deleteView",
-      level: "document",
-      menus: ["palette"],
-      group: "5_data",
-      requires: "a saved view of the grid on screen",
-      destructive: true,
-      when: (ctx) => ctx.project.open,
-      enablement: () => savedViewNames().length > 0,
-      run: (_ctx, args) => {
-        const { gridId, name } = viewNameArg("grid.deleteView", args);
-        deleteSavedView(gridId, name);
-        requireSurface("grid.deleteView").panel.bump();
-      },
-      title: "Delete Grid View",
-    },
-    {
-      category: "View",
-      id: "grid.resetView",
-      level: "document",
-      menus: ["palette"],
-      group: "5_data",
-      requires: "a grid on screen",
-      when: (ctx) => ctx.project.open,
-      enablement: () => activeGridSurface() !== null,
-      run: () => {
-        const { controller, panel } = requireSurface("grid.resetView");
-        resetGridLayout(controller.source.id);
-        panel.applyLayout(null);
-      },
-      title: "Reset Grid View",
-    },
-    {
-      category: "View",
-      id: "grid.fillDown",
-      level: "document",
-      keyScope: "grid",
-      keybinding: "mod+d",
-      menus: ["palette"],
-      group: "5_data",
-      requires: "a grid on screen",
-      when: (ctx) => ctx.project.open,
-      enablement: () => activeGridSurface() !== null,
-      /* No `aiTool`, by studio-ui-guidelines.md §12.4's first deletion rule: it acts on the range
-         the author has dragged out. */
-      run: () => {
-        requireSurface("grid.fillDown").panel.view?.fillDown();
-      },
-      title: "Fill Down",
-    },
-  ];
-}
-
-/**
- * Register the saved-view commands.
- *
- * @param {CommandRegistry} registry
- */
-export function registerGridViewCommands(registry: CommandRegistry): void {
-  registry.registerAll(gridViewCommands());
 }

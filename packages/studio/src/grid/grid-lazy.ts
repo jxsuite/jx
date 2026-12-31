@@ -5,8 +5,8 @@
  * `Row` class runs `document.createElement` in a static field, so the CLASS DEFINITION — not the
  * table's construction — needs a DOM to exist. That makes `grid-view.ts` unsafe to reach with a
  * static value-import from any module that must load with no DOM: `app-commands.ts` pulls
- * `gridViewCommands` from `grid-panel.ts` for the command set `scripts/check-command-levels.ts` and
- * its siblings read in a bare Bun process (see `commands/defaults.ts`'s note on
+ * `gridViewCommands` from `saved-views.ts` for the command set `scripts/check-command-levels.ts`
+ * and its siblings read in a bare Bun process (see `commands/defaults.ts`'s note on
  * `selection.convertToComponent` for the sibling convention this follows).
  *
  * So `grid-panel.ts` never has a static value-import of `./grid-view`; it loads the engine through

@@ -21,6 +21,15 @@ void mock.module("../src/content/entry-open", () => ({
   },
 }));
 const grids: string[] = [];
+const filesOpened: string[] = [];
+const realFiles = await import("../src/files/files");
+void mock.module("../src/files/files", () => ({
+  ...realFiles,
+  openFileInTab: (path: string) => {
+    filesOpened.push(path);
+    return Promise.resolve();
+  },
+}));
 const realGridOpen = await import("../src/grid/grid-open");
 void mock.module("../src/grid/grid-open", () => ({
   ...realGridOpen,
@@ -37,7 +46,7 @@ void mock.module("../src/files/file-ops.js", () => ({
     Promise.resolve({ document: { tagName: "div" }, frontmatter: JSON.parse(source) }),
 }));
 
-const { setProjectState } = await import("../src/store");
+const { projectState, setProjectState } = await import("../src/store");
 const { effect } = await import("../src/reactivity");
 const { getPanel, resetPanels } = await import("../src/panels/panel-registry");
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
@@ -284,6 +293,21 @@ describe("the collection list", () => {
     parts("view-row")[0]!.click();
     await flush(4);
     expect(runs).toEqual([{ args: { name: "Drafts" }, id: "grid.applyView" }]);
+    expect(grids).toEqual([]);
+  });
+
+  test("a CSV collection's saved view opens the file, whose grid holds it", async () => {
+    setProjectState({
+      ...projectState!,
+      projectConfig: {
+        content: { rows: { format: "Csv", schema: {}, source: "./content/rows.csv" } },
+      },
+    });
+    saveViewAs("content/rows.csv", "Drafts");
+    await paint();
+    parts("view-row")[0]!.click();
+    await flush(4);
+    expect(filesOpened).toEqual(["content/rows.csv"]);
     expect(grids).toEqual([]);
   });
 

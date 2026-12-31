@@ -50,13 +50,9 @@ void mock.module("../src/services/notify.js", () =>
 
 const { createGridController } = await import("../src/grid/grid-controller");
 const { loadGridEngine, resetGridLazy } = await import("../src/grid/grid-lazy");
-const {
-  detachGridPanel,
-  gridPanelMounted,
-  gridViewCommands,
-  registerGridViewCommands,
-  renderGridMode,
-} = await import("../src/grid/grid-panel");
+const { detachGridPanel, gridPanelMounted, renderGridMode } =
+  await import("../src/grid/grid-panel");
+const { gridViewCommands, registerGridViewCommands } = await import("../src/grid/saved-views");
 const {
   clearGridLayout,
   listSavedViews,
@@ -725,6 +721,21 @@ describe("saved views", () => {
     clearGridLayout(VIEW_GRID);
   });
 
+  test("the View button says whether its panel is up", async () => {
+    const { wrap } = await mountGrid(viewSource());
+    const expanded = () =>
+      part(wrap, "views")!.querySelector('[part="control"]')!.getAttribute("aria-expanded");
+    expect(expanded()).toBe("false");
+    await openViews(wrap);
+    expect(expanded()).toBe("true");
+    press(wrap, "views");
+    await flush(2);
+    expect(expanded()).toBe("false");
+    press(await openViews(wrap), "reset");
+    await flush(2);
+    expect(expanded()).toBe("false");
+  });
+
   test("the button says View until a view is applied, then names it and flags drift", async () => {
     const { wrap } = await mountGrid(viewSource());
     expect(printedBy(part(wrap, "views")!)).toBe("View");
@@ -960,7 +971,7 @@ describe("saved views", () => {
   test("an empty list says so instead of showing nothing", async () => {
     const { wrap } = await mountGrid(viewSource());
     const panel = await openViews(wrap);
-    expect(part(panel, "empty")?.textContent).toContain("A saved view keeps this grid");
+    expect(part(panel, "empty")?.textContent).toContain("A saved view keeps this arrangement");
   });
 
   test("cancelling the name prompt saves nothing", async () => {
@@ -1019,8 +1030,12 @@ describe("saved-view commands", () => {
     for (const record of records) {
       expect(record.level).toBe("document");
       expect(record.menus).toEqual(["palette"]);
+      // Filling down needs cells to select, which only a grid has. Applying and deleting also need
+      // A saved view to name.
+      const onScreen =
+        record.id === "grid.fillDown" ? "a grid on screen" : "a grid or the Content home on screen";
       expect(record.requires).toBe(
-        record.args ? "a saved view of the grid on screen" : "a grid on screen",
+        record.args ? "a saved view of the grid or the Content home on screen" : onScreen,
       );
       // Visible only inside a project, and enabled only with a grid on screen — two questions,
       // Asked separately, so a closed project hides the row and an open one explains the refusal.
@@ -1033,7 +1048,7 @@ describe("saved-view commands", () => {
   test("they are disabled, and refuse, when no grid is on screen", () => {
     detachGridPanel("primary");
     expect(byId("grid.resetView").enablement!(makeContext())).toBeFalse();
-    expect(() => runView("grid.resetView")).toThrow("needs a grid on screen");
+    expect(() => runView("grid.resetView")).toThrow("needs a grid or the Content home on screen");
   });
 
   test("save, apply, delete and reset go through the same store as the panel", async () => {

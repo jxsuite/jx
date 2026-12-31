@@ -13,6 +13,7 @@ code:
   - packages/studio/src/browse/library-layouts.ts
   - packages/studio/src/browse/library-source.ts
   - packages/studio/src/browse/library-commands.ts
+  - packages/studio/src/grid/saved-views.ts
   - packages/studio/src/browse/library-preview.ts
   - packages/studio/src/content/content-collections.ts
   - packages/studio/src/content/collection-pages.ts
@@ -38,7 +39,7 @@ The Content workspace is where you browse and write what your site says: its pag
 
 The panel on the left lists **Pages** first, then every collection your project declares, in the order the project file declares them, each with how many entries it holds. A collection is named in words, so `project_tag` reads **Project tag**, and one of its items is a "project tag" (a collection named for the whole, such as `menu` or `gallery`, holds a "menu item" or a "gallery item"). Click one to show it.
 
-- A collection's **saved grid views** are listed under it. Click one to open the collection's grid with that view applied. You save a view from the grid's **View** menu; see [Data grids](/docs/studio/data/grid).
+- A collection's **saved grid views** are listed under it. Click one to open the collection's grid with that view applied. You save a view with **View**, in this workspace's toolbar or in the grid; see [Saved views](/docs/studio/editing/grid#saved-views).
 - **+ New collection** at the foot opens **Add new** on **Collection**: a name, the fields each entry has, and whether each entry gets a page of its own. See [Content types](/docs/studio/projects/content-types).
 
 While you are writing an entry, the panel lists that collection's entries instead, each with its thumbnail (the entry's first image field), its title, its status and, in a [multilingual project](/docs/framework/site/i18n), the language it is written in. While you work in one [working language](/docs/studio/interface/languages#work-in-one-language), the list keeps to that language, and so does every count in the panel. An entry's title is its `title` field, or its `name`, `label` or `heading` when the collection has no `title`, and its file name only when it has none of these. **‹ Posts** at the top takes you back to the collection, and **+ New post** at the foot adds another entry to it.
@@ -48,16 +49,17 @@ While you are writing an entry, the panel lists that collection's entries instea
 The middle of the window shows the collection you chose, under its title. The toolbar holds:
 
 - the **view switch**: **Table**, **Cards**, **Calendar** and **Board**;
-- **Search**, matched against each file's name and its path, so `2026` narrows to this year's posts and `hero` to a name;
+- **Search**, matched against the text in each column and against the file's path, so `2026` narrows to this year's posts and a category's name to the entries in it;
 - **Language**, on a [multilingual project](/docs/framework/site/i18n) whose collection keeps its entries by language. It is the same choice as the [working language](/docs/studio/interface/languages#work-in-one-language) in the top bar: picking one here picks it for every collection and the Site panel too;
 - **Filter**, which narrows every view to one value of what **Board** groups by: a status (a hold rule's label, or **Published**), or one value of a field, such as one category. It appears when that grouping has at least two values;
+- **View**, which opens the same panel as the [grid's](/docs/studio/editing/grid): which columns the Table shows and in what order, the sort, the grouping, and your [saved views](/docs/studio/editing/grid#saved-views). The button reads the applied view's name;
 - **Edit in grid**, which opens the collection as a [grid](/docs/studio/data/grid), one row per entry (a collection only);
 - **Fields**, which opens [Project Settings](/docs/studio/projects/settings) on this collection's fields (a collection only; pages have none);
 - **New page** or **New post** (the collection's own word for one item), which opens **Add new** on that collection.
 
 In **Table**, a collection whose entries have a picture field shows it in a **Cover** column. To delete several entries at once, press **Select** in the toolbar: each entry gains a checkbox (the header's box ticks every entry in view), and a bar at the foot of the table counts what you ticked, with **Delete** to delete them all after one confirmation and **Done** to stop selecting. Ticking a row never opens it. In **Pages**, each row says under its title what the page is: **Home page**, or for a collection's page how many pages it makes ("One page per post · 6 posts"). A language's template page counts that language's entries.
 
-Each collection keeps its own view, search and filter; the language is the window's. The view (Table, Cards, Calendar or Board) and the search are kept in the same saved record as the collection's grid, so a view you save from the grid's **View** menu remembers the layout too, and a grouping you choose there is the one **Board** uses. Pages in **Table** and Posts in **Cards** is a state you can leave and come back to.
+Each collection keeps its own view, search and filter; the language is the window's. The view (Table, Cards, Calendar or Board), the search, the columns, the sort and the grouping are kept in the same saved record as the collection's grid, so a change made in either place shows in the other, and a view you save from either one remembers the layout too. Pages in **Table** and Posts in **Cards** is a state you can leave and come back to.
 
 Every control is a command too, so the toolbar is never the only way in: :kbd[⌘K] → **Content: Show Collection** shows a collection by name, and **Content: Set View**, **Content: Search Collection** and **Content: Rescan Files** are the rest; the language is **Set Working Language**. They are listed with everything else on **[Commands](/docs/studio/interface/commands)**.
 
@@ -67,7 +69,7 @@ A collection lists its entry files, so an entry a rule holds back sits beside a 
 
 ### A collection stored in one file
 
-A collection whose `source` names one file, such as a CSV price list (`"source": "./content/pricing/prices.csv"`), lists that file's records: one entry per row under the header (or per object of a JSON array, or one entry for a JSON file holding a single object), named by its `Title` (or `title`, `name`, `label` or `heading`) column, with the other columns in the Table. Its count in the Collections panel and in the Site panel is its number of records.
+A collection whose `source` names one file, such as a CSV price list (`"source": "./content/pricing/prices.csv"`), lists that file's records: one entry per row under the header (or per object of a JSON array, or one entry for a JSON file holding a single object), named by its `Title` (or `title`, `name`, `label` or `heading`) column, with the other columns in the Table. Its count in the Collections panel and in the Site panel is its number of records. A CSV collection's view and saved views are the file's own grid's, so arranging one arranges the other.
 
 Clicking a CSV record opens it in the [entry form](/docs/studio/projects/content-types#edit-an-entrys-fields): that one row's fields, typed by the collection's schema, under the record's title and its place in the file ("3 of 11"), with **Previous** and **Next** to step through the rows. The form edits the file's own grid, so :kbd[⌘S] saves the file (only the cells you changed are rewritten), :kbd[⌘Z] undoes a field, and **Edit in grid** shows the whole file with that row selected. **Edit in grid** in the toolbar opens the same grid. The grid is where you add and remove rows, so there is no **New** button and no right-click menu on a record. **Calendar** places each record on its own date column, as it places an entry file.
 
@@ -101,6 +103,8 @@ All four draw the same scan, so switching view repaints. It never re-scans your 
 | **Calendar** | Entries grouped by day, newest first: dated posts, in the order you published them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Board**    | One column per status (each hold rule's label, then **Published**) when the collection has hold rules, otherwise one per value of a field the entries share (a menu's Course), otherwise one per folder, each with a count                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
+The Table follows the collection's view: columns you hide in **View** › **Columns** are left out, the rest stand in the order you set, and a width you dragged in the grid carries over. A sort orders the Table and the Cards, and a grouping keeps each group's entries together.
+
 Every column keeps a minimum width, and the title a readable one, so a collection with many fields scrolls sideways rather than squeezing its titles. A modification date is the day it was in your own time zone.
 
 :::doc-note
@@ -109,7 +113,7 @@ The Table lists files; it does not edit them. Changing a name is a rename, not a
 
 **Calendar** places an entry on the date its own date field holds (a field the collection's schema types as a date, or one named `date` or `published`; a date written `6/3/2026` counts as well as `2026-06-03`). Otherwise it uses the day the file name starts with (`2026-04-12-spring-menu.md`). A collection whose schema has no date field falls back, last, to the file's modification time. A collection that does have one never does: the modification time is the day of the last save, not of publication, so an entry with no date is listed under **No date**, naming the field, rather than parked on a day it was not published. It draws the 60 most recent days and says how many older ones it left out.
 
-**Board** groups by the field the collection's saved view groups by (set in the grid's **View** menu, under Group by) when it has one, else by the first of the collection's fields that declares a fixed list of values, or else by the first field whose values repeat across entries, so a menu becomes Starters, Mains, Desserts and Drinks. A list field groups by each of its values, so a project tagged both Patios and Stone stands in both columns. A number or a date never groups a board: two entries with the same price are not a category. Entries with that field empty sit in a last column of their own. Board caps each column at 25 items and prints how many more there are. Both grouped views draw titles only. For the full list, switch to Table.
+**Board** groups by the field the collection's saved view groups by (set in **View**, under Group by, here or in the grid) when it has one, else by the first of the collection's fields that declares a fixed list of values, or else by the first field whose values repeat across entries, so a menu becomes Starters, Mains, Desserts and Drinks. A list field groups by each of its values, so a project tagged both Patios and Stone stands in both columns. Left to choose for itself, Board never groups by a number or a date: two entries with the same price are not a category, and entries with that field empty sit in a last column of their own. You can choose any field **View** offers, or group by another of the collection's columns in the grid, and its columns follow the order of the entries, the empty ones included, as the grid's groups do. Board caps each column at 25 items and prints how many more there are. Both grouped views draw titles only. For the full list, switch to Table.
 
 ## Write an entry
 

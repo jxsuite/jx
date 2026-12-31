@@ -594,7 +594,8 @@ describe("a collection's own fields in the views", () => {
     const field = { name: "tag", order: [], title: "Tag" };
     const files = [post("a"), post("b")];
     expect(boardView(files, tagged, field).map((g) => g.title)).toEqual(["Draft", "Published"]);
-    expect(boardView(files, tagged, field, true).map((g) => g.title)).toEqual(["Craft", "Design"]);
+    // The groups the grid shows for that field: in the order the rows reach them.
+    expect(boardView(files, tagged, field, true).map((g) => g.title)).toEqual(["Design", "Craft"]);
     expect(boardView(files, tagged, null, true).map((g) => g.title)).toEqual([
       "Draft",
       "Published",

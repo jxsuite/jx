@@ -124,7 +124,9 @@ const {
   shownCollection,
 } = await import("../src/browse/library-pane");
 const { invalidatePreviews } = await import("../src/browse/library-preview");
-const { loadGridLayout, saveGridLayout } = await import("../src/grid/grid-layout");
+const { listSavedViews, loadGridLayout, resetGridLayout, saveGridLayout, saveViewAs } =
+  await import("../src/grid/grid-layout");
+const { gridViewCommands } = await import("../src/grid/saved-views");
 const { setWorkingLanguage, workingLanguageState } = await import("../src/i18n/working-language");
 const { invalidateCollectionPages } = await import("../src/content/collection-pages");
 const { templateDisplayName } = await import("../src/content/content-collections");
@@ -386,6 +388,10 @@ afterEach(() => {
   detachLibraryPane("primary");
   host.remove();
 });
+
+const HELD = {
+  content: [file("alpha.json", "content/alpha.json"), file("beta.json", "content/beta.json")],
+} satisfies Record<string, DirEntry[]>;
 
 // ─── The document and the projection ─────────────────────────────────────────
 
@@ -2451,12 +2457,12 @@ describe("a collection's view is its grid's saved record", () => {
     setLibraryLayout("board", "projects");
     await mount();
     expect(columnTitles()).toEqual(["Indoor", "Outdoor"]);
-    saveGridLayout("grid://collection/projects", { groupBy: "Tags" });
+    saveGridLayout("content/projects.csv", { groupBy: "Tags" });
     contentView.revision += 1;
     await flush();
-    expect(columnTitles()).toEqual(["Oak", "Stone"]);
+    expect(columnTitles()).toEqual(["Stone", "Oak"]);
     // A field that is not a listed field of the collection chooses nothing.
-    saveGridLayout("grid://collection/projects", { groupBy: "Nope" });
+    saveGridLayout("content/projects.csv", { groupBy: "Nope" });
     contentView.revision += 1;
     await flush();
     expect(columnTitles()).toEqual(["Indoor", "Outdoor"]);
@@ -2477,5 +2483,293 @@ describe("a collection's view is its grid's saved record", () => {
     setLibraryLayout("calendar", "projects");
     await mount();
     expect(part("calendar")!.textContent).toContain("Entries are dated by Date.");
+  });
+
+  const headers = () =>
+    [...host.querySelectorAll<HTMLElement>('[part="table-head"] [part="cell"]')].map(
+      (cell) => cell.dataset.field,
+    );
+  const titles = () =>
+    [...host.querySelectorAll('[part="table-row"] [part="cell"][data-field="title"]')].map(
+      (cell) => cell.querySelector('[part="cell-text"]')!.textContent,
+    );
+  const RECORD = "content/projects.csv";
+  const viewsPanel = () =>
+    document.querySelector<HTMLElement>('#layer-popover [part="views-panel"]');
+  const repaint = async () => {
+    contentView.revision += 1;
+    await flush();
+  };
+  const runView = (id: string, args: Record<string, string> = {}) =>
+    /* SAFETY: the verbs that read an argument read only `name`. */
+    gridViewCommands()
+      .find((command) => command.id === id)!
+      .run(makeContext(), args as never);
+
+  async function table() {
+    projectsSetup();
+    setLibraryLayout("table", "projects");
+    await mount();
+  }
+
+  test("the Table draws the saved view's columns: its order and widths, without hidden ones", async () => {
+    await table();
+    expect(headers()).toContain("field:Description");
+    saveGridLayout(RECORD, {
+      hidden: ["Description"],
+      order: ["Kind", "Title"],
+      widths: { Kind: 200 },
+    });
+    await repaint();
+    expect(headers().slice(0, 2)).toEqual(["field:Kind", "title"]);
+    expect(headers()).not.toContain("field:Description");
+    const kind = host.querySelector<HTMLElement>('[part="table-head"] [data-field="field:Kind"]')!;
+    expect(kind.getAttribute("style")).toContain("200px");
+  });
+
+  test("a saved sort orders the Table, and a grouping gathers it", async () => {
+    await table();
+    saveGridLayout(RECORD, { sort: { dir: "desc", field: "Title" } });
+    await repaint();
+    expect(titles()).toEqual(["Patio", "Kitchen"]);
+    saveGridLayout(RECORD, { groupBy: "Kind", sort: null });
+    await repaint();
+    expect(titles()).toEqual(["Kitchen", "Patio"]);
+  });
+
+  test("the search matches any field's text, as the grid's filter does", async () => {
+    await table();
+    setLibrarySearch("outdoor", "projects");
+    await flush();
+    expect(titles()).toEqual(["Patio"]);
+    setLibrarySearch("bright room", "projects");
+    await flush();
+    expect(titles()).toEqual(["Kitchen"]);
+  });
+
+  test("a number field sorts by its value", async () => {
+    const csv = "content/jobs.csv";
+    installMockPlatform(
+      {
+        listDirectory: (path: string) =>
+          path === "content"
+            ? Promise.resolve([{ name: "jobs.csv", path: csv, type: "file" }])
+            : Promise.resolve([]),
+      },
+      { [csv]: "Title,Hours\nLong,100\nShort,9\n" },
+    );
+    resetStudioState({
+      projectConfig: {
+        content: {
+          jobs: {
+            format: "Csv",
+            schema: { properties: { Hours: { type: "number" }, Title: { type: "string" } } },
+            source: "./content/jobs.csv",
+          },
+        },
+      },
+      projectDirs: ["content"],
+      projectRoot: "",
+    });
+    invalidateLibrary();
+    setContentCollection("jobs");
+    /* The file's own grid, which is what Edit in grid opens for it. */
+    saveGridLayout("content/jobs.csv", { sort: { dir: "asc", field: "Hours" } });
+    setLibraryLayout("table", "jobs");
+    await mount();
+    expect(titles()).toEqual(["Short", "Long"]);
+  });
+
+  test("the View button opens the panel, and a view saved there carries the layout", async () => {
+    projectsSetup();
+    setLibraryLayout("board", "projects");
+    await mount();
+    part("view-menu")!.querySelector<HTMLElement>('[part="control"]')!.click();
+    await flush(3);
+    viewsPanel()!.querySelector<HTMLElement>('[part="save-view"] [part="control"]')!.click();
+    await flush(3);
+    await answerPromptDialog("By kind");
+    await flush(3);
+    expect(listSavedViews(RECORD)).toMatchObject([{ layout: "board", name: "By kind" }]);
+    expect(part("view-menu")!.textContent).toContain("By kind");
+  });
+
+  test("the View button says whether its panel is up", async () => {
+    await table();
+    const button = () => part("view-menu")!.querySelector<HTMLElement>('[part="control"]')!;
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    button().click();
+    await flush(3);
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+    button().click();
+    await flush(3);
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("a column unticked in the panel leaves the Table", async () => {
+    await table();
+    part("view-menu")!.querySelector<HTMLElement>('[part="control"]')!.click();
+    await flush(3);
+    const box = viewsPanel()!.querySelector<HTMLInputElement>(
+      '[part="column"][data-field="Description"] input',
+    )!;
+    box.checked = false;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush(3);
+    expect(headers()).not.toContain("field:Description");
+    expect(loadGridLayout(RECORD)?.hidden).toEqual(["Description"]);
+  });
+
+  test("a view saved on a Table nobody switched to brings the Table back", async () => {
+    projectsSetup();
+    localStorage.clear();
+    resetContentView();
+    setContentCollection("projects");
+    await mount();
+    part("view-menu")!.querySelector<HTMLElement>('[part="control"]')!.click();
+    await flush(3);
+    viewsPanel()!.querySelector<HTMLElement>('[part="save-view"] [part="control"]')!.click();
+    await flush(3);
+    await answerPromptDialog("As drawn");
+    await flush(3);
+    setLibraryLayout("board", "projects");
+    await flush();
+    await runView("grid.applyView", { name: "As drawn" });
+    await flush();
+    expect(collectionView("projects").layout).toBe("table");
+  });
+
+  /** Two posts, one held back by the collection's draft rule. */
+  async function held(layout: "table" | "board") {
+    installMockPlatform(
+      { listDirectory: (path: string) => Promise.resolve(listingIn(HELD, path) ?? []) },
+      {
+        "content/alpha.json": JSON.stringify({ draft: true, title: "Alpha" }),
+        "content/beta.json": JSON.stringify({ draft: false, title: "Beta" }),
+      },
+    );
+    resetStudioState({
+      projectConfig: { content: { posts: { ...POSTS, format: "Json" } } },
+      projectDirs: ["content"],
+      projectRoot: "",
+    });
+    invalidateLibrary();
+    invalidateEntrySummaries();
+    setContentCollection("posts");
+    setLibraryLayout(layout, "posts");
+    await mount();
+    await flush();
+  }
+
+  test("a sort by Status orders the entries as the grid's hold field does", async () => {
+    saveGridLayout("grid://collection/posts", { sort: { dir: "asc", field: "draft" } });
+    await held("table");
+    expect(titles()).toEqual(["Beta", "Alpha"]);
+  });
+
+  test("the search matches the status a reader sees, not the value behind it", async () => {
+    await held("table");
+    setLibrarySearch("published", "posts");
+    await flush();
+    expect(titles()).toEqual(["Beta"]);
+    setLibrarySearch("false", "posts");
+    await flush();
+    expect(titles()).toEqual([]);
+  });
+
+  test("a Board grouped by the hold field names its columns by status", async () => {
+    saveGridLayout("grid://collection/posts", { groupBy: "draft" });
+    await held("board");
+    expect(
+      parts("column").map(
+        (column) => column.querySelector('[part="column-title"] span')?.textContent,
+      ),
+    ).toEqual(["Draft", "Published"]);
+  });
+
+  test("the panel does not offer to sort or group by a column the grid lacks", async () => {
+    await table();
+    part("view-menu")!.querySelector<HTMLElement>('[part="control"]')!.click();
+    await flush(3);
+    for (const name of ["sort-field", "group-field"]) {
+      const offered = [
+        ...viewsPanel()!.querySelectorAll<HTMLOptionElement>(`[part="${name}"] option`),
+      ].map((option) => option.value);
+      expect(offered).toContain("Title");
+      expect(offered).not.toContain("modified");
+      expect(offered).not.toContain("locale");
+    }
+  });
+
+  test("a Reset in the grid clears the home's search and layout", async () => {
+    await table();
+    setLibrarySearch("patio", "projects");
+    setLibraryLayout("cards", "projects");
+    await flush();
+    resetGridLayout(RECORD);
+    await repaint();
+    expect(collectionView("projects")).toMatchObject({ layout: "table", query: "" });
+  });
+
+  test("a Calendar sorted by another date column is dated by it", async () => {
+    installMockPlatform(
+      { listDirectory: (path: string) => Promise.resolve(listingIn(HELD, path) ?? []) },
+      {
+        "content/alpha.json": JSON.stringify({
+          date: "2024-01-05",
+          title: "Alpha",
+          updated: "2024-03-09",
+        }),
+        "content/beta.json": JSON.stringify({
+          date: "2024-01-06",
+          title: "Beta",
+          updated: "2024-04-10",
+        }),
+      },
+    );
+    resetStudioState({
+      projectConfig: {
+        content: {
+          posts: {
+            format: "Json",
+            schema: {
+              properties: {
+                date: { format: "date", type: "string" },
+                title: { type: "string" },
+                updated: { format: "date", type: "string" },
+              },
+            },
+            source: "./content/",
+          },
+        },
+      },
+      projectDirs: ["content"],
+      projectRoot: "",
+    });
+    invalidateLibrary();
+    invalidateEntrySummaries();
+    setContentCollection("posts");
+    saveGridLayout("grid://collection/posts", { sort: { dir: "asc", field: "updated" } });
+    setLibraryLayout("calendar", "posts");
+    await mount();
+    await flush();
+    const drawn = text();
+    expect(drawn).toContain("Entries are dated by Updated.");
+    expect(drawn).toContain("2024-03-09");
+    expect(drawn).not.toContain("2024-01-05");
+  });
+
+  test("the saved-view commands apply and reset a view on the home", async () => {
+    await table();
+    saveGridLayout(RECORD, { filter: "patio", layout: "cards" });
+    saveViewAs(RECORD, "Patios");
+    saveGridLayout(RECORD, { filter: "", layout: "table" });
+    await repaint();
+    await runView("grid.applyView", { name: "Patios" });
+    await flush();
+    expect(collectionView("projects")).toMatchObject({ layout: "cards", query: "patio" });
+    await runView("grid.resetView");
+    await flush();
+    expect(collectionView("projects")).toMatchObject({ layout: "table", query: "" });
   });
 });

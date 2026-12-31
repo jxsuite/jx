@@ -60,7 +60,7 @@ import { contentViewCommands } from "../browse/library-commands";
 import { addRepositoryCommands } from "../new-project/add-repo-modal";
 import { sourceControlCommands } from "../publish/source-control";
 import { publishCommands } from "../publish/publish-commands";
-import { gridViewCommands } from "../grid/grid-panel";
+import { gridViewCommands } from "../grid/saved-views";
 import { redirectsCommands } from "../grid/redirects-grid";
 import { contentCommands } from "../content/entry-commands";
 import { addNewCommands } from "../create/add-new-commands";

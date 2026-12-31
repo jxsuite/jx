@@ -23,6 +23,7 @@ import { libraryScanDirs, scanLibrary } from "./library-model";
 import { routedPageExtensions } from "../format/format-host";
 import { isString } from "@jxsuite/schema/guards";
 import { collectionForFile } from "../content/collection-match";
+import { PATH_FIELD } from "../grid/sources/content-source";
 import { fileRecords, recordKey } from "../content/file-records";
 import type { ContentTypeSchema } from "@jxsuite/schema/types";
 import type { FileRecord } from "../content/file-records";
@@ -80,6 +81,24 @@ export function entryFieldKey(name: string): string {
 /** The schema field a column key names, or null for a column that is no schema field. */
 export function entryFieldOfKey(key: string): string | null {
   return key.startsWith("field:") ? key.slice("field:".length) : null;
+}
+
+/** The entry fields behind the columns the Content home names its own way. */
+export interface EntryFieldNames {
+  title: string;
+  date: string;
+  status: string;
+}
+
+/**
+ * The field a Content home column is in the collection's grid, so one saved view (columns, sort,
+ * grouping) means the same column on both surfaces.
+ */
+export function viewFieldOf(key: string, names: EntryFieldNames): string {
+  if (key === "title" || key === "date" || key === "status") {
+    return names[key];
+  }
+  return key === "path" ? PATH_FIELD : (entryFieldOfKey(key) ?? key);
 }
 
 /** At most this many schema fields become columns; the rest are one Edit in grid away. */
