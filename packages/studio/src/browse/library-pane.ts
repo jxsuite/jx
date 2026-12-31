@@ -1086,7 +1086,10 @@ function arranged(
     sort ? [{ field: sort.field, kind: sortKind(schema, sort.field) }] : [],
     sort,
     grouping,
-  ).map((path) => byPath.get(path)!);
+  ).flatMap((path) => {
+    const file = byPath.get(path);
+    return file ? [file] : [];
+  });
 }
 
 /**
