@@ -893,6 +893,8 @@ A named colour, `hsl()` or `color-mix()` moves the picker's sliders too, so the 
 
 When the browser cannot resolve it either, because the token is defined in a page other than the one drawing the field, set `resolved` to the colour the reference stands for. The swatch draws that, the picker opens on it, and the value stays the reference. Clear it when the value stops being a reference; empty, the swatch draws the value itself.
 
+`placeholder` shows dimmed in the text box while there is no value, for a colour that comes from somewhere else. It is never the value: the swatch and the picker ignore it.
+
 `alpha` adds the opacity track to the picker and the alpha channel to the value. Leave it off and every value the field writes is opaque, so a field feeding a property with no alpha cannot be handed one by accident.
 
 `system` and `eyedropper` control the two doors. `system` is a native `<input type="color">`, which opens whatever picker the operating system has. `eyedropper` is the screen picker, and its button appears only on engines that have the API, so you never get a control that does nothing when you press it. Turn both off where the colours must come from the project's own palette.
