@@ -952,6 +952,9 @@ export function creationProblem(
     }
     case "component": {
       const tag = creation.tag ?? "";
+      if (tag === "") {
+        return "A tag name is written in Latin letters: use at least one, or a number.";
+      }
       const problem = customElementNameProblem(tag);
       if (problem !== "") {
         return problem;

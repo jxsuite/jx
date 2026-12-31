@@ -687,3 +687,40 @@ describe("a project that defaults to JSON", () => {
     expect(deriveCreation("page", "About", {}, CTX).path).toBe("pages/about.jxn");
   });
 });
+
+describe("names with accents, symbols and other scripts", () => {
+  test("a page's accents fold and & reads as and", () => {
+    const page = deriveCreation("page", "Café & Menu!", {}, CTX);
+    expect(page.path).toBe("pages/cafe-and-menu.jxn");
+    expect(page.route).toBe("/cafe-and-menu");
+  });
+
+  test("a typed URL is slugged the same way", () => {
+    expect(urlSegments("/Élan Vital/Crème brûlée")).toEqual(["elan-vital", "creme-brulee"]);
+  });
+
+  test("a name in another script keeps its own letters", () => {
+    expect(deriveCreation("page", "Меню 2", {}, CTX).path).toBe("pages/меню-2.jxn");
+    expect(deriveCreation("template", "記事", {}, CTX).path).toBe("layouts/記事.jxn");
+    expect(deriveCreation("collection", "Новости", {}, CTX).config?.name).toBe("новости");
+  });
+
+  test("a name of emoji alone is refused, never written as an invisible file name", () => {
+    const page = deriveCreation("page", "❤️", {}, CTX);
+    expect(page.fileName).toBe("");
+    expect(creationProblem(page, "❤️", {}, CTX, NOTHING_TAKEN)).toBe(
+      "Enter at least one letter or number.",
+    );
+    expect(deriveCreation("page", "❤️ Love", {}, CTX).path).toBe("pages/love.jxn");
+  });
+
+  test("a component's tag is Latin, the only letters the document schema takes", () => {
+    expect(deriveCreation("component", "Café card", {}, CTX).tag).toBe("cafe-card");
+    expect(deriveCreation("component", "Smørrebrød", {}, CTX).tag).toBe("site-smorrebrod");
+    const none = deriveCreation("component", "カード", {}, CTX);
+    expect(none.fileName).toBe("");
+    expect(creationProblem(none, "カード", {}, CTX, NOTHING_TAKEN)).toBe(
+      "A tag name is written in Latin letters: use at least one, or a number.",
+    );
+  });
+});

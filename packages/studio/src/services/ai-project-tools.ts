@@ -20,6 +20,7 @@ import { JX_TOOL_FACTS, projectToolEntries } from "@jxsuite/ai/jx-tools";
 import { createToolDefinition } from "@jxsuite/ai/tools";
 import type { CreateProjectDestination, StudioPlatform } from "../types";
 import type { ToolRegistry } from "@jxsuite/ai/tools";
+import { slugifyAscii } from "@jxsuite/schema/slug";
 import type { JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { getPlatform } from "../platform";
 import { workspace } from "../workspace/workspace";
@@ -193,12 +194,7 @@ export function registerProjectTools(
               "A project is already open in this window — create_project is only for bootstrapping.",
           };
         }
-        const slug =
-          directory?.trim() ||
-          name
-            .toLowerCase()
-            .replaceAll(/[^a-z0-9]+/g, "-")
-            .replaceAll(/^-|-$/g, "");
+        const slug = directory?.trim() || slugifyAscii(name);
         if (!slug) {
           return { success: false, error: 'Could not derive a directory slug — pass "directory".' };
         }

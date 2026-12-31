@@ -39,6 +39,7 @@
  */
 
 import { errorMessage } from "@jxsuite/schema/parse";
+import { projectSlug } from "@jxsuite/schema/slug";
 import { layerHost } from "../ui/layers";
 import { enumArg, enumProperty } from "../commands/command-args";
 import type { CommandArgValues } from "../commands/command-args";
@@ -356,13 +357,6 @@ async function finishCreated(result: { root: string; config: ProjectConfig }) {
   finish(result);
 }
 
-function deriveSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-|-$/g, "");
-}
-
 /** The human label of the chosen source, shown as context on the Name step. */
 function sourceLabel(): string {
   switch (_tab) {
@@ -410,7 +404,7 @@ function validateParams(): CreateProjectDestination | null {
     return null;
   }
   if (!_form.directory.trim()) {
-    _form.directory = deriveSlug(_form.name);
+    _form.directory = projectSlug(_form.name);
   }
   const destination = collectDestination(_form.directory);
   if (!destination) {
@@ -432,7 +426,7 @@ function setName(value: string): void {
     _dirDerived = true;
   }
   if (_dirDerived) {
-    _form.directory = deriveSlug(_form.name);
+    _form.directory = projectSlug(_form.name);
   }
   redraw();
 }

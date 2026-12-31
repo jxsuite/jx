@@ -26,7 +26,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { setFormats } from "../src/format/format-host";
-import { createFileIn } from "../src/files/files";
+import { createFileIn, listTakenNames } from "../src/files/files";
 import type { StudioFormat } from "../src/format/format-host";
 import type { DirEntry, StudioPlatform } from "../src/types";
 
@@ -531,5 +531,18 @@ describe("outcomes", () => {
     await answerPromptDialog("hero.json");
     await pending;
     expect(problems.at(-1)!.source).toBe("Files");
+  });
+});
+
+describe("the names a folder holds", () => {
+  test("are compared as a typed name is spelled, however the disk spells them", async () => {
+    installMockPlatform({
+      // "が.jxn" decomposed, as an older macOS volume lists it.
+      listDirectory: async () => [
+        { name: "\u304B\u3099.jxn", path: "pages/\u304B\u3099.jxn", type: "file" as const },
+      ],
+    });
+    const taken = await listTakenNames("pages");
+    expect(taken.has("\u304C.jxn")).toBe(true);
   });
 });

@@ -18,6 +18,7 @@
  */
 
 import type { FormatDocumentKind } from "@jxsuite/schema/format-registry";
+import { slugifySegment } from "@jxsuite/schema/slug";
 
 /**
  * The picker row meaning "I will type the whole name myself".
@@ -42,13 +43,12 @@ export type FormatChoice =
   /** No picker. The field is a DISPLAY NAME, slugified, and `ext` is appended. */
   | { kind: "fixed"; ext: string };
 
-/** A display name, reduced to a file stem. Lowercase by design: this is a slug. */
+/**
+ * A display name, reduced to a file stem. Lowercase by design: this is a slug, spelled the way a
+ * content route spells one, so accents fold and another script keeps its own letters.
+ */
 export function slugify(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replaceAll(/\s+/g, "-")
-    .replaceAll(/[^a-z\d-]/g, "");
+  return slugifySegment(input);
 }
 
 /** The extension of a file name, including the dot, or `""`. */
@@ -60,8 +60,8 @@ export function extensionOfName(name: string): string {
 /**
  * The file name a field value and a pick compose to — three modes, not two.
  *
- * The verbatim STEM mode is not a convenience. The slugifier lowercases and strips everything
- * outside `[a-z0-9-]`, which turns `[slug]` into `slug` — and eight shipped starters carry
+ * The verbatim STEM mode is not a convenience. The slugifier lowercases and strips everything but
+ * letters, digits and hyphens, which turns `[slug]` into `slug` — and eight shipped starters carry
  * `pages/[slug].json`, `[sku].json`, `[...slug].json`. A picker that slugified would make a dynamic
  * route uncreatable and would say nothing about it.
  *

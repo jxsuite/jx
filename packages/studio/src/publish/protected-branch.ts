@@ -91,7 +91,8 @@ export function clearRefusedPush(): void {
  * in a branch picker. A summary with nothing sluggable in it still names a branch.
  */
 export function reviewBranchName(summary: string): string {
-  const slug = slugify(summary).replaceAll(/-+/g, "-").replaceAll(/^-|-$/g, "").slice(0, 48);
+  // Cut by code point: a letter outside the basic plane is two string units.
+  const slug = [...slugify(summary)].slice(0, 48).join("");
   return `studio/${slug.replace(/-$/, "") || "changes"}`;
 }
 

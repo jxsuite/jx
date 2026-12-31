@@ -42,6 +42,7 @@
 import { keyToLabel } from "../utils/labels";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { slugifyAscii, slugifySegment } from "@jxsuite/schema/slug";
 import { getPlatform } from "../platform";
 import { commitProjectConfig } from "../tabs/project-config";
 import { projectState } from "../store";
@@ -288,12 +289,13 @@ function applyPatch<V>(target: Record<string, V>, patch: Record<string, V | unde
   }
 }
 
-/** Slugify a user-entered entry name — same rules as new content-type names. */
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replaceAll(/\s+/g, "-")
-    .replaceAll(/[^a-z0-9-]/g, "");
+/**
+ * The key a typed entry name is stored under. A content type's key names its folder, so it keeps
+ * every script, as page names do. The other sections' keys are identifiers (a table, a store), so
+ * they are ASCII.
+ */
+function typedEntryKey(sectionKey: string, name: string): string {
+  return sectionKey === "content" ? slugifySegment(name) : slugifyAscii(name);
 }
 
 /** Instantiate a newEntry template, substituting `${key}` in every string value. */
@@ -461,7 +463,7 @@ export function entryWords(noun?: string): EntryWords {
     emptyText: `Select ${article} ${word} or create one`,
     newFieldLabel: `${capitalised} name`,
     newLabel: `New ${word}`,
-    newPlaceholder: `${slugify(word)}-name`,
+    newPlaceholder: `${slugifyAscii(word)}-name`,
   };
 }
 
@@ -658,7 +660,7 @@ function actionsFor(record: SectionMount): ContributedActions {
     },
     createNew() {
       const sectionKey = keyOf();
-      const slug = slugify(newEntryNames.get(sectionKey) ?? "");
+      const slug = typedEntryKey(sectionKey, newEntryNames.get(sectionKey) ?? "");
       const target = sectionValue(sectionKey);
       if (!slug || !target || target[slug]) {
         return;
@@ -700,7 +702,7 @@ function actionsFor(record: SectionMount): ContributedActions {
       const sectionKey = keyOf();
       const selected = selectedEntries.get(sectionKey) ?? null;
       const target = sectionValue(sectionKey);
-      const slug = slugify(value.trim());
+      const slug = typedEntryKey(sectionKey, value);
       if (!selected || !target || !slug || slug === selected || target[slug]) {
         refuse();
         return;

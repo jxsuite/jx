@@ -491,6 +491,29 @@ describe("map layout", () => {
     expect(shows(part(container, "new-field"))).toBe("part-typ");
   });
 
+  test("new entry names fold accents; only a content type's name keeps other scripts", async () => {
+    config().connections = {};
+    renderContributedSection(container, mapContribution);
+    await settle();
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "Café & Menu!", "input");
+    await settle();
+    key(control(part(container, "new-field")), "Enter");
+    await settle();
+    expect(Object.keys(connections())).toEqual(["cafe-and-menu"]);
+
+    renderContributedSection(container, { ...mapContribution, key: "content" });
+    await settle();
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "Новости", "input");
+    await settle();
+    key(control(part(container, "new-field")), "Enter");
+    await settle();
+    expect(config()).toMatchObject({ content: { новости: {} } });
+  });
+
   test("renames slugify, preserve entry order, and skip collisions", async () => {
     config().connections = { alpha: { provider: "d1" }, beta: { provider: "sqlite" } };
     renderContributedSection(container, mapContribution);

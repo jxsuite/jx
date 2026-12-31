@@ -139,3 +139,21 @@ describe("generateProject — starter project.json", () => {
     expect(existsSync(TMP)).toBe(false);
   });
 });
+
+describe("generateProject — package name", () => {
+  const packageName = () => {
+    const manifest: unknown = JSON.parse(readFileSync(join(TMP, "package.json"), "utf8"));
+    // SAFETY: generateProject has just written this file, and it always carries a name.
+    return (manifest as { name: string }).name;
+  };
+
+  test("folds accents and reads & as and", async () => {
+    await generateProject(TMP, { adapter: "static", name: "Café & Menu!" });
+    expect(packageName()).toBe("cafe-and-menu");
+  });
+
+  test("a name with no Latin letter still gets a package name", async () => {
+    await generateProject(TMP, { adapter: "static", name: "記事" });
+    expect(packageName()).toBe("my-site");
+  });
+});
