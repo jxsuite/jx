@@ -152,8 +152,9 @@
       "width": "auto"
     },
     "& [part=\"add\"]": {
+      "$description": "Aligned to the top, so a refusal drawn under the name field leaves the value field and Add where they were.",
       "display": "flex",
-      "alignItems": "center",
+      "alignItems": "flex-start",
       "gap": "8px",
       "padding": "8px 0",
       "marginTop": "8px",
@@ -1376,6 +1377,12 @@
                   "value": {
                     "$ref": "$map/item/addName"
                   },
+                  "invalid": {
+                    "$ref": "$map/item/addInvalid"
+                  },
+                  "error": {
+                    "$ref": "$map/item/addError"
+                  },
                   "size": "sm"
                 },
                 "oninput": {
@@ -1394,6 +1401,54 @@
                           "$ref": "event#/target/value"
                         }
                       ]
+                    }
+                  ]
+                },
+                "onkeydown": {
+                  "$prototype": "Function",
+                  "body": [
+                    {
+                      "$switch": {
+                        "$ref": "event#/key"
+                      },
+                      "cases": {
+                        "Enter": [
+                          {
+                            "if": {
+                              "operator": "&&",
+                              "target": {
+                                "operator": "!",
+                                "target": {
+                                  "$ref": "event#/isComposing"
+                                }
+                              },
+                              "value": {
+                                "operator": "!==",
+                                "target": {
+                                  "$ref": "event#/keyCode"
+                                },
+                                "value": 229
+                              }
+                            },
+                            "then": [
+                              {
+                                "preventDefault": true
+                              },
+                              {
+                                "operator": "call",
+                                "target": {
+                                  "$ref": "#/state/addToken"
+                                },
+                                "value": [
+                                  {
+                                    "$ref": "$map/item/id"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
                     }
                   ]
                 }
@@ -1431,6 +1486,54 @@
                           "$ref": "event#/target/value"
                         }
                       ]
+                    }
+                  ]
+                },
+                "onkeydown": {
+                  "$prototype": "Function",
+                  "body": [
+                    {
+                      "$switch": {
+                        "$ref": "event#/key"
+                      },
+                      "cases": {
+                        "Enter": [
+                          {
+                            "if": {
+                              "operator": "&&",
+                              "target": {
+                                "operator": "!",
+                                "target": {
+                                  "$ref": "event#/isComposing"
+                                }
+                              },
+                              "value": {
+                                "operator": "!==",
+                                "target": {
+                                  "$ref": "event#/keyCode"
+                                },
+                                "value": 229
+                              }
+                            },
+                            "then": [
+                              {
+                                "preventDefault": true
+                              },
+                              {
+                                "operator": "call",
+                                "target": {
+                                  "$ref": "#/state/addToken"
+                                },
+                                "value": [
+                                  {
+                                    "$ref": "$map/item/id"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
                     }
                   ]
                 }

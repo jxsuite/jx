@@ -42,7 +42,7 @@ Tokens are grouped by what they name:
 - **Sizes & Spacing**: widths, gaps, and radii.
 - **Other**: anything that doesn't fit the groups above. It appears only once something lands in it.
 
-To add a token, type a friendly name and a value in the group's empty row and click **Add**. Studio derives the stored variable name from the group and your name, so "Primary Blue" in Colors becomes `--color-primary-blue`. The trash button removes a token; anything still referencing it falls back to nothing, so remove with care.
+To add a token, type a friendly name and a value in the group's empty row and click **Add**, or press :kbd[Enter] in either field. Studio derives the stored variable name from the group and your name, so "Primary Blue" in Colors becomes `--color-primary-blue`. Adding never overwrites: if the project already has that variable, a message under the name field says so and nothing changes, so edit the existing token or pick another name. The trash button removes a token; anything still referencing it falls back to nothing, so remove with care.
 
 A token can be built from another one: give it the value `var(--color-brand)` and the row grows a chip naming `--color-brand`, with the color that reference ends up at. Studio follows the chain to its end, so an alias of an alias still shows a color rather than more syntax.
 

@@ -1076,3 +1076,143 @@ describe("the section's style rules reach only its own nodes", () => {
     expect(ruled.filter((part) => kitParts.has(part))).toEqual([]);
   });
 });
+
+// ─── Adding a variable ───────────────────────────────────────────────────────
+
+/** The sentence under a group's add-row name field, or `""` while nothing is refused. */
+function addRefusal(group: HTMLElement): string {
+  return group.querySelector('[part="add-name"] [part="error"]')?.textContent ?? "";
+}
+
+/** Press a key in a field, and report whether the field's handler claimed it. */
+async function press(input: HTMLInputElement, key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...init });
+  input.dispatchEvent(event);
+  await flush(4);
+  return event.defaultPrevented;
+}
+
+/** How many times the project file has been written. */
+function writeCount(state: MockPlatformState): number {
+  return state.calls.filter(([n]) => n === "writeFile").length;
+}
+
+describe("adding a name that is already taken", () => {
+  const cases = [
+    {
+      existing: "--color-primary",
+      group: "Colors",
+      name: "Primary",
+      sentence: "--color-primary already exists in Colors. Edit it there, or use another name.",
+      value: "#007acc",
+    },
+    {
+      existing: "--font-body",
+      group: "Fonts",
+      name: "Body",
+      sentence: "--font-body already exists in Fonts. Edit it there, or use another name.",
+      value: "'Georgia', serif",
+    },
+    {
+      existing: "--size-gap",
+      group: "Sizes & Spacing",
+      name: "Gap",
+      sentence: "--size-gap already exists in Sizes & Spacing. Edit it there, or use another name.",
+      value: "16px",
+    },
+    {
+      existing: "--shadow-soft",
+      group: "Other",
+      name: "Shadow Soft",
+      sentence: "--shadow-soft already exists in Other. Edit it there, or use another name.",
+      value: "0 1px 2px rgba(0,0,0,.2)",
+    },
+    // Other's bare prefix can name another group's variable, so the sentence says where it lives.
+    {
+      existing: "--color-accent",
+      group: "Other",
+      name: "Color Accent",
+      sentence: "--color-accent already exists in Colors. Edit it there, or use another name.",
+      value: "tomato",
+    },
+  ];
+
+  for (const { existing, group, name, sentence, value } of cases) {
+    test(`${group}: "${name}" is refused and ${existing} keeps its value`, async () => {
+      const { container, state } = await setup(baseStyle());
+      const section = groupByTitle(container, group);
+      expect(addRefusal(section)).toBe("");
+      await addVar(section, name, "#00ff00");
+      expect(style()[existing]).toBe(value);
+      expect(writeCount(state)).toBe(0);
+      expect(addRefusal(section)).toBe(sentence);
+      expect(field(section, "add-name").getAttribute("aria-invalid")).toBe("true");
+      // What was typed stays, so it can be corrected.
+      expect(field(section, "add-name").value).toBe(name);
+      expect(field(section, "add-value").value).toBe("#00ff00");
+    });
+  }
+
+  test("deleting the variable that held the name withdraws the sentence", async () => {
+    const { container } = await setup(baseStyle());
+    await addVar(groupByTitle(container, "Colors"), "Accent", "#00ff00");
+    const chosen = await choose(container, "--color-accent");
+    pointer(chosen.querySelector('[part="detail-remove"] [part="control"]')!, "click");
+    await flush(4);
+    expect(addRefusal(groupByTitle(container, "Colors"))).toBe("");
+  });
+
+  test("typing another name clears the sentence, and that name is added", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await addVar(colors, "Primary", "#00ff00");
+    await type(field(colors, "add-name"), "Primary Two");
+    await flush(4);
+    expect(addRefusal(colors)).toBe("");
+    expect(field(colors, "add-name").getAttribute("aria-invalid")).not.toBe("true");
+    pointer(colors.querySelector('[part="add-button"] [part="control"]')!, "click");
+    await flush(4);
+    expect(writtenStyle(state)["--color-primary-two"]).toBe("#00ff00");
+    expect(writtenStyle(state)["--color-primary"]).toBe("#007acc");
+  });
+});
+
+describe("Enter in the add row", () => {
+  for (const part of ["add-value", "add-name"]) {
+    test(`Enter in ${part} adds the variable`, async () => {
+      const { container, state } = await setup(baseStyle());
+      const fonts = groupByTitle(container, "Fonts");
+      await type(field(fonts, "add-name"), "Heading Sans");
+      await type(field(fonts, "add-value"), "system-ui");
+      expect(await press(field(fonts, part), "Enter")).toBe(true);
+      expect(writtenStyle(state)["--font-heading-sans"]).toBe("system-ui");
+      expect(field(fonts, "add-name").value).toBe("");
+      expect(field(fonts, "add-value").value).toBe("");
+    });
+  }
+
+  test("Enter refuses a taken name the way Add does", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await type(field(colors, "add-name"), "Primary");
+    await type(field(colors, "add-value"), "#00ff00");
+    await press(field(colors, "add-value"), "Enter");
+    expect(writeCount(state)).toBe(0);
+    expect(style()["--color-primary"]).toBe("#007acc");
+    expect(addRefusal(colors)).toBe(
+      "--color-primary already exists in Colors. Edit it there, or use another name.",
+    );
+  });
+
+  test("an input method's Enter and other keys add nothing", async () => {
+    const { container, state } = await setup(baseStyle());
+    const fonts = groupByTitle(container, "Fonts");
+    await type(field(fonts, "add-name"), "Heading Sans");
+    await type(field(fonts, "add-value"), "system-ui");
+    expect(await press(field(fonts, "add-value"), "Enter", { isComposing: true })).toBe(false);
+    // oxlint-disable-next-line typescript/no-deprecated -- the deprecated field is the one the guard reads.
+    expect(await press(field(fonts, "add-value"), "Enter", { keyCode: 229 })).toBe(false);
+    expect(await press(field(fonts, "add-value"), "a")).toBe(false);
+    expect(writeCount(state)).toBe(0);
+  });
+});

@@ -43,6 +43,7 @@ import { getEffectiveMedia, updateSiteConfig } from "../site-context";
 import {
   TOKEN_GROUPS,
   addableContexts,
+  groupIdOfToken,
   groupTokens,
   listTokenContexts,
   readTokenOverride,
@@ -104,12 +105,19 @@ const ADD_OVERRIDE_ROW = { label: "Add override…", value: "" };
  * them and the reader lost half a token name to a nav click they did not make.
  */
 interface Form {
-  add: Partial<Record<TokenGroupId, { name: string; value: string }>>;
+  add: Partial<Record<TokenGroupId, Draft>>;
   error: string;
   /** The token the Outline pointed this editor at ({@link focusCssVar}), or `null`. */
   current: string | null;
   /** The colour scheme the swatches show (its `$media` name), or `""` for the base values. */
   scheme: string;
+}
+
+/** One group's add row. `refused` says Add was asked for a name the project already has. */
+interface Draft {
+  name: string;
+  value: string;
+  refused: boolean;
 }
 
 const forms = new WeakMap<HTMLElement, Form>();
@@ -125,9 +133,9 @@ function form(container: HTMLElement): Form {
 }
 
 /** This container's pending add row for one group, minted on first sight. */
-function pending(container: HTMLElement, group: TokenGroupId): { name: string; value: string } {
+function pending(container: HTMLElement, group: TokenGroupId): Draft {
   const { add } = form(container);
-  return (add[group] ??= { name: "", value: "" });
+  return (add[group] ??= { name: "", refused: false, value: "" });
 }
 
 /** The live project configuration, or an empty one before a project is open. */
@@ -176,6 +184,20 @@ async function persist(container: HTMLElement): Promise<void> {
     form(container).error = `Could not save ${projectConfigPath()} — ${errorMessage(error)}`;
   }
   refresh(container);
+}
+
+/**
+ * Why an add row's name is refused, or `""`. Derived at each draw, so deleting the variable that
+ * held the name withdraws the sentence with it.
+ */
+function refusal(draft: Draft, group: TokenGroup, rootStyle: JxStyle): string {
+  const varName = friendlyNameToVar(draft.name, group.prefix);
+  if (!draft.refused || !Object.hasOwn(rootStyle, varName)) {
+    return "";
+  }
+  // The bare `--` prefix of Other can name another group's variable, so say where it is listed.
+  const home = groupOf(groupIdOfToken(varName))!.title;
+  return `${varName} already exists in ${home}. Edit it there, or use another name.`;
 }
 
 // ─── Projection ──────────────────────────────────────────────────────────────
@@ -483,7 +505,10 @@ function view(container: HTMLElement): CssVarsView {
       continue;
     }
     const draft = pending(container, group.id);
+    const addError = refusal(draft, group, rootStyle);
     groups.push({
+      addError,
+      addInvalid: addError !== "",
       addLabel: `Add a ${group.title} variable`,
       addName: draft.name,
       addValue: draft.value,
@@ -552,6 +577,12 @@ function addToken(container: HTMLElement, groupId: string): void {
   const draft = pending(container, group.id);
   const varName = friendlyNameToVar(draft.name, group.prefix);
   if (!varName || !draft.value) {
+    return;
+  }
+  // Adding never overwrites: an existing variable is changed in its own row.
+  draft.refused = Object.hasOwn(style(), varName);
+  if (draft.refused) {
+    refresh(container);
     return;
   }
   style()[varName] = draft.value;
@@ -633,17 +664,23 @@ function actions(container: HTMLElement): CssVarsActions {
         commit(container);
       },
       /*
-       * Recorded, and nothing redrawn. The field already holds what the reader typed — a refresh
-       * here would re-derive every group, every token and every override row to write each control
-       * the value it already has, once per keystroke. What the record buys is the redraw the reader
-       * did NOT ask for: a nav click, an extension registering, a write landing. The projection
-       * reads it, so the half-typed name comes back rather than being emptied, which is what the
-       * predecessor's `ref()` into the DOM could never do.
+       * Recorded, and nothing redrawn unless a refusal is standing. The field already holds what the
+       * reader typed, and a refresh here would re-derive every group, every token and every override
+       * row to write each control the value it already has, once per keystroke. What the record buys
+       * is the redraw the reader did NOT ask for: a nav click, an extension registering, a write
+       * landing. The projection reads it, so the half-typed name comes back rather than being
+       * emptied, which is what the predecessor's `ref()` into the DOM could never do.
        */
       setAddName: (groupId: string, value: string) => {
         const group = groupOf(groupId);
         if (group) {
-          pending(container, group.id).name = value;
+          const draft = pending(container, group.id);
+          draft.name = value;
+          // A refusal is about the name it was said of, so the first edit to it takes it down.
+          if (draft.refused) {
+            draft.refused = false;
+            refresh(container);
+          }
         }
       },
       setAddValue: (groupId: string, value: string) => {
