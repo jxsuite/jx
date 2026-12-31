@@ -1539,7 +1539,10 @@ describe("keyword and font lists", () => {
   /** A page with one selected section, inside a project whose `project.json` is on disk. */
   async function projectPanel() {
     const projectConfig = { name: "Site", style: { "--color-ink": "#111111" } };
-    const { state } = installMockPlatform({}, { "project.json": JSON.stringify(projectConfig) });
+    const { platform, state } = installMockPlatform(
+      {},
+      { "project.json": JSON.stringify(projectConfig) },
+    );
     resetStudioState({ projectConfig: structuredClone(projectConfig) });
     resetProjectConfigDocument();
     const tab = resetWorkspaceWithTab({
@@ -1550,7 +1553,7 @@ describe("keyword and font lists", () => {
     tab.session.ui.styleSections = { typography: true };
     const c = await renderPanel();
     await keywordRows(row(c, "fontFamily"));
-    return { c, state, tab };
+    return { c, platform, state, tab };
   }
 
   test("a preset picked while project.json has unsaved edits joins that unsaved buffer", async () => {
@@ -1587,6 +1590,24 @@ describe("keyword and font lists", () => {
     const keys = Object.keys(saved.style);
     expect(keys).toContain("--font-geometric-humanist");
     expect(keys).toContain("--font-classical-humanist");
+    closeAllTabs();
+    resetProjectConfigDocument();
+  });
+
+  test("a preset whose save fails does not stop the next pick from reaching the project", async () => {
+    const { c, platform, state } = await projectPanel();
+    const write = platform.writeFile;
+    platform.writeFile = async () => {
+      platform.writeFile = write;
+      throw new Error("disk full");
+    };
+    fire(input(row(c, "fontFamily")), "change", "--font-geometric-humanist");
+    fire(input(row(c, "fontFamily")), "change", "--font-classical-humanist");
+    await flush(10);
+
+    /* SAFETY: the file is the JSON the commit just serialised from a config with a `style` object. */
+    const saved = JSON.parse(state.files.get("project.json")!) as { style: JsonObject };
+    expect(Object.keys(saved.style)).toContain("--font-classical-humanist");
     closeAllTabs();
     resetProjectConfigDocument();
   });
