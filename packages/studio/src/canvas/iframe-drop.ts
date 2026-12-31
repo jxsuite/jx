@@ -135,6 +135,36 @@ function phrasingHostOf(el: HTMLElement, shadowDoc: JxMutableNode): HTMLElement 
 }
 
 /**
+ * The sibling slot a new `tag` element goes after when it cannot go inside the node at `path`: the
+ * outermost phrasing host at or above it (a paragraph takes only text-level content), or a void
+ * element, which takes nothing. Null when it can go inside. The rule a drop applies, for insertion
+ * that has no pointer to aim with.
+ *
+ * A repeater's template and a `$switch` case have no siblings, so the slot is that of the nearest
+ * ancestor in a child list: the list or the switch itself. An empty path means there is none, and
+ * the element cannot be placed.
+ */
+export function insertBesidePath(doc: JxMutableNode, path: JxPath, tag: string): JxPath | null {
+  let blocked: JxPath | null = null;
+  if (!TEXT_LEVEL_TAGS.has(tag.toLowerCase())) {
+    /* Every prefix, not every second one: a template adds a single "map" segment to a path. */
+    for (let end = 1; end <= path.length && !blocked; end += 1) {
+      const prefix = path.slice(0, end);
+      if (PHRASING_HOSTS.has(tagOf(getNodeAtPath(doc, prefix)))) {
+        blocked = prefix;
+      }
+    }
+  }
+  if (!blocked && path.length > 0 && VOID_TAGS.has(tagOf(getNodeAtPath(doc, path)))) {
+    blocked = path;
+  }
+  while (blocked && blocked.length > 0 && !isNumber(blocked.at(-1))) {
+    blocked = blocked.slice(0, -1);
+  }
+  return blocked;
+}
+
+/**
  * Point hit-test in iframe-viewport coords (`x`,`y`): the topmost element, then walk to the nearest
  * ancestor drawn for a document node, in the active row of a repeater or an echo row alike: a drop
  * is aimed at a document node, and every row draws the same ones. CDP-ONLY — happy-dom's

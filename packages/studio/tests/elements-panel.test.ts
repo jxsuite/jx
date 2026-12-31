@@ -24,11 +24,12 @@ import { mountElementsSurface } from "../src/surfaces/panel-elements";
 import { loadComponentRegistry } from "../src/files/components";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { view } from "../src/view";
+import { toRaw } from "../src/reactivity";
 import type { ComponentEntry } from "../src/files/components";
 import type { ElementsActions, ElementsValues } from "../src/surfaces/panel-elements";
 import type { NavigatorPanelContext, NavigatorPanelDeps } from "../src/panels/panel-registry";
 import type { StudioPlatform } from "../src/types";
-import { isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import webdata from "../data/webdata.json";
 
@@ -106,6 +107,15 @@ function childAt(node: JxMutableNode | undefined, index: number): JxMutableNode 
     throw new Error(`child ${index} is not an element node`);
   }
   return child;
+}
+
+/** A repeater's template, which must be a node. */
+function templateOf(repeater: JxMutableNode): JxMutableNode {
+  const template = repeater.map;
+  if (!isJsonObject(template)) {
+    throw new TypeError("expected a repeater template");
+  }
+  return template;
 }
 
 /** The panel host the Navigator paints: a `.panel-body` with the `.panel-content` lit owns in it. */
@@ -431,6 +441,98 @@ describe("Insert panel — element insertion", () => {
     const parent = childAt(activeTab.value?.doc.document, 0);
     expect(childrenOf(parent).length).toBe(2);
     expect(childAt(parent, 1).tagName).toBe("img");
+  });
+
+  test("a block clicked in with a paragraph selected lands after it, not inside the sentence", async () => {
+    resetWorkspaceWithTab({
+      children: [
+        { children: ["Hi ", { tagName: "em", textContent: "there" }], tagName: "p" },
+        { tagName: "p", textContent: "after" },
+      ],
+      tagName: "div",
+    });
+    activeTab.value!.session.selection = [["children", 0, "children", 1]];
+    await renderElements();
+    hostElement('[data-block-tag="img"]').click();
+    const root = activeTab.value?.doc.document;
+    expect(childrenOf(root).length).toBe(3);
+    expect(childAt(root, 1).tagName).toBe("img");
+    expect(childrenOf(childAt(root, 0)).length).toBe(2);
+  });
+
+  test("text-level content clicked in with a paragraph selected joins the sentence", async () => {
+    resetWorkspaceWithTab({ children: [{ children: ["Hi"], tagName: "p" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="strong"]').click();
+    expect(childAt(childAt(activeTab.value?.doc.document, 0), 1).tagName).toBe("strong");
+  });
+
+  test("an element clicked in with a void element selected lands after it", async () => {
+    resetWorkspaceWithTab({ children: [{ tagName: "img" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="h1"]').click();
+    expect(childAt(activeTab.value?.doc.document, 1).tagName).toBe("h1");
+    expect(childAt(activeTab.value?.doc.document, 0).children).toBeUndefined();
+  });
+
+  const list = (template: JxMutableNode): JxMutableNode => ({
+    children: [{ $prototype: "Array", items: { $ref: "#/state/items" }, map: template }],
+    tagName: "div",
+  });
+
+  test("a paragraph inside a repeated card takes no block either", async () => {
+    resetWorkspaceWithTab(list({ children: [{ children: ["x"], tagName: "p" }], tagName: "div" }));
+    activeTab.value!.session.selection = [["children", 0, "map", "children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="img"]').click();
+    const template = templateOf(childAt(activeTab.value?.doc.document, 0));
+    expect(childrenOf(template).map((c) => (isString(c) ? "" : c.tagName))).toEqual(["p", "img"]);
+    expect(childrenOf(childAt(template, 0))).toEqual(["x"]);
+  });
+
+  test("a block clicked in on a paragraph that is the repeated item lands after the list", async () => {
+    resetWorkspaceWithTab(list({ children: ["x"], tagName: "p" }));
+    activeTab.value!.session.selection = [["children", 0, "map"]];
+    await renderElements();
+    hostElement('[data-block-tag="img"]').click();
+    const root = activeTab.value?.doc.document;
+    expect(childAt(root, 1).tagName).toBe("img");
+    const template = templateOf(childAt(root, 0));
+    expect(childrenOf(template)).toEqual(["x"]);
+  });
+
+  test("a block clicked in on a paragraph that is a switch case lands after the switch", async () => {
+    resetWorkspaceWithTab({
+      children: [{ cases: { a: { children: ["x"], tagName: "p" } }, tagName: "section" }],
+      tagName: "div",
+    });
+    activeTab.value!.session.selection = [["children", 0, "cases", "a"]];
+    await renderElements();
+    hostElement('[data-block-tag="img"]').click();
+    expect(childAt(activeTab.value?.doc.document, 1).tagName).toBe("img");
+  });
+
+  test("with no place beside the paragraph, nothing is inserted", async () => {
+    resetWorkspaceWithTab({ cases: { a: { children: ["x"], tagName: "p" } }, tagName: "div" });
+    activeTab.value!.session.selection = [["cases", "a"]];
+    await renderElements();
+    const before = structuredClone(toRaw(activeTab.value!.doc.document));
+    hostElement('[data-block-tag="img"]').click();
+    expect(toRaw(activeTab.value!.doc.document)).toEqual(before);
+  });
+
+  test("two cards clicked with a paragraph selected land in the order clicked", async () => {
+    resetWorkspaceWithTab({ children: [{ children: ["x"], tagName: "p" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="img"]').click();
+    hostElement('[data-block-tag="h1"]').click();
+    const tags = childrenOf(activeTab.value?.doc.document).map((c) =>
+      isString(c) ? "" : c.tagName,
+    );
+    expect(tags).toEqual(["p", "img", "h1"]);
   });
 
   test("a click with no open document inserts nothing rather than throwing", async () => {

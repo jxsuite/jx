@@ -6,6 +6,7 @@
  * class, by the default export of the sibling module route 0 writes for that document.
  */
 
+import { bodyAwaits } from "@jxsuite/schema/body-analysis";
 import { erasedClass } from "../erased.ts";
 import type {
   JxClassCtorDef,
@@ -266,5 +267,6 @@ function resolveBody(body: string | string[] | undefined) {
  */
 function isMethodAsync(method: JxClassMethodDef | JxClassCtorDef) {
   const body = Array.isArray(method.body) ? method.body.join("\n") : (method.body ?? "");
-  return body.includes("await ");
+  // The text test stands beside the parser's: a body that uses `super` cannot be parsed alone.
+  return /(?<![.\w$])await(?=[\s(])/.test(body) || bodyAwaits(body);
 }
