@@ -21,7 +21,7 @@ Grab an installer for your platform from the [latest release](https://github.com
 | Linux (x64)           | [`JxStudio.AppImage`](https://github.com/jxsuite/jx/releases/latest/download/linux-x86_64-JxStudio.AppImage) |
 | Linux (ARM64)         | [`JxStudio.AppImage`](https://github.com/jxsuite/jx/releases/latest/download/linux-arm64-JxStudio.AppImage)  |
 
-The macOS build is notarized, so it opens without a Gatekeeper prompt. The Windows installer is not yet code-signed, so SmartScreen warns on first run. Choose **More info → Run anyway**. The [Download page](/download) has the same links plus checksums and release notes.
+The macOS build is notarized, so it opens without a Gatekeeper prompt. The Windows installer is not yet code-signed, so SmartScreen warns on first run. Choose **More info → Run anyway**. The [Download page](/download) has the same links, and links to the checksums and release notes on GitHub.
 
 :::doc-note
 Jx Studio is Apple Silicon only. There is no macOS x64 build, so Intel Macs can still run the last release that had one, which no longer receives automatic updates.
@@ -96,9 +96,9 @@ Once installed, open Studio and either **create a new project**, **open an exist
 
 Studio checks your project's `@jxsuite/*` dependencies against each package's own newest published version and offers to update them when one is behind, and prompts when a newer release of the app itself is available (the snap and the Nix package are updated by the Snap Store and by Nix instead). Studio's own copy of those packages is separate. Your project's ranges govern `jx build` and your project's types rather than the running app, so there is no reason for them to match Studio's version.
 
-## For developers: scaffolding from a terminal
+## For developers: running from source and scaffolding
 
-Today the visual editor runs as the desktop app above. The Nix commands build and launch that same app, and there is no way to serve Studio itself as a headless web app. If you'd rather generate a project's files from a terminal before opening them in Studio, see [CLI commands](/docs/framework/build/cli) for `bun create @jxsuite` and the `jx` CLI.
+The visual editor is the desktop app above, and the Nix commands build and launch that same app. Contributors can also run Studio in their own browser from a source checkout: clone the [Jx repository](https://github.com/jxsuite/jx), run `bun install`, then `bun run dev`, and open your project by its folder path as described in [working in the monorepo](/docs/extending/contributing/monorepo). That is a development server for your own machine, not a hosted web app to put online. If you'd rather generate a project's files from a terminal before opening them in Studio, see [CLI commands](/docs/framework/build/cli) for `bun create @jxsuite` and the `jx` CLI.
 
 ## Next
 

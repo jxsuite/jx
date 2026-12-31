@@ -7,6 +7,7 @@
  * All paths are relative to the project root. Directory traversal above root is rejected.
  */
 
+import { assertRestoreKeepsOtherFiles } from "./git-restore.ts";
 import { resolveProjectPaths } from "./resolve.ts";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
@@ -724,6 +725,8 @@ export async function handleStudioApi(
         projectOptions.design = design;
       }
       await generateProject(destPath, projectOptions);
+      const { createFirstCommit } = await import("@jxsuite/create/first-commit");
+      await createFirstCommit(destPath);
 
       // It was just written by generateProject, and is relayed to the client, not interpreted.
       const configPath = projectFilePath(destPath);
@@ -1968,7 +1971,8 @@ export async function handleStudioApi(
         if (!Array.isArray(files) || files.length === 0) {
           return problem("invalidRequest", "Missing files");
         }
-        await runGit(["restore", "--staged", "--", ...files]);
+        // `reset` rather than `restore --staged`, which fails before the first commit.
+        await runGit(["reset", "-q", "--", ...files]);
         return Response.json({ ok: true });
       }
 
@@ -2082,7 +2086,10 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        await runGit(["checkout", "--", ...files]);
+        assertRestoreKeepsOtherFiles(cwd, files, await runGit(["ls-files", "-z"]));
+        // From the last commit, not the index: Review changes stages every change it shows.
+        // Literal: a route file such as `[slug].json` is a name, not a pattern.
+        await runGit(["--literal-pathspecs", "checkout", "HEAD", "--", ...files]);
         return Response.json({ ok: true });
       }
 

@@ -1,5 +1,6 @@
 /** Resolve.js — Generic $src module proxy + timing: "server" function proxy */
 
+import { bodyFunction } from "@jxsuite/schema/body-analysis";
 import { eraseClass } from "@jxsuite/erase";
 import { siteBasePath } from "@jxsuite/schema/asset-paths";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
@@ -1040,9 +1041,9 @@ function classFromSchema(authored: JxClassDef) {
         configurable: true,
       });
     } else if (method.scope === "static") {
-      Object.assign(DynClass, { [name]: new Function(...params, bodyStr) });
+      Object.assign(DynClass, { [name]: bodyFunction(params, bodyStr) });
     } else {
-      Object.assign(DynClass.prototype, { [name]: new Function(...params, bodyStr) });
+      Object.assign(DynClass.prototype, { [name]: bodyFunction(params, bodyStr) });
     }
   }
 
