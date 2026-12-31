@@ -93,7 +93,7 @@ Four steps, in the order they have to be done, each ticked off or explained:
 | **Connect a deploy provider**   | **Set Up Publishing**                       |
 | **Deploy**                      | **Deploy**                                  |
 
-Every step carries the command that satisfies it as a button, rather than a sentence telling you to go and find one. The button wears that command's own name, so it's disabled with a reason when it isn't available yet. A step that's done says what is true now (the branch you're on, the Pages project you're connected to); a step that isn't says what satisfying it buys you.
+Every step carries the command that satisfies it as a button, rather than a sentence telling you to go and find one. The button wears that command's own name, so it's disabled with a reason when it isn't available yet. A step that's done says what is true now (the branch you're on, the Pages project you're connected to); a step that isn't says what satisfying it buys you. When a Deploy ends with no new deployment reported, the **Deploy** step shows the latest one known and says that Cloudflare has not reported a newer one.
 
 :::doc-note
 A step Studio can't answer says so with a **?** rather than guessing. "Nothing has deployed" and "nobody has asked Cloudflare" look the same from inside the app, and a checklist that renders the second as the first would tell you to redo a deploy that already worked.

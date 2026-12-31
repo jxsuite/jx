@@ -34,7 +34,7 @@
 
 import { getPlatform } from "../platform";
 import { beginActivity } from "../panels/activity-panel";
-import { currentDeploy, noteDeployment } from "./deploy-checklist";
+import { currentDeploy, noteDeployment, noteLatestKnownDeployment } from "./deploy-checklist";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { pushRefusedByRule } from "../platform-errors";
 import { offerBranchForRefusedPush } from "./protected-branch";
@@ -202,7 +202,13 @@ export async function runDeploy(
   if (cancellation.signal.aborted) {
     return false;
   }
-  noteDeployment(before[0] ?? null);
+  // Not this push's, so the checklist keeps it as the latest known and says nothing newer came.
+  const [latest] = before;
+  if (latest) {
+    noteLatestKnownDeployment(latest);
+  } else {
+    noteDeployment(null);
+  }
   activity.done(
     before.length > 0
       ? "Pushed. Cloudflare has not reported a new deployment yet."

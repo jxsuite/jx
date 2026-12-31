@@ -16,7 +16,8 @@ import { isString } from "@jxsuite/schema/guards";
 
 const { activities, resetActivities } = await import("../src/panels/activity-panel");
 const { problems, resetNotifications, toasts } = await import("../src/services/notify");
-const { forgetDeployment, observedDeployment } = await import("../src/publish/deploy-checklist");
+const { deployChecklist, forgetDeployment, observedDeployment } =
+  await import("../src/publish/deploy-checklist");
 const { dashboardUrl, publishCommands, registerPublishCommands, runDeploy } =
   await import("../src/publish/publish-commands");
 const { createCommandRegistry } = await import("../src/commands/registry");
@@ -296,8 +297,11 @@ describe("runDeploy", () => {
     installMockPlatform({ cfApi: async () => [DEPLOYMENT_WIRE] });
     expect(await runDeploy({ attempts: 2, delayMs: 0 })).toBe(true);
     expect(activities[0]!.status).toBe("Pushed. Cloudflare has not reported a new deployment yet.");
-    // The older deployment is still the latest one known.
+    // The older deployment is still the latest one known, and the checklist says it is no newer.
     expect(observedDeployment()?.id).toBe(DEPLOYMENT_WIRE.id);
+    expect(deployChecklist().find((row) => row.id === "deployed")?.detail).toContain(
+      "has not reported a newer one since the last Deploy",
+    );
   });
 
   test("the deployment that appears after the push is the one reported", async () => {
