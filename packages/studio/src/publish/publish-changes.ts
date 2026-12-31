@@ -48,7 +48,7 @@ import {
   refreshGitStatus,
   withGitVerb,
 } from "./source-control";
-import type { GitFileStatus } from "../types";
+import type { GitFileStatus, StudioPlatform } from "../types";
 import type { PublishDestination } from "./publish-ids";
 import type { AriaBoolean } from "../ui/surface-states";
 import { ariaBoolean } from "../ui/surface-states";
@@ -405,6 +405,19 @@ function restoreSummary(message: string): void {
 }
 
 /**
+ * Stage again what was saved after it was included. Including a file stages the version of that
+ * moment, and the commit takes the stage.
+ */
+async function restageIncluded(plat: StudioPlatform): Promise<void> {
+  const { files } = await plat.gitStatus();
+  const included = new Set(files.filter((file) => file.staged).map((file) => file.path));
+  const later = files.filter((file) => !file.staged && included.has(file.path));
+  if (later.length > 0) {
+    await plat.gitStage(later.map((file) => file.path));
+  }
+}
+
+/**
  * Publish the change set to a destination.
  *
  * @param destination - `live` or `review`; a refused review is never run.
@@ -441,6 +454,8 @@ export async function publishChanges(
         if (unstaged.length > 0) {
           await plat.gitStage(unstaged);
         }
+      } else {
+        await restageIncluded(plat);
       }
       if (destination === "review") {
         await sendForReview(plat, message, () => {

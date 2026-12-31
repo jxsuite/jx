@@ -227,6 +227,25 @@ export function reviewItem(file: GitFileStatus, i18n: ResolvedI18n | null = null
   };
 }
 
+/**
+ * One row per file. The status lists a file included and then changed again twice, once for what is
+ * staged and once for what came after. It stays one change: included, and deleted if it now is.
+ */
+export function onePerFile(files: readonly GitFileStatus[]): GitFileStatus[] {
+  const byPath = new Map<string, GitFileStatus>();
+  for (const file of files) {
+    const seen = byPath.get(file.path);
+    if (!seen) {
+      byPath.set(file.path, file);
+    } else if (!file.staged && file.status === "D") {
+      byPath.set(file.path, { ...seen, status: "D" });
+    } else if (file.staged && !seen.staged) {
+      byPath.set(file.path, file);
+    }
+  }
+  return [...byPath.values()];
+}
+
 /** Where each kind of change sorts: pages first, then entries, components, templates, the rest. */
 function rankOf(path: string): number {
   const group = changeGroupKey(path);
@@ -252,7 +271,7 @@ export function reviewItems(
   files: readonly GitFileStatus[],
   i18n: ResolvedI18n | null = null,
 ): ReviewItem[] {
-  return files
+  return onePerFile(files)
     .map((file, index) => ({ index, item: reviewItem(file, i18n), rank: rankOf(file.path) }))
     .toSorted((a, b) => a.rank - b.rank || a.index - b.index)
     .map(({ item }) => item);

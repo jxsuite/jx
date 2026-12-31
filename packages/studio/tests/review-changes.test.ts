@@ -27,6 +27,21 @@ beforeEach(() => {
   });
 });
 
+describe("one row per file", () => {
+  test("a file included and then saved again is one change, still included", () => {
+    const items = reviewItems([
+      { path: "pages/about.json", staged: true, status: "A" },
+      { path: "pages/about.json", staged: false, status: "M" },
+      { path: "pages/index.json", staged: true, status: "M" },
+      { path: "pages/index.json", staged: false, status: "D" },
+    ]);
+    expect(items.map((item) => [item.path, item.status, item.included])).toEqual([
+      ["pages/about.json", "A", true],
+      ["pages/index.json", "D", true],
+    ]);
+  });
+});
+
 describe("tags", () => {
   test("say what happened in the site's words: new, edited, deleted, renamed", () => {
     expect(["A", "U", "M", "D", "R", "X"].map((status) => reviewTag(status))).toEqual([

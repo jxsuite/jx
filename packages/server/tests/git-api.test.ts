@@ -378,6 +378,15 @@ describe("git endpoints", () => {
     expect(modified).toBeUndefined();
   });
 
+  test("POST stage takes a bracketed file name as a name, not a pattern", async () => {
+    writeFileSync(join(GIT_FIXTURE, "[g].txt"), "route");
+    writeFileSync(join(GIT_FIXTURE, "g.txt"), "sibling");
+    await studioGitReq("/__studio/git/stage", "POST", { files: ["[g].txt"] });
+    const res = await studioGitReq("/__studio/git/status");
+    const data: GitStatusResult = await res.json();
+    expect(data.files.find((f) => f.path === "g.txt")?.staged).toBe(false);
+  });
+
   test("POST push fails without remote (500)", async () => {
     const res = await studioGitReq("/__studio/git/push", "POST");
     expect(res.status).toBe(500);

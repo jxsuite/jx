@@ -281,11 +281,11 @@ export function createGitOps(
   }
 
   async function gitStage(params: { files: string[] }): Promise<void> {
-    await repoGit("add", "--", ...params.files);
+    await repoGit("--literal-pathspecs", "add", "--", ...params.files);
   }
 
   async function gitUnstage(params: { files: string[] }): Promise<void> {
-    await repoGit("restore", "--staged", "--", ...params.files);
+    await repoGit("--literal-pathspecs", "restore", "--staged", "--", ...params.files);
   }
 
   async function gitCommit(params: { message: string }): Promise<void> {

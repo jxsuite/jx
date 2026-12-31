@@ -40,7 +40,7 @@ import { previewFileSrc } from "../files/media-paths";
 import { isViewableMedia } from "../media/media-open";
 import { workspace } from "../workspace/workspace";
 import { workspaceHomeTabId } from "../workspace/workspace-ids";
-import { reviewItems, selectedReviewItem } from "./review-changes";
+import { onePerFile, reviewItems, selectedReviewItem } from "./review-changes";
 import type { ReviewItem } from "./review-changes";
 import { createTab, disposeTab } from "../tabs/tab";
 import {
@@ -219,7 +219,7 @@ function changes(count: number): string {
 
 /** The changed files, as the status last listed them. */
 function changedFiles(): readonly GitFileStatus[] {
-  return shell.git.status?.files ?? [];
+  return onePerFile(shell.git.status?.files ?? []);
 }
 
 /** The remote the status names first, or `""`. */

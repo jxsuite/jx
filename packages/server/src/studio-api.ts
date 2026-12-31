@@ -1957,7 +1957,7 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        await runGit(["add", "--", ...files]);
+        await runGit(["--literal-pathspecs", "add", "--", ...files]);
         return Response.json({ ok: true });
       }
 
@@ -1968,7 +1968,7 @@ export async function handleStudioApi(
         if (!Array.isArray(files) || files.length === 0) {
           return problem("invalidRequest", "Missing files");
         }
-        await runGit(["restore", "--staged", "--", ...files]);
+        await runGit(["--literal-pathspecs", "restore", "--staged", "--", ...files]);
         return Response.json({ ok: true });
       }
 

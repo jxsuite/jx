@@ -383,6 +383,21 @@ describe("publishChanges", () => {
     expect(shell.git.error).toBe("non-fast-forward");
   });
 
+  test("…commits an included file as it is now, not as it was when included", async () => {
+    status([
+      { path: "a.json", staged: true, status: "M" },
+      { path: "a.json", staged: false, status: "M" },
+      { path: "b.json", staged: false, status: "M" },
+    ]);
+    shell.git.commitMessage = "Latest";
+    expect(await pc.publishChanges("live")).toBe(true);
+    const writes = calls.filter(([name]) => name === "gitStage" || name === "gitCommit");
+    expect(writes).toEqual([
+      ["gitStage", ["a.json"]],
+      ["gitCommit", "Latest"],
+    ]);
+  });
+
   test("…stages every change first when asked to take them all", async () => {
     status([
       { path: "a.json", staged: true, status: "M" },
