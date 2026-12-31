@@ -226,6 +226,24 @@ describe("gitDiscard", () => {
     expect(await Bun.file(join(FIXTURES, "s.txt")).text()).toBe("sibling edited");
   });
 
+  test("does nothing for an empty list, and keeps the branch checked out", async () => {
+    await gitDiscard({ files: [] });
+    const status = await gitStatus();
+    expect(status.branch).toBe(defaultBranch);
+  });
+
+  test("refuses where a new file has taken a deleted folder's place", async () => {
+    mkdirSync(join(FIXTURES, "swap"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap/old.txt"), "old");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "swap"]);
+    rmSync(join(FIXTURES, "swap"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap"), "new work");
+    run(["git", "add", "-A"]);
+    await expect(gitDiscard({ files: ["swap/old.txt"] })).rejects.toThrow("taken its place");
+    expect(await Bun.file(join(FIXTURES, "swap")).text()).toBe("new work");
+  });
+
   test("throws a staged change away, back to the last commit", async () => {
     writeFileSync(join(FIXTURES, "committed.txt"), "staged edit");
     await gitStage({ files: ["committed.txt"] });

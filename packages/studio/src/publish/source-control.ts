@@ -461,11 +461,6 @@ export function runCloneRepository(): void {
   _deps.cloneRepository?.();
 }
 
-/** The changed file at this path, as the last status read saw it. */
-export function changedFileAt(path: string): GitFileStatus | undefined {
-  return shell.git.status?.files.find((file: GitFileStatus) => file.path === path);
-}
-
 /**
  * Whether discarding this path has something to go back to and costs nothing else. The last commit
  * does not hold an untracked file, a newly staged one, a copy or a rename's new name. And where a
@@ -690,12 +685,9 @@ export async function includeNewChanges(): Promise<void> {
   }
 }
 
-/**
- * Discard one file's changes, once the reader has said so. An untracked file has nothing to go back
- * to.
- */
+/** Discard one file's changes, once the reader has said so, where {@link canDiscard} allows it. */
 export async function discardFile(path: string): Promise<void> {
-  if (changedFileAt(path)?.status === "U") {
+  if (!canDiscard(path)) {
     return;
   }
   const confirmed = await showConfirmDialog("Discard Changes", `Discard changes to ${path}?`, {

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
+import { assertRestoreKeepsOtherFiles } from "@jxsuite/server/git-restore";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import type {
   GitBranchesResult,
@@ -363,6 +364,11 @@ export function createGitOps(
   }
 
   async function gitDiscard(params: { files: string[] }): Promise<void> {
+    // `checkout HEAD --` with no paths is a checkout of the commit, which detaches HEAD.
+    if (params.files.length === 0) {
+      return;
+    }
+    assertRestoreKeepsOtherFiles(session.projectRoot ?? "", params.files);
     // From the last commit, not the index: Review changes stages every change it shows.
     // Literal: a route file such as `[slug].json` is a name, not a pattern.
     await repoGit("--literal-pathspecs", "checkout", "HEAD", "--", ...params.files);

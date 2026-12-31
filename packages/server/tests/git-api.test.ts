@@ -404,6 +404,19 @@ describe("git endpoints", () => {
     expect(await Bun.file(join(GIT_FIXTURE, "s.txt")).text()).toBe("sibling edited");
   });
 
+  test("POST discard refuses where a new folder has taken a deleted file's place", async () => {
+    writeFileSync(join(GIT_FIXTURE, "swapped"), "old");
+    git("add -A");
+    git("commit -m swapped");
+    rmSync(join(GIT_FIXTURE, "swapped"));
+    mkdirSync(join(GIT_FIXTURE, "swapped"));
+    writeFileSync(join(GIT_FIXTURE, "swapped/new.txt"), "new work");
+    git("add -A");
+    const res = await studioGitReq("/__studio/git/discard", "POST", { files: ["swapped"] });
+    expect(res.status).not.toBe(200);
+    expect(await Bun.file(join(GIT_FIXTURE, "swapped/new.txt")).text()).toBe("new work");
+  });
+
   test("POST push fails without remote (500)", async () => {
     const res = await studioGitReq("/__studio/git/push", "POST");
     expect(res.status).toBe(500);

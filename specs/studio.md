@@ -588,7 +588,7 @@ Each file row displays:
 - **File name** — basename of the changed file
 - **Directory** — parent path in subdued text
 - **Status badge** — single-character badge with color coding, its word as the badge's title
-- **Before and after** and **Discard** — named after the file; Discard goes back to the last commit, staged changes included, and is refused for a file that commit does not hold (untracked, newly added, renamed or copied)
+- **Before and after** and **Discard** — named after the file; Discard goes back to the last commit, staged changes included, and is refused for a file that commit does not hold (untracked, newly added, renamed or copied), or where a new file or folder has taken its place
 
 | Badge | Color  | Meaning   |
 | ----- | ------ | --------- |
