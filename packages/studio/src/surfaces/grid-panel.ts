@@ -123,19 +123,16 @@ interface GridPanelScope extends GridPanelView, GridPanelActions, GridPanelReaso
 function reasons(view: GridPanelView): GridPanelReasons {
   /* The edit controls are off exactly while a save runs. */
   const saving = view.editDisabled;
-  const loading = view.countState === "loading";
-  const busy = saving
-    ? "Wait for the save to finish"
-    : loading
-      ? "Wait for the rows to finish loading"
-      : "";
+  const loading = view.countState === "loading" ? "Wait for the rows to finish loading" : "";
+  const busy = saving ? "Wait for the save to finish" : loading;
   const edit = (hint: string) => (saving ? "Wait for the save to finish" : hint);
   return {
     addHint: edit("Add a row (saved on Save)"),
     deleteHint: edit("Mark selected rows for deletion"),
     fillHint: edit("Fill the selected range down from its first row (Ctrl/Cmd-D)"),
-    nextHint: view.nextDisabled ? busy || "This is the last page" : "Next page",
-    prevHint: view.prevDisabled ? busy || "This is the first page" : "Previous page",
+    /* A save turns neither page button off, so it is never their reason. */
+    nextHint: view.nextDisabled ? loading || "This is the last page" : "Next page",
+    prevHint: view.prevDisabled ? loading || "This is the first page" : "Previous page",
     refreshHint: view.refreshDisabled ? busy : "Reload from source",
     replaceHint: edit("Find & replace across text cells"),
     saveHint: view.saveDisabled && !saving ? "No edits to save" : "",
