@@ -10,7 +10,7 @@
  */
 
 import { evaluateExpression, isAssignmentOperator, isMutating } from "@jxsuite/runtime/expression";
-import { isNonNullObject, isRef } from "@jxsuite/schema/guards";
+import { isNonNullObject } from "@jxsuite/schema/guards";
 import { toRaw } from "../reactivity";
 // Imported for local use AND re-exported below so existing consumers keep their import site.
 // oxlint-disable-next-line unicorn/prefer-export-from
@@ -34,52 +34,35 @@ export interface ExpressionPreview {
 // Keep their import site.
 export { formatPreviewValue };
 
-/** The operators besides the mutating ones whose `target` must name what they work on. */
-const POINTER_OPS = new Set(["call", "filter", "map", "reduce"]);
-
 /**
- * Whether any node of the tree still waits for its target to be picked. Choosing Formula writes
- * exactly such a node, so what evaluating it throws says nothing its author can act on.
+ * Drop what each assignment node reported, at any depth: it evaluates to nothing, so its value
+ * would badge as "undefined". A node's path is the keys leading to it, as the trace spells them.
  */
-function awaitsTarget(operand: JxExpressionOperand | undefined): boolean {
-  if (Array.isArray(operand)) {
-    return operand.some((item) => awaitsTarget(item));
+function dropAssignmentValues(
+  operand: JxExpressionOperand | undefined,
+  values: Map<string, string>,
+  path: string[] = [],
+): void {
+  if (!isNonNullObject(operand)) {
+    return;
   }
-  if (!isNonNullObject(operand) || !("operator" in operand)) {
-    return false;
+  if ("operator" in operand && isAssignmentOperator(String(operand.operator))) {
+    values.delete(path.join("/"));
   }
-  /* SAFETY: an operand object carrying `operator` is the expression-node member of the union. */
-  const node = operand as JxExpressionNode;
-  const { operator, target } = node;
-  if (
-    (isMutating(operator) || POINTER_OPS.has(operator)) &&
-    (target === null || (isRef(target) && !target.$ref))
-  ) {
-    return true;
+  for (const [key, child] of Object.entries(operand)) {
+    // SAFETY: every member of a node, a case table or an argument list is itself an operand.
+    dropAssignmentValues(child as JxExpressionOperand, values, [...path, key]);
   }
-  return [target, node.value, node.initial, node.default, ...Object.values(node.cases ?? {})].some(
-    (part) => awaitsTarget(part),
-  );
 }
 
-/**
- * What the editor shows of one evaluation, whichever realm ran it (`spec.md` §19.9). A formula
- * whose target is not picked yet is unfinished rather than broken, so it carries no error. An
- * assignment evaluates to nothing, so its own node reports no value rather than "undefined".
- */
+/** What the editor shows of one evaluation, whichever realm ran it (`spec.md` §19.9). */
 export function toPreview(
   node: JxExpressionNode,
   values: Map<string, string>,
   error: string | null,
 ): ExpressionPreview {
-  if (isAssignmentOperator(node.operator)) {
-    values.delete("");
-  }
-  return {
-    error: awaitsTarget(node) ? null : error,
-    mutating: isMutating(node.operator),
-    values,
-  };
+  dropAssignmentValues(node, values);
+  return { error, mutating: isMutating(node.operator), values };
 }
 
 /**

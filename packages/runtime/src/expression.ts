@@ -965,6 +965,24 @@ function resolveWritableRef(
   return { key: ref, obj: state };
 }
 
+/**
+ * Whether a node still waits for what it works on (spec §19.9): an assignment, array mutation,
+ * aggregate or `call` with no target picked, or with such a node as its target.
+ */
+function awaitsTarget({ operator, target }: JxExpressionNode): boolean {
+  if (!isMutating(operator) && !AGGREGATE_OPS.has(operator) && operator !== "call") {
+    return false;
+  }
+  // A node an editor is rebuilding can lack the key altogether, not only hold `null`.
+  if ((target ?? null) === null) {
+    return true;
+  }
+  if (isRefOperand(target)) {
+    return !target.$ref;
+  }
+  return isNodeOperand(target) && awaitsTarget(target);
+}
+
 /** Evaluate an expression node at runtime. */
 export function evaluateExpression(
   node: JxExpressionNode,
@@ -974,7 +992,10 @@ export function evaluateExpression(
   trace?: ExpressionTrace,
 ): JxScopeValue {
   const result = evaluateNode(node, state, event, iterCtx, trace);
-  trace?.report(trace.path ?? [], result);
+  // A node still waiting for its target has no value to report.
+  if (trace && !awaitsTarget(node)) {
+    trace.report(trace.path ?? [], result);
+  }
   return result;
 }
 
@@ -1071,6 +1092,19 @@ function evaluateNode(
 
   if (!BLESSED_OPERATORS.has(operator)) {
     throw unknownOperator(operator);
+  }
+
+  /* Under trace, a node waiting for its target performs nothing, but its other operands are still
+     evaluated, so each keeps its badge and any error of its own. An aggregate's `value` runs per
+     item, and it has none yet. */
+  if (trace && awaitsTarget(node)) {
+    const seg = AGGREGATE_OPS.has(operator) ? "initial" : "value";
+    // A target awaited here is either empty or an unfinished node, and only a node has anything to say.
+    if (target && isNodeOperand(target)) {
+      void evaluateExpression(target, state, event, iterCtx, subTrace(trace, "target"));
+    }
+    void resolveOperand(node[seg], state, event, iterCtx, subTrace(trace, seg));
+    return undefined;
   }
 
   // ─── Unary ───

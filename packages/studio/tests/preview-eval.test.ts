@@ -84,6 +84,46 @@ describe("previewExpression", () => {
     expect(preview!.error).toContain("push");
   });
 
+  test("an unfinished branch does not hide the real error of another", () => {
+    const preview = previewExpression(
+      {
+        initial: { operator: "map", target: ref("#/state/count"), value: null },
+        operator: "?:",
+        target: true,
+        value: { operator: "map", target: ref(""), value: null },
+      },
+      { count: 0 },
+    );
+    expect(preview!.error).toContain("map");
+  });
+
+  test("a chain over an unfinished step is unfinished too", () => {
+    const preview = previewExpression(
+      {
+        operator: "map",
+        target: { operator: "filter", target: ref(""), value: null },
+        value: { operator: "!", target: null },
+      },
+      {},
+    );
+    expect(preview!.error).toBeNull();
+    expect([...preview!.values]).toEqual([]);
+  });
+
+  test("an assignment inside a branch reports no value either", () => {
+    const preview = previewExpression(
+      {
+        cases: { on: { operator: "=", target: ref("#/state/count"), value: 2 } },
+        default: "idle",
+        operator: "switch",
+        target: "off",
+      },
+      { count: 0 },
+    );
+    expect(preview!.values.has("cases/on")).toBe(false);
+    expect(preview!.values.get("cases/on/value")).toBe("2");
+  });
+
   test("switch previews every branch", () => {
     const preview = previewExpression(
       {

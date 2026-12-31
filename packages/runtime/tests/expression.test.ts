@@ -1017,6 +1017,34 @@ describe("evaluateExpression — trace reporting", () => {
     expect(seen.has("")).toBe(true);
   });
 
+  test("a node without a target performs nothing and reports only its other operands", () => {
+    const { seen, trace } = collect();
+    const state: JxScope = { n: 1 };
+    expect(
+      evaluateExpression(
+        { operator: "+=", target: ref(""), value: ref("#/state/n") },
+        state,
+        null,
+        undefined,
+        trace,
+      ),
+    ).toBeUndefined();
+    expect(state).toEqual({ n: 1 });
+    expect([...seen]).toEqual([["value", 1]]);
+  });
+
+  test("a chain over a node without a target performs nothing either", () => {
+    const { seen, trace } = collect();
+    const node: JxExpressionNode = {
+      initial: 0,
+      operator: "reduce",
+      target: { operator: "filter", target: null, value: { operator: "!", target: null } },
+      value: { operator: "!", target: null },
+    };
+    expect(evaluateExpression(node, {}, null, undefined, trace)).toBeUndefined();
+    expect([...seen]).toEqual([["initial", 0]]);
+  });
+
   test("reporting stops beyond MAX_REPORT_DEPTH but evaluation completes", () => {
     const { seen, trace } = collect();
     let node: JxExpressionNode = { operator: "!", target: ref("#/state/flag") };

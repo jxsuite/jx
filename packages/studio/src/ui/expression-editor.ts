@@ -217,7 +217,7 @@ const SOURCE_OPTIONS: SurfaceOption[] = [
   { label: VALUE_SOURCE_LABELS.expression, value: "expression" },
 ];
 
-/** What a literal may be. Abbreviated because the picker sits beside the value it types. */
+/** What a literal may be. */
 const TYPE_OPTIONS: SurfaceOption[] = [
   { label: "Text", value: "string" },
   { label: "Number", value: "number" },

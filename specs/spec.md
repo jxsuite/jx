@@ -2568,6 +2568,7 @@ Conditional nodes compile to their ECMAScript equivalents: `?:` to a parenthesiz
 The interpreter accepts an optional **trace** — a `report(path, value)` callback — so a visual editor can badge every node of an expression with its live value against real component state.
 
 - Every node and `$ref`/nested operand reports its evaluated value, keyed by its path within the expression tree (`["value", "target"]` etc.).
+- A node still waiting for its target (an assignment, array mutation, aggregate or `call` whose `target` is empty, or is itself such a node) performs nothing and reports no value. Its other operands are still evaluated, so a formula being written raises no error for the part not yet filled in.
 - Branch-selecting operators (`?:`, `switch`) evaluate **all** branches under trace — the untaken branches' values are reported, then the semantically correct result is returned. (`&&`/`\|\|`/`??` already evaluate both operands eagerly; purity makes this observationally equivalent.)
 - Aggregates report a **first-iteration sample** of their per-item expression rather than one report per element.
 - Because branch-forcing removes natural exit conditions, reporting stops beyond `MAX_REPORT_DEPTH` (64); evaluation itself continues untraced.
