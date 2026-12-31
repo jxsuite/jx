@@ -345,6 +345,14 @@ describe("the row stepper", () => {
     expect(hintOf(part("row-next"))).toBe("This list has no rows");
   });
 
+  test("the last drawn row of a capped list does not claim to be the last row", async () => {
+    counts.set(JSON.stringify(POSTS), { active: 23, drawn: 24, total: 512 });
+    tab.session.ui.activeRows = { [JSON.stringify(POSTS)]: 23 };
+    await select(HEADING);
+    await flush(6);
+    expect(hintOf(part("row-next"))).toBe("This is the last row the canvas draws");
+  });
+
   test("the arrows set the row before and after, and bring the selection on screen", async () => {
     counts.set(JSON.stringify(POSTS), { active: 1, drawn: 3, total: 3 });
     tab.session.ui.activeRows = { [JSON.stringify(POSTS)]: 1 };

@@ -30,6 +30,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
+import { keepOpen } from "./keep-open";
 import expressionEditorDoc from "./expression-editor.json";
 import type { SurfaceHandle, SurfaceOption, SurfaceOptionGroup } from "../ui/surface";
 
@@ -210,7 +211,7 @@ export function renderExpressionEditorSurface(
     !existing.disposed &&
     (existing.handle === null || existing.handle.root.isConnected)
   ) {
-    existing.scope.rows = rows;
+    existing.scope.rows = keepOpen(existing.scope.rows, rows, "browseOpen");
     return;
   }
   takeDown(host, existing);

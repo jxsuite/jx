@@ -203,7 +203,7 @@ describe("what the toolbar says", () => {
   test("a step that cannot be taken says why, and a live one keeps its name", async () => {
     setDiffChangeMap("primary", mapOf([modified(0), modified(1)]));
     const el = await draw("primary");
-    expect(hintOf(stepper(el, "previous"))).toBe("This is the first change");
+    expect(hintOf(stepper(el, "previous"))).toBe("No change is selected yet");
     expect(hintOf(stepper(el, "next"))).toBe("Next change");
     await stepDiffAndReveal("primary", 1);
     await stepDiffAndReveal("primary", 1);

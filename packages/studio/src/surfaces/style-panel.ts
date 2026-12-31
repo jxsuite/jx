@@ -25,6 +25,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
+import { keepOpen } from "./keep-open";
 import stylePanelDoc from "./style-panel.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
@@ -346,7 +347,11 @@ function project(scope: StylePanelScope, view: StylePanelView): void {
   scope.hasEmptyAction = view.hasEmptyAction;
   scope.emptyActionLabel = view.emptyActionLabel;
   scope.filter = view.filter;
-  scope.sections = view.sections;
+  scope.sections = view.sections.map((section) => {
+    const previous = scope.sections.find((candidate) => candidate.key === section.key)?.rows ?? [];
+    const rows = keepOpen(previous, section.rows, "choicesOpen");
+    return { ...section, rows: keepOpen(previous, rows, "sourceOpen") };
+  });
   scope.restyle = view.restyle;
   scope.appliesTo = view.appliesTo;
 }

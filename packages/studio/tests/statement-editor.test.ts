@@ -543,6 +543,9 @@ describe("add statement", () => {
     menus[0]!.expanded?.(true);
     await flush(4);
     expect(add().getAttribute("aria-expanded")).toBe("true");
+    // A repaint under the open menu keeps the button saying so.
+    await m.update([]);
+    expect(add().getAttribute("aria-expanded")).toBe("true");
     menus[0]!.expanded?.(false);
     await flush(4);
     expect(add().getAttribute("aria-expanded")).toBe("false");

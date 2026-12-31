@@ -414,12 +414,12 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
   const known = session.source !== null && session.decoded && session.size !== null;
   const dirty = known && (session.typed || !isIdentity(recipe, size));
   const odd = swapsAxes(recipe.turns);
-  /* What every control is waiting for, if anything. */
-  const waiting = session.saving
-    ? "Wait for the save to finish"
-    : known
-      ? ""
+  /* What every control is waiting for, if anything. A refused file is never going to arrive. */
+  const unloaded =
+    session.status === "refused"
+      ? "This picture could not be opened"
       : "Wait for the picture to load";
+  const waiting = session.saving ? "Wait for the save to finish" : known ? "" : unloaded;
   const readOnly = collabReadOnly(pane.tab);
   const fitReason =
     fit === null
@@ -430,7 +430,7 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
   return {
     alt: `${name}, being edited`,
     aspect: recipe.aspect,
-    aspectHelp: known ? "" : "Wait for the picture to load",
+    aspectHelp: known ? "" : unloaded,
     aspectOptions: ASPECT_OPTIONS,
     brightness: String(recipe.brightness),
     busy: session.saving || !known,

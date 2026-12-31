@@ -32,6 +32,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
+import { keepOpen } from "./keep-open";
 import schemaFormDoc from "./schema-form.json";
 import type { KeyedLabel, SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { JxScope } from "@jxsuite/runtime/types";
@@ -272,7 +273,7 @@ export function createSchemaFormSurface(
     },
     host,
     update(next) {
-      scope.fields = next.fields;
+      scope.fields = keepOpen(scope.fields, next.fields, "sourceOpen");
       /* A standing mount is only ASSIGNED to: rebuilding it on every repaint of the pane around it
          would empty the field the reader is typing in. The remount below answers the one case
          assignment cannot — a host the document has been taken out of — and it cannot fire while a

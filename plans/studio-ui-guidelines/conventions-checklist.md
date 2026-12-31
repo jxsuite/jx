@@ -42,7 +42,7 @@ size: S
 
 **Found here, now claimed by §12.3's owner.** §12.3 applies "wherever a command is rendered", and about a dozen controls run a command by id under words of their own ("Search appearance…" twice, "Manage contexts…", "Content types…", "Preferences › Accounts", "Edit Global Styles", "Open Layout →", the SEO modal's provenance chips, the Languages panel's "Open project settings…", the derivation notice's `pane.pin` action). `plan:studio-ui-guidelines/name-and-chord-gaps` tables them and takes them in NAC1.3 (the last two through §11 (studio-ui-guidelines.md)), and holds the Open on how each is named. "A control that invokes an action renders it from its command record" is false until it lands; see Decisions.
 
-The census named five prerequisites. Detailing makes it eight: the five, §2.3's and §4.1's owners, and the enabling plan, as the audit record's Spec-wide decisions now list them.
+The census named five prerequisites. Detailing made it eight: the five, §2.3's and §4.1's owners, and the rules only §10 states, which have since landed.
 
 Disposition `reconcile`: every code change lives with a plan this one requires, so what is left is §10's text. Twelve items are reworded to the sections as they will read, and the marker goes.
 
@@ -54,7 +54,7 @@ Disposition `reconcile`: every code change lives with a plan this one requires, 
 ## Decisions
 
 - **Decided:** split. The four rules only §10 states, and the focus-ring gate's hole, landed ahead of this plan rather than behind eight section owners. This plan keeps the claim and does only the rewrite.
-- **Decided:** `requires` names every plan whose section an item restates in its open part: §2.3 (Title Case, which schema-driven forms and twelve literal labels break), §4.1 (the inspector-row, label and input-size items), §4.4 (debounce), §9.1 (state writes), §11 (empty regions, the empty-state action's reason), §12.1 (menu rows from a placement), §12.3 and §12.5 (command rendering), plus the enabling plan. Not §9.3: the surface item restates the document-and-adapter shape, and §9.3 is Implemented. No item restates §12.2's label stripping or §12.4's bare runs.
+- **Decided:** `requires` names every plan whose section an item restates in its open part: §2.3 (Title Case, which schema-driven forms and twelve literal labels break), §4.1 (the inspector-row, label and input-size items), §4.4 (debounce), §9.1 (state writes), §11 (empty regions, the empty-state action's reason), §12.1 (menu rows from a placement), §12.3 and §12.5 (command rendering). Not §9.3: the surface item restates the document-and-adapter shape, and §9.3 is Implemented. No item restates §12.2's label stripping or §12.4's bare runs.
 - **Decided:** a reworded item quotes its section as that section reads when this lands. The targets in **Specs & docs** come from the prerequisites' integration contracts; where a landed text differs, the landed text wins, and the reviewer reads each item against its section.
 - **Decided:** the input-size item is scoped to the form row rather than widened. §4.1 is where the rule lives, the dialog layer's fields draw at the kit's default in all four flows that have them, and moving them to `sm` is a visual change no section asks for.
 - **Decided:** the one-name item says what it covers, Studio's own markup. The kit's `label` and `hint` are a name and a description (`ui.md` §5.1), so the 73 action buttons whose tooltip repeats their name are not two names.

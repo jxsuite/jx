@@ -1612,7 +1612,12 @@ function rowsView(
   return {
     rowLabel,
     rowNextDisabled: nextDisabled,
-    rowNextHint: nextDisabled ? empty || "This is the last row" : "Next row",
+    rowNextHint: nextDisabled
+      ? empty ||
+        (count && count.total > count.drawn
+          ? "This is the last row the canvas draws"
+          : "This is the last row")
+      : "Next row",
     rowPrevDisabled: prevDisabled,
     rowPrevHint: prevDisabled ? empty || "This is the first row" : "Previous row",
     rowState: "shown",
@@ -2026,12 +2031,17 @@ function projectBar(): BlockBarView | null {
     offscreen: false,
     overflowOpen: _barOverflowOpen,
     parentDisabled: !parentPath,
-    parentHint: parentChord ? `${parentLabel} (${parentChord})` : parentLabel,
+    parentHint: !parentPath
+      ? "This element has no parent to select"
+      : parentChord
+        ? `${parentLabel} (${parentChord})`
+        : parentLabel,
     parentLabel,
     pills,
     showFormat,
     tagDisabled: convertTargets.length === 0,
-    tagHint: convertTargets.length > 0 ? "Change element type" : tagLabel,
+    tagHint:
+      convertTargets.length > 0 ? "Change element type" : `${tagLabel} cannot change element type`,
     tagLabel,
     tagPopup: convertTargets.length > 0 ? "menu" : "",
     verbs: placed.slice(0, BLOCKBAR_MAX_ITEMS).map((command) => toolOf(registry, command)),

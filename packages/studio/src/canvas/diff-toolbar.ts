@@ -263,6 +263,7 @@ export function diffToolbarView(paneId: string): DiffToolbarView {
     degraded: shownWhen(!code && map?.degraded === true),
     nextDisabled: index >= total - 1,
     prevDisabled: index <= 0,
+    unstepped: index < 0,
     rootKeys: shownWhen(!code && map !== null && map.rootKeys.length > 0),
     rootKeysTitle: `Changed: ${map?.rootKeys.join(", ") ?? ""}`,
     stepper: shownWhen(total !== 0),

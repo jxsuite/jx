@@ -311,6 +311,8 @@ describe("the mode", () => {
   test("an animated PNG is refused by its bytes, with the reason", async () => {
     const { host } = await open("public/anim.png");
     expect(part(host, "refused").textContent).toContain("animated");
+    // Nothing is coming, so no control says to wait for it.
+    expect(hintOf(part(host, "rotate-left"))).toBe("This picture could not be opened");
   });
 
   test("bytes that refuse the editor withdraw the mode, and a tab in it goes back and says why", async () => {

@@ -30,6 +30,7 @@ import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { REGION_ATTR } from "../ui/regions";
 import { mountSurface, registerSurface } from "../ui/surface";
+import { keepOpen } from "./keep-open";
 import statementsDoc from "./statements.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
@@ -174,7 +175,9 @@ export function renderStatementsSurface(
     /* The actions go in WITH the rows. They close over the projection they were built beside, so a
        standing host that kept its first set would run every card action against the tree as it was
        at mount and write over every edit since. */
-    Object.assign(existing.scope, scopeActions(existing.scope, actions), { rows });
+    Object.assign(existing.scope, scopeActions(existing.scope, actions), {
+      rows: keepOpen(existing.scope.rows, rows, "addOpen"),
+    });
     return;
   }
   takeDown(host, existing);
