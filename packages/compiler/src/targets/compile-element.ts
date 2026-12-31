@@ -5,6 +5,7 @@
  * state and lit-html for rendering.
  */
 
+import { asyncPrefix } from "@jxsuite/schema/body-analysis";
 import { joinChildren, padChildren } from "../child-separator.ts";
 import { erasedDocument } from "../erased.ts";
 import { wrapCaseDocument } from "../switch-cases.ts";
@@ -847,7 +848,7 @@ function emitElementModuleText(
       } else {
         const body = isString(def.body) ? def.body : "";
         lines.push(
-          `    ${target} = (${handlerParamNames(def).join(", ")}) => {`,
+          `    ${target} = ${asyncPrefix(body)}(${handlerParamNames(def).join(", ")}) => {`,
           `      ${body}`,
           "    };",
         );
@@ -900,9 +901,12 @@ function emitElementModuleText(
         `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${key}(this.state));`,
       );
     } else {
-      lines.push(`    ${refAccessor("this.state", escapeToken(key))} = computed(() => {`);
       const body = rewriteState(isString(def.body) ? def.body : "", "this.state");
-      lines.push(`      ${body}`, "    });");
+      lines.push(
+        `    ${refAccessor("this.state", escapeToken(key))} = computed(${asyncPrefix(body)}() => {`,
+        `      ${body}`,
+        "    });",
+      );
     }
   }
 
@@ -2068,7 +2072,7 @@ function handlerSource(val: JxDocumentValue | undefined, mapCtx: string): string
     return `(e) => { ${mapCtx}${compiled}; }`;
   }
   if (isFunctionDef(val)) {
-    return `${hasStructuredBody(val) ? "async " : ""}(e) => { ${mapCtx}${inlineHandlerBody(val)} }`;
+    return `${inlineHandlerPrefix(val)}(e) => { ${mapCtx}${inlineHandlerBody(val)} }`;
   }
   return null;
 }
@@ -2166,6 +2170,17 @@ function formValueSource(value: JxDocument["formValue"]): string {
 }
 
 /**
+ * What the arrow holding {@link inlineHandlerBody} is: `async` where the statements or the body it
+ * holds await. A body with declared parameters is a function of its own, which says it itself.
+ */
+function inlineHandlerPrefix(def: JxFunctionDef) {
+  if (hasStructuredBody(def)) {
+    return "async ";
+  }
+  return declaresParameters(def) ? "" : asyncPrefix(isString(def.body) ? def.body : "");
+}
+
+/**
  * @param {import("@jxsuite/schema/types").JxFunctionDef} def
  * @returns {string}
  */
@@ -2183,7 +2198,7 @@ function inlineHandlerBody(def: JxFunctionDef) {
        binds by name, the first other declared name is the event, and a declared `event` stops
        silently resolving to the deprecated `window.event` global. The newline ends a last-line
        comment before the brace does. */
-    return `((${handlerParamNames(def).join(", ")}) => { ${body}\n})(s, e);`;
+    return `(${asyncPrefix(body)}(${handlerParamNames(def).join(", ")}) => { ${body}\n})(s, e);`;
   }
   return `${rewriteState(body, "s", { bare: true })}\n`;
 }

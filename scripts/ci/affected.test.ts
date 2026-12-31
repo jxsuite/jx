@@ -305,6 +305,21 @@ describe("edges package.json cannot see", () => {
     expect(flagsFor("specs/compiler.md")).toEqual([]);
   });
 
+  test("a starter page retests the parser, whose round-trip corpus reads it", () => {
+    expect(flagsFor("packages/starters/sites/portfolio/README.md")).toContain("parser");
+  });
+
+  test("a jx-markdown spec edit retests the parser", () => {
+    expect(flagsFor("specs/jx-markdown.md")).toEqual(["parser"]);
+  });
+
+  test("a path matching two edges seeds both", () => {
+    expect(flagsFor("examples/components/todo-app.md")).toEqual(["compiler", "parser"]);
+    const page = flagsFor("packages/starters/sites/portfolio/pages/index.md");
+    expect(page).toContain("parser");
+    expect(page).toContain("server");
+  });
+
   test("an extension's source retests schema — the inverted edge", () => {
     // No workspace depends on @jxsuite/search: a project installs its extensions, and the host
     // Lends it none (specs/extensions.md). Without the edge this would be `search` alone, and

@@ -67,6 +67,7 @@ import { mountExpressionEditor } from "../ui/expression-editor";
 import { fieldCommits } from "../ui/field-input";
 import { CODE_DEBOUNCE } from "../ui/timing";
 import { mountStatementEditor } from "./statement-editor";
+import { notify } from "../services/notify";
 import { inspectorStatementsRegion } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import {
@@ -100,6 +101,7 @@ import {
   isExpressionDef,
   isFunctionDef,
   isJsonObject,
+  isNamedFormulaDef,
   isRef,
   isObservedAttributeName,
   isString,
@@ -245,6 +247,11 @@ interface FieldPlan {
   extraSignals: SurfaceOption[] | null;
   literalDefault: JsonValue | undefined;
   stateDefs: readonly string[];
+  /**
+   * The text the document holds here. A field that has one writes only when the entry is finished,
+   * never on a pause, and goes back to this text if the entry is refused.
+   */
+  heldText?: () => string;
   /** Fills the row's control host when the active rung is a formula. */
   paint?: (host: HTMLElement) => void;
 }
@@ -494,20 +501,51 @@ export function projectLogicPanel(): LogicView {
   if (isMapNode) {
     view.hasRepeater = true;
     view.repeaterOpen = isInspectorSectionOpen("__repeater", true);
-    const commit = (name: string) => (v?: JsonValue) =>
-      transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name, v || undefined));
-    const optional = (name: RepeaterCallbackKey, label: string) =>
-      addField(fields, `prop|${key}|${name}`, name, {
+    /* Filter and Sort are each a `$ref` to a function (spec.md §10.3), so typed text is the name of
+       one: a named formula, or any Function entry, since being named here is what makes one callable
+       (`classifyFunctionEntries`). */
+    const functionNames = Object.entries(defs).flatMap(([defName, d]) =>
+      isNamedFormulaDef(d) || isFunctionDef(d) ? [defName] : [],
+    );
+    const commit = (name: string, label: string) => (v?: JsonValue) => {
+      let next = v || undefined;
+      if (isString(v)) {
+        const typed = v.trim();
+        if (typed && !functionNames.includes(typed)) {
+          notify(
+            "warn",
+            `${label} takes the name of a function in this document. “${typed}” is not one.`,
+          );
+          return;
+        }
+        next = typed ? { $ref: stateRef(typed) } : undefined;
+      } else if (isRef(v) && !v.$ref) {
+        // From data… with nothing to offer seeds an empty pointer, which binds nothing.
+        notify("warn", `This document has no function for ${label} to use.`);
+        return;
+      }
+      transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name, next));
+    };
+    const optional = (name: RepeaterCallbackKey, label: string) => {
+      // What the row already holds stays listed, function or not.
+      const raw = node[name];
+      const held = isRef(raw) ? parseStateRef(raw.$ref)?.name : undefined;
+      return addField(fields, `prop|${key}|${name}`, name, {
         caps: name === "filter" ? "repeaterFilter" : "repeaterSort",
         extraSignals: null,
         label,
         literalDefault: literalDefaultOf(node[name]),
-        onChange: commit(name),
+        onChange: commit(name, label),
+        heldText: () => {
+          const now = getNodeAtPath(activeTab.value!.doc.document, selection)?.[name];
+          return isString(now) ? now : "";
+        },
         onClear: () =>
           transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name)),
-        stateDefs,
-        value: node[name],
+        stateDefs: held && !functionNames.includes(held) ? [...functionNames, held] : functionNames,
+        value: raw,
       });
+    };
     view.repeaterFields = [
       addField(fields, `prop|${key}|items`, "items", {
         caps: "repeaterItems",
@@ -982,7 +1020,7 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
       },
       editField: (key, value) => {
         const plan = plans.fields.get(key);
-        if (plan) {
+        if (plan && !plan.heldText) {
           typedInto();
           typing.edit(`field:${key}`, value, (v) => writeField(plan, v));
         }
@@ -998,6 +1036,9 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         const plan = plans.fields.get(key);
         if (plan) {
           typing.commit(`field:${key}`, value, (v) => writeField(plan, v));
+          if (plan.heldText && plan.mode === "literal") {
+            restoreText(el, key, plan.heldText());
+          }
         }
       },
       setHandlerRef: (key, value) => {
@@ -1159,6 +1200,20 @@ function writeCode(selection: JxPath, plan: BindingPlan, key: string, value: str
       parameters: plan.fn?.parameters || [],
     }),
   );
+}
+
+/**
+ * Put a text field back to what the document holds. The view's value did not change when an entry
+ * was refused, so the binding has nothing to write over the typed text.
+ */
+function restoreText(host: HTMLElement, key: string, text: string): void {
+  const prop = key.slice(key.lastIndexOf("|") + 1);
+  const input = host.querySelector<HTMLInputElement>(
+    `[data-prop="${prop}"] [part="text"] [part="input"]`,
+  );
+  if (input) {
+    input.value = text;
+  }
 }
 
 /** Write a text field's value through its plan, as a reference when the field holds one. */

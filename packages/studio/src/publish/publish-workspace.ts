@@ -78,6 +78,7 @@ import {
   readGitDiff,
   refreshGitStatus,
   relativeDate,
+  discardRefusal,
 } from "./source-control";
 import type { EffectScope } from "@vue/reactivity";
 import type { CanvasSurface } from "../canvas/canvas-surface";
@@ -285,13 +286,10 @@ export function currentReviewItem(): ReviewItem | null {
 
 /** One change as the list draws it, every control named after the thing it acts on. */
 function reviewItemRow(item: ReviewItem, selected: string | null): ReviewItemRow {
-  const file = changedFiles().find((entry) => entry.path === item.path);
+  const refusal = discardRefusal(item.path);
   return {
-    cannotDiscard: file?.status === "U",
-    discardHint:
-      file?.status === "U"
-        ? "A new file has no saved version to go back to"
-        : `Discard changes to ${item.label}`,
+    cannotDiscard: refusal !== "",
+    discardHint: refusal || `Discard changes to ${item.label}`,
     discardLabel: `Discard changes to ${item.label}`,
     includeLabel: `Include ${item.label} in this publish`,
     included: item.included,

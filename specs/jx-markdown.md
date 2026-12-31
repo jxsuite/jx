@@ -1,8 +1,8 @@
 # Jx Markdown Specification
 
-**Version:** 0.1.17-draft\
-**Status:** Partial\
-**Updated:** 2026-12-11\
+**Version:** 0.1.18\
+**Status:** Implemented\
+**Updated:** 2026-12-31\
 **License:** MIT
 
 ---
@@ -173,8 +173,9 @@ Element annotations use the `--` prefix in markdown directives to avoid collisio
 | ------------------ | -------------- |
 | `--title`          | `$title`       |
 | `--description`    | `$description` |
+| `--id`             | `$id`          |
 
-These are developer-facing metadata annotations, dropped during HTML compilation. `$title` is displayed as the element label in Jx Studio's layers panel.
+These are developer-facing metadata annotations, dropped during HTML compilation. `$title` is displayed as the element label in Jx Studio's layers panel. `$id` is the identifier Studio's Element section sets; like the other two it is metadata, never an HTML attribute.
 
 ```markdown
 :::section{--title="Hero Section" --description="Primary landing area with CTA"}
@@ -473,7 +474,7 @@ Maps the keys of a style object that hold a block, at every depth: pseudo-class 
 
 ### 12.6 `collapseDotPaths(obj: Record<string, any>): Record<string, string>`
 
-Inverse of `expandDotPaths` — flattens a nested object to dot-path attributes.
+Inverse of `expandDotPaths` — flattens a nested object to dot-path attributes. Each `$`-keyword segment is written unprefixed (§6.2, §6.3), so the result is writable as directive attributes.
 
 ### 12.7 `collapseStylePaths(styleObj: Record<string, any>): Record<string, string>`
 
@@ -481,11 +482,20 @@ Inverse of `expandStylePaths`: strips the `:`, `::` and `@` prefixes §12.5 adds
 
 ### 12.8 `serializeJxMarkdown(doc: object, options?): string`
 
-> **Status: Partial.** Both modes ship (`serializeRoundtrip` and `serializeExport` in `extensions/parser/src/serialize.ts`; Studio saves through roundtrip mode in `packages/studio/src/files/serialize-document.ts`), and a `tagName` chosen at render time throws as stated. Roundtrip mode is not the inverse of `transpileJxMarkdown` for several ordinary shapes, and no test feeds its output back through `transpileJxMarkdown`. `textContent` or inline children of a directive outside the transpiler's phrasing set (`div`, `section`, any custom element) are written as bare block content and come back wrapped in `p`, one paragraph per inline child, with edge whitespace lost. An element-level `href`, `title` or `value` comes back under `attributes` (§6.6). The first two render the same, but a bound `value`, `checked` or `selected` becomes the control's default. In a leaf directive's label (§4.2), a hard break is written as a space and a code span holding `]` ends the label early, and a bound `textContent` on a `pre`'s `code` child is written as an empty fence. The `popover-open`, `open` and `modal` pseudo-class keys and every pseudo-element key (`backdrop`, `placeholder`, `selection`, `before`, `after`) are written with their colons (`style.:popover-open.opacity`, `style.::placeholder.color`), because the serializer keeps its own pseudo-class set instead of using `collapseStylePaths` (§12.7); they re-parse, but not in the §7.3 spelling.
-
 Converts a Jx JSON document back to markdown source (`@jxsuite/parser/serialize`). Two modes:
 
-- `mode: "roundtrip"` (default) — lossless for everything it can express: YAML frontmatter from non-children doc keys, non-markdown elements emitted as directives with collapsed dot-path attributes. Inverse of `transpileJxMarkdown()`. It is not TOTAL: a `tagName` chosen at render time cannot be expressed at all and throws, naming the candidates it saw.
+- `mode: "roundtrip"` (default): the inverse of `transpileJxMarkdown()`. YAML frontmatter from non-children doc keys; non-markdown elements, and markdown elements carrying what their markdown form cannot, emitted as directives with collapsed dot-path attributes; the inline content of a directive outside the transpiler's phrasing set written as its label (§4.2). With the default options, `transpileJxMarkdown(serializeJxMarkdown(doc))` is `doc` except for these normalizations:
+  - a lone text child and `textContent` are one form, adjacent text children merge, a number in text becomes a string, and an empty `children` array, `textContent` or object, a `null` value, whitespace-only text between blocks, and an empty paragraph carrying nothing (the one Studio seeds a content document with, §3.1) are dropped;
+  - a run of text and inline elements written directly in the document root, a list item of a loose list (§9) or a block quote, or beside a block in a directive outside the phrasing set, comes back inside a `p`, the block markdown gives it;
+  - a node without a `tagName`, other than a repeater, comes back as a `div`, the container every renderer gives it (spec.md §14.1);
+  - a key §6.6 routes elsewhere comes back where §6.6 puts it: an element-level property as the attribute of the same name, which renders the same when the property reflects that attribute (`href`, `title`, `src`), and an `attributes` entry §6.6 keeps on the element as that property;
+  - a number, or `true`, written as a directive attribute comes back as its string, so a component receives a numeric `$props` value as a string; a `hidden` that is `false` or empty, neither of which hides, is omitted;
+  - a `pre` holding text comes back as `pre > code`;
+  - a paragraph alone in an item of a tight list loses its `p`, as CommonMark renders it (§9);
+  - a bare URL, `www.` address or email address in text comes back as a link, because GFM reads it as one and no escape stops it.
+
+  It is not TOTAL. What a directive cannot carry throws an error naming the element and the key, and nothing is written: a `tagName` chosen at render time (naming the candidates it saw); a tag or attribute name the directive syntax cannot spell, which includes a style block keyed by a selector (`.child`, `& li`, `[open]`, `:nth-child(2n)`) or by an at-rule other than a named media query, and a `$` key §6.2 and §6.3 do not map; a key the dot-path form cannot spell back (one holding a `.`, or a plain key §6.2 would read as a keyword, such as a `ref` prop); two keys that write the same attribute with different values; an array value; a `false` outside `hidden` and an `aria-*` attribute; and an element-level `value`, `checked` or `selected` holding a binding, which would come back as the control's default (§6.6).
+
 - `mode: "export"` — lossy clean GFM: Jx decoration stripped, wrapper tags unwrapped, custom elements inlined via injected `componentDefs`, template strings evaluated via injected hooks. Used by site builds for `.md` export sidecars.
 
 This is the single Jx→markdown serializer — the studio and the compiler both dispatch to it through the `Markdown` format class.
@@ -500,6 +510,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.18** (2026-12-31) — §12.8: roundtrip serialization re-parses to the document it was given up to the normalizations it names, and refuses what no directive can carry; --id carries an element's ID annotation, and collapseDotPaths writes keyword segments unprefixed.
 - **0.1.17-draft** (2026-12-11) — §6.6: script and style code serializes as a textContent attribute and round-trips unchanged.
 - **0.1.16-draft** (2026-12-04) — A repeater round-trips whatever its map template is and wherever it sits: list items and table parts are written as directives, a leaf directive's label is its inline content, a list or table holding a repeater is written as directives, a bound textContent is written as a dot-path attribute, and the worked example parses as shown.
 - **0.1.15-draft** (2026-12-04) — §9: reference-style links and images resolve against their definitions, GFM footnotes, task-list checkboxes and table column alignment map to Jx elements, the Markdown between a raw-HTML start tag and its end tag nests inside that element, a tight list's items hold their text directly, and §10 names the raw-HTML content with no Jx node.

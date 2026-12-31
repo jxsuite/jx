@@ -29,6 +29,7 @@
  * @docs studio/editing/writing
  */
 
+import { focusField } from "@jxsuite/ui/behaviors/textfield";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { whenOwnReady } from "../ui/own-ready";
@@ -461,7 +462,10 @@ export function mountBlockActionBar(host: HTMLElement, actions: BlockBarActions)
         scope.linkX = Math.round(box.left);
         scope.linkY = Math.round(box.bottom);
         panel.showPopover({ source: anchor });
-        linkFieldEl?.focus();
+        // The host is not focusable: the control inside it is.
+        if (linkFieldEl) {
+          focusField(linkFieldEl);
+        }
       };
       if (panel.hasAttribute("popover")) {
         show();

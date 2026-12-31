@@ -618,6 +618,30 @@ describe("Review changes", () => {
     expect(hintOf(discard)).toBe("A new file has no saved version to go back to");
   });
 
+  test.each([
+    [
+      "a renamed file",
+      [{ path: "pages/moved.json", staged: true, status: "R" }],
+      "A renamed or copied file has no saved version to go back to",
+    ],
+    [
+      "a deleted file a new folder replaced",
+      [
+        { path: "pages/about", staged: true, status: "D" },
+        { path: "pages/about/index.json", staged: false, status: "U" },
+      ],
+      "Restoring this would delete the new file in its place",
+    ],
+  ])("the discard button on %s says why it is off", async (_name, files, reason) => {
+    current = repo(files);
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    await drawReview();
+    const discard = host.querySelector<HTMLElement>('[part="discard"]')!;
+    expect(discard.querySelector("button")?.disabled).toBe(true);
+    expect(hintOf(discard)).toBe(reason);
+  });
+
   test("an error is the workspace's one failure line, on the home and beside the comparison", async () => {
     await draw();
     shell.git.error = "index.lock exists";

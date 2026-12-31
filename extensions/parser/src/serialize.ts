@@ -4,11 +4,10 @@
  * The single Jx → markdown serializer, replacing the studio's md-convert and the compiler's
  * compile-markdown. Two modes over a shared tag map:
  *
- * - `roundtrip` (default) — lossless for everything it can express (a `tagName` chosen at render time
- *   cannot be, and throws): YAML frontmatter from non-children doc keys, non-markdown elements
- *   emitted as remark directives with collapsed dot-path attributes. A list or table that holds
- *   what markdown cannot (a repeater, a part with Jx props) is written as directives throughout.
- *   Inverse of `transpileJxMarkdown()`.
+ * - `roundtrip` (default) — the inverse of `transpileJxMarkdown()` up to the normalizations
+ *   jx-markdown.md §12.8 names: YAML frontmatter from non-children doc keys, and elements markdown
+ *   cannot spell emitted as remark directives with dot-path attributes. What no directive can carry
+ *   throws an error naming the element and the key, and nothing is written.
  * - `export` — lossy: strips all Jx decoration, unwraps wrapper tags, inlines custom elements via
  *   injected component definitions, evaluates template strings via injected hooks. Produces clean
  *   GFM with no directives or frontmatter.
@@ -37,8 +36,16 @@ import remarkStringify from "remark-stringify";
 import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import { stringify } from "yaml";
-import { htmlToJx } from "@jxsuite/markup/html-to-jx";
-import { expandDotPaths } from "./transpile.ts";
+import {
+  applyStyleKeyMapping,
+  jxKey,
+  mdastNodeToJx,
+  mdastRootToJx,
+  mdKey,
+  PHRASING_ELEMENTS,
+  PROTOTYPE_DIRECTIVE_NAMES,
+  styleAttributeName,
+} from "./transpile.ts";
 import { bodyText, frontmatterText, markdownMarkers, spliceFrontmatter } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
 import type {
@@ -207,23 +214,6 @@ const WRAPPER_TAGS = new Set([
   "slot",
 ]);
 
-/** Tags whose content model is inline (phrasing content). */
-const INLINE_CONTENT_TAGS = new Set([
-  "p",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "em",
-  "strong",
-  "del",
-  "a",
-  "td",
-  "th",
-]);
-
 function isInlineType(type: string) {
   return [
     "text",
@@ -287,36 +277,6 @@ export interface SerializeOptions<ScopeValue = JxDocumentValue> {
 // Roundtrip mode — mdast ↔ Jx (lossless, directive fallback)
 // ═════════════════════════════════════════════════════════════════════════════
 
-/** Mdast node-type → Jx tagName mapping (canvas-targeted; text → span). */
-const MDAST_TAG_MAP = {
-  blockquote: () => "blockquote",
-  break: () => "br",
-  code: () => "pre",
-  delete: () => "del",
-  emphasis: () => "em",
-  heading: (n) => `h${n.depth}`,
-  image: () => "img",
-  inlineCode: () => "code",
-  link: () => "a",
-  list: (n) => (n.ordered ? "ol" : "ul"),
-  listItem: () => "li",
-  paragraph: () => "p",
-  strong: () => "strong",
-  table: () => "table",
-  tableCell: (n) => (n.isHeader ? "th" : "td"),
-  tableRow: () => "tr",
-  text: () => "span",
-  thematicBreak: () => "hr",
-} satisfies Readonly<Record<string, (n: MdastNode) => string>>;
-
-/**
- * Whether `type` reads an entry of {@link MDAST_TAG_MAP}. Like {@link hasMdastType} this is the
- * `in` operator, which sees inherited names as the property lookup it replaces did.
- */
-function hasJxTagName(type: string): type is keyof typeof MDAST_TAG_MAP {
-  return type in MDAST_TAG_MAP;
-}
-
 /**
  * An mdast root: the tree {@link jxToMdast} builds and {@link mdastToJx} always converts to an
  * element.
@@ -327,227 +287,47 @@ export interface MdastRoot extends MdastNode {
 }
 
 /**
- * Convert an mdast tree to a Jx element tree (canvas-targeted: text nodes become spans). Inverse of
- * {@link jxToMdast}. A root always converts to an element; any other node converts to what it maps
- * to, which is `null` for a node type with no Jx form and a string for raw HTML that is only text.
+ * Convert an mdast tree to Jx with the transpiler's own tree walk (jx-markdown.md §4). A root
+ * converts to an element; any other node converts to whatever `mdastNodeToJx` gives it.
  */
 export function mdastToJx(mdast: MdastRoot): JxElement;
-export function mdastToJx(mdast: MdastNode): JxElement | string | null;
-export function mdastToJx(mdast: MdastNode): JxElement | string | null {
-  if (mdast.type === "root") {
-    return {
-      children: convertMdastChildren(
-        (mdast.children ?? []).filter((n) => n.type !== "yaml" && n.type !== "toml"),
-      ),
-    };
-  }
-  return convertMdastNode(mdast);
-}
-
-/**
- * Convert mdast children, dropping the ones with no Jx form. A hand-built tree can carry holes
- * (`null`) among them, and those are dropped too.
- */
-function convertMdastChildren(nodes: readonly (MdastNode | null)[]): (JxElement | string)[] {
-  return nodes.flatMap((n) => {
-    const converted = convertMdastNode(n);
-    return converted ? [converted] : [];
-  });
-}
-
-function convertMdastNode(node: MdastNode | null): JxElement | string | null {
-  if (!node) {
-    return null;
-  }
-
-  if (
-    node.type === "containerDirective" ||
-    node.type === "leafDirective" ||
-    node.type === "textDirective"
-  ) {
-    return convertDirective(node);
-  }
-
-  if (node.type === "html") {
-    if (!node.value) {
-      return null;
-    }
-    const nodes = htmlToJx(node.value);
-    const [only] = nodes;
-    return nodes.length === 1 && only !== undefined ? only : { children: nodes, tagName: "div" };
-  }
-
-  const tagFn = hasJxTagName(node.type) ? MDAST_TAG_MAP[node.type] : undefined;
-  if (!tagFn) {
-    return null;
-  }
-
-  const tag = tagFn(node);
-  const el: JxElement = { tagName: tag };
-
-  const childNodes = () => convertMdastChildren(node.children ?? []);
-  const flattenOrChildren = () => {
-    if (node.children?.length === 1 && node.children[0]!.type === "text") {
-      el.textContent = node.children[0]!.value ?? null;
-    } else if (node.children?.length) {
-      el.children = childNodes();
-    }
-  };
-
-  switch (node.type) {
-    case "heading":
-    case "paragraph":
-    case "emphasis":
-    case "strong":
-    case "delete":
-    case "tableCell": {
-      flattenOrChildren();
-      break;
-    }
-
-    case "text":
-    case "inlineCode": {
-      el.textContent = node.value ?? null;
-      break;
-    }
-
-    case "link": {
-      el.attributes = { href: node.url ?? "" };
-      if (node.title) {
-        el.attributes.title = node.title;
-      }
-      flattenOrChildren();
-      break;
-    }
-
-    case "image": {
-      el.attributes = { alt: node.alt ?? "", src: node.url ?? "" };
-      if (node.title) {
-        el.attributes.title = node.title;
-      }
-      break;
-    }
-
-    case "blockquote":
-    case "listItem":
-    case "tableRow": {
-      if (node.children?.length) {
-        el.children = childNodes();
-      }
-      break;
-    }
-
-    case "list": {
-      if (node.children?.length) {
-        el.children = childNodes();
-      }
-      if (node.start != null && node.start !== 1) {
-        el.attributes = { start: String(node.start) };
-      }
-      break;
-    }
-
-    case "code": {
-      const code: JxElement = { tagName: "code", textContent: node.value ?? null };
-      if (node.lang) {
-        code.className = `language-${node.lang}`;
-      }
-      el.children = [code];
-      break;
-    }
-
-    case "thematicBreak":
-    case "break": {
-      break;
-    }
-
-    case "table": {
-      const [headRow, ...bodyRows] = childNodes();
-      const sections: JxElement[] = [];
-      if (headRow !== undefined) {
-        sections.push({ children: [headRow], tagName: "thead" });
-      }
-      if (bodyRows.length > 0) {
-        sections.push({ children: bodyRows, tagName: "tbody" });
-      }
-      el.children = sections;
-      break;
-    }
-    default: {
-      break;
-    }
-  }
-
-  return el;
-}
-
-function convertDirective(node: MdastNode): JxElement {
-  // Prototype directive (e.g. `:::Array`) → `{ $prototype: name, ... }`, tagName dropped.
-  if (node.name && PROTOTYPE_DIRECTIVE_NAMES.has(node.name)) {
-    return prototypeDirectiveToJx(node, node.name);
-  }
-
-  const el: JxElement = { tagName: node.name ?? "div" };
-  if (node.attributes && Object.keys(node.attributes).length > 0) {
-    el.attributes = { ...node.attributes };
-  }
-  if (node.type === "textDirective") {
-    if (node.children?.length === 1 && node.children[0]!.type === "text") {
-      el.textContent = node.children[0]!.value ?? null;
-    } else if (node.children?.length) {
-      el.children = convertMdastChildren(node.children);
-    }
-  } else if (node.type === "containerDirective" && node.children?.length) {
-    el.children = convertMdastChildren(node.children);
-  }
-  return el;
-}
-
-/**
- * Roundtrip md → Jx for a prototype directive (e.g. `:::Array`): name → `$prototype` (tagName
- * dropped), dot-path attributes expanded (items/filter/sort), single nested child → `map`.
- */
-function prototypeDirectiveToJx(node: MdastNode, name: string): JxElement {
-  const el: JxElement = { $prototype: name };
-  if (node.attributes && Object.keys(node.attributes).length > 0) {
-    const expanded = expandDotPaths(node.attributes);
-    for (const [key, value] of Object.entries(expanded)) {
-      if (key === "$prototype") {
-        continue;
-      }
-      /* SAFETY: expandDotPaths nests the directive's attribute strings under their dot-path
-         segments, so every value it returns is a string or an object of those: JSON. */
-      el[key] = value as JsonValue;
-    }
-  }
-  if (node.children?.length) {
-    const template = convertMdastChildren(node.children).find((child) => isNodeObject(child));
-    if (template) {
-      el.map = template;
-    }
-  }
-  return el;
+export function mdastToJx(mdast: MdastNode): ReturnType<typeof mdastNodeToJx>;
+export function mdastToJx(mdast: MdastNode) {
+  // `mdastRootToJx` rewrites references in place, so it is given a copy.
+  return mdast.type === "root"
+    ? { children: mdastRootToJx(structuredClone(mdast)) }
+    : mdastNodeToJx(mdast);
 }
 
 // ─── Roundtrip: Jx → mdast ───────────────────────────────────────────────────
 
 /**
- * Convert a Jx element tree to an mdast tree (lossless: non-markdown elements become directives).
- * Inverse of {@link mdastToJx}.
+ * Convert a Jx element tree to an mdast tree (non-markdown elements become directives). The inverse
+ * of the transpiler up to the normalizations jx-markdown.md §12.8 names; what no directive can
+ * carry throws.
  */
 export function jxToMdast(
   jx: JxElement,
   opts: Pick<SerializeOptions, "allowlist"> = {},
 ): MdastRoot {
   const allowlist = normalizeAllowlist(opts.allowlist);
-  const children = childList(jx).flatMap((child) => {
+  const out: MdastNode[] = [];
+  let run: ChildSlot[] = [];
+  const flush = () => {
+    out.push(...flowChildren(run, "", allowlist));
+    run = [];
+  };
+  for (const child of childList(jx)) {
     const section = asElement(child);
     if (section && isFootnoteSection(section)) {
-      return footnoteDefinitions(section, (kids) => convertJxChildren(kids, true, allowlist));
+      flush();
+      out.push(...footnoteDefinitions(section, (kids) => convertJxChildren(kids, true, allowlist)));
+    } else {
+      run.push(child);
     }
-    return convertJxChildren([child], true, allowlist);
-  });
-  return { children, type: "root" };
+  }
+  flush();
+  return { children: guardTextDirectives(out), type: "root" };
 }
 
 /** Convert Jx children to mdast, dropping the ones with no mdast form. */
@@ -602,47 +382,135 @@ function staticText(el: JxElement): string | undefined {
   return isString(el.textContent) || isNumber(el.textContent) ? String(el.textContent) : undefined;
 }
 
-/** Check if a Jx element has properties beyond the mdast-compatible ones. */
-function hasJxProps(el: JxElement) {
-  if (boundText(el)) {
-    return true;
-  }
-  // A computed-children template has no Markdown spelling, so even a `p` needs a directive to hold it.
-  if (isTemplateString(el.children)) {
-    return true;
-  }
-  for (const key of Object.keys(el)) {
-    if (
-      key === "tagName" ||
-      key === "children" ||
-      key === "textContent" ||
-      key === "innerHTML" ||
-      key === "attributes"
-    ) {
-      continue;
-    }
-    return true;
-  }
-  return false;
-}
-
-/**
- * The attributes each markdown-native tag can state in markdown syntax: a link's `href` and
- * `title`, an image's `src`, `alt` and `title`, an ordered list's `start`. Any other attribute (an
- * image's `width` and `height`, a heading's `id`) has no markdown spelling, so an element that
- * carries one is written as a directive, which keeps every attribute, rather than as markdown that
- * would drop it.
- */
-const MD_ATTRIBUTES = new Map([
-  ["a", new Set(["href", "title"])],
-  ["img", new Set(["alt", "src", "title"])],
-  ["ol", new Set(["start"])],
+/** Tags whose markdown form holds inline content only. */
+const INLINE_ONLY_FORMS = new Set([
+  "a",
+  "del",
+  "em",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "p",
+  "strong",
+  "td",
+  "th",
 ]);
 
-/** Whether every attribute an element carries has a markdown spelling for its tag. */
+/** Tags whose empty markdown form vanishes or turns into literal text. */
+const NEEDS_CONTENT = new Set(["del", "em", "ol", "strong", "table", "ul"]);
+
+/**
+ * Whether every attribute has a markdown spelling for its tag that reads back unchanged: a link's
+ * `href` and `title`, an image's `src`, `alt` and `title`, an ordered list's `start`.
+ */
 function hasOnlyMarkdownAttributes(el: JxElement, tag: string): boolean {
-  const allowed = MD_ATTRIBUTES.get(tag);
-  return Object.keys(el.attributes ?? {}).every((name) => allowed?.has(name) ?? false);
+  const attributes: Record<string, JxAttributeValue> = el.attributes ?? {};
+  const required = tag === "a" ? ["href"] : tag === "img" ? ["alt", "src"] : [];
+  if (required.some((name) => !isString(attributes[name]))) {
+    return false;
+  }
+  return Object.entries(attributes).every(([name, value]) => {
+    if (required.includes(name)) {
+      return true;
+    }
+    if (name === "title" && (tag === "a" || tag === "img")) {
+      return isString(value) && value !== "";
+    }
+    return (
+      tag === "ol" &&
+      name === "start" &&
+      isString(value) &&
+      /^(?:0|[2-9]|[1-9]\d{1,8})$/.test(value)
+    );
+  });
+}
+
+/** A `pre` a fence can write: static text, or one `code` child naming at most a language. */
+function isFence(el: JxElement): boolean {
+  const children = childList(el);
+  if (isString(el.textContent)) {
+    return children.length === 0;
+  }
+  const code = children.length === 1 ? elementOf(children[0]) : undefined;
+  return (
+    code?.tagName === "code" &&
+    isString(code.textContent) &&
+    Object.entries(code).every(
+      ([key, value]) =>
+        key === "tagName" ||
+        key === "textContent" ||
+        (key === "className" && isString(value) && /^language-\S+$/.test(value)),
+    )
+  );
+}
+
+/** Whether a heading or paragraph's inline content survives its one-line markdown spelling. */
+function fitsInline(el: JxElement, tag: string, allowlist: ReadonlySet<string>): boolean {
+  const children = childList(el);
+  if (!children.every((c) => isPhrasing(c, allowlist))) {
+    return false;
+  }
+  // A hard break ending a block is read as a literal backslash.
+  if (elementOf(children.at(-1))?.tagName === "br") {
+    return false;
+  }
+  // Only `h1` and `h2` have a form (setext) that spans lines, and `<br>` cannot open one.
+  if ((tag === "h1" || tag === "h2") && elementOf(children[0])?.tagName === "br") {
+    return false;
+  }
+  // Below `h2` a heading is one line, so a line ending anywhere inside it (text, title, attribute),
+  // Or a hard break needs the directive.
+  return !/^h[3-6]$/.test(tag) || !/\\n|"tagName":"br"/.test(JSON.stringify(el));
+}
+
+function holdsTag(children: readonly ChildSlot[], tag: string): boolean {
+  return children.some((child) => {
+    const el = elementOf(child);
+    return el !== undefined && (el.tagName === tag || holdsTag(childList(el), tag));
+  });
+}
+
+/** Whether an element carries anything its tag's markdown form would not write back. */
+function needsDirective(el: JxElement, tag: string, allowlist: ReadonlySet<string>): boolean {
+  // A computed-children template and a legacy repeater object have no markdown spelling.
+  if (boundText(el) || (el.children !== undefined && !Array.isArray(el.children))) {
+    return true;
+  }
+  if (
+    Object.keys(el).some(
+      (key) => !["attributes", "children", "tagName", "textContent"].includes(key),
+    )
+  ) {
+    return true;
+  }
+  if (!hasOnlyMarkdownAttributes(el, tag)) {
+    return true;
+  }
+  const hasText = staticText(el) !== undefined && staticText(el) !== "";
+  if (hasText && childList(el).length > 0) {
+    return true;
+  }
+  if (INLINE_ONLY_FORMS.has(tag) && !fitsInline(el, tag, allowlist)) {
+    return true;
+  }
+  if (tag === "code") {
+    const text = el.textContent;
+    return !isString(text) || text === "" || /[\r\n]/.test(text) || childList(el).length > 0;
+  }
+  if (NEEDS_CONTENT.has(tag) && !hasText && childList(el).length === 0) {
+    return true;
+  }
+  // A mark inside itself spells `~~~~` or `****`, and a link inside a link is only brackets.
+  if (
+    (tag === "a" || tag === "del" || tag === "em" || tag === "strong") &&
+    holdsTag(childList(el), tag)
+  ) {
+    return true;
+  }
+  return tag === "pre" && !isFence(el);
 }
 
 /**
@@ -663,15 +531,18 @@ function plainPart(slot: JxElement | string | undefined, tag: string): JxElement
     return null;
   }
   const attributes = Object.keys(slot.attributes ?? {});
-  return attributes.length === 0 && !hasJxProps(slot) ? slot : null;
+  return attributes.length === 0 && !needsDirective(slot, tag, MD_ALL) ? slot : null;
 }
 
-/** Whether a table cell holds only what a GFM cell can: one line of inline content. */
+/** Whether a table cell holds only what a GFM cell can: one trimmed line of inline content. */
 function isGfmCell(cell: JxElement): boolean {
-  if (cell.textContent != null) {
-    return !String(cell.textContent).includes("\n");
+  const slots = cell.textContent == null ? childList(cell) : [String(cell.textContent)];
+  const [first] = slots;
+  const last = slots.at(-1);
+  if ((isString(first) && /^\s/.test(first)) || (isString(last) && /\s$/.test(last))) {
+    return false;
   }
-  return childList(cell).every((child) =>
+  return slots.every((child) =>
     isString(child)
       ? !child.includes("\n")
       : isString(child.tagName) && (MD_INLINE.has(child.tagName) || child.tagName === "span"),
@@ -790,52 +661,271 @@ function holdsNatively(el: JxElement, allowlist: ReadonlySet<string>): boolean {
       isString(partTag) &&
       parts.has(partTag) &&
       allowlist.has(partTag) &&
-      !hasJxProps(part) &&
+      !needsDirective(part, partTag, allowlist) &&
       holdsNatively(part, allowlist)
     );
   });
 }
 
+/** The inline marks that run together when two of one kind touch. */
+const MARK_TAGS: ReadonlyMap<string, string> = new Map([
+  ["delete", "del"],
+  ["emphasis", "em"],
+  ["inlineCode", "code"],
+  ["strong", "strong"],
+]);
+
 /**
- * Whether children are one run of inline content: each a string, a number, or an element that is
- * not an allowlisted markdown block and holds only such content, with at least one text or markdown
- * inline anchor so an item holding only components stays a container.
+ * Keep a text directive apart from the text around it, which no escape of remark's does: a colon
+ * before it would spell a leaf directive (`::name`), an empty one runs into whatever follows unless
+ * it carries `[]`, and a `{` after one without attributes would be read as them. Those nodes are
+ * written verbatim (`html` ones would turn a line ending before them into a space).
  */
-function isInlineOnly(children: readonly ChildSlot[], allowlist: ReadonlySet<string>): boolean {
-  const phrasing = (child: ChildSlot): boolean => {
-    if (isString(child) || isNumber(child)) {
-      return true;
+function guardTextDirectives(nodes: MdastNode[]): MdastNode[] {
+  const out: MdastNode[] = [];
+  let bareBefore = false;
+  for (const [index, node] of nodes.entries()) {
+    const follows = bareBefore;
+    bareBefore = node.type === "textDirective" && Object.keys(node.attributes ?? {}).length === 0;
+    const value = node.type === "text" ? (node.value ?? "") : "";
+    const colon = nodes[index + 1]?.type === "textDirective" && value.endsWith(":");
+    const brace = follows && value.startsWith("{");
+    const twin = node.type === nodes[index - 1]?.type ? MARK_TAGS.get(node.type) : undefined;
+    if (twin) {
+      // Two of one mark side by side spell `~~~~` or a longer code span: the second is a directive.
+      const children = node.children ?? [{ type: "text", value: node.value ?? "" }];
+      out.push({
+        attributes: {},
+        children: labelSafe(children),
+        name: twin,
+        type: "textDirective",
+      });
+      continue;
     }
-    const el = elementOf(child);
-    if (!el) {
-      return false;
+    if (colon || brace) {
+      const inner = value.slice(brace ? 1 : 0, colon ? -1 : undefined);
+      if (brace) {
+        out.push({ type: "jxRaw", value: String.raw`\{` });
+      }
+      out.push({ type: "text", value: inner });
+      if (colon) {
+        out.push({ type: "jxRaw", value: String.raw`\:` });
+      }
+    } else if (node.type === "textDirective") {
+      // A line ending inside the braces would break the block the directive sits in.
+      const attributes = Object.fromEntries(
+        Object.entries(node.attributes ?? {}).map(([key, held]) => [
+          key,
+          /[\r\n]/.test(held) ? labelText(held) : held,
+        ]),
+      );
+      const children = guardTextDirectives(node.children ?? []);
+      if (bareBefore && children.length === 0) {
+        out.push({ type: "jxRaw", value: `:${node.name}[]` });
+      } else {
+        out.push({ ...node, attributes, children });
+      }
+    } else {
+      out.push(node.children ? { ...node, children: guardTextDirectives(node.children) } : node);
     }
-    const tag = isString(el.tagName) ? el.tagName : "";
-    if (MD_INLINE.has(tag)) {
-      return true;
-    }
-    if (MD_BLOCK.has(tag) && allowlist.has(tag)) {
-      return false;
-    }
-    return !Array.isArray(el.children) || el.children.every((c) => phrasing(c));
-  };
-  const anchored = (child: ChildSlot): boolean =>
-    isString(child) || isNumber(child) || MD_INLINE.has(String(elementOf(child)?.tagName));
-  return children.every((c) => phrasing(c)) && children.some((c) => anchored(c));
+  }
+  return out;
 }
 
-/** Block children of a directive: parts are directives, the rest as usual, blanks dropped. */
-function blockChildren(
+/** A footnote reference, which only reads back as one from inside a paragraph. */
+function isFootnoteRef(slot: ChildSlot): boolean {
+  const el = elementOf(slot);
+  return el !== undefined && footnoteRefId(el) !== null;
+}
+
+/** An element that carries nothing: the empty paragraph Studio seeds a document with (§3.1). */
+function isBareEmptyParagraph(el: JxElement): boolean {
+  return (
+    el.tagName === "p" &&
+    Object.keys(el).every(
+      (key) =>
+        key === "tagName" ||
+        (key === "textContent" && el.textContent === "") ||
+        (key === "children" && Array.isArray(el.children) && el.children.length === 0),
+    )
+  );
+}
+
+/** Whether `slot` is phrasing content: text, or an inline element holding only phrasing content. */
+function isPhrasing(slot: ChildSlot, allowlist: ReadonlySet<string>): boolean {
+  // A hole a hand-edited document left writes nothing, so it breaks no run.
+  if (slot === null || slot === undefined || isString(slot) || isNumber(slot)) {
+    return true;
+  }
+  const el = elementOf(slot);
+  if (!el || !isString(el.tagName)) {
+    return false;
+  }
+  const tag = el.tagName;
+  if (!MD_INLINE.has(tag) && MD_BLOCK.has(tag) && allowlist.has(tag)) {
+    return false;
+  }
+  if (el.children === undefined) {
+    return true;
+  }
+  return Array.isArray(el.children) && el.children.every((c) => isPhrasing(c, allowlist));
+}
+
+/**
+ * Whether children are one run of inline content with at least one text or markdown inline anchor,
+ * so an element holding only components stays a container.
+ */
+function isInlineOnly(children: readonly ChildSlot[], allowlist: ReadonlySet<string>): boolean {
+  return (
+    children.every((c) => isPhrasing(c, allowlist)) &&
+    children.some((c) => isString(c) || isNumber(c) || MD_INLINE.has(String(elementOf(c)?.tagName)))
+  );
+}
+
+/* A label ends at an unbalanced bracket or a line ending wherever it is, a nested directive's
+   attribute or a link's destination included, and remark does not escape them there. They are held
+   as private-use characters and written as character references once the markdown exists. */
+const LABEL_HELD: readonly (readonly [string, string, string])[] = [
+  ["[", "\uFDD0", "&#x5B;"],
+  ["]", "\uFDD1", "&#x5D;"],
+  ["\n", "\uFDD2", "&#xA;"],
+  ["\r", "\uFDD3", "&#xD;"],
+  ["\\", "\uFDD4", "&#x5C;"],
+];
+
+function labelText(value: string): string {
+  let text = value;
+  for (const [char, held] of LABEL_HELD) {
+    text = text.replaceAll(char, held);
+  }
+  return text;
+}
+
+/* A bare address in a label swallows what follows it: `\]`, `&#xA;` or `>` becomes part of the link.
+   A character reference in the address stops the tokenizer there, and GFM still links the decoded
+   text, trimmed where it should be. */
+const ADDRESS_HELD: readonly (readonly [RegExp, string, string])[] = [
+  [/(?<=https?):(?=\/\/)/gi, "\uFDD5", "&#x3A;"],
+  [/(?<=\bwww)\./gi, "\uFDD6", "&#x2E;"],
+];
+
+/** Holds every bare address inside a directive label. */
+function holdAddresses(node: MdastNode, inLabel = false) {
+  const label = inLabel || node.type === "leafDirective" || node.type === "textDirective";
+  if (inLabel && node.type === "text") {
+    for (const [pattern, held] of ADDRESS_HELD) {
+      node.value = String(node.value ?? "").replace(pattern, held);
+    }
+  }
+  for (const child of node.children ?? []) {
+    holdAddresses(child, label);
+  }
+}
+
+/** The held characters written back as the character references markdown reads. */
+function releaseHeld(markdown: string): string {
+  let text = markdown;
+  for (const [, held, entity] of [...LABEL_HELD, ...ADDRESS_HELD]) {
+    text = text.replaceAll(held, entity);
+  }
+  return text;
+}
+
+/**
+ * The inline spellings a directive label (and a GFM cell) cannot hold, rewritten to ones it can: a
+ * hard break to `<br>`, and a code span holding a bracket or a line ending to `:code[…]`.
+ */
+function labelSafe(nodes: MdastNode[]): MdastNode[] {
+  return nodes.map((node) => {
+    if (node.type === "break") {
+      return { type: "html", value: "<br>" };
+    }
+    if (node.type === "inlineCode" && /[[\]\r\n]/.test(node.value ?? "")) {
+      return {
+        attributes: {},
+        children: [{ type: "text", value: node.value ?? "" }],
+        name: "code",
+        type: "textDirective",
+      };
+    }
+    const safe: MdastNode = { ...node };
+    if (safe.attributes) {
+      safe.attributes = Object.fromEntries(
+        Object.entries(safe.attributes).map(([key, value]) => [key, labelText(value)]),
+      );
+    }
+    for (const key of ["alt", "title", "url"] as const) {
+      const value = safe[key];
+      if (isString(value)) {
+        safe[key] = labelText(value);
+      }
+    }
+    if (safe.children) {
+      safe.children = labelSafe(safe.children);
+    }
+    return safe;
+  });
+}
+
+/** One paragraph of inline content. A hard break ending it would read as a backslash. */
+function paragraphOf(children: readonly ChildSlot[], allowlist: ReadonlySet<string>): MdastNode {
+  const nodes = convertJxChildren(children, false, allowlist);
+  if (nodes.at(-1)?.type === "break") {
+    nodes[nodes.length - 1] = { attributes: {}, children: [], name: "br", type: "textDirective" };
+  }
+  return { children: nodes, type: "paragraph" };
+}
+
+/**
+ * The children of the document root, of a directive body or of a block quote. A run of inline
+ * siblings holding text is one paragraph; an inline element with no text beside it is a block
+ * directive that reads back as itself; whitespace between blocks is dropped. Inside a phrasing
+ * directive the transpiler unwraps paragraphs, so a real `p` is written as a directive there.
+ */
+function flowChildren(
   children: readonly ChildSlot[],
+  parentTag: string,
   allowlist: ReadonlySet<string>,
 ): MdastNode[] {
-  return children.flatMap((child) => {
-    if (isString(child) && child.trim() === "") {
-      return [];
+  const out: MdastNode[] = [];
+  let run: ChildSlot[] = [];
+  const flush = () => {
+    const anchored = run.some(
+      (c) => isNumber(c) || (isString(c) && c.trim() !== "") || isFootnoteRef(c),
+    );
+    if (anchored) {
+      out.push(paragraphOf(run, allowlist));
+    } else {
+      for (const child of run) {
+        const el = elementOf(child);
+        if (el) {
+          out.push(partToDirective(el, allowlist));
+        }
+      }
     }
-    const converted = blockChild(child, allowlist);
-    return converted ? [converted] : [];
-  });
+    run = [];
+  };
+  for (const child of children) {
+    if (isPhrasing(child, allowlist)) {
+      run.push(child);
+      continue;
+    }
+    flush();
+    const el = elementOf(child);
+    if (!el || isBareEmptyParagraph(el)) {
+      continue;
+    }
+    if (el.tagName === "p" && PHRASING_ELEMENTS.has(parentTag)) {
+      out.push(partToDirective(el, allowlist));
+      continue;
+    }
+    const converted = blockChild(el, allowlist);
+    if (converted) {
+      out.push(converted);
+    }
+  }
+  flush();
+  return out;
 }
 
 /** One block child of a directive: a list or table part is always a directive here. */
@@ -1038,10 +1128,11 @@ function withoutAlign(table: JxElement, align: (string | null)[]): JxElement {
  * leaf when empty, or a container when it holds blocks (jx-markdown.md §4.2, §6.5).
  */
 function partToDirective(el: JxElement, allowlist: ReadonlySet<string>): MdastNode {
-  const name = String(el.tagName);
-  const attributes = collectDirectiveAttrs(el);
-  const text = staticText(el);
-  if (text !== undefined && text !== "") {
+  const tag = isString(el.tagName) ? el.tagName : "div";
+  const attributes = collectDirectiveAttrs(el, tag);
+  const name = directiveName(tag);
+  const text = contentText(el);
+  if (text !== undefined) {
     return {
       attributes,
       children: [{ type: "text", value: text }],
@@ -1049,21 +1140,27 @@ function partToDirective(el: JxElement, allowlist: ReadonlySet<string>): MdastNo
       type: "leafDirective",
     };
   }
-  const children = Array.isArray(el.children) ? el.children : [];
+  const children = childList(el);
   if (children.length === 0) {
     return { attributes, children: [], name, type: "leafDirective" };
   }
-  if (isInlineOnly(children, allowlist)) {
+  /* A label only where there is text to protect from a paragraph: an element holding nothing but
+     inline elements reads back from a container of block directives, which is how hand-written
+     files spell it. A list or table part keeps its label either way. */
+  if (
+    isInlineOnly(children, allowlist) &&
+    (PART_TAGS.has(tag) || children.some((c) => isString(c) || isNumber(c)))
+  ) {
     return {
       attributes,
-      children: convertJxChildren(children, false, allowlist),
+      children: labelSafe(convertJxChildren(children, false, allowlist)),
       name,
       type: "leafDirective",
     };
   }
   return {
     attributes,
-    children: blockChildren(children, allowlist),
+    children: flowChildren(children, tag, allowlist),
     name,
     type: "containerDirective",
   };
@@ -1101,32 +1198,6 @@ function listIsLoose(list: JxElement): boolean {
   );
 }
 
-/** Whether `slot` is phrasing content: text, or an inline element holding only phrasing content. */
-function isPhrasing(slot: JxDocumentValue | undefined): boolean {
-  if (isString(slot) || isNumber(slot)) {
-    return true;
-  }
-  if (!isNodeObject(slot)) {
-    return false;
-  }
-  const { children, tagName } = slot;
-  if (!isString(tagName) || MD_BLOCK.has(tagName)) {
-    return false;
-  }
-  if (children === undefined) {
-    return true;
-  }
-  if (!Array.isArray(children)) {
-    return false;
-  }
-  for (const child of children) {
-    if (!isPhrasing(child)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 function convertJxNode(
   slot: JxDocumentValue | undefined,
   isBlock: boolean,
@@ -1159,8 +1230,7 @@ function convertJxNode(
   const tableRows = tag === "table" ? gfmTableRows(el) : null;
   if (
     !allowlist.has(tag) ||
-    hasJxProps(el) ||
-    !hasOnlyMarkdownAttributes(el, tag) ||
+    needsDirective(el, tag, allowlist) ||
     TABLE_PARTS.has(tag) ||
     (tag === "table" && tableRows === null) ||
     (isBlock && tag === "img") ||
@@ -1189,7 +1259,7 @@ function convertJxNode(
         },
       ];
     }
-    return convertJxChildren(childList(e), true, allowlist);
+    return flowChildren(childList(e), "", allowlist);
   };
   // A list item's text may be written straight into it: each run of phrasing content is one
   // Paragraph, and everything else converts as a block.
@@ -1201,16 +1271,24 @@ function convertJxNode(
     let run: ChildSlot[] = [];
     const flush = () => {
       if (run.length > 0) {
-        out.push({ children: convertJxChildren(run, false, allowlist), type: "paragraph" });
+        out.push(paragraphOf(run, allowlist));
         run = [];
       }
     };
     for (const child of childList(e)) {
-      if (isPhrasing(child)) {
+      if (isPhrasing(child, allowlist)) {
         run.push(child);
       } else {
         flush();
-        out.push(...convertJxChildren([child], true, allowlist));
+        const part = elementOf(child);
+        // An empty paragraph would open the item on a blank line, which ends it.
+        if (part && isBareEmptyParagraph(part)) {
+          continue;
+        }
+        const converted = blockChild(child, allowlist);
+        if (converted) {
+          out.push(converted);
+        }
       }
     }
     flush();
@@ -1220,7 +1298,8 @@ function convertJxNode(
   switch (mdastType) {
     case "heading": {
       return {
-        children: inline(el),
+        // A heading is one line, like a label.
+        children: labelSafe(inline(el)),
         depth: Math.trunc(Number(tag.slice(1))),
         type: "heading",
       };
@@ -1309,7 +1388,7 @@ function convertJxNode(
       const { body, head } = tableRows ?? { body: [], head: [] };
       const row = (cells: readonly JxElement[], isHeader: boolean): MdastNode => ({
         children: cells.map((cell) => ({
-          children: inline(cell),
+          children: labelSafe(inline(cell)),
           type: "tableCell",
           ...(isHeader && { isHeader: true }),
         })),
@@ -1331,38 +1410,6 @@ function convertJxNode(
 }
 
 // ─── Roundtrip: directive emission ───────────────────────────────────────────
-
-/** CSS pseudo-class names that need `:` stripped for markdown attributes. */
-const CSS_PSEUDO_NAMES = new Set([
-  "hover",
-  "focus",
-  "active",
-  "visited",
-  "disabled",
-  "checked",
-  "valid",
-  "invalid",
-  "required",
-  "empty",
-  "first-child",
-  "last-child",
-  "focus-within",
-  "focus-visible",
-  "placeholder",
-  "selection",
-  "before",
-  "after",
-]);
-
-/** Jx `$`-prefixed keys that become unprefixed in directive attributes. */
-const JX_DOLLAR_KEYS = new Set([
-  "$prototype",
-  "$ref",
-  "$component",
-  "$props",
-  "$switch",
-  "$elements",
-]);
 
 /**
  * The tag, for a serializer that must write ONE name.
@@ -1389,18 +1436,32 @@ function serializableTag(tagName: TagNameSlot): string {
   );
 }
 
-/**
- * `$prototype` element types that serialize as a directive named after the prototype (no tagName),
- * e.g. `:::Array`. Mirrors the set in transpile.ts.
- */
-const PROTOTYPE_DIRECTIVE_NAMES = new Set(["Array"]);
+/** Refuse what no directive can carry, before anything is written. */
+function refuse(tag: string, what: string, why: string): never {
+  throw new Error(
+    `Markdown cannot express ${what} on ${tag} (${why}). Keep this element in a JSON component.`,
+  );
+}
+
+/* The directive syntax's two name grammars, mirroring micromark-extension-directive's
+   `factory-attributes.js` and `factory-name.js`. Anything else ends the directive, and the whole
+   line reads back as text. */
+const ATTRIBUTE_NAME =
+  /^(?:[-_]|[^\s\p{P}\p{S}])(?:[-_:]|[^\s\p{P}\p{S}])*(?:\.(?:[-_:]|[^\s\p{P}\p{S}])+)*$/u;
+const DIRECTIVE_NAME = /^[^\s\p{P}\p{S}](?:[-_]|[^\s\p{P}\p{S}])*(?<![-_])$/u;
+
+function directiveName(name: string): string {
+  return DIRECTIVE_NAME.test(name)
+    ? name
+    : refuse(name, "the tag name", "a directive cannot be spelled that way");
+}
 
 /**
  * Escapes for text inside a leaf or container directive's label. mdast-util-directive enters no
  * `phrasing` construct when it writes a label, so remark-stringify's phrasing escapes do not apply
  * there and `*b*` or `<b>` would re-parse as markup; these are those escapes, scoped to the label.
  */
-const LABEL_UNSAFE = [
+const LABEL_RULES = [
   { character: "*" },
   { character: "_" },
   { character: "`" },
@@ -1410,46 +1471,195 @@ const LABEL_UNSAFE = [
   { after: String.raw`\[`, character: "!" },
   { after: "[#A-Za-z]", character: "&" },
   { after: "[A-Za-z]", character: ":" },
-].map((rule) =>
-  Object.assign(rule, { inConstruct: ["leafDirectiveLabel", "containerDirectiveLabel"] }),
-);
+];
 
-const JX_ANNOTATION_KEYS = new Set(["$title", "$description"]);
+const LABEL_UNSAFE = [
+  ...LABEL_RULES.map((rule) =>
+    Object.assign(rule, { inConstruct: ["leafDirectiveLabel", "containerDirectiveLabel"] }),
+  ),
+  // The colon rule of remark-directive is skipped after an escaped character (`\*:em`), so it is
+  // Repeated here for phrasing, without the `before` that lets that happen.
+  { after: "[A-Za-z]", character: ":", inConstruct: ["phrasing"] },
+];
 
 /** Element props (and attributes) bound for directive attributes, keyed as the element keys them. */
 type DirectiveProps = Record<string, JxDocumentValue | undefined>;
 
-function collectDirectiveAttrs(el: JxElement) {
-  const propsObj: DirectiveProps = {};
+/** Elements whose element-level `value`, `checked` or `selected` is live state (§6.6). */
+const CONTROL_STATE_KEYS: ReadonlySet<string> = new Set(["checked", "selected", "value"]);
+
+/** `style[".title"]`, `$props.ref`: how a refusal names the key it means. */
+function keyLabel(path: readonly string[]): string {
+  return path
+    .map((key, i) =>
+      i === 0 ? key : /^[\w$-]+$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`,
+    )
+    .join("");
+}
+
+/**
+ * The directive attributes for an element's keys and then its `attributes`: dot paths for nested
+ * values, one string per leaf, and a throw for anything that would not read back.
+ */
+function directiveAttributes(tag: string, props: DirectiveProps, attributes: DirectiveProps = {}) {
+  const result: Record<string, string> = {};
+
+  const write = (name: string, value: string, path: readonly string[]) => {
+    if (!ATTRIBUTE_NAME.test(name)) {
+      refuse(tag, keyLabel(path), "a directive attribute cannot be spelled that way");
+    }
+    if (Object.hasOwn(result, name) && result[name] !== value) {
+      refuse(tag, keyLabel(path), "two keys write the same attribute with different values");
+    }
+    result[name] = value;
+  };
+
+  /** The attribute segment for `key`, refused unless the transpiler reads it back as `key`. */
+  const segment = (spelled: string, path: readonly string[]) => {
+    const written = mdKey(spelled);
+    if (written === "" || written.includes(".") || jxKey(written) !== spelled) {
+      refuse(tag, keyLabel(path), "the key would read back as a different one");
+    }
+    return written;
+  };
+
+  const walk = (
+    value: JxDocumentValue | undefined,
+    name: string,
+    path: readonly string[],
+    inStyle: boolean,
+  ) => {
+    if (value === null || value === undefined) {
+      return;
+    }
+    if (Array.isArray(value)) {
+      refuse(tag, keyLabel(path), "a list has no attribute spelling");
+    }
+    if (value === false && !path.at(-1)!.startsWith("aria-")) {
+      refuse(tag, keyLabel(path), 'it would read back as the string "false", which is true');
+    }
+    if (!isJsonObject(value)) {
+      write(name, String(value), path);
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      const childPath = [...path, key];
+      let spelled = key;
+      // A style key holding a block is written without its `:`, `::` or `@` prefix (§7.3).
+      if (inStyle && isJsonObject(child) && !isRef(child)) {
+        spelled = styleAttributeName(key);
+        const [read] = Object.keys(applyStyleKeyMapping({ [spelled]: {} }));
+        if (read !== key) {
+          refuse(tag, keyLabel(childPath), "the style key would read back as a different one");
+        }
+      }
+      walk(child, `${name}.${segment(spelled, childPath)}`, childPath, inStyle);
+    }
+  };
+
+  const entry = (key: string, value: JxDocumentValue | undefined, elementLevel: boolean) => {
+    if (key === "hidden" && (value === true || value === false || value === "")) {
+      if (value === true) {
+        write("hidden", "", [key]);
+      }
+      return;
+    }
+    if (
+      elementLevel &&
+      CONTROL_STATE_KEYS.has(key) &&
+      (isRef(value) || (isString(value) && value.includes("${")))
+    ) {
+      refuse(tag, key, "a bound value would read back as the control's default");
+    }
+    walk(value, segment(key, [key]), [key], key === "style");
+  };
+
+  for (const [key, value] of Object.entries(props)) {
+    entry(key, value, true);
+  }
+  for (const [key, value] of Object.entries(attributes)) {
+    entry(key, value, false);
+  }
+  return result;
+}
+
+function collectDirectiveAttrs(el: JxElement, tag: string) {
+  const props: DirectiveProps = {};
 
   for (const [key, value] of Object.entries(el)) {
-    if (key === "textContent" && (boundText(el) || isRawText(el))) {
-      propsObj.textContent = value;
+    if (key === "tagName" || key === "attributes") {
       continue;
     }
-    if (key === "tagName" || key === "textContent" || key === "innerHTML" || key === "attributes") {
+    if (key === "textContent") {
+      // Static text is the directive's content; a binding or raw text has nowhere else to go.
+      if (isRawText(el) || (value !== null && !isString(value) && !isNumber(value))) {
+        props.textContent = value;
+      } else if (value !== null && value !== "" && childList(el).length > 0) {
+        refuse(tag, "textContent", "it sits beside children, and only one can be the content");
+      }
       continue;
     }
     if (key === "children") {
       /* An array is the directive's body. A legacy repeater object and a computed-children template
          (spec.md §8.4) have no body to be, so the attribute is the only place they can survive a
-         save. Dropping the template wrote `::div` for `::div{children="${item.$children ?? []}"}`,
-         and the element lost what it draws with no error anywhere. */
+         save. */
       if (isJsonObject(value) || isTemplateString(value)) {
-        propsObj.children = value;
+        props.children = value;
       }
       continue;
     }
-    propsObj[key] = value;
+    props[key] = value;
   }
 
-  if (el.attributes) {
-    for (const [key, value] of Object.entries(el.attributes)) {
-      propsObj[key] = value;
-    }
-  }
+  return directiveAttributes(tag, props, el.attributes);
+}
 
-  return collapsePropsToAttrMap(propsObj);
+/** An element's text as directive content, or `undefined` when it has none to write there. */
+function contentText(el: JxElement): string | undefined {
+  const text = isRawText(el) ? undefined : staticText(el);
+  return text === "" ? undefined : text;
+}
+
+/** An element written inline, as a text directive. */
+function textDirective(el: JxElement, tag: string, allowlist: ReadonlySet<string>): MdastNode {
+  const text = contentText(el);
+  return {
+    attributes: collectDirectiveAttrs(el, tag),
+    children: labelSafe(
+      text === undefined
+        ? convertJxChildren(childList(el), false, allowlist)
+        : [{ type: "text", value: text }],
+    ),
+    name: directiveName(tag),
+    type: "textDirective",
+  };
+}
+
+/**
+ * An element as a leaf or container directive. A phrasing tag keeps its inline content in one
+ * paragraph, which the transpiler unwraps; every other tag writes inline content as a leaf label
+ * (§4.2), where no paragraph is invented for it.
+ */
+function blockDirective(el: JxElement, tag: string, allowlist: ReadonlySet<string>): MdastNode {
+  if (!PHRASING_ELEMENTS.has(tag)) {
+    return partToDirective(el, allowlist);
+  }
+  const attributes = collectDirectiveAttrs(el, tag);
+  const name = directiveName(tag);
+  const text = contentText(el);
+  const children = childList(el);
+  if (text === undefined && children.length === 0) {
+    return { attributes, children: [], name, type: "leafDirective" };
+  }
+  let body: MdastNode[];
+  if (text !== undefined) {
+    body = [{ children: [{ type: "text", value: text }], type: "paragraph" }];
+  } else if (children.every((c) => isPhrasing(c, allowlist))) {
+    body = [paragraphOf(children, allowlist)];
+  } else {
+    body = flowChildren(children, tag, allowlist);
+  }
+  return { attributes, children: body, name, type: "containerDirective" };
 }
 
 function convertToDirective(
@@ -1465,58 +1675,10 @@ function convertToDirective(
 
   // The caller has already refused a chosen tag (serializableTag), so a tag here is a literal.
   const tag = isString(el.tagName) ? el.tagName : "div";
-  if (isBlock && PART_TAGS.has(tag)) {
-    return partToDirective(el, allowlist);
-  }
-  const attrs = collectDirectiveAttrs(el);
-  const text = isRawText(el) ? undefined : staticText(el);
-
   if (!isBlock) {
-    return {
-      attributes: attrs,
-      children:
-        text !== undefined
-          ? [{ type: "text", value: text }]
-          : convertJxChildren(childList(el), false, allowlist),
-      name: tag,
-      type: "textDirective",
-    };
+    return textDirective(el, tag, allowlist);
   }
-
-  // A legacy whole-slot repeater (an object) has no child list to emit.
-  const childArray = Array.isArray(el.children) ? el.children : undefined;
-  if (!childArray?.length && text === undefined) {
-    return {
-      attributes: attrs,
-      children: [],
-      name: tag,
-      type: "leafDirective",
-    };
-  }
-
-  let directiveChildren: MdastNode[];
-  if (text !== undefined) {
-    directiveChildren = [
-      {
-        children: [{ type: "text", value: text }],
-        type: "paragraph",
-      },
-    ];
-  } else if (INLINE_CONTENT_TAGS.has(tag)) {
-    // Inline content model: wrap children in one paragraph for continuous flow
-    const inlineNodes = convertJxChildren(childList(el), false, allowlist);
-    directiveChildren =
-      inlineNodes.length > 0 ? [{ children: inlineNodes, type: "paragraph" }] : [];
-  } else {
-    directiveChildren = blockChildren(childList(el), allowlist);
-  }
-
-  return {
-    attributes: attrs,
-    children: directiveChildren,
-    name: tag,
-    type: "containerDirective",
-  };
+  return PART_TAGS.has(tag) ? partToDirective(el, allowlist) : blockDirective(el, tag, allowlist);
 }
 
 /**
@@ -1532,66 +1694,32 @@ function prototypeToDirective(
   isBlock: boolean,
   allowlist: ReadonlySet<string>,
 ): MdastNode {
-  const propsObj: DirectiveProps = {};
+  const props: DirectiveProps = {};
   for (const [key, value] of Object.entries(el)) {
     if (key === "$prototype" || key === "map" || key === "tagName") {
       continue;
     }
-    propsObj[key] = value;
+    props[key] = value;
   }
-  const attrs = collapsePropsToAttrMap(propsObj);
-  const mapNode = el.map
-    ? isBlock
-      ? blockChild(el.map, allowlist)
-      : convertJxNode(el.map, false, allowlist)
-    : null;
-  const children = mapNode ? [mapNode] : [];
+  const attributes = directiveAttributes(prototype, props);
+  const map = elementOf(el.map);
+  let mapNode: MdastNode | null = null;
+  if (map) {
+    if (!isBlock) {
+      mapNode = convertJxNode(map, false, allowlist);
+    } else if (MD_INLINE.has(String(map.tagName)) || isBareEmptyParagraph(map)) {
+      // Written natively, either would read back as a paragraph or as nothing.
+      mapNode = partToDirective(map, allowlist);
+    } else {
+      mapNode = blockChild(map, allowlist);
+    }
+  }
   return {
-    attributes: attrs,
-    children,
+    attributes,
+    children: mapNode ? [mapNode] : [],
     name: prototype,
     type: isBlock ? "containerDirective" : "textDirective",
   };
-}
-
-function collapsePropsToAttrMap(propsObj: DirectiveProps) {
-  const result: Record<string, string> = {};
-
-  function walk(obj: DirectiveProps, prefix: string) {
-    for (const [key, value] of Object.entries(obj)) {
-      let mdAttrKey = key;
-      if (JX_DOLLAR_KEYS.has(key)) {
-        mdAttrKey = key.slice(1);
-      }
-      if (JX_ANNOTATION_KEYS.has(key)) {
-        mdAttrKey = `--${key.slice(1)}`;
-      }
-      if (key.startsWith(":") && CSS_PSEUDO_NAMES.has(key.slice(1))) {
-        mdAttrKey = key.slice(1);
-      }
-      if (key === "@") {
-        // Bare "@" (no media name) — treat contents as base-level style props
-        if (isJsonObject(value)) {
-          walk(value, prefix);
-        }
-        continue;
-      }
-      if (key.startsWith("@--")) {
-        mdAttrKey = key.slice(1);
-      }
-
-      const fullKey = prefix ? `${prefix}.${mdAttrKey}` : mdAttrKey;
-
-      if (isJsonObject(value)) {
-        walk(value, fullKey);
-      } else {
-        result[fullKey] = String(value);
-      }
-    }
-  }
-
-  walk(propsObj, "");
-  return result;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -2446,10 +2574,14 @@ function serializeRoundtrip<ScopeValue>(
     const processor = createProcessor()
       .use(remarkGfm)
       .use(remarkDirective)
-      .use(remarkStringifyPlugin, { ...markers, unsafe: LABEL_UNSAFE });
-    // Runs of blank lines are squeezed in the body only: inside the frontmatter they are a block
-    // Scalar's own text (a `|-` excerpt's paragraph breaks), and squeezing them edits a value.
-    lines.push(processor.stringify(mdast).replaceAll(/\n{3,}/g, "\n\n"));
+      .use(remarkStringifyPlugin, {
+        ...markers,
+        handlers: { jxRaw: (node: MdastNode) => node.value ?? "" },
+        unsafe: LABEL_UNSAFE,
+      });
+    // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
+    holdAddresses(mdast);
+    lines.push(releaseHeld(processor.stringify(mdast)));
   }
 
   return `${lines.join("\n").trim()}\n`;

@@ -461,9 +461,30 @@ export function runCloneRepository(): void {
   _deps.cloneRepository?.();
 }
 
-/** The changed file at this path, as the last status read saw it. */
-export function changedFileAt(path: string): GitFileStatus | undefined {
-  return shell.git.status?.files.find((file: GitFileStatus) => file.path === path);
+/**
+ * Why this path cannot be discarded, or `""` where it can. The last commit does not hold an
+ * untracked file, a newly staged one, a copy or a rename's new name. And where a new file has taken
+ * a folder's place, or the reverse, restoring the old one would delete the new.
+ */
+export function discardRefusal(path: string): string {
+  const unsaved = (shell.git.status?.files ?? []).filter((file: GitFileStatus) =>
+    ["U", "A", "R", "C"].includes(file.status),
+  );
+  const own = unsaved.find((file) => file.path === path);
+  if (own) {
+    return own.status === "U" || own.status === "A"
+      ? "A new file has no saved version to go back to"
+      : "A renamed or copied file has no saved version to go back to";
+  }
+  const inItsPlace = unsaved.some(
+    (file) => file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`),
+  );
+  return inItsPlace ? "Restoring this would delete the new file in its place" : "";
+}
+
+/** Whether discarding this path has something to go back to and costs nothing else. */
+export function canDiscard(path: string): boolean {
+  return discardRefusal(path) === "";
 }
 
 // ─── Verbs ───────────────────────────────────────────────────────────────────
@@ -677,12 +698,9 @@ export async function includeNewChanges(): Promise<void> {
   }
 }
 
-/**
- * Discard one file's changes, once the reader has said so. An untracked file has nothing to go back
- * to.
- */
+/** Discard one file's changes, once the reader has said so, where {@link canDiscard} allows it. */
 export async function discardFile(path: string): Promise<void> {
-  if (changedFileAt(path)?.status === "U") {
+  if (!canDiscard(path)) {
     return;
   }
   const confirmed = await showConfirmDialog("Discard Changes", `Discard changes to ${path}?`, {
@@ -1165,9 +1183,9 @@ export function sourceControlCommands(): AnyCommand[] {
       "Discard Changes",
       async (args) => {
         const path = stringArg("git.discard", args, "path");
-        if (changedFileAt(path)?.status === "U") {
+        if (!canDiscard(path)) {
           throw new RangeError(
-            `git.discard: ${path} is not tracked by git, so it has nothing to go back to.`,
+            `git.discard: ${path} is not in the last commit, so it has nothing to go back to.`,
           );
         }
         await discardFile(path);
@@ -1175,8 +1193,8 @@ export function sourceControlCommands(): AnyCommand[] {
       {
         args: argsSchema({
           path: derivedEnumProperty(
-            () => changedPaths((file) => file.status !== "U"),
-            "A changed file git already tracks.",
+            () => changedPaths((file) => canDiscard(file.path)),
+            "A changed file the last commit holds.",
           ),
         }),
         destructive: true,

@@ -40,7 +40,7 @@ Review changes is three columns. **Changes** on the left lists everything that c
 
 - **Pick a row** to see its change in the middle column. The change you are looking at stays picked while you work; once it is published or discarded, the first change in the list takes its place.
 - The checkbox **includes** the change in your next publish, and clearing it leaves it out. A change is included the first time Review changes shows it, so an untouched change set reads "5 of 5 included"; one you clear stays out until you check it again, and a file that changes for the first time after that comes in checked. **Include all** at the top checks or clears every row. Including a change is staging its file, so what you see is what git will commit.
-- **Discard** (the arrow that appears on a row as you point at it) throws its changes away. Studio asks for confirmation first. An untracked file has nothing to go back to, so its Discard is disabled rather than offering to throw the file away, and its tooltip says so.
+- **Discard** (the arrow that appears on a row as you point at it) throws its changes away. Studio asks for confirmation first. A new, renamed or copied file has no copy in the last commit to go back to, so its Discard is disabled rather than offering to throw the file away. It is also disabled where a new file has taken a folder's place, or a folder a file's, because restoring the old one would delete the new. A disabled Discard's tooltip says which of these it is.
 
 The foot of the column holds the checks and the sync controls.
 

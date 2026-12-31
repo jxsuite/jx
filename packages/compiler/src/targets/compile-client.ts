@@ -15,6 +15,7 @@
  * after the opening comment current (compiler.md §2.2).
  */
 
+import { asyncPrefix, bodyAwaits } from "@jxsuite/schema/body-analysis";
 import {
   classifyFunctionEntries,
   declaresParameters,
@@ -347,11 +348,14 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
         }
       } else if (isString(body) && roles.get(key) === "computed") {
         // Body contains return → computed
-        computedEntries.push([key, `() => { ${body} }`]);
+        computedEntries.push([key, `${asyncPrefix(body)}() => { ${body} }`]);
       } else {
         // A callable: `state[key]` for a template or `call` site, `on[key]` for an event binding.
         stateCallables.add(key);
-        onEntries.push([key, { args: handlerParamNames(def), body }]);
+        onEntries.push([
+          key,
+          { args: handlerParamNames(def), async: isString(body) && bodyAwaits(body), body },
+        ]);
       }
       continue;
     }
@@ -623,6 +627,7 @@ function buildClientNode(
             }
           : {
               args: declaresParameters(val) ? handlerParamNames(val) : ["state", "event"],
+              async: isString(body) && bodyAwaits(body),
               body,
             },
       );
@@ -1104,9 +1109,10 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
          body is built with the same list every tier uses and called `(state, e)`. The newline ends a
          last-line comment before the brace does. */
       const call = declaresParameters(val)
-        ? `((${handlerParamNames(val).join(", ")}) => { ${body}\n})(state, e);`
+        ? `(${asyncPrefix(body)}(${handlerParamNames(val).join(", ")}) => { ${body}\n})(state, e);`
         : `${body}\n`;
-      attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; ${call}}}`;
+      const prefix = declaresParameters(val) ? "" : asyncPrefix(body);
+      attrs += ` @${eventName}=\${${prefix}(e) => { state.$map = { item, index }; ${call}}}`;
     } else if (isNonNullObject(val) && "$expression" in val) {
       /*
        * SAFETY: an `on*` member carrying `$expression` is a Shape 5 expression entry, whose
@@ -1422,7 +1428,7 @@ function emitClientModule(
   for (const [key, def] of onEntries) {
     if (stateCallables.has(key)) {
       lines.push(
-        `${refAccessor("state", escapeToken(key))} = (${def.args.join(", ")}) => { ${def.body}\n};`,
+        `${refAccessor("state", escapeToken(key))} = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body}\n};`,
       );
     }
   }
