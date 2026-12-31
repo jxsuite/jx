@@ -512,3 +512,35 @@ describe("a project inside a folder another repository ignores", () => {
     expect(data.files.map((file) => file.path)).toContain("project.json");
   });
 });
+
+describe("push from a branch with no upstream", () => {
+  const work = resolve(import.meta.dir, "_git_push_fixture");
+  const remote = resolve(import.meta.dir, "_git_push_remote");
+  const run = (cmd: string) => execSync(`git ${cmd}`, { cwd: work, encoding: "utf8" });
+
+  beforeAll(() => {
+    rmSync(work, { force: true, recursive: true });
+    rmSync(remote, { force: true, recursive: true });
+    mkdirSync(work, { recursive: true });
+    execSync(`git init --bare -b main ${remote}`);
+    run("init -b main");
+    run("config user.email t@t");
+    run("config user.name t");
+    run("commit --allow-empty -m one");
+    run(`remote add origin ${remote}`);
+    run("checkout -b studio/new");
+  });
+
+  afterAll(() => {
+    rmSync(work, { force: true, recursive: true });
+    rmSync(remote, { force: true, recursive: true });
+  });
+
+  test("a plain push sends the branch and tracks it", async () => {
+    const url = "http://localhost/__studio/git/push";
+    const request = new Request(url, { body: "{}", method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/new@{upstream}").trim()).toBe("origin/studio/new");
+  });
+});

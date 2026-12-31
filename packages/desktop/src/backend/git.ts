@@ -319,11 +319,16 @@ export function createGitOps(
   }
 
   async function gitPush(params?: { setUpstream?: boolean }): Promise<void> {
-    if (params?.setUpstream) {
-      const branchRaw = await repoGit("rev-parse", "--abbrev-ref", "HEAD");
-      const branch = branchRaw.trim();
+    const branchRaw = await repoGit("branch", "--show-current");
+    const branch = branchRaw.trim();
+    // A branch never pushed tracks nothing, and git refuses a plain push of it.
+    const tracked = await git("config", "--get", `branch.${branch}.merge`).then(
+      () => true,
+      () => false,
+    );
+    if (params?.setUpstream || (branch && !tracked)) {
       await requireHttpsRemote("origin");
-      await repoGit("push", "-u", "origin", branch);
+      await repoGit("push", "-u", "origin", branch || "HEAD");
     } else {
       await requireHttpsRemote();
       await repoGit("push");

@@ -1990,13 +1990,15 @@ export async function handleStudioApi(
           body = (await req.json()) as PushBody;
         } catch {}
         const { setUpstream } = body;
-        if (setUpstream) {
-          const branchRaw = await runGit(["rev-parse", "--abbrev-ref", "HEAD"]);
-          const branch = branchRaw.trim();
-          await runGit(["push", "-u", "origin", branch]);
-        } else {
-          await runGit(["push"]);
-        }
+        const branchRaw = await runGit(["branch", "--show-current"]);
+        const branch = branchRaw.trim();
+        // A branch never pushed tracks nothing, and git refuses a plain push of it.
+        const tracked = await runGit(["config", "--get", `branch.${branch}.merge`]).then(
+          () => true,
+          () => false,
+        );
+        const toOrigin = setUpstream || (branch !== "" && !tracked);
+        await runGit(toOrigin ? ["push", "-u", "origin", branch || "HEAD"] : ["push"]);
         return Response.json({ ok: true });
       }
 
