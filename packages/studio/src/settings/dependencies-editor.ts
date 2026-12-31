@@ -7,13 +7,13 @@
  * **Every row's Latest is that package's own newest version on npm.** Two assumptions used to sit
  * between this table and the registry, and both are gone:
  *
- * 1. `@jxsuite/*` rows targeted `VERSION`, the version this Studio build embeds — right only while the
- *    whole suite released as one number. The packages release on their own cadences now, so that
- *    proposed a version that may never have been published, for a package whose real latest the
- *    table had not looked at. The same correction `packages/jxsuite-update.ts` already made.
- * 2. The backend was asked for _outdated_ packages, so a package already at its latest arrived as an
- *    absence and the column read `—` — the registry's answer was known and thrown away. It now asks
- *    `platform.packageVersions()`, which reports every dependency's latest either way, and the
+ * 1. `@jxsuite/*` rows targeted `VERSION`, the version this Studio build embeds — right only while
+ *    the whole suite released as one number. The packages release on their own cadences now, so
+ *    that proposed a version that may never have been published, for a package whose real latest
+ *    the table had not looked at. The same correction `packages/jxsuite-update.ts` already made.
+ * 2. The backend was asked for _outdated_ packages, so a package already at its latest arrived as
+ *    an absence and the column read `—` — the registry's answer was known and thrown away. It now
+ *    asks `platform.packageVersions()`, which reports every dependency's latest either way, and the
  *    comparison that decides whether an update button appears happens here.
  *
  * A row shows `—` only where there is genuinely nothing to show: a `workspace:`/`file:`/git spec, a
@@ -29,7 +29,7 @@
  * @docs studio/projects/settings
  */
 
-import { clearPackageFailure } from "../services/package-problems";
+import { clearPackageFailure, packageFailureKey } from "../services/package-problems";
 import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { removeExtensionPackage } from "./extension-commands";
@@ -98,7 +98,8 @@ async function load() {
   render();
 }
 
-async function withBusy(run: PackagesRun, fn: () => Promise<void>) {
+/** Run one verb behind the progress modal. `spec` is the one package it changes, when it is one. */
+async function withBusy(run: PackagesRun, fn: () => Promise<void>, spec?: string) {
   if (_run) {
     return;
   }
@@ -112,7 +113,10 @@ async function withBusy(run: PackagesRun, fn: () => Promise<void>) {
     await fn();
     progress.done();
   } catch (error) {
-    progress.fail(error instanceof Error ? error.message : String(error));
+    progress.fail(
+      error instanceof Error ? error.message : String(error),
+      spec === undefined ? undefined : packageFailureKey(spec),
+    );
   } finally {
     _run = null;
     await load();
@@ -129,12 +133,16 @@ async function onAdd() {
     name: "",
     reason: `Wait for adding ${name} to finish`,
   };
-  await withBusy(run, async () => {
-    await getPlatform().addPackage(name);
-    clearPackageFailure(name);
-    _addName = "";
-    notify.success(`Added ${name}.`);
-  });
+  await withBusy(
+    run,
+    async () => {
+      await getPlatform().addPackage(name);
+      clearPackageFailure(name);
+      _addName = "";
+      notify.success(`Added ${name}.`);
+    },
+    name,
+  );
 }
 
 async function onRemove(name: string) {
@@ -143,9 +151,13 @@ async function onRemove(name: string) {
     name,
     reason: `Wait for removing ${name} to finish`,
   };
-  await withBusy(run, async () => {
-    await removeExtensionPackage(name);
-  });
+  await withBusy(
+    run,
+    async () => {
+      await removeExtensionPackage(name);
+    },
+    name,
+  );
 }
 
 async function onUpdate(name: string) {
@@ -160,16 +172,21 @@ async function onUpdate(name: string) {
     name: p.name,
     reason: `Wait for updating ${p.name} to finish`,
   };
-  await withBusy(run, async () => {
-    const target = stripRange(latest);
-    const res = await platform.setPackageVersions!([
-      { dev: Boolean(p.dev), name: p.name, version: `^${target}` },
-    ]);
-    if (!res.ok) {
-      throw new Error(res.log ?? "Update failed");
-    }
-    notify.success(`Updated ${p.name} to ${target}.`);
-  });
+  await withBusy(
+    run,
+    async () => {
+      const target = stripRange(latest);
+      const res = await platform.setPackageVersions!([
+        { dev: Boolean(p.dev), name: p.name, version: `^${target}` },
+      ]);
+      if (!res.ok) {
+        throw new Error(res.log ?? "Update failed");
+      }
+      clearPackageFailure(p.name);
+      notify.success(`Updated ${p.name} to ${target}.`);
+    },
+    p.name,
+  );
 }
 
 async function onUpdateAll() {
@@ -197,6 +214,9 @@ async function onUpdateAll() {
     const res = await platform.setPackageVersions!(updates);
     if (!res.ok) {
       throw new Error(res.log ?? "Update failed");
+    }
+    for (const update of updates) {
+      clearPackageFailure(update.name);
     }
     notify.success(`Updated ${updates.length} package(s).`);
   });

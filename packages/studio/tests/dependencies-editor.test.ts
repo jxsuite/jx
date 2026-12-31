@@ -14,6 +14,7 @@
 import { flush, installMockPlatform, pointer, resetStudioState } from "./harness";
 import { afterEach, beforeAll, describe, expect, mock, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
+import { problems, resetNotifications } from "../src/services/notify";
 import type { PackageInfo, StudioPlatform } from "../src/types";
 
 void mock.module("../src/version", () => ({
@@ -70,6 +71,19 @@ async function setup(overrides: Partial<StudioPlatform>): Promise<HTMLElement> {
   renderDependenciesEditor(c);
   await flush(4);
   return c;
+}
+
+/** Type a name into the add field and press Add. */
+async function addByName(c: HTMLElement, name: string): Promise<void> {
+  const field = c.querySelector('[part="add-field"] [part="input"]');
+  if (!(field instanceof HTMLInputElement)) {
+    throw new TypeError("the add field draws no native input");
+  }
+  field.value = name;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  await flush(2);
+  pointer(c.querySelector('[part="add-button"]')!, "click");
+  await flush(4);
 }
 
 /** The line drawn where the table would be: "Loading…" or "No dependencies.". */
@@ -322,6 +336,68 @@ describe("renderDependenciesEditor", () => {
      * and the installed package's name would still be sitting in the field.
      */
     expect(field.value).toBe("");
+  });
+
+  test.each([
+    ["one line", "ETARGET: No matching version found for hono@999.0.0."],
+    ["an installer log", "ETARGET\nNo matching version found for hono@999.0.0."],
+  ])("a failed add (%s) leaves Problems once that package is added", async (_kind, log) => {
+    resetNotifications();
+    const c = await setup({
+      listPackages: async () => [],
+      addPackage: async (name: string) => {
+        if (name.endsWith("@999.0.0")) {
+          throw new Error(log);
+        }
+      },
+    });
+    await addByName(c, "hono@999.0.0");
+    expect(problems).toHaveLength(1);
+    await addByName(c, "zod");
+    // Another package working says nothing about this one.
+    expect(problems).toHaveLength(1);
+    await addByName(c, "hono");
+    expect(problems).toEqual([]);
+  });
+
+  test.each(["update", "remove"])(
+    "a failed %s leaves Problems once that package is updated",
+    async (verb) => {
+      resetNotifications();
+      let broken = true;
+      const c = await setup({
+        ...TWO_DEPS,
+        removePackage: async () => {
+          throw new Error("EACCES: permission denied");
+        },
+        setPackageVersions: async () =>
+          broken ? { log: "ERESOLVE could not resolve", ok: false } : { ok: true },
+      });
+      pointer(row(c, "hono")!.querySelector(`[part="${verb}"]`)!, "click");
+      await flush(4);
+      expect(problems).toHaveLength(1);
+      broken = false;
+      pointer(row(c, "hono")!.querySelector('[part="update"]')!, "click");
+      await flush(4);
+      expect(problems).toEqual([]);
+    },
+  );
+
+  test("Update all takes each updated package's failure off Problems", async () => {
+    resetNotifications();
+    let broken = true;
+    const c = await setup({
+      ...TWO_DEPS,
+      setPackageVersions: async () =>
+        broken ? { log: "ERESOLVE could not resolve", ok: false } : { ok: true },
+    });
+    pointer(row(c, "hono")!.querySelector('[part="update"]')!, "click");
+    await flush(4);
+    expect(problems).toHaveLength(1);
+    broken = false;
+    pointer(c.querySelector('[part="update-all"]')!, "click");
+    await flush(4);
+    expect(problems).toEqual([]);
   });
 
   test("reinstall runs installDependencies", async () => {
