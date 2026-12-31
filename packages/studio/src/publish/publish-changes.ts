@@ -407,14 +407,20 @@ function restoreSummary(message: string): void {
 /**
  * Stage again what was saved after it was included. Including a file stages the version of that
  * moment, and the commit takes the stage.
+ *
+ * @returns Whether anything is still included. A commit of an empty index takes every change, so
+ *   the caller must not make one.
  */
-async function restageIncluded(plat: StudioPlatform): Promise<void> {
+async function restageIncluded(plat: StudioPlatform): Promise<boolean> {
   const { files } = await plat.gitStatus();
   const included = new Set(files.filter((file) => file.staged).map((file) => file.path));
   const later = files.filter((file) => !file.staged && included.has(file.path));
-  if (later.length > 0) {
-    await plat.gitStage(later.map((file) => file.path));
+  if (later.length === 0) {
+    return included.size > 0;
   }
+  await plat.gitStage(later.map((file) => file.path));
+  const after = await plat.gitStatus();
+  return after.files.some((file) => file.staged);
 }
 
 /**
@@ -454,8 +460,12 @@ export async function publishChanges(
         if (unstaged.length > 0) {
           await plat.gitStage(unstaged);
         }
-      } else {
-        await restageIncluded(plat);
+      } else if (!(await restageIncluded(plat))) {
+        await refreshGitStatus();
+        shell.git.error = "Include at least one change.";
+        shell.git.loading = false;
+        restoreSummary(message);
+        return false;
       }
       if (destination === "review") {
         await sendForReview(plat, message, () => {
