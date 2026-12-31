@@ -1,6 +1,7 @@
+// oxlint-disable typescript/await-thenable -- bun test `.rejects` matchers are typed `void` but return real Promises.
 /** A real repository on purpose: everything here is about what git does. */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listBranches, switchBranch } from "../src/git-branches";
@@ -43,5 +44,47 @@ describe("branches", () => {
     await switchBranch(run, "shared");
     expect(git("symbolic-ref", "--short", "HEAD")).toBe("shared");
     expect(git("rev-parse", "--abbrev-ref", "shared@{upstream}")).toBe("origin/shared");
+  });
+
+  test("a tag sharing a remote-only branch's name does not detach HEAD", async () => {
+    git("update-ref", "refs/remotes/origin/v2", "HEAD");
+    git("tag", "v2");
+    await switchBranch(run, "v2");
+    expect(git("symbolic-ref", "HEAD")).toBe("refs/heads/v2");
+  });
+
+  test("a name starting with a dash is refused, so it cannot discard changes", async () => {
+    writeFileSync(join(REPO, "kept.txt"), "committed");
+    git("add", "kept.txt");
+    git("commit", "-q", "-m", "kept");
+    writeFileSync(join(REPO, "kept.txt"), "unsaved work");
+    await expect(switchBranch(run, "-f")).rejects.toThrow("-f");
+    expect(readFileSync(join(REPO, "kept.txt"), "utf8")).toBe("unsaved work");
+    git("checkout", "--", "kept.txt");
+  });
+
+  test("a branch only on two remotes, neither origin, can still be switched to", async () => {
+    for (const remote of ["alpha", "beta"]) {
+      git("remote", "add", remote, "./no-such-remote");
+      git("update-ref", `refs/remotes/${remote}/twice`, "HEAD");
+    }
+    await switchBranch(run, "twice");
+    expect(git("rev-parse", "--abbrev-ref", "twice@{upstream}")).toBe("alpha/twice");
+  });
+
+  test("a remote named with a slash lists and tracks the branch's own name", async () => {
+    git("remote", "add", "team/x", "./no-such-remote");
+    git("update-ref", "refs/remotes/team/x/feature/deep", "HEAD");
+    const branches = await listBranches(run);
+    expect(branches).toContain("feature/deep");
+    expect(branches).not.toContain("x/feature/deep");
+    await switchBranch(run, "feature/deep");
+    expect(git("rev-parse", "--abbrev-ref", "feature/deep@{upstream}")).toBe("team/x/feature/deep");
+  });
+
+  test("a local branch is checked out, and a name nobody holds is refused", async () => {
+    await switchBranch(run, "main");
+    expect(git("symbolic-ref", "HEAD")).toBe("refs/heads/main");
+    await expect(switchBranch(run, "nowhere")).rejects.toThrow("nowhere");
   });
 });

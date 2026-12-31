@@ -1192,7 +1192,7 @@ export function sourceControlCommands(): AnyCommand[] {
         args: argsSchema({
           branch: derivedEnumProperty(
             () => shell.git.branches?.branches ?? [],
-            "A local branch of the repository.",
+            "A branch of the repository, local or only on a remote.",
           ),
         }),
       },
