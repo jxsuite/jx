@@ -16,6 +16,7 @@ import {
   dropsBinding,
   isEmptyContent,
 } from "../src/editor/inline-edit-apply";
+import { getNodeAtPath } from "../src/state";
 import { undo } from "../src/tabs/transact";
 import type { SlashCommand } from "../src/editor/inline-edit";
 import type { CommitRefused } from "../src/editor/inline-edit-apply";
@@ -412,6 +413,38 @@ describe("applyInlineInsert", () => {
     expect(path).toEqual(["children", 1]);
     expect(kids()[0]!.textContent).toBe("Hello");
     expect(kids()[1]!.tagName).toBe("h2");
+  });
+
+  /* The caret opens in the new block and the author goes on typing, so a sample word in it would
+     end up beside what they type. */
+  test("leaves a block with no sample words to type over, in place or after", () => {
+    applyInlineCommit(tab, ["children", 0], null, "");
+    applyInlineInsert(tab, ["children", 0], h2, { textContent: "" });
+    expect(kids()[0]).toEqual({ tagName: "h2" });
+
+    for (const tag of ["h1", "p"]) {
+      const path = applyInlineInsert(
+        tab,
+        ["children", 0],
+        { description: "", label: tag, tag },
+        { textContent: "Kept" },
+      );
+      expect(getNodeAtPath(tab.doc.document, path)).toEqual({ tagName: tag });
+    }
+  });
+
+  /* `pre` never holds a caret, and a Markdown `blockquote` does not either: emptied, the block
+     could not be typed into or clicked on. */
+  test("keeps the words of a block the caret cannot enter", () => {
+    for (const tag of ["blockquote", "pre"]) {
+      const path = applyInlineInsert(
+        tab,
+        ["children", 0],
+        { description: "", label: tag, tag },
+        { textContent: "Kept" },
+      );
+      expect(getNodeAtPath(tab.doc.document, path)?.textContent).toBeTruthy();
+    }
   });
 });
 
