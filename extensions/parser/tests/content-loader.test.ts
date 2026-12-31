@@ -7,7 +7,7 @@
  * markdown content loads through the actual Markdown class exactly as a host would drive it.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import type { ContentFieldValue, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -378,6 +378,25 @@ describe("loadContentSection", () => {
       const promise = loadContentSection({ docs: { source } }, TMP, makeRegistry());
       // oxlint-disable-next-line typescript/await-thenable -- bun:test async matcher returns a Promise; type-aware engine misresolves its return type
       await expect(promise).rejects.toThrow(/Content type "docs": source ".*" is not a folder/);
+    }
+  });
+
+  it("warns, and keeps the other languages, when a locale has no folder yet", async () => {
+    mkdirSync(resolve(TMP, "content/untranslated/en"), { recursive: true });
+    writeFileSync(resolve(TMP, "content/untranslated/en/hi.json"), JSON.stringify({ name: "Hi" }));
+    const section = { posts: { source: "./content/untranslated/{locale}/" } };
+    const config = { i18n: { defaultLocale: "en", locales: ["en", "fr"] } };
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = await loadContentSection(section, TMP, makeRegistry(), config);
+      expect(entriesOf(result, "posts").map((e) => [e.id, e._meta?.locale])).toEqual([
+        ["hi", "en"],
+      ]);
+      expect(warn.mock.calls.join("\n")).toContain(
+        'source "./content/untranslated/fr/" is not a folder',
+      );
+    } finally {
+      warn.mockRestore();
     }
   });
 
