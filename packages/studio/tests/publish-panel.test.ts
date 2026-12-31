@@ -16,6 +16,7 @@ import { hintOf } from "./kit-readers";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import type { DeployConfig, JsonValue } from "@jxsuite/schema/types";
 import type { CfConnectOutcome, StudioPlatform } from "../src/types";
+import type { PublishOperation, PublishView } from "../src/surfaces/publish";
 
 /**
  * The account picker is doubled: `hostedConnect` reaches it through a lazy `import()`, so the
@@ -31,6 +32,7 @@ void mock.module("../src/ui/cf-account-picker", () => ({
 }));
 
 const { openPublishPanel, seedPublishConnected } = await import("../src/publish/publish-panel");
+const { openPublishSurface } = await import("../src/surfaces/publish");
 const { initLayers } = await import("../src/ui/layers");
 const { clearCfConnection, setCfToken } = await import("../src/services/cf-settings");
 
@@ -678,6 +680,150 @@ describe("openPublishPanel — connected status view", () => {
     expect(control("refresh")?.disabled).toBe(true);
     expect(hintOf(part("refresh"))).toBe("Wait for the disconnect to finish");
     release();
+    await flush();
+  });
+});
+
+describe("one publish operation at a time", () => {
+  const REASONS = {
+    connect: "Wait for the Cloudflare sign-in to finish",
+    disconnect: "Wait for the disconnect to finish",
+    submit: "Wait for the Pages project setup to finish",
+  } as const;
+
+  const VIEW: PublishView = {
+    accounts: [],
+    connected: true,
+    deploy: null,
+    deployment: null,
+    error: "",
+    form: { accountId: "", branch: "main", owner: "", projectName: "", repo: "" },
+    hosted: true,
+    lapsed: false,
+    loading: false,
+    replacing: false,
+    running: null,
+    supported: true,
+    tokenStored: false,
+  };
+
+  /** Each button that starts an operation, with the facts that draw it. */
+  const BUTTONS: [string, PublishOperation, Partial<PublishView>][] = [
+    ["reconnect", "connect", { lapsed: true }],
+    ["connect", "connect", { connected: false }],
+    ["submit", "submit", {}],
+    ["disconnect", "disconnect", { deploy: { productionUrl: "", projectName: "my-site" } }],
+  ];
+
+  test.each(BUTTONS)("%s waits for the other operations", async (name, own, facts) => {
+    const noop = (): void => {};
+    const handle = openPublishSurface({
+      layer: document.querySelector<HTMLElement>("#layer-modal")!,
+      onClosed: noop,
+      onConnect: noop,
+      onDisconnect: noop,
+      onField: noop,
+      onOpenAccounts: noop,
+      onRefresh: noop,
+      onReplaceToken: noop,
+      onSaveToken: noop,
+      onSubmit: noop,
+      view: { ...VIEW, ...facts },
+    });
+    await handle.ready;
+    await flush();
+    for (const running of ["connect", "submit", "disconnect"] as const) {
+      handle.update({ ...VIEW, ...facts, running });
+      await flush();
+      expect(control(name)?.disabled).toBe(running !== own);
+      if (running !== own) {
+        expect(hintOf(part(name))).toBe(REASONS[running]);
+      }
+    }
+    handle.update({ ...VIEW, ...facts });
+    await flush();
+    expect(control(name)?.disabled).toBe(false);
+    handle.close();
+  });
+
+  /* A click dispatched at the host reaches the panel's handler whatever the button says, which is
+     how these ask the flow a second time without the view's refusal in the way. */
+  test("a second Reconnect does not open a second sign-in", async () => {
+    resetStudioState({ projectConfig: { name: "My Site" } });
+    const held = Promise.withResolvers<CfConnectOutcome>();
+    const cfConnect = mock(() => held.promise);
+    installMockPlatform({
+      cfApi: cfApiMock({}),
+      cfConnect,
+      cfConnection: () => Promise.resolve({ connected: true, needsReconnect: true }),
+    });
+    openPublishPanel();
+    await flush();
+    click("reconnect");
+    await flush();
+    click("reconnect");
+    await flush();
+    expect(cfConnect).toHaveBeenCalledTimes(1);
+    held.resolve({ status: "canceled" });
+    await flush();
+  });
+
+  test("a second Disconnect does not write the config again", async () => {
+    resetStudioState({
+      projectConfig: { build: { adapter: "cloudflare-pages", deploy: DEPLOY }, name: "My Site" },
+    });
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const writeFile = mock(() => held);
+    installMockPlatform({
+      cfApi: cfApiMock({
+        "/accounts": [{ id: DEPLOY.accountId, name: "Acme" }],
+        "/deployments": [],
+      }),
+      cfConnection: () => Promise.resolve({ accountId: DEPLOY.accountId, connected: true }),
+      writeFile,
+    });
+    openPublishPanel();
+    await flush();
+    click("disconnect");
+    await flush();
+    click("disconnect");
+    await flush();
+    expect(writeFile).toHaveBeenCalledTimes(1);
+    release();
+    await flush();
+  });
+
+  test("a second Create & Connect does not create the project again", async () => {
+    resetStudioState({ projectConfig: { name: "My Site" } });
+    const held = Promise.withResolvers<JsonValue>();
+    const answers = cfApiMock({
+      "/accounts": [{ id: DEPLOY.accountId, name: "Acme" }],
+      "/pages/projects": { __error: "not found" },
+    });
+    let creations = 0;
+    installMockPlatform({
+      cfApi: (path, init) => {
+        if (init?.method === "POST") {
+          creations += 1;
+          return held.promise;
+        }
+        return answers(path, init);
+      },
+      cfConnection: () => Promise.resolve({ accountId: DEPLOY.accountId, connected: true }),
+    });
+    openPublishPanel();
+    await flush();
+    type("owner", "acme");
+    type("repo", "site");
+    click("submit");
+    await flush();
+    click("submit");
+    await flush();
+    expect(creations).toBe(1);
+    held.reject(new Error("stopped"));
     await flush();
   });
 });

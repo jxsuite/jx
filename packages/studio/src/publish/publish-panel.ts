@@ -236,6 +236,9 @@ function openAccounts(): void {
  * was already navigating away.
  */
 async function hostedConnect(): Promise<void> {
+  if (_running !== null) {
+    return;
+  }
   _running = "connect";
   _error = "";
   paint();
@@ -263,7 +266,7 @@ async function hostedConnect(): Promise<void> {
 
 async function submitConnect(): Promise<void> {
   const config = currentConfig();
-  if (!config) {
+  if (!config || _running !== null) {
     return;
   }
   if (!_form.projectName || !_form.owner || !_form.repo || !_form.accountId) {
@@ -297,7 +300,7 @@ async function submitConnect(): Promise<void> {
 
 async function disconnect(): Promise<void> {
   const config = currentConfig();
-  if (!config) {
+  if (!config || _running !== null) {
     return;
   }
   _running = "disconnect";

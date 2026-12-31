@@ -188,6 +188,13 @@ interface PublishFlags {
   connecting: boolean;
   submitting: boolean;
   disconnecting: boolean;
+  /** Another operation is running, so this one may not start; the hint says which. */
+  connectOff: boolean;
+  connectHint: string;
+  submitOff: boolean;
+  submitHint: string;
+  disconnectOff: boolean;
+  disconnectHint: string;
 }
 
 interface PublishScope extends PublishFlags {
@@ -232,7 +239,14 @@ function bodyOf(view: PublishView): PublishBody {
 
 /** The flags the document renders from. */
 function derive(view: PublishView): PublishFlags {
-  const { error } = view;
+  const { error, running } = view;
+  /* Why `own` may not start, or "" while it may. The running operation's own button is not refused:
+     it spins. */
+  const waitFor = (own: PublishOperation): string =>
+    running !== null && running !== own ? WAIT_REASONS[running] : "";
+  const connectHint = waitFor("connect");
+  const submitHint = waitFor("submit");
+  const disconnectHint = waitFor("disconnect");
   return {
     accountId: view.form.accountId,
     accountOptions: view.accounts,
@@ -241,8 +255,12 @@ function derive(view: PublishView): PublishFlags {
     busy: view.running !== null,
     busyReason: view.running ? WAIT_REASONS[view.running] : "",
     connecting: view.running === "connect",
+    connectHint,
     connectLabel: view.running === "connect" ? "Reconnecting…" : "Reconnect Cloudflare",
+    connectOff: connectHint !== "",
     disconnecting: view.running === "disconnect",
+    disconnectHint,
+    disconnectOff: disconnectHint !== "",
     deploymentEnvironment: view.deployment?.environment ?? "",
     deploymentState: view.deployment ? `${view.deployment.stage}: ${view.deployment.status}` : "",
     deploymentUrl: view.deployment?.url ?? "",
@@ -258,7 +276,9 @@ function derive(view: PublishView): PublishFlags {
     projectName: view.form.projectName,
     repo: view.form.repo,
     submitLabel: view.running === "submit" ? "Connecting…" : "Create & Connect",
+    submitHint,
     submitting: view.running === "submit",
+    submitOff: submitHint !== "",
   };
 }
 
