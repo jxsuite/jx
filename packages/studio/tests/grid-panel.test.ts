@@ -65,6 +65,7 @@ const {
 } = await import("../src/grid/grid-layout");
 const { makeContext } = await import("../src/commands/context");
 const { createCommandRegistry } = await import("../src/commands/registry");
+const { paletteArgs } = await import("../src/panels/quick-search");
 
 beforeAll(() => {
   mountOverlayLayers();
@@ -1028,6 +1029,19 @@ describe("saved-view commands", () => {
     await flush(2);
     expect(listSavedViews(VIEW_GRID)).toEqual([]);
     expect(printedBy(part(wrap, "views")!)).toBe("View");
+  });
+
+  test("the palette can ask which view to apply or delete", async () => {
+    await mountGrid(viewSource());
+    saveGridLayout(VIEW_GRID, {});
+    saveViewAs(VIEW_GRID, "Real");
+    for (const id of ["grid.applyView", "grid.deleteView"]) {
+      expect(paletteArgs(byId(id))).toEqual({
+        kind: "choice",
+        name: "name",
+        choices: [{ label: "Real", value: "Real" }],
+      });
+    }
   });
 
   test("an unknown view name is refused by name, listing what the grid has", async () => {
