@@ -21,7 +21,17 @@ import {
   stubRect,
   topDialog,
 } from "./harness";
-import { afterEach, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
 import { setPanHeld } from "../src/canvas/stage-pan";
 import { mountShellTree } from "../src/shell/tree";
 import { notifyModule } from "./notify-mock";
@@ -142,8 +152,15 @@ const { initShellRefs } = store;
 const { activeTab, closeAllTabs, openTab, workspace } = await import("../src/workspace/workspace");
 const { initLayers, isModalOpen, layerHost } = await import("../src/ui/layers");
 const { toasts } = await import("../src/services/notify");
-const { isInspectorTabId, registerShellViewCommands, shell, resetProjectShell, setDockCollapsed } =
-  await import("../src/shell");
+const {
+  isInspectorTabId,
+  registerShellViewCommands,
+  shell,
+  resetProjectShell,
+  setDockCollapsed,
+  setFrameHidden,
+  applyDockLayout,
+} = await import("../src/shell");
 
 /**
  * The Inspector tab, read and written where `right-panel.ts` reads and writes it.
@@ -1874,6 +1891,60 @@ describe("F6 continues from the region last used", () => {
     } finally {
       field.remove();
     }
+  });
+});
+
+describe("F6 skips a region that is not drawn", () => {
+  const focused = (): string => shell.focusRegion;
+  const frame = document.createElement("style");
+
+  // The real frame rules: a closed side dock keeps its host and its region, and only CSS hides it.
+  beforeAll(async () => {
+    frame.textContent = await Bun.file(
+      new URL("../styles/shell-frame.css", import.meta.url),
+    ).text();
+    document.head.append(frame);
+  });
+  afterAll(() => {
+    frame.remove();
+  });
+  afterEach(() => {
+    setDockCollapsed("left", false);
+    setDockCollapsed("right", false);
+    setFrameHidden("right", false);
+    shell.workspace = "design";
+    applyDockLayout();
+  });
+
+  test("a closed Inspector is stepped over in one press", () => {
+    setDockCollapsed("right", true);
+    applyDockLayout();
+    focusShellRegion("pane");
+    pressDoc("F6");
+    expect(focused()).toBe("status");
+    pressDoc("F6", { shiftKey: true });
+    expect(focused()).toBe("pane");
+  });
+
+  test("an Inspector the workspace's frame hides is stepped over too", () => {
+    setFrameHidden("right", true);
+    applyDockLayout();
+    focusShellRegion("pane");
+    pressDoc("F6");
+    expect(focused()).toBe("status");
+  });
+
+  test("a closed Navigator, and a rail the workspace does not draw, are stepped over", () => {
+    setDockCollapsed("left", true);
+    applyDockLayout();
+    focusShellRegion("rail");
+    pressDoc("F6");
+    expect(focused()).toBe("pane");
+
+    shell.workspace = "media";
+    applyDockLayout();
+    pressDoc("F6", { shiftKey: true });
+    expect(focused()).toBe("status");
   });
 });
 

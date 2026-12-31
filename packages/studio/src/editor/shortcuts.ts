@@ -490,8 +490,8 @@ export const REGION_CYCLE: readonly FocusRegion[] = [
  * The next region in the ring that is actually on screen, or `null` when none is.
  *
  * Absent regions are SKIPPED rather than focused-and-lost: a closed Bottom dock has no region
- * (§16.3) and a collapsed Navigator has no host, so a ring that did not skip would strand the caret
- * every second press. Pure, and injectable, so the walk is testable without a shell.
+ * (§16.3) and a closed side dock keeps its host but is not drawn, so a ring that did not skip would
+ * spend a press on nothing. Pure, and injectable, so the walk is testable without a shell.
  */
 export function nextRegion(
   current: FocusRegion,
@@ -579,7 +579,8 @@ function followUse(event: Event): boolean {
 
 function cycleRegion(direction: 1 | -1): void {
   const target = nextRegion(shell.lastUsedRegion, direction, (region) =>
-    Boolean(resolveRegion(REGION_FOR_FOCUS[region])),
+    // A collapsed dock, and a rail its workspace does not draw, are `display: none` in the frame.
+    Boolean(resolveRegion(REGION_FOR_FOCUS[region])?.checkVisibility()),
   );
   if (target) {
     focusShellRegion(target);
