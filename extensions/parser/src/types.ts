@@ -103,6 +103,12 @@ export interface MdastNode {
  */
 export type UnifiedPlugin = (...settings: never[]) => void;
 
+/** Serializer settings that add node handlers, which JSON cannot hold. */
+export type StringifySettings = Record<
+  string,
+  JsonValue | Record<string, (node: MdastNode) => string>
+>;
+
 /**
  * Minimal structural type for the unified() processor chain.
  *
@@ -112,7 +118,7 @@ export type UnifiedPlugin = (...settings: never[]) => void;
  * boundary, so the rest of the pipeline is properly typed instead of `any`.
  */
 export interface UnifiedProcessor {
-  use: (plugin: UnifiedPlugin, ...settings: JsonValue[]) => UnifiedProcessor;
+  use: (plugin: UnifiedPlugin, ...settings: (JsonValue | StringifySettings)[]) => UnifiedProcessor;
   parse: (source: string) => MdastNode;
   runSync: (tree: MdastNode, file?: UnifiedFile) => MdastNode;
   stringify: (tree: MdastNode | Root) => string;
