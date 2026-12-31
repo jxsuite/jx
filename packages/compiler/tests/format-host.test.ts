@@ -720,6 +720,7 @@ describe("a lookup while an install is writing", () => {
     ["package.json is half written", '{"exports":'],
     ["the package exports no manifest", '{"exports":{"./other.json":"./other.json"}}'],
     ["the package has no exports map", "{}"],
+    ["the package exports one file only", '{"exports":"./index.js"}'],
   ])("does not outlive the install when %s", (_case, early) => {
     const { pkg, root } = halfInstalled("ext", early);
     try {
