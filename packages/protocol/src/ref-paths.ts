@@ -20,6 +20,7 @@
 import {
   BUILD_LANES,
   encodeProjectPath,
+  encodeRefPath,
   projectPathsForSiteUrl,
   siteUrlForPath,
 } from "@jxsuite/schema/asset-paths";
@@ -62,7 +63,14 @@ export type RefClass =
   | { kind: "none" }
   | { kind: "state" }
   | { kind: "external" }
-  | { kind: "path"; core: string; suffix: string; rooted: boolean };
+  | ({ kind: "path" } & PathRef);
+
+/** A reference that names a path: the path, its query or fragment, and whether it is rooted. */
+export interface PathRef {
+  core: string;
+  suffix: string;
+  rooted: boolean;
+}
 
 /** Split a trailing `?query` or `#fragment` off a path-like value. */
 export function splitQueryHash(value: string): RefParts {
@@ -110,12 +118,18 @@ export function classifyRef(value: JsonValue | undefined): RefClass {
 /** The reference types (`refs.ts`) whose value a browser reads as a URL, so it may be encoded. */
 export const URL_REF_TYPES: ReadonlySet<string> = new Set(["attr", "url", "path"]);
 
-/** A reference's path as the file system spells it; a malformed escape is left as written. */
-export function decodeRefPath(path: string): string {
+/**
+ * A relative path as the file system spells it. A URL reference is decoded; a binding, and a
+ * malformed escape, are left as written.
+ */
+function namedPath(core: string, urlRef: boolean): string {
+  if (!urlRef || core.includes("${")) {
+    return core;
+  }
   try {
-    return decodeURIComponent(path);
+    return decodeURIComponent(core);
   } catch {
-    return path;
+    return core;
   }
 }
 
@@ -130,18 +144,42 @@ export function decodeRefPath(path: string): string {
  * @param {string} value - The authored reference
  * @param {boolean} urlRef - Whether the value is read as a URL ({@link URL_REF_TYPES})
  */
-export function refReadings(
-  value: string,
-  urlRef: boolean,
-): { core: string; suffix: string; rooted: boolean }[] {
+export function refReadings(value: string, urlRef: boolean): PathRef[] {
   const cls = classifyRef(value);
   if (cls.kind !== "path") {
     return [];
   }
-  if (!urlRef || value.includes("${") || !/[#?%]/.test(value)) {
-    return [cls];
-  }
-  return [cls, { core: encodeProjectPath(value), rooted: cls.rooted, suffix: "" }];
+  const literal = urlRef && !value.includes("${") ? encodeRefPath(value) : value;
+  return literal === value ? [cls] : [cls, { core: literal, rooted: cls.rooted, suffix: "" }];
+}
+
+/**
+ * The absolute paths a document's reference could name: the one resolution the usage query and the
+ * dependency graph share.
+ *
+ * A list because a rooted value is a site URL, with more than one possible home (an asset mount,
+ * the project root, `public/`): the caller compares each against the file it was asked about. A
+ * `rootRelativeBare` value (`$layout`) resolves against the root in every spelling, as the compiler
+ * reads it.
+ *
+ * @param ref - The reference as `walkDocRefs` offers it
+ * @param root - The project root, absolute
+ * @param docDir - The referring document's directory, absolute
+ * @param mounts - Project-relative asset mounts
+ */
+export function refCandidates(
+  ref: { value: string; refType: string; rootRelativeBare: boolean },
+  root: string,
+  docDir: string,
+  mounts: readonly AssetMount[],
+): string[] {
+  const urlRef = URL_REF_TYPES.has(ref.refType);
+  const base = ref.rootRelativeBare ? root : docDir;
+  return refReadings(ref.value, urlRef).flatMap(({ core, rooted }) =>
+    rooted
+      ? projectPathsForRootedRef(core, mounts).map((path) => joinPosix(root, path))
+      : [joinPosix(base, namedPath(core, urlRef))],
+  );
 }
 
 /** Collapse `.`/`..` segments in a POSIX path. Absolute paths cannot escape above root. */
@@ -311,7 +349,7 @@ export interface RemapCtx {
  * before or when its new name has to be.
  */
 export function rewriteRef(
-  cls: { core: string; suffix: string; rooted: boolean },
+  cls: PathRef,
   ctx: RemapCtx,
   rootRelativeBare = false,
   urlRef = false,
@@ -323,8 +361,7 @@ export function rewriteRef(
   const baseOld = rootRelativeBare ? ctx.root : ctx.docOldDir;
   const baseNew = rootRelativeBare ? ctx.root : ctx.docNewDir;
 
-  const asUrl = urlRef && !core.includes("${");
-  const named = asUrl ? decodeRefPath(core) : core;
+  const named = namedPath(core, urlRef);
   const targetOld = joinPosix(baseOld, named);
   const targetNew = remapTarget(targetOld, ctx.oldAbs, ctx.newAbs);
   if (targetNew === targetOld && baseOld === baseNew) {
@@ -340,8 +377,8 @@ export function rewriteRef(
   } else {
     out = rel;
   }
-  if (asUrl && (named !== core || /[#?%]/.test(out))) {
-    out = encodeProjectPath(out);
+  if (urlRef && !core.includes("${")) {
+    out = named === core ? encodeRefPath(out) : encodeProjectPath(out);
   }
   out = keepTrailingSlash(out, core) + suffix;
   return out === core + suffix ? null : out;
