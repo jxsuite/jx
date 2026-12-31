@@ -794,6 +794,12 @@ export function applyInlineInsert(
     }
     transactDoc(tab, (t) => {
       mutateUpdateProperty(t, path, "tagName", cmd.tag);
+      // What a new element of this tag starts with (a link's address), under what the block had.
+      const starts = defaultDef(cmd.tag).attributes;
+      if (starts) {
+        const had = getNodeAtPath(t.doc.document, path)?.attributes;
+        mutateUpdateProperty(t, path, "attributes", { ...starts, ...had });
+      }
       dropMarkup(t, path, getNodeAtPath(t.doc.document, path));
       mutateUpdateProperty(t, path, "children");
       const def = defaultDef(cmd.tag);
