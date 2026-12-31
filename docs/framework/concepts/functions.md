@@ -291,6 +291,7 @@ Functions marked `timing: "server"` are a separate mechanism: a plain `$src`/`$e
 
 ## Rules
 
+- A `body` may `await`, and the function made of it is then `async`: an event handler waits for what it calls, and a caller gets a promise. A computed value cannot await, because whatever reads it would be handed the promise.
 - `body` and `$src` are mutually exclusive. Declaring both fails the build, fails in Studio's canvas, and is reported by `jx validate`.
 - A `body` may use TypeScript that can be removed without generating code: annotations, `as`, `!`, generics and type aliases. `jx build`, `jx validate`, Studio's canvas, its code editor and Live Preview accept it in any document format, and the editor saves it as you wrote it. `enum`, a value `namespace` and a module `import` are refused with the place they are written.
 - Studio's code editor checks the types in a body against the page's `state` and lists the errors in Problems. Outside Studio, `tsc` checks the bodies and scripts of a `.jxn` document ([Type checking](/docs/framework/concepts/type-checking)). `jx build` runs neither, so a build still accepts a body with a type error.

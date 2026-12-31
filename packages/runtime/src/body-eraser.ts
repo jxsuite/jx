@@ -12,6 +12,7 @@
  *
  * @docs framework/concepts/functions
  */
+import { bodyFunction } from "@jxsuite/schema/body-analysis";
 import { isFunctionEntry, isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue, JxClassDef, JxDocument } from "@jxsuite/schema/types";
 import type { JxScopeValue } from "./types.ts";
@@ -248,9 +249,8 @@ function javaScriptOf(body: string, where: string): string {
 export function compileBody(params: readonly string[], body: string, where: string): CompiledBody {
   const code = javaScriptOf(body, where);
   try {
-    /* SAFETY: `new Function` returns an ordinary function of the named parameters; each caller
-       says what it is called with and what it returns. */
-    return new Function(...params, code) as CompiledBody;
+    /* SAFETY: what a body returns is one more scope value, and each caller says what it is. */
+    return bodyFunction(params, code) as CompiledBody;
   } catch (error) {
     if (!(error instanceof SyntaxError) || eraser) {
       throw error;
