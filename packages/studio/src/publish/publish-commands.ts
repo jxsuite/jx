@@ -40,6 +40,7 @@ import { pushRefusedByRule } from "../platform-errors";
 import { offerBranchForRefusedPush } from "./protected-branch";
 import { refreshGitStatus, withGitVerb } from "./source-control";
 import { listDeployments } from "./pages-service";
+import { shell } from "../shell";
 import { activeRegistry } from "../commands/active-registry";
 import { argsSchema, enumArg, enumProperty } from "../commands/command-args";
 import { PUBLISH_TABS } from "./publish-ids";
@@ -140,10 +141,12 @@ export async function runDeploy(
 
   activity.step("Ask Cloudflare for the deployment");
   if (!before) {
+    // With nothing to compare against, no row can be called this push's.
     activity.log(unread);
-    activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
-    return false;
+    activity.done("Pushed. Publish › Deploys lists what Cloudflare did with it.");
+    return true;
   }
+  const branch = shell.git.status?.branch;
   const seen = new Set(before.map((row) => row.id));
   const attempts = options.attempts ?? DEPLOY_POLL.attempts;
   const delayMs = options.delayMs ?? DEPLOY_POLL.delayMs;
@@ -153,13 +156,16 @@ export async function runDeploy(
     }
     let info;
     try {
-      [info] = await listDeployments(deploy);
+      const rows = await listDeployments(deploy);
+      info = rows.find(
+        (row) => !seen.has(row.id) && (!row.branch || !branch || row.branch === branch),
+      );
     } catch (error) {
       activity.log(errorMessage(error));
       activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
       return false;
     }
-    if (info && !seen.has(info.id)) {
+    if (info) {
       noteDeployment(info);
       activity.log(`${info.stage}: ${info.status} — ${info.url}`);
       activity.done(`${info.stage}: ${info.status}`);

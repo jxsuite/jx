@@ -314,6 +314,52 @@ describe("runDeploy", () => {
     expect(observedDeployment()?.id).toBe("newer");
   });
 
+  test("when the read before the push fails, no deployment is claimed for it", async () => {
+    connect();
+    let reads = 0;
+    installMockPlatform({
+      cfApi: async () => {
+        reads += 1;
+        if (reads === 1) {
+          throw new Error("502 Bad Gateway");
+        }
+        return [DEPLOYMENT_WIRE];
+      },
+    });
+    expect(await runDeploy({ attempts: 3, delayMs: 0 })).toBe(true);
+    expect(activities[0]!.status).toBe(
+      "Pushed. Publish › Deploys lists what Cloudflare did with it.",
+    );
+    expect(observedDeployment()).toBeNull();
+    expect(problems).toHaveLength(0);
+  });
+
+  test("another branch's deployment is not this push's", async () => {
+    connect();
+    shell.git.status = {
+      ahead: 0,
+      behind: 0,
+      branch: "main",
+      files: [],
+      isRepo: true,
+      remotes: [],
+    };
+    let reads = 0;
+    const row = (id: string, branch: string) => ({
+      ...DEPLOYMENT_WIRE,
+      id,
+      deployment_trigger: { metadata: { branch } },
+    });
+    installMockPlatform({
+      cfApi: async () => {
+        reads += 1;
+        return reads === 1 ? [] : [row("theirs", "feature"), row("ours", "main")];
+      },
+    });
+    expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()?.id).toBe("ours");
+  });
+
   test("a failed push is one Problem carrying the log, and no toast beside it", async () => {
     connect();
     installMockPlatform({
@@ -346,11 +392,11 @@ describe("runDeploy", () => {
     installMockPlatform({
       cfApi: () => {
         calls += 1;
-        return Promise.reject(new Error("502 Bad Gateway"));
+        return calls === 1 ? Promise.resolve([]) : Promise.reject(new Error("502 Bad Gateway"));
       },
     });
     expect(await runDeploy({ attempts: 3, delayMs: 0 })).toBe(false);
-    expect(calls).toBe(1);
+    expect(calls).toBe(2);
     expect(problems).toHaveLength(1);
     expect(problems[0]!.message).toBe("Cloudflare did not answer.");
     expect(problems[0]!.detail).toContain("502 Bad Gateway");
