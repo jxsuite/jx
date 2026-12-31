@@ -323,6 +323,7 @@ describe("checks", () => {
     install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
     await pc.runBuildCheck();
     pc.forgetBuildCheck([
+      { isDir: true, path: "public", type: "add" },
       { isDir: false, path: "public/index.html", type: "change" },
       { isDir: false, path: ".cache/images/a.webp", type: "add" },
     ]);

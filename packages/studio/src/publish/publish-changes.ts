@@ -290,8 +290,11 @@ function changeSignature(): string {
 export function forgetBuildCheck(events?: readonly FsEvent[]): void {
   const declared = projectState?.projectConfig?.build?.outDir;
   const outDir = (isString(declared) ? declared : "").replace(/^\.\//, "").replace(/\/$/, "");
-  const built = [outDir || "dist", ".cache"].map((dir) => `${dir}/`);
-  if (events?.every((event) => built.some((dir) => event.path.startsWith(dir)))) {
+  // A folder's own event carries its bare path.
+  const built = [outDir || "dist", ".cache"];
+  const isOutput = ({ path }: FsEvent) =>
+    built.some((dir) => path === dir || path.startsWith(`${dir}/`));
+  if (events?.every((event) => isOutput(event))) {
     return;
   }
   shell.publish.build.for = STALE_CHECK;
