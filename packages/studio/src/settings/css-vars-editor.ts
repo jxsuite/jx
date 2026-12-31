@@ -203,7 +203,7 @@ function refusal(name: string, group: TokenGroup, rootStyle: JxStyle): string {
     return "";
   }
   // The bare `--` prefix of Other can name another group's variable, so say where it is listed.
-  const home = groupOf(groupIdOfToken(varName))!.title;
+  const home = groupOf(groupIdOfToken(varName))?.title ?? "another group";
   return `${varName} already exists in ${home}. Edit it there, or use another name.`;
 }
 
