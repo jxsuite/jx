@@ -25,7 +25,7 @@ import { readFileSync } from "node:fs";
 import { printedOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as storeActual from "../src/store";
-import { activeTab, closeAllTabs } from "../src/workspace/workspace";
+import { activateTab, activeTab, closeAllTabs, openTab } from "../src/workspace/workspace";
 import { getNestedStyle, isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import { shell } from "../src/shell";
@@ -1532,6 +1532,61 @@ describe("keyword and font lists", () => {
     expect(saved.style["--color-ink"]).toBe("#111111");
     expect(selectedNode().style?.fontFamily).toBe("var(--font-geometric-humanist)");
     expect(tab.doc.document.style).toBeUndefined();
+    closeAllTabs();
+    resetProjectConfigDocument();
+  });
+
+  /** A page with one selected section, inside a project whose `project.json` is on disk. */
+  async function projectPanel() {
+    const projectConfig = { name: "Site", style: { "--color-ink": "#111111" } };
+    const { state } = installMockPlatform({}, { "project.json": JSON.stringify(projectConfig) });
+    resetStudioState({ projectConfig: structuredClone(projectConfig) });
+    resetProjectConfigDocument();
+    const tab = resetWorkspaceWithTab({
+      children: [{ style: {}, tagName: "section" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    tab.session.ui.styleSections = { typography: true };
+    const c = await renderPanel();
+    await keywordRows(row(c, "fontFamily"));
+    return { c, state, tab };
+  }
+
+  test("a preset picked while project.json has unsaved edits joins that unsaved buffer", async () => {
+    const { c, state, tab } = await projectPanel();
+    const config = openTab({
+      document: { description: "typed in the source editor", name: "Site" },
+      documentPath: "project.json",
+      id: "project.json",
+    });
+    config.doc.dirty = true;
+    activateTab(tab.id);
+    await settle();
+
+    fire(input(row(c, "fontFamily")), "change", "--font-geometric-humanist");
+    await flush(6);
+
+    expect(selectedNode().style?.fontFamily).toBe("var(--font-geometric-humanist)");
+    expect(config.doc.document.style?.["--font-geometric-humanist"]).toContain("Avenir");
+    expect(config.doc.document.description).toBe("typed in the source editor");
+    expect(config.doc.dirty).toBe(true);
+    expect(JSON.parse(state.files.get("project.json")!)).not.toHaveProperty("description");
+    closeAllTabs();
+    resetProjectConfigDocument();
+  });
+
+  test("two presets picked in quick succession both reach the project", async () => {
+    const { c, state } = await projectPanel();
+    fire(input(row(c, "fontFamily")), "change", "--font-geometric-humanist");
+    fire(input(row(c, "fontFamily")), "change", "--font-classical-humanist");
+    await flush(10);
+
+    /* SAFETY: the file is the JSON the commit just serialised from a config with a `style` object. */
+    const saved = JSON.parse(state.files.get("project.json")!) as { style: JsonObject };
+    const keys = Object.keys(saved.style);
+    expect(keys).toContain("--font-geometric-humanist");
+    expect(keys).toContain("--font-classical-humanist");
     closeAllTabs();
     resetProjectConfigDocument();
   });

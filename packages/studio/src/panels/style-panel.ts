@@ -65,7 +65,9 @@ import {
   projectState,
   updateUi,
 } from "../store";
-import { activeTab } from "../workspace/workspace";
+import { activeTab, workspace } from "../workspace/workspace";
+import { projectConfigDocument } from "../tabs/project-config";
+import { projectConfigPath } from "../tabs/tab";
 import { primarySelection, unifyValues } from "../tabs/selection";
 import { shell } from "../shell";
 import { selectorsForNode } from "../utils/element-selectors";
@@ -974,23 +976,39 @@ function commitFont(
   onCommit(toTokenRef(name));
 }
 
+/** Token saves in pick order, so a second pick builds on the config the first one landed. */
+let _fontSaves: Promise<void> = Promise.resolve();
+
 /**
- * Declare a picked preset where the whole project reads it: `project.json`'s `style`, saved as it
- * is picked, the way the Variables view saves one. A file with no project around it keeps the token
- * itself, and so does `project.json`'s own tab, whose document style IS the project's.
+ * Declare a picked preset where the whole project reads it: `project.json`'s `style`. A file with
+ * no project around it keeps the token itself, and so does `project.json`'s own tab, whose document
+ * style IS the project's.
  */
 function mintFontToken(name: string, stack: string): void {
   const tab = activeTab.value;
-  const config = projectState?.projectConfig;
-  if (!config || isProjectStylesheet(tab?.documentPath ?? "")) {
+  if (!projectState?.projectConfig || isProjectStylesheet(tab?.documentPath ?? "")) {
     transactDoc(tab, (t) => mutateUpdateStyle(t, [], name, stack));
     return;
   }
-  // A refused or failed write has already filed its Problem (`commitProjectConfig`).
-  void updateSiteConfig({ style: { ...config.style, [name]: stack } }).then(
-    pushProjectStylesToCanvas,
-    () => {},
-  );
+  _fontSaves = _fontSaves.then(() => saveFontToken(name, stack));
+}
+
+/**
+ * Save the token the way the Variables view saves one. A `project.json` tab with unsaved edits
+ * takes it into that buffer instead, as an element style edit made there would, for Save to write.
+ */
+async function saveFontToken(name: string, stack: string): Promise<void> {
+  if (workspace.tabs.get(projectConfigPath())?.doc.dirty) {
+    transactDoc(projectConfigDocument(), (t) => mutateUpdateStyle(t, [], name, stack));
+  } else {
+    try {
+      await updateSiteConfig({ style: { ...projectState?.projectConfig?.style, [name]: stack } });
+    } catch {
+      // `commitProjectConfig` has already filed the Problem.
+      return;
+    }
+  }
+  pushProjectStylesToCanvas();
 }
 
 /** A blank row, so every `$switch` case reads a path that exists whatever the row draws. */
