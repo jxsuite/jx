@@ -466,6 +466,16 @@ export function changedFileAt(path: string): GitFileStatus | undefined {
   return shell.git.status?.files.find((file: GitFileStatus) => file.path === path);
 }
 
+/**
+ * Whether the last commit holds this path, so that discarding has something to go back to. An
+ * untracked file, a newly staged one and a rename's new name do not.
+ */
+export function canDiscard(path: string): boolean {
+  return !(shell.git.status?.files ?? []).some(
+    (file: GitFileStatus) => file.path === path && ["U", "A", "R"].includes(file.status),
+  );
+}
+
 // ─── Verbs ───────────────────────────────────────────────────────────────────
 
 /**
@@ -1165,9 +1175,9 @@ export function sourceControlCommands(): AnyCommand[] {
       "Discard Changes",
       async (args) => {
         const path = stringArg("git.discard", args, "path");
-        if (changedFileAt(path)?.status === "U") {
+        if (!canDiscard(path)) {
           throw new RangeError(
-            `git.discard: ${path} is not tracked by git, so it has nothing to go back to.`,
+            `git.discard: ${path} is not in the last commit, so it has nothing to go back to.`,
           );
         }
         await discardFile(path);
@@ -1175,7 +1185,7 @@ export function sourceControlCommands(): AnyCommand[] {
       {
         args: argsSchema({
           path: derivedEnumProperty(
-            () => changedPaths((file) => file.status !== "U"),
+            () => changedPaths((file) => canDiscard(file.path)),
             "A changed file git already tracks.",
           ),
         }),

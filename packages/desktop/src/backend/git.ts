@@ -363,7 +363,8 @@ export function createGitOps(
   }
 
   async function gitDiscard(params: { files: string[] }): Promise<void> {
-    await repoGit("checkout", "--", ...params.files);
+    // From the last commit, not the index: Review changes stages every change it shows.
+    await repoGit("checkout", "HEAD", "--", ...params.files);
   }
 
   async function gitInit(): Promise<void> {

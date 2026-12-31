@@ -378,6 +378,19 @@ describe("git endpoints", () => {
     expect(modified).toBeUndefined();
   });
 
+  test("POST discard throws a staged change away, back to the last commit", async () => {
+    writeFileSync(join(GIT_FIXTURE, "kept.txt"), "committed");
+    git("add kept.txt");
+    git("commit -m kept");
+    writeFileSync(join(GIT_FIXTURE, "kept.txt"), "edited");
+    git("add kept.txt");
+    await studioGitReq("/__studio/git/discard", "POST", { files: ["kept.txt"] });
+    expect(await Bun.file(join(GIT_FIXTURE, "kept.txt")).text()).toBe("committed");
+    const res = await studioGitReq("/__studio/git/status");
+    const data: GitStatusResult = await res.json();
+    expect(data.files.find((f) => f.path === "kept.txt")).toBeUndefined();
+  });
+
   test("POST push fails without remote (500)", async () => {
     const res = await studioGitReq("/__studio/git/push", "POST");
     expect(res.status).toBe(500);

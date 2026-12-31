@@ -471,9 +471,23 @@ describe("the panel verbs, as records", () => {
 
   test("discard refuses an untracked file when handed one directly, and confirms a tracked one", async () => {
     const refused = await refusal("git.discard", { path: "new.md" });
-    expect(refused?.message).toContain("is not tracked by git");
+    expect(refused?.message).toContain("is not in the last commit");
     await runCommand("git.discard", { path: "a.md" });
     expect(calls).toEqual([["discard", ["a.md"]]]);
+  });
+
+  test("discard refuses a newly staged file, which the last commit does not hold", async () => {
+    shell.git.status = {
+      ahead: 0,
+      behind: 0,
+      branch: "main",
+      files: [{ path: "added.md", staged: true, status: "A" }],
+      isRepo: true,
+      remotes: [],
+    };
+    const refused = await refusal("git.discard", { path: "added.md" });
+    expect(refused).toBeDefined();
+    expect(calls).toEqual([]);
   });
 
   test("checkout is a no-op on the current branch", async () => {

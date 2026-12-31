@@ -213,6 +213,14 @@ describe("gitDiscard", () => {
     const content = await Bun.file(join(FIXTURES, "committed.txt")).text();
     expect(content).toBe("data");
   });
+
+  test("throws a staged change away, back to the last commit", async () => {
+    writeFileSync(join(FIXTURES, "committed.txt"), "staged edit");
+    await gitStage({ files: ["committed.txt"] });
+    await gitDiscard({ files: ["committed.txt"] });
+    const content = await Bun.file(join(FIXTURES, "committed.txt")).text();
+    expect(content).toBe("data");
+  });
 });
 
 // ─── gitCreateBranch / gitCheckout ──────────────────────────────────────────

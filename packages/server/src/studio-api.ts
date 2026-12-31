@@ -2082,7 +2082,8 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        await runGit(["checkout", "--", ...files]);
+        // From the last commit, not the index: Review changes stages every change it shows.
+        await runGit(["checkout", "HEAD", "--", ...files]);
         return Response.json({ ok: true });
       }
 
