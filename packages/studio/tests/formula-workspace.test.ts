@@ -914,3 +914,18 @@ describe("event-type target", () => {
     expect(formulaRoot(tab, { eventKey: "onclick", type: "event" })).toBeNull();
   });
 });
+
+describe("formula workspace: the catalog opener", () => {
+  test("reports the palette open, then closed after a pick", async () => {
+    await openWorkspace();
+    const state = () =>
+      part("catalog")!.querySelector("[aria-expanded]")?.getAttribute("aria-expanded");
+    expect(state()).toBe("false");
+    pointer(part("catalog")!, "click");
+    await flush();
+    expect(state()).toBe("true");
+    pointer(paletteItem("?:")!, "click");
+    await flush();
+    expect(state()).toBe("false");
+  });
+});

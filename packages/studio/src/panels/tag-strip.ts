@@ -149,11 +149,11 @@ export function paintTagStrip(host: HTMLElement, opts: TagStripOpts): void {
           opts.onChange(text === "" ? undefined : text);
         }
       },
-      openChip: (index, anchor) => {
+      openChip: (index, anchor, expanded) => {
         const box = rectOf(anchor);
         openTagPopover(
           { index: Number(index), path: opts.path, slot: opts.slot },
-          { at: { x: box.left, y: box.bottom + TAG_POPOVER_GAP }, returnFocus: anchor },
+          { at: { x: box.left, y: box.bottom + TAG_POPOVER_GAP }, expanded, returnFocus: anchor },
         );
       },
       toggleRaw: () => {

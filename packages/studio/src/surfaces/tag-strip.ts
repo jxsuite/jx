@@ -33,6 +33,8 @@ export interface TagStripRun {
   name: string;
   /** `field`, `format`, `custom` or `ref`; empty for a literal run. */
   tagKind: string;
+  /** Whether the chip's tag popover is open. */
+  open?: boolean;
 }
 
 /** Everything the strip draws. */
@@ -51,7 +53,7 @@ export interface TagStripView {
 
 /** What a press asks the flow to do. */
 export interface TagStripActions {
-  openChip: (key: string, anchor: HTMLElement) => void;
+  openChip: (key: string, anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   toggleRaw: () => void;
   commitRaw: (text: string) => void;
 }
@@ -67,6 +69,13 @@ interface Mounted {
   handle: SurfaceHandle | null;
   disposed: boolean;
   actions: TagStripActions;
+  /** The run whose popover is open, or "": a repaint must not report its chip closed. */
+  openKey: string;
+}
+
+/** The runs as drawn: the open chip marked. */
+function marked(runs: TagStripRun[], openKey: string): TagStripRun[] {
+  return runs.map((run) => (run.key === openKey ? { ...run, open: true } : run));
 }
 
 const mounts = new Map<HTMLElement, Mounted>();
@@ -121,7 +130,7 @@ export function renderTagStripSurface(
     (existing.handle === null || existing.handle.root.isConnected)
   ) {
     existing.actions = actions;
-    Object.assign(existing.scope, view);
+    Object.assign(existing.scope, view, { runs: marked(view.runs, existing.openKey) });
     return;
   }
   takeDown(host, existing);
@@ -134,12 +143,18 @@ export function renderTagStripSurface(
       const item = isJsonObject(map) ? map["item"] : undefined;
       const key = isJsonObject(item) ? item["key"] : undefined;
       if (isString(key) && event.currentTarget instanceof HTMLElement) {
-        record.actions.openChip(key, event.currentTarget);
+        record.actions.openChip(key, event.currentTarget, (open) => {
+          record.openKey = open ? key : "";
+          const run = scope.runs.find((candidate) => candidate.key === key);
+          if (run) {
+            run.open = open;
+          }
+        });
       }
     },
     toggleRaw: () => record.actions.toggleRaw(),
   });
-  const record: Mounted = { actions, disposed: false, handle: null, scope };
+  const record: Mounted = { actions, disposed: false, handle: null, openKey: "", scope };
   mounts.set(host, record);
   void mountSurface("tag-strip", scope, host).then((handle) => {
     if (record.disposed) {

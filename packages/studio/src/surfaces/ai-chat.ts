@@ -233,6 +233,8 @@ export interface AiChatView {
   noteState: string;
   /** Whether a turn is suspended on a question, so the composer is the answer field. */
   awaiting: boolean;
+  /** Whether the attach menu is open. */
+  attachOpen: boolean;
 }
 
 /** What a control can ask the flow to do. Read once, when the scope is made. */
@@ -308,11 +310,13 @@ function project(scope: AiChatScope, view: AiChatView): void {
   scope.note = view.note;
   scope.noteState = view.noteState;
   scope.awaiting = view.awaiting;
+  scope.attachOpen = view.attachOpen;
 }
 
 /** The empty view, so a scope exists before the flow has computed anything. */
 export function emptyAiChatView(): AiChatView {
   return {
+    attachOpen: false,
     awaiting: false,
     composerChips: [],
     draft: "",

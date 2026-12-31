@@ -713,8 +713,7 @@
                   "$props": {
                     "size": "sm",
                     "icon": "sliders-horizontal",
-                    "hint": "Edit this collection's fields in Project Settings",
-                    "haspopup": "dialog"
+                    "hint": "Edit this collection's fields in Project Settings"
                   },
                   "onclick": {
                     "$prototype": "Function",

@@ -1894,7 +1894,10 @@
                         "icon": "paperclip",
                         "label": "Attach context",
                         "hint": "Attach context",
-                        "haspopup": "menu"
+                        "haspopup": "menu",
+                        "expanded": {
+                          "$ref": "#/state/attachOpen"
+                        }
                       },
                       "onclick": {
                         "$ref": "#/state/attach"

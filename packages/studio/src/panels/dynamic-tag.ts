@@ -586,6 +586,16 @@ export function handleTagClick(click: CanvasTagClick): void {
   }
 }
 
+/** The `aria-expanded` of the control that opened the panel now showing. */
+let _expanded: ((open: boolean) => void) | null = null;
+
+/** The panel passed to another opener (`next`), or went away (null): tell both. */
+function reportExpanded(next: ((open: boolean) => void) | null): void {
+  _expanded?.(false);
+  _expanded = next;
+  next?.(true);
+}
+
 /** Bring the panel up to date with the tab's open tag: show it, fill it, or take it down. */
 export function renderTagPopover(): void {
   const tab = activeTab.value;
@@ -599,6 +609,7 @@ export function renderTagPopover(): void {
   const open = openTag(tab);
   if (!tab || !open) {
     _surface?.close();
+    reportExpanded(null);
     // The panel was showing a tag: the keyboard goes back to where it came from.
     if (_shown !== "") {
       const back = _returnFocus;
@@ -638,6 +649,7 @@ export function renderTagPopover(): void {
     const hint = takeTagPopoverHint();
     _returnFocus = hint?.returnFocus ?? null;
     surface.open(hint?.at ?? fallbackPoint());
+    reportExpanded(hint?.expanded ?? null);
   }
   refreshValues(tab, open.address, open.bound);
 }
@@ -678,6 +690,7 @@ export function initDynamicTag(returnToCanvas: () => void): () => void {
     _shownTab = null;
     setTagPopoverReplacer(null);
     takeTagPopoverHint();
+    reportExpanded(null);
     _returnFocus = null;
     _asked = "";
     _shown = "";

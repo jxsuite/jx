@@ -108,6 +108,11 @@ export interface OpenMenuOptions {
    * own click is about to toggle.
    */
   opener?: HTMLElement | null;
+  /**
+   * The opener's `aria-expanded` (`studio-ui-guidelines.md` §10): `true` once the popover is shown,
+   * `false` however the menu closed. A menu closed before it was shown reports only `false`.
+   */
+  expanded?: (open: boolean) => void;
   /** Called once, however the menu closed. */
   onClosed?: (handle: MenuHandle) => void;
 }
@@ -246,6 +251,7 @@ export function openMenu(options: OpenMenuOptions): MenuHandle {
     dispose = null;
     clearLayerSlot("popover", options.region);
     restoreFocus(options.opener ?? null);
+    options.expanded?.(false);
     options.onClosed?.(handle);
   };
 
@@ -339,6 +345,7 @@ export function openMenu(options: OpenMenuOptions): MenuHandle {
         ? options.opener
         : undefined;
     menu.showPopover(source ? { source } : undefined);
+    options.expanded?.(true);
     // Showing a popover lays it out, so the first pass measures a real box; the second, a frame
     // Later, catches a font or an image that landed after.
     place();

@@ -208,6 +208,7 @@
                   "part": "alternatives",
                   "type": "button",
                   "aria-haspopup": "menu",
+                  "aria-expanded": "${$map.item.expanded}",
                   "title": "${$map.item.altsLabel}"
                 },
                 "children": [

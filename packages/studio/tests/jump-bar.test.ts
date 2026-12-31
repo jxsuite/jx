@@ -790,3 +790,22 @@ describe("the bar is wired to the app, not to a stub", () => {
     expect(frame.querySelector("#jump-bar")).toBeNull();
   });
 });
+
+describe("a segment's alternatives: open state", () => {
+  test("the button's aria-expanded follows its menu", async () => {
+    const tab = resetWorkspaceWithTab({
+      children: [{ children: [{ tagName: "li" }, { tagName: "li" }], tagName: "ul" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0, "children", 0]];
+    await paint();
+    const button = htmlElement(host, '[part="alternatives"]');
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    button.click();
+    await flush(3);
+    expect(htmlElement(host, '[part="alternatives"]').getAttribute("aria-expanded")).toBe("true");
+    document.querySelector<HTMLElement>("#layer-popover jx-menu-item[data-command-id]")!.click();
+    await flush(3);
+    expect(htmlElement(host, '[part="alternatives"]').getAttribute("aria-expanded")).toBe("false");
+  });
+});

@@ -98,7 +98,7 @@ export interface LogicWorkspaceActions {
   /** A chip was pressed; the key is the one the projection gave it. */
   selectChip: (key: string) => void;
   /** Open the formula catalog, anchored on the control that asked. */
-  browseCatalog: (anchor: HTMLElement) => void;
+  browseCatalog: (anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   /** Close whichever surface is open. The only thing that clears the tab's target. */
   close: () => void;
 }
@@ -113,7 +113,10 @@ export interface LogicWorkspaceIslands {
   treeSlot: (key: string, host: HTMLElement) => void;
 }
 
-interface LogicWorkspaceScope extends LogicWorkspaceView, LogicWorkspaceActions {}
+interface LogicWorkspaceScope extends LogicWorkspaceView, LogicWorkspaceActions {
+  /** Whether the formula catalog is showing, for its button's `aria-expanded`. */
+  catalogOpen: boolean;
+}
 
 export interface LogicWorkspaceSurface {
   /** Re-project. The document's bindings skip every value that did not move. */
@@ -188,7 +191,13 @@ export function mountLogicWorkspace(
   const scope: LogicWorkspaceScope = reactive<LogicWorkspaceScope>({
     ...emptyLogicWorkspaceView(),
     ...actions,
+    catalogOpen: false,
   });
+  scope.browseCatalog = (anchor) => {
+    actions.browseCatalog(anchor, (open) => {
+      scope.catalogOpen = open;
+    });
+  };
   project(scope, view);
 
   let mounted: SurfaceHandle | null = null;

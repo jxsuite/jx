@@ -55,6 +55,8 @@ export interface GridPanelView {
   canDelete: boolean;
   /** The View button's label: "View", the applied view's name, or that name with a drift dot. */
   viewLabel: string;
+  /** Whether the View panel is showing. */
+  viewsOpen?: boolean;
   /** What the filter box holds. Part of the saved view, so it survives a tab switch. */
   filter: string;
   groupState: Shown;
@@ -114,6 +116,7 @@ function project(scope: GridPanelScope, view: GridPanelView): void {
   scope.canInsert = view.canInsert;
   scope.canDelete = view.canDelete;
   scope.viewLabel = view.viewLabel;
+  scope.viewsOpen = view.viewsOpen === true;
   scope.filter = view.filter;
   scope.groupState = view.groupState;
   scope.groupNote = view.groupNote;
@@ -178,6 +181,7 @@ export function mountGridPanelSurface(
     setFilter: actions.setFilter,
     view: "grid",
     viewLabel: "View",
+    viewsOpen: false,
   });
   project(scope, view);
 

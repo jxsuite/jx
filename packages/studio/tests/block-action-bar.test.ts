@@ -946,6 +946,18 @@ describe("block action bar", () => {
     await startEditingState();
   }
 
+  test("the insert-data button reports the merge-tag menu open, then closed on dismiss", async () => {
+    await setupEditingWithState({ title: "Hello" });
+    const state = () => control(part("insert-data"))?.getAttribute("aria-expanded");
+    expect(state()).toBe("false");
+    press(part("insert-data"));
+    await flush(3);
+    expect(state()).toBe("true");
+    dismissSlashMenu();
+    await flush(3);
+    expect(state()).toBe("false");
+  });
+
   test("Insert data rides with the format group, disabled without a range", async () => {
     setup(
       { children: [{ tagName: "p", textContent: "A" }], state: { title: "x" }, tagName: "div" },

@@ -70,6 +70,8 @@ export interface StatementRowView {
    * so typing into one operand does not rebuild the card beside it.
    */
   key: string;
+  /** An `add` row whose menu is open, for its button's `aria-expanded`. */
+  addOpen?: boolean;
   /** `card`, `lane`, `add` or `action` — which of the four the document draws. */
   kind: "card" | "lane" | "add" | "action";
   /** This line's own indent, as a CSS length. Depth is a property of the row, not of the tree. */
@@ -105,7 +107,7 @@ export interface StatementActions {
   /** Delete a card, an `else` lane, or one case of a `$switch`. */
   remove: (key: string) => void;
   /** Open the add-statement menu for a lane, anchored on the button that asked. */
-  add: (key: string, anchor: HTMLElement) => void;
+  add: (key: string, anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   /** Move a card one place along its own lane: `-1` is up, `1` is down. */
   move: (key: string, step: -1 | 1) => void;
   /** Run an `+ Add else` / `+ Add case` row. */
@@ -172,7 +174,7 @@ export function renderStatementsSurface(
     /* The actions go in WITH the rows. They close over the projection they were built beside, so a
        standing host that kept its first set would run every card action against the tree as it was
        at mount and write over every edit since. */
-    Object.assign(existing.scope, actions, { rows });
+    Object.assign(existing.scope, scopeActions(existing.scope, actions), { rows });
     return;
   }
   takeDown(host, existing);
@@ -182,6 +184,7 @@ export function renderStatementsSurface(
      it, so it should be true the moment the host is claimed rather than a frame later. */
   host.setAttribute(REGION_ATTR, region);
   const scope: StatementScope = reactive<StatementScope>({ ...actions, rows });
+  Object.assign(scope, scopeActions(scope, actions));
   const record: Mounted = { disposed: false, handle: null, scope };
   mounts.set(host, record);
   /* No race to arbitrate: a repaint arriving while this is in flight takes the branch above — a
@@ -206,6 +209,21 @@ export function renderStatementsSurface(
     }
     record.handle = handle;
   });
+}
+
+/** The actions as the document calls them: `add` also records its menu's open state on the row. */
+function scopeActions(scope: StatementScope, actions: StatementActions): StatementActions {
+  return {
+    ...actions,
+    add: (key, anchor) => {
+      actions.add(key, anchor, (open) => {
+        const row = scope.rows.find((candidate) => candidate.key === key);
+        if (row) {
+          row.addOpen = open;
+        }
+      });
+    },
+  };
 }
 
 /** The `part` a node was rendered with, or "". */

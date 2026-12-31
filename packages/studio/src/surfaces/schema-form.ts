@@ -122,6 +122,8 @@ export interface SchemaFormFieldView {
   /** The chip's accessible name and its tooltip. */
   sourceName: string;
   sourceHint: string;
+  /** Whether the value-source menu is open. */
+  sourceOpen?: boolean;
   /** `"bound"` once the value is produced from something else; `"fixed"` while it is typed. */
   source: string;
   /** The position permits exactly one rung, so the chip states it and refuses to open. */
@@ -144,7 +146,7 @@ export interface SchemaFormActions {
   /** A keystroke in a JSON control: parsed on a debounce, kept when it parses. */
   editJson: (key: string, text: string) => void;
   /** Open the value-source picker over the chip that was clicked. */
-  pickSource: (key: string, anchor: HTMLElement) => void;
+  pickSource: (key: string, anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   /** A keystroke in a text cell: the flow writes the cell once typing pauses. */
   editCellText: (field: string, row: string, cell: string, value: string) => void;
   editCell: (field: string, row: string, cell: string, value: string) => void;
@@ -223,6 +225,14 @@ export function createSchemaFormSurface(
     ...actions,
     templatePlaceholder: "${state.…}",
   });
+  scope.pickSource = (key, anchor) => {
+    actions.pickSource(key, anchor, (open) => {
+      const field = scope.fields.find((candidate) => candidate.key === key);
+      if (field) {
+        field.sourceOpen = open;
+      }
+    });
+  };
 
   /** `null` while a mount is in flight — which is a standing surface, not a missing one. */
   let handle: SurfaceHandle | null = null;

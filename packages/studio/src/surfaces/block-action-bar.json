@@ -250,6 +250,9 @@
                 "haspopup": {
                   "$ref": "#/state/tagPopup"
                 },
+                "expanded": {
+                  "$ref": "#/state/tagOpen"
+                },
                 "disabled": {
                   "$ref": "#/state/tagDisabled"
                 }
@@ -518,7 +521,10 @@
                         "disabled": {
                           "$ref": "#/state/insertDisabled"
                         },
-                        "haspopup": "menu"
+                        "haspopup": "menu",
+                        "expanded": {
+                          "$ref": "#/state/insertOpen"
+                        }
                       },
                       "onclick": {
                         "$ref": "#/state/openMergeTags"
@@ -577,6 +583,9 @@
                           },
                           "haspopup": {
                             "$ref": "$map/item/popup"
+                          },
+                          "expanded": {
+                            "$ref": "$map/item/open"
                           }
                         },
                         "onclick": {
@@ -663,7 +672,10 @@
                           "$ref": "#/state/rowsHint"
                         },
                         "hint": "",
-                        "haspopup": "menu"
+                        "haspopup": "menu",
+                        "expanded": {
+                          "$ref": "#/state/rowsOpen"
+                        }
                       },
                       "onclick": {
                         "$ref": "#/state/openRowsMenu"
@@ -749,7 +761,10 @@
                           "$ref": "#/state/caseHint"
                         },
                         "hint": "",
-                        "haspopup": "menu"
+                        "haspopup": "menu",
+                        "expanded": {
+                          "$ref": "#/state/caseOpen"
+                        }
                       },
                       "onclick": {
                         "$ref": "#/state/openCaseMenu"

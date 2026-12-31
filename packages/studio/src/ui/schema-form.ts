@@ -705,8 +705,8 @@ function createController(): FormController {
         later(key, CODE_DEBOUNCE, () => write(plan, raw));
       }
     },
-    pickSource: (key: string, anchor: HTMLElement) => {
-      openSourceMenu(key, anchor);
+    pickSource: (key: string, anchor: HTMLElement, expanded?: (open: boolean) => void) => {
+      openSourceMenu(key, anchor, expanded);
     },
     removeRow: (field: string, row: string) => {
       const plan = plans.get(field);
@@ -787,7 +787,11 @@ function createController(): FormController {
   }
 
   /** The rung picker: every source this position permits, one action away (§6.6). */
-  function openSourceMenu(key: string, anchor: HTMLElement): void {
+  function openSourceMenu(
+    key: string,
+    anchor: HTMLElement,
+    expanded?: (open: boolean) => void,
+  ): void {
     const plan = plans.get(key);
     if (!plan?.ladder) {
       return;
@@ -795,6 +799,7 @@ function createController(): FormController {
     const { fieldKey, mode, offered, sources } = plan.ladder;
     sourceMenu?.close();
     sourceMenu = openMenu({
+      ...(expanded && { expanded }),
       label: "Value source",
       onClosed: () => {
         sourceMenu = null;

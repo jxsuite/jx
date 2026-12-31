@@ -144,6 +144,7 @@ export function closeQuickPublish(): void {
   const open = _open;
   _open = null;
   if (open) {
+    shell.publish.quickOpen = false;
     open.scope.stop();
     open.handle.close();
   }
@@ -164,6 +165,7 @@ export function openQuickPublish(): PublishQuickSurfaceHandle {
     actions: {
       closed: () => {
         if (_open?.handle === handle) {
+          shell.publish.quickOpen = false;
           _open.scope.stop();
           _open = null;
         }
@@ -203,5 +205,6 @@ export function openQuickPublish(): PublishQuickSurfaceHandle {
     });
   });
   _open = { handle, scope };
+  shell.publish.quickOpen = true;
   return handle;
 }

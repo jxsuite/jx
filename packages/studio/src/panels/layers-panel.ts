@@ -1358,12 +1358,12 @@ export function mountOutlinePanel(
         hover: hoverRow,
         hoverOut: clearOutlineHover,
         move: moveOutlineCaret,
-        overflowRow: (key, opener) => {
+        overflowRow: (key, opener, expanded) => {
           const path = pathFromKey(key);
           const registry = selectionCommandRegistry();
           const { overflow } = rowCommandViews(registry, path, key);
           if (opener instanceof HTMLElement && overflow.length > 0) {
-            showCommandOverflow(opener, registry, overflow, path);
+            showCommandOverflow(opener, registry, overflow, path, expanded);
           }
         },
         rename: (key) => {

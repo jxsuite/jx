@@ -363,7 +363,10 @@
                         "icon": "arrows-clockwise",
                         "label": "Show code, diff or layout beside",
                         "hint": "Show this document's code, diff, layout or another breakpoint beside it",
-                        "haspopup": "menu"
+                        "haspopup": "menu",
+                        "expanded": {
+                          "$ref": "#/state/presetOpen"
+                        }
                       },
                       "onclick": {
                         "$prototype": "Function",

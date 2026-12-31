@@ -317,7 +317,10 @@
                         "size": "sm",
                         "quiet": true,
                         "icon": "brackets-curly",
-                        "haspopup": "menu",
+                        "haspopup": "dialog",
+                        "expanded": {
+                          "$ref": "#/state/catalogOpen"
+                        },
                         "label": "Browse catalog"
                       },
                       "onclick": {

@@ -1015,7 +1015,10 @@
                                 "icon": "image",
                                 "label": "Browse media",
                                 "size": "sm",
-                                "haspopup": "menu"
+                                "haspopup": "menu",
+                                "expanded": {
+                                  "$ref": "$map/item/browseOpen"
+                                }
                               },
                               "onclick": {
                                 "$prototype": "Function",

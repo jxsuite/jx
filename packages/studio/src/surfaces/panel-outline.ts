@@ -144,6 +144,8 @@ export interface OutlineRowView {
   commands: OutlineCommandView[];
   /** `"true"` when there are more verbs than the row's budget, so `⋮` is drawn. */
   overflow: string;
+  /** Whether this row's `⋮` menu is open. */
+  overflowOpen?: boolean;
 }
 
 /** Everything the document draws, as one value. */
@@ -220,7 +222,11 @@ export interface OutlineActions {
    */
   runRow: (id: string, row: string, control: EventTarget | null) => void;
   /** Open the `⋮` menu under its own button, which arrives as the press's `event.currentTarget`. */
-  overflowRow: (key: string, opener: EventTarget | null) => void;
+  overflowRow: (
+    key: string,
+    opener: EventTarget | null,
+    expanded?: (open: boolean) => void,
+  ) => void;
   /** The rename input's three moments. */
   editInput: (value: string) => void;
   editCommit: () => void;
@@ -249,10 +255,13 @@ export interface OutlineSurfaceHandle {
 /** The scope the document reads: the projection, plus everything its controls can call. */
 interface OutlineScope extends OutlineValues, OutlineActions {}
 
-/** Write a projection into the scope. */
-function project(scope: OutlineScope, values: OutlineValues): void {
+/** Write a projection into the scope. `menuRow` is the row whose `⋮` menu is open, or "". */
+function project(scope: OutlineScope, values: OutlineValues, menuRow = ""): void {
   scope.view = values.view;
-  scope.rows = values.rows;
+  // A repaint under an open menu (a hover moving on) must not report its button closed.
+  scope.rows = values.rows.map((row) =>
+    row.key === menuRow ? { ...row, overflowOpen: true } : row,
+  );
   scope.tools = values.tools;
   scope.padTop = values.padTop;
   scope.padBottom = values.padBottom;
@@ -280,6 +289,7 @@ export function mountOutlineSurface(
   values: OutlineValues,
   actions: OutlineActions,
 ): OutlineSurfaceHandle {
+  let menuRowKey = "";
   const scope: OutlineScope = reactive<OutlineScope>({
     contextMenu: actions.contextMenu,
     current: "",
@@ -294,7 +304,15 @@ export function mountOutlineSurface(
     hover: actions.hover,
     hoverOut: actions.hoverOut,
     move: actions.move,
-    overflowRow: actions.overflowRow,
+    overflowRow: (key, opener) => {
+      actions.overflowRow(key, opener, (open) => {
+        menuRowKey = open ? key : "";
+        const row = scope.rows.find((candidate) => candidate.key === key);
+        if (row) {
+          row.overflowOpen = open;
+        }
+      });
+    },
     padBottom: 0,
     padTop: 0,
     rename: actions.rename,
@@ -352,7 +370,7 @@ export function mountOutlineSurface(
     },
     ready,
     update: (next) => {
-      project(scope, next);
+      project(scope, next, menuRowKey);
     },
   };
 }

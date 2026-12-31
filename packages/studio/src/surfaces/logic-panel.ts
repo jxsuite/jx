@@ -61,6 +61,8 @@ export interface LogicFieldView {
   sourceHint: string;
   /** This position permits exactly one rung, so the chip is a label rather than a control. */
   sourceLocked: boolean;
+  /** Whether the Value Source menu is open. */
+  sourceOpen?: boolean;
   /** `set`, `mixed` or `unset` — what the dot reports. */
   dotState: string;
   /** The dot's colour: `warning` where the selection disagrees, neutral otherwise. */
@@ -103,6 +105,10 @@ export interface LogicBindingView {
   key: string;
   name: string;
   nameTitle: string;
+  /** Whether the event-name menu is open. */
+  nameOpen?: boolean;
+  /** Whether the handler's Value Source menu is open. */
+  handlerOpen?: boolean;
   source: string;
   sourceLabel: string;
   sourceHint: string;

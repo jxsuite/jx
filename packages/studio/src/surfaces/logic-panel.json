@@ -377,6 +377,9 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/sourceOpen"
+                                      },
                                       "label": "${$map.item.sourceHint}",
                                       "disabled": {
                                         "$ref": "$map/item/sourceLocked"
@@ -700,6 +703,9 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/sourceOpen"
+                                      },
                                       "label": "${$map.item.sourceHint}",
                                       "disabled": {
                                         "$ref": "$map/item/sourceLocked"
@@ -1223,6 +1229,9 @@
                                     "$props": {
                                       "size": "sm",
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/nameOpen"
+                                      },
                                       "label": "${$map.item.nameTitle}"
                                     },
                                     "onclick": {
@@ -1262,6 +1271,9 @@
                                       "size": "sm",
                                       "quiet": true,
                                       "haspopup": "menu",
+                                      "expanded": {
+                                        "$ref": "$map/item/handlerOpen"
+                                      },
                                       "label": "${$map.item.sourceHint}"
                                     },
                                     "onclick": {

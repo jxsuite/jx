@@ -755,15 +755,15 @@ describe("dismissal", () => {
     expect(isSettingsMenuOpen()).toBe(false);
   });
 
-  test("the rerender callback fires on open AND on dismiss", async () => {
+  test("expanded hears true on open and false on dismiss", async () => {
     // That is what keeps the trigger's `aria-expanded` a BINDING rather than an imperative write —
     // A stale one is a defect this app has shipped before.
     installRegistry();
-    let calls = 0;
-    await open({ rerender: () => (calls += 1) });
-    expect(calls).toBe(1);
+    const heard: boolean[] = [];
+    await open({ expanded: (state) => heard.push(state) });
+    expect(heard).toEqual([true]);
     dismissSettingsMenu();
-    expect(calls).toBe(2);
+    expect(heard).toEqual([true, false]);
   });
 });
 

@@ -66,6 +66,8 @@ export interface ComposerView {
   note: string;
   noteState: string;
   awaiting: boolean;
+  /** Whether the attach menu is open: its button's `aria-expanded`. */
+  attachOpen: boolean;
 }
 
 export interface Composer {
@@ -107,6 +109,7 @@ export function createComposer(opts: ComposerOptions): Composer {
   let draft = "";
   let chips: ContextChip[] = [];
   let menu: MenuHandle | null = null;
+  let attachOpen = false;
   /** The slot the document rendered for the picker, once it has. */
   let pickerHost: HTMLElement | null = null;
 
@@ -181,6 +184,10 @@ export function createComposer(opts: ComposerOptions): Composer {
     const { pageChip, selectionChip } = contextCandidates();
     const options: OpenMenuOptions = {
       label: "Attach context",
+      expanded: (open) => {
+        attachOpen = open;
+        opts.requestRender();
+      },
       onClosed: (handle) => {
         if (menu === handle) {
           menu = null;
@@ -282,6 +289,7 @@ export function createComposer(opts: ComposerOptions): Composer {
       ? "This model can't use editing tools — the assistant will answer but not edit."
       : "";
     return {
+      attachOpen,
       awaiting,
       composerChips: chips.map((c) => ({ hint: c.detail, key: c.kind, label: c.label })),
       draft,

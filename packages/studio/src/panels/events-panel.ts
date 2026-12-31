@@ -337,6 +337,7 @@ function fieldView(key: string, prop: string, plan: FieldPlan): LogicFieldView {
     sourceHint: sourceHint(plan.mode, plan.offered),
     sourceLabel: VALUE_SOURCE_LABELS[plan.mode],
     sourceLocked: !canMove(plan.mode, plan.offered),
+    sourceOpen: openRowMenus.has(`source:${key}`),
     tone: "",
     value: literal
       ? String(plan.value ?? "")
@@ -660,6 +661,21 @@ const partPaths = new Map<string, JxPath>();
 /** Whether the Add attribute menu is open, for its opener's `aria-expanded`. */
 let observedMenuOpen = false;
 
+/** The row menus standing open, by `<menu>:<row key>`, for their openers' `aria-expanded`. */
+const openRowMenus = new Set<string>();
+
+/** An `expanded` callback that records the menu `id` and re-projects the tab. */
+function tracksRowMenu(id: string): (open: boolean) => void {
+  return (open) => {
+    if (open) {
+      openRowMenus.add(id);
+    } else {
+      openRowMenus.delete(id);
+    }
+    renderLogicPanel();
+  };
+}
+
 /** The sentence a problem with an observed name gets; empty for none. */
 function observedNote(problem: string, key: string): string {
   switch (problem) {
@@ -792,6 +808,8 @@ function bindingView(
     dotState: mixed ? "mixed" : "set",
     key: evKey,
     name: evKey,
+    handlerOpen: openRowMenus.has(`handler:${evKey}`),
+    nameOpen: openRowMenus.has(`name:${evKey}`),
     nameTitle: `Event: ${evKey} — click to change`,
     openTitle: body === "expression" ? "Open in formula workspace" : "Open in editor",
     refOptions: [
@@ -1229,6 +1247,7 @@ function openSourceMenu(key: string, anchor: HTMLElement): void {
     return;
   }
   openMenu({
+    expanded: tracksRowMenu(`source:${key}`),
     label: "Value source",
     opener: anchor,
     region: "value-source",
@@ -1282,6 +1301,7 @@ function openHandlerMenu(key: string, anchor: HTMLElement): void {
     return;
   }
   openMenu({
+    expanded: tracksRowMenu(`handler:${key}`),
     label: "Value source",
     opener: anchor,
     region: "value-source",
@@ -1327,6 +1347,7 @@ function openEventNameMenu(key: string, anchor: HTMLElement): void {
   const bound = [...plans.bindings.keys()];
   const suggestions = [...new Set([...bound, ...EVENT_NAMES])];
   openMenu({
+    expanded: tracksRowMenu(`name:${key}`),
     label: "Event name",
     opener: anchor,
     region: "event-name",

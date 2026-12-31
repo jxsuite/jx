@@ -593,6 +593,9 @@
                   "quiet": true,
                   "icon": "plus",
                   "haspopup": "menu",
+                  "expanded": {
+                    "$ref": "$map/item/addOpen"
+                  },
                   "label": "${$map.item.title}"
                 },
                 "onclick": {

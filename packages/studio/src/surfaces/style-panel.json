@@ -998,6 +998,9 @@
                                             "size": "sm",
                                             "quiet": true,
                                             "haspopup": "menu",
+                                            "expanded": {
+                                              "$ref": "$map/item/sourceOpen"
+                                            },
                                             "label": {
                                               "$ref": "$map/item/sourceHint"
                                             },
@@ -1302,6 +1305,9 @@
                                               "$props": {
                                                 "size": "sm",
                                                 "haspopup": "menu",
+                                                "expanded": {
+                                                  "$ref": "$map/item/choicesOpen"
+                                                },
                                                 "label": {
                                                   "$ref": "$map/item/choicesHint"
                                                 },
@@ -1439,6 +1445,9 @@
                                                 "size": "sm",
                                                 "icon": "dots-three",
                                                 "haspopup": "menu",
+                                                "expanded": {
+                                                  "$ref": "$map/item/choicesOpen"
+                                                },
                                                 "selected": {
                                                   "$ref": "$map/item/overflowSelected"
                                                 },

@@ -100,6 +100,8 @@ export interface ExprRowView {
   groups: SurfaceOptionGroup[];
   /** An `operator` row offers the catalog beside its picker; a nested one does not. */
   catalog: boolean;
+  /** Whether the catalog this row's button opened is showing. */
+  browseOpen?: boolean;
   /** Which rung an `operand` row shows. */
   source: ExprSource;
   /** The rungs on offer. Empty means the slot admits one shape, so there is nothing to choose. */
@@ -144,7 +146,7 @@ export interface ExpressionActions {
   /** The operator picker. */
   setOperator: (key: string, value: string) => void;
   /** The catalog button, anchored on the button that asked. */
-  browse: (key: string, anchor: HTMLElement) => void;
+  browse: (key: string, anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   /** The value-source picker: which rung this operand should occupy. */
   setSource: (key: string, value: string) => void;
   /** The literal type picker. */
@@ -214,6 +216,14 @@ export function renderExpressionEditorSurface(
   takeDown(host, existing);
   host.textContent = "";
   const scope: ExpressionScope = reactive<ExpressionScope>({ ...actions, rows });
+  scope.browse = (key, anchor) => {
+    actions.browse(key, anchor, (open) => {
+      const row = scope.rows.find((candidate) => candidate.key === key);
+      if (row) {
+        row.browseOpen = open;
+      }
+    });
+  };
   const record: Mounted = { disposed: false, handle: null, scope };
   mounts.set(host, record);
   /* No race to arbitrate: a repaint arriving while this is in flight takes the branch above — a

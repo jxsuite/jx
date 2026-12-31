@@ -478,7 +478,10 @@
                     "quiet": true,
                     "label": "${state.viewLabel}",
                     "hint": "Saved views, columns, sort and grouping",
-                    "haspopup": "dialog"
+                    "haspopup": "dialog",
+                    "expanded": {
+                      "$ref": "#/state/viewsOpen"
+                    }
                   },
                   "onclick": {
                     "$prototype": "Function",
