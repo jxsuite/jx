@@ -21,6 +21,8 @@
  * turn, where a Navigator repaint is a frame away and would rebuild far more than one field.
  */
 
+import { errorMessage } from "@jxsuite/schema/parse";
+import { notify } from "../services/notify";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { nothing } from "lit-html";
 import { componentRegistry } from "../files/components";
@@ -255,7 +257,10 @@ async function onAddPackage(): Promise<void> {
     await loadComponentRegistry();
     context()?.renderLeftPanel();
   } catch (error) {
-    console.error("Failed to add package:", error);
+    // Put the name back so it can be corrected, unless another has been typed since.
+    _addPackage ||= name;
+    sync();
+    notify("error", `Could not add ${name}: ${errorMessage(error)}`);
   }
 }
 
@@ -277,7 +282,7 @@ async function onRemovePackage(pkg: string): Promise<void> {
     await updateSiteConfig({ $elements: updated });
     context()?.renderLeftPanel();
   } catch (error) {
-    console.error("Failed to remove package:", error);
+    notify("error", `Could not remove ${pkg}: ${errorMessage(error)}`);
   }
 }
 

@@ -15,6 +15,7 @@
 import { flush, installMockPlatform, pointer, resetStudioState, topDialog } from "./harness";
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { renderImportsPanel } from "../src/panels/imports-panel";
+import { problems, resetNotifications } from "../src/services/notify";
 import { componentRegistry, loadComponentRegistry } from "../src/files/components";
 import { initLayers } from "../src/ui/layers";
 import { requireProjectState } from "../src/store";
@@ -280,6 +281,41 @@ describe("site-level imports (project.json)", () => {
     await flush(4);
     expect(calls.some((c) => c[0] === "removePackage")).toBe(false);
     expect(renders).toBe(0);
+  });
+
+  test("a failed install says why, and keeps the typed name to correct", async () => {
+    resetNotifications();
+    platform.addPackage = async () => {
+      throw new Error("404 Not Found: no-such-pkg");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    type(input, "no-such-pkg");
+    await flush(2);
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush(4);
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not add no-such-pkg: 404 Not Found: no-such-pkg",
+    ]);
+    expect(input.value).toBe("no-such-pkg");
+  });
+
+  test("a failed removal says why", async () => {
+    resetNotifications();
+    platform.removePackage = async () => {
+      throw new Error("nope");
+    };
+    const host = await draw(siteCtx());
+    pointer(
+      host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
+      "click",
+    );
+    await flush();
+    topDialog()!.dispatchEvent(new Event("confirm"));
+    await flush(4);
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not remove @acme/kit: nope",
+    ]);
   });
 
   test("package removal failure is caught and does not re-render", async () => {
