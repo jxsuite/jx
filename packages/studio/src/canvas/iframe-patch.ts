@@ -50,6 +50,7 @@ import { reapplyStyle, replaceListRow, updateInstanceProps } from "@jxsuite/runt
 import {
   isJsonObject,
   isMappedArray,
+  isNodeObject,
   isNumber,
   isRef,
   isTemplateString,
@@ -704,6 +705,10 @@ function patchText(doc: JxMutableNode, path: (string | number)[], container: HTM
   // Every row draws this node, and literal text is the same text in each.
   for (const el of instancesOf(container, path)) {
     if (keepsChildren) {
+      // A string child is a text node too, so where there is one the text nodes are the children.
+      if (Array.isArray(node.children) && node.children.some((entry) => !isNodeObject(entry))) {
+        continue;
+      }
       let child = el.firstChild;
       while (child) {
         const next = child.nextSibling;

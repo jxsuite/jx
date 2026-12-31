@@ -202,6 +202,42 @@ describe("applyIframePatch — set-style", () => {
 });
 
 describe("applyIframePatch — set-text", () => {
+  test("drops the old text beside a child inserted before the text was cleared", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        { index: 0, node: { tagName: "em" }, op: "insert-child", parentPath: ["children", 0] },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).querySelector("em")).not.toBeNull();
+    expect(elAt(container, ["children", 0]).textContent).toBe("");
+  });
+
+  test("keeps the text runs among children that were set before the text was cleared", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        {
+          key: "children",
+          op: "set-key",
+          path: ["children", 0],
+          value: ["Say ", { tagName: "em", textContent: "hi" }],
+        },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).textContent).toBe("Say hi");
+  });
+
   test("leaves a node's children in place when its text is cleared after they are set", () => {
     const { container, shadow } = mount(BASE);
     applyIframePatch(
