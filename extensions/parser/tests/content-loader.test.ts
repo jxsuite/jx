@@ -7,7 +7,7 @@
  * markdown content loads through the actual Markdown class exactly as a host would drive it.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import type { ContentFieldValue, JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -386,18 +386,10 @@ describe("loadContentSection", () => {
     writeFileSync(resolve(TMP, "content/untranslated/en/hi.json"), JSON.stringify({ name: "Hi" }));
     const section = { posts: { source: "./content/untranslated/{locale}/" } };
     const config = { i18n: { defaultLocale: "en", locales: ["en", "fr"] } };
-    const warn = spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      const result = await loadContentSection(section, TMP, makeRegistry(), config);
-      expect(entriesOf(result, "posts").map((e) => [e.id, e._meta?.locale])).toEqual([
-        ["hi", "en"],
-      ]);
-      expect(warn.mock.calls.join("\n")).toContain(
-        'source "./content/untranslated/fr/" is not a folder',
-      );
-    } finally {
-      warn.mockRestore();
-    }
+    const warnings = captureWarnings();
+    const result = await loadContentSection(section, TMP, makeRegistry(), config);
+    expect(entriesOf(result, "posts").map((e) => [e.id, e._meta?.locale])).toEqual([["hi", "en"]]);
+    expect(warnings.join("\n")).toContain('source "./content/untranslated/fr/" is not a folder');
   });
 
   it("uses the discover capability to enumerate entry files", async () => {
