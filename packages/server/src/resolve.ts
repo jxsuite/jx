@@ -349,7 +349,13 @@ async function loadProjectEntry(projectRoot: string): Promise<ProjectEntry | nul
   }
   const entry = readProjectEntry(projectRoot, stamp.path, stamp.mtime);
   projectEntryCache.set(projectRoot, { ...stamp, entry });
-  return entry;
+  /* A failed read is not kept: the usual one is a project whose install has not run, and an install
+     leaves `project.json` as it was. */
+  const read = await entry;
+  if (!read && projectEntryCache.get(projectRoot)?.entry === entry) {
+    projectEntryCache.delete(projectRoot);
+  }
+  return read;
 }
 
 /** Read one project file generation. Never rejects: any failure answers "no project context". */
