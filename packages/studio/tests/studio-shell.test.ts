@@ -1876,6 +1876,13 @@ describe("parent-chrome commit guard", () => {
     canvasPointerDown?.();
     expect(releaseBarMock.mock.calls.length).toBe(before + 1);
   });
+
+  test("a press in the canvas gives the keys back to the pane", () => {
+    shell.focusRegion = "navigator";
+    canvasPointerDown?.();
+    // SAFETY: widens the value narrowed by the assignment above; the handler has since set it.
+    expect(shell.focusRegion as string).toBe("pane");
+  });
 });
 
 describe("stylebook hit routing", () => {
