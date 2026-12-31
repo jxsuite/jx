@@ -30,6 +30,7 @@ import { getPlatform, hasPlatform } from "../platform";
 import { pushRefusedByRule } from "../platform-errors";
 import { clearProblems, notify } from "../services/notify";
 import { shell } from "../shell";
+import { projectState } from "../store";
 import { showPromptDialog } from "../ui/layers";
 import { slugify } from "../files/new-file-name";
 
@@ -53,18 +54,29 @@ export function githubRepoOf(output: string): string | null {
   return null;
 }
 
+/** One per project, so a push in another one does not take it down. */
+const refusedPushKey = (): string => `publish.push:${projectState?.projectRoot ?? ""}`;
+
+/** Keep a refused push in Problems: the panel's own line goes at the next status read. */
+export function reportRefusedPush(detail: string, action?: "git.push"): void {
+  notify("error", "Committed, but the push was refused.", {
+    ...(action && { action }),
+    detail,
+    key: refusedPushKey(),
+    source: "Source Control",
+  });
+}
+
+/** A push reached the remote, so the refusal no longer stands. */
+export function clearRefusedPush(): void {
+  const key = refusedPushKey();
+  clearProblems((record) => record.key === key);
+}
+
 /**
  * The branch a review is sent from: `studio/` and the summary as a slug, cut short enough to read
  * in a branch picker. A summary with nothing sluggable in it still names a branch.
  */
-/** The Problem a refused push leaves behind. */
-export const REFUSED_PUSH_KEY = "publish.push";
-
-/** A push reached the remote, so the refusal no longer stands. */
-export function clearRefusedPush(): void {
-  clearProblems((record) => record.key === REFUSED_PUSH_KEY);
-}
-
 export function reviewBranchName(summary: string): string {
   const slug = slugify(summary).replaceAll(/-+/g, "-").replaceAll(/^-|-$/g, "").slice(0, 48);
   return `studio/${slug.replace(/-$/, "") || "changes"}`;
@@ -157,9 +169,12 @@ export async function offerBranchForRefusedPush(
   try {
     await plat.gitCreateBranch(head);
     await plat.gitPush({ setUpstream: true });
+    clearRefusedPush();
   } catch (pushError) {
     // Re-read first: the branch may exist now, and a status read clears the error it would show.
     await refresh();
+    // No Push button: a plain push of this branch has no upstream to go to.
+    reportRefusedPush(errorMessage(pushError));
     shell.git.error = errorMessage(pushError);
     return false;
   }

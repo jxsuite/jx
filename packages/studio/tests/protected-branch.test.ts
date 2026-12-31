@@ -190,7 +190,10 @@ describe("offerBranchForRefusedPush", () => {
     expect(await pb.offerBranchForRefusedPush(RULESET, { refresh, summary: "Fix" })).toBe(false);
     expect(refreshes).toBe(1);
     expect(shell.git.error).toBe("auth failed");
-    expect(notes).toEqual([]);
+    // The line above goes at the next status read, so the refusal is kept as a Problem too.
+    expect(notes).toMatchObject([
+      { message: "Committed, but the push was refused.", options: { detail: "auth failed" } },
+    ]);
   });
 
   test("the status's branch is used when no branch list has been read", async () => {

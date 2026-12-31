@@ -41,7 +41,7 @@ const cleared: string[] = [];
 void mock.module("../src/services/notify.js", () => ({
   ...notifyModule((call) => notes.push(call)),
   clearProblems: (match: (record: { key: string }) => boolean) =>
-    cleared.push(...["publish.push", "git.init"].filter((key) => match({ key }))),
+    cleared.push(...["publish.push:/p", "publish.push:/other"].filter((key) => match({ key }))),
 }));
 
 const { installMockPlatform, resetStudioState } = await import("./harness");
@@ -391,7 +391,7 @@ describe("publishChanges", () => {
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({
       message: "Committed, but the push was refused.",
-      options: { action: "git.push", detail: "non-fast-forward", key: "publish.push" },
+      options: { action: "git.push", detail: "non-fast-forward", key: "publish.push:/p" },
       severity: "error",
     });
     // A later publish that reaches the remote takes the Problem down.
@@ -399,7 +399,7 @@ describe("publishChanges", () => {
     status([{ path: "a.json", staged: true, status: "M" }]);
     shell.git.commitMessage = "Again";
     expect(await pc.publishChanges("live")).toBe(true);
-    expect(cleared).toEqual(["publish.push"]);
+    expect(cleared).toEqual(["publish.push:/p"]);
   });
 
   test("…any other refused push is relayed as it stands", async () => {
