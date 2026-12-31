@@ -50,7 +50,7 @@ import { notify } from "../services/notify";
 import { authenticateGithub } from "../github/github-auth";
 import { createGithubRepository } from "../github/github-publish";
 import { pullWithPackageSync } from "../packages/pull-package-sync";
-import { offerBranchForRefusedPush } from "./protected-branch";
+import { clearRefusedPush, offerBranchForRefusedPush } from "./protected-branch";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import {
   argsSchema,
@@ -530,6 +530,7 @@ export async function pushCurrentBranch(): Promise<void> {
   await withGitVerb(async () => {
     try {
       await plat.gitPush();
+      clearRefusedPush();
       await refreshGitStatus();
     } catch (error) {
       shell.git.loading = false;

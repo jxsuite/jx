@@ -72,6 +72,7 @@ void mock.module("../src/services/notify.js", () => notifyModule((call) => notes
 
 const harness = await import("./harness");
 const { installMockPlatform, resetStudioState } = harness;
+const { problems } = await import("../src/services/notify");
 const { setProjectState } = await import("../src/state.js");
 const { resetProjectShell, shell } = await import("../src/shell.js");
 const { pinClock, unpinClock } = await import("../src/services/clock.js");
@@ -536,6 +537,19 @@ describe("the verbs", () => {
     expect(notes.at(-1)?.message).toBe("Could not pull the latest changes.");
     expect(shell.git.pulling).toBe(false);
     expect(shell.git.loading).toBe(false);
+  });
+
+  test("a Push that gets through takes the refused push down", async () => {
+    problems.push({
+      at: 0,
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    await sc.pushCurrentBranch();
+    expect(problems).toHaveLength(0);
   });
 
   test("a push the branch's rules refuse is offered a branch, and declining says why", async () => {
