@@ -11,6 +11,9 @@ const VERSION = /(?<=.)@[^/@]*$/;
 
 export const packageFailureKey = (spec: string): string => `packages:${spec.replace(VERSION, "")}`;
 
+/** What Update all's own failure is filed under, as it names no package. npm refuses `*` in a name. */
+export const ALL_PACKAGES = "*";
+
 /** A change that now worked, from any surface, takes the package's earlier failure off the list. */
 export function clearPackageFailure(spec: string): void {
   const key = packageFailureKey(spec);

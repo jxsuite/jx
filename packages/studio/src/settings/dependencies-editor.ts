@@ -29,7 +29,7 @@
  * @docs studio/projects/settings
  */
 
-import { clearPackageFailure, packageFailureKey } from "../services/package-problems";
+import { ALL_PACKAGES, clearPackageFailure, packageFailureKey } from "../services/package-problems";
 import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { removeExtensionPackage } from "./extension-commands";
@@ -98,7 +98,7 @@ async function load() {
   render();
 }
 
-/** Run one verb behind the progress modal. `spec` is the one package it changes, when it is one. */
+/** Run one verb behind the progress modal. `spec` is what a failure of it is filed under. */
 async function withBusy(run: PackagesRun, fn: () => Promise<void>, spec?: string) {
   if (_run) {
     return;
@@ -210,16 +210,20 @@ async function onUpdateAll() {
     name: "",
     reason: "Wait for updating the packages to finish",
   };
-  await withBusy(run, async () => {
-    const res = await platform.setPackageVersions!(updates);
-    if (!res.ok) {
-      throw new Error(res.log ?? "Update failed");
-    }
-    for (const update of updates) {
-      clearPackageFailure(update.name);
-    }
-    notify.success(`Updated ${updates.length} package(s).`);
-  });
+  await withBusy(
+    run,
+    async () => {
+      const res = await platform.setPackageVersions!(updates);
+      if (!res.ok) {
+        throw new Error(res.log ?? "Update failed");
+      }
+      for (const name of [ALL_PACKAGES, ...updates.map((update) => update.name)]) {
+        clearPackageFailure(name);
+      }
+      notify.success(`Updated ${updates.length} package(s).`);
+    },
+    ALL_PACKAGES,
+  );
 }
 
 async function onReinstall() {

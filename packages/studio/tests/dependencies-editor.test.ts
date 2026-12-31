@@ -400,6 +400,26 @@ describe("renderDependenciesEditor", () => {
     expect(problems).toEqual([]);
   });
 
+  test("a failed Update all is one Problem however often it fails, and success clears it", async () => {
+    resetNotifications();
+    let broken = true;
+    const c = await setup({
+      ...TWO_DEPS,
+      setPackageVersions: async () =>
+        broken ? { log: "ERESOLVE could not resolve", ok: false } : { ok: true },
+    });
+    const updateAll = async () => {
+      pointer(c.querySelector('[part="update-all"]')!, "click");
+      await flush(4);
+    };
+    await updateAll();
+    await updateAll();
+    expect(problems).toHaveLength(1);
+    broken = false;
+    await updateAll();
+    expect(problems).toEqual([]);
+  });
+
   test("reinstall runs installDependencies", async () => {
     let reinstalled = 0;
     const c = await setup({
