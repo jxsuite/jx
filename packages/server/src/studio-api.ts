@@ -1989,16 +1989,24 @@ export async function handleStudioApi(
           // SAFETY: `setUpstream` is the only member read, and only for truthiness.
           body = (await req.json()) as PushBody;
         } catch {}
-        const { setUpstream } = body;
-        const branchRaw = await runGit(["branch", "--show-current"]);
-        const branch = branchRaw.trim();
-        // A branch never pushed tracks nothing, and git refuses a plain push of it.
-        const tracked = await runGit(["config", "--get", `branch.${branch}.merge`]).then(
-          () => true,
-          () => false,
-        );
-        const toOrigin = setUpstream || (branch !== "" && !tracked);
-        await runGit(toOrigin ? ["push", "-u", "origin", branch || "HEAD"] : ["push"]);
+        const pushToOrigin = async () => {
+          const branch = await runGit(["branch", "--show-current"]);
+          await runGit(["push", "-u", "origin", branch.trim() || "HEAD"]);
+        };
+        if (body.setUpstream) {
+          await pushToOrigin();
+          return Response.json({ ok: true });
+        }
+        try {
+          await runGit(["push"]);
+        } catch (error) {
+          /* A branch never pushed. A repository whose settings give a plain push somewhere to go
+             (a push remote, `push.default`, `push.autoSetupRemote`) never gets here. */
+          if (!errorMessage(error).includes("has no upstream branch")) {
+            throw error;
+          }
+          await pushToOrigin();
+        }
         return Response.json({ ok: true });
       }
 

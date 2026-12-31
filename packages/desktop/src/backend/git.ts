@@ -1,3 +1,4 @@
+import { errorMessage } from "@jxsuite/schema/parse";
 import { spawn } from "node:child_process";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
@@ -318,20 +319,27 @@ export function createGitOps(
     }
   }
 
+  async function pushToOrigin(): Promise<void> {
+    const branch = await repoGit("branch", "--show-current");
+    await requireHttpsRemote("origin");
+    await repoGit("push", "-u", "origin", branch.trim() || "HEAD");
+  }
+
   async function gitPush(params?: { setUpstream?: boolean }): Promise<void> {
-    const branchRaw = await repoGit("branch", "--show-current");
-    const branch = branchRaw.trim();
-    // A branch never pushed tracks nothing, and git refuses a plain push of it.
-    const tracked = await git("config", "--get", `branch.${branch}.merge`).then(
-      () => true,
-      () => false,
-    );
-    if (params?.setUpstream || (branch && !tracked)) {
-      await requireHttpsRemote("origin");
-      await repoGit("push", "-u", "origin", branch || "HEAD");
-    } else {
-      await requireHttpsRemote();
+    if (params?.setUpstream) {
+      await pushToOrigin();
+      return;
+    }
+    await requireHttpsRemote();
+    try {
       await repoGit("push");
+    } catch (error) {
+      /* A branch never pushed. A repository whose settings give a plain push somewhere to go (a
+         push remote, `push.default`, `push.autoSetupRemote`) never gets here. */
+      if (!errorMessage(error).includes("has no upstream branch")) {
+        throw error;
+      }
+      await pushToOrigin();
     }
   }
 
