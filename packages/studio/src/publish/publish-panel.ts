@@ -62,6 +62,11 @@ let _error = "";
 let _running: PublishOperation | null = null;
 /** Whether the reader has asked to replace a token that is already stored. */
 let _replacing = false;
+/**
+ * Whether the reader has the panel up. An operation that finishes after a close must not bring it
+ * back.
+ */
+let _open = false;
 let _form: PublishForm = { accountId: "", branch: "main", owner: "", projectName: "", repo: "" };
 
 function currentConfig(): ProjectConfig | null {
@@ -137,8 +142,11 @@ function viewOf(): PublishView {
   };
 }
 
-/** Bring the panel up to date, opening it if it is not up. */
+/** Bring the panel up to date, opening it if it is wanted and not up. */
 function paint(): void {
+  if (!_open) {
+    return;
+  }
   if (_handle) {
     _handle.update(viewOf());
     return;
@@ -323,6 +331,7 @@ async function disconnect(): Promise<void> {
  * what makes the second pass a no-op rather than a loop.
  */
 function close(): void {
+  _open = false;
   const handle = _handle;
   _handle = null;
   handle?.close();
@@ -344,6 +353,7 @@ export function seedPublishConnected(options: {
   _error = "";
   _running = null;
   _replacing = false;
+  _open = true;
   paint();
 }
 
@@ -355,7 +365,6 @@ export function openPublishPanel(): void {
   _accounts = [];
   _deployment = null;
   _error = "";
-  _running = null;
   _replacing = false;
   _form = {
     accountId: "",
@@ -364,6 +373,7 @@ export function openPublishPanel(): void {
     projectName: currentDeploy()?.projectName ?? deriveSlug(config?.name ?? ""),
     repo,
   };
+  _open = true;
   paint();
   void loadConnection();
 }

@@ -802,6 +802,79 @@ describe("one publish operation at a time", () => {
     await flush();
   });
 
+  test("reopening during a disconnect still shows it running", async () => {
+    resetStudioState({
+      projectConfig: { build: { adapter: "cloudflare-pages", deploy: DEPLOY }, name: "My Site" },
+    });
+    const held = Promise.withResolvers<null>();
+    installMockPlatform({
+      cfApi: cfApiMock({
+        "/accounts": [{ id: DEPLOY.accountId, name: "Acme" }],
+        "/deployments": [],
+      }),
+      cfConnection: () => Promise.resolve({ accountId: DEPLOY.accountId, connected: true }),
+      writeFile: async () => {
+        await held.promise;
+      },
+    });
+    openPublishPanel();
+    await flush();
+    click("disconnect");
+    await flush();
+    closePanel();
+    await flush();
+    openPublishPanel();
+    await flush();
+    expect(control("submit")?.disabled).toBe(true);
+    expect(hintOf(part("submit"))).toBe("Wait for the disconnect to finish");
+    held.resolve(null);
+    await flush();
+    expect(control("submit")?.disabled).toBe(false);
+  });
+
+  test("a panel closed mid-disconnect stays closed", async () => {
+    resetStudioState({
+      projectConfig: { build: { adapter: "cloudflare-pages", deploy: DEPLOY }, name: "My Site" },
+    });
+    const held = Promise.withResolvers<null>();
+    installMockPlatform({
+      cfApi: cfApiMock({
+        "/accounts": [{ id: DEPLOY.accountId, name: "Acme" }],
+        "/deployments": [],
+      }),
+      cfConnection: () => Promise.resolve({ accountId: DEPLOY.accountId, connected: true }),
+      writeFile: async () => {
+        await held.promise;
+      },
+    });
+    openPublishPanel();
+    await flush();
+    click("disconnect");
+    await flush();
+    closePanel();
+    await flush();
+    held.resolve(null);
+    await flush();
+    expect(panel()).toBeNull();
+  });
+
+  test("Connect spins while its sign-in runs", async () => {
+    resetStudioState({ projectConfig: { name: "My Site" } });
+    const held = Promise.withResolvers<CfConnectOutcome>();
+    installMockPlatform({
+      cfApi: cfApiMock({}),
+      cfConnect: () => held.promise,
+      cfConnection: () => Promise.resolve({ connected: false }),
+    });
+    openPublishPanel();
+    await flush();
+    click("connect");
+    await flush();
+    expect(control("connect")?.getAttribute("aria-busy")).toBe("true");
+    held.resolve({ status: "canceled" });
+    await flush();
+  });
+
   test("a second Create & Connect does not create the project again", async () => {
     resetStudioState({ projectConfig: { name: "My Site" } });
     const held = Promise.withResolvers<JsonValue>();
@@ -829,6 +902,7 @@ describe("one publish operation at a time", () => {
     click("submit");
     await flush();
     expect(creations).toBe(1);
+    expect(control("submit")?.getAttribute("aria-busy")).toBe("true");
     held.reject(new Error("stopped"));
     await flush();
   });
