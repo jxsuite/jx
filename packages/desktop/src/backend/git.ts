@@ -319,15 +319,23 @@ export function createGitOps(
     }
   }
 
-  async function pushToOrigin(): Promise<void> {
-    const branch = await repoGit("branch", "--show-current");
-    await requireHttpsRemote("origin");
-    await repoGit("push", "-u", "origin", branch.trim() || "HEAD");
+  /** Push with tracking, to `remote` or to the one the branch already names, else `origin`. */
+  async function pushUpstream(remote?: string): Promise<void> {
+    const current = await repoGit("branch", "--show-current");
+    const branch = current.trim();
+    const target =
+      remote ??
+      (await git("config", "--get", `branch.${branch}.remote`).then(
+        (out) => out.trim(),
+        () => "origin",
+      ));
+    await requireHttpsRemote(target);
+    await repoGit("push", "-u", target, branch || "HEAD");
   }
 
   async function gitPush(params?: { setUpstream?: boolean }): Promise<void> {
     if (params?.setUpstream) {
-      await pushToOrigin();
+      await pushUpstream("origin");
       return;
     }
     await requireHttpsRemote();
@@ -339,7 +347,7 @@ export function createGitOps(
       if (!errorMessage(error).includes("has no upstream branch")) {
         throw error;
       }
-      await pushToOrigin();
+      await pushUpstream();
     }
   }
 

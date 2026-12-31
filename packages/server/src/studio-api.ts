@@ -1989,12 +1989,18 @@ export async function handleStudioApi(
           // SAFETY: `setUpstream` is the only member read, and only for truthiness.
           body = (await req.json()) as PushBody;
         } catch {}
-        const pushToOrigin = async () => {
-          const branch = await runGit(["branch", "--show-current"]);
-          await runGit(["push", "-u", "origin", branch.trim() || "HEAD"]);
+        // To `origin`, or to the remote the branch already names.
+        const pushUpstream = async () => {
+          const current = await runGit(["branch", "--show-current"]);
+          const branch = current.trim();
+          const remote = await runGit(["config", "--get", `branch.${branch}.remote`]).then(
+            (out) => out.trim(),
+            () => "origin",
+          );
+          await runGit(["push", "-u", body.setUpstream ? "origin" : remote, branch || "HEAD"]);
         };
         if (body.setUpstream) {
-          await pushToOrigin();
+          await pushUpstream();
           return Response.json({ ok: true });
         }
         try {
@@ -2005,7 +2011,7 @@ export async function handleStudioApi(
           if (!errorMessage(error).includes("has no upstream branch")) {
             throw error;
           }
-          await pushToOrigin();
+          await pushUpstream();
         }
         return Response.json({ ok: true });
       }
