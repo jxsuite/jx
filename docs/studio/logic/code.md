@@ -32,7 +32,7 @@ There are two distinct code surfaces for writing code, and a third for reading a
 
 ## The function editor
 
-A function body in **Code** mode (the **Statements**/**Code** toggle) is TypeScript, and plain JavaScript is fine as it is: types are removed before the body runs ([Functions](/docs/framework/concepts/functions)). The small text field in the panel is fine for one line. For anything more, click the code icon: **Open in code editor** on a State-panel function, **Open in editor** on an inline event handler. The body opens in the **Logic** tab of the **[Bottom dock](/docs/studio/interface#bottom-dock)**, under the pane, so the page the handler belongs to stays on screen while you write it.
+A function body in **Code** mode (the **Statements**/**Code** toggle) is TypeScript, and plain JavaScript is fine as it is: types are removed before the body runs ([Functions](/docs/framework/concepts/functions)). The small text field in the panel is fine for one line. For anything more, click the code icon: **Open in code editor** on a Data-panel function, **Open in editor** on an inline event handler. The body opens in the **Logic** tab of the **[Bottom dock](/docs/studio/interface#bottom-dock)**, under the pane, so the page the handler belongs to stays on screen while you write it.
 
 What you get:
 
