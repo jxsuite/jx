@@ -25,6 +25,7 @@ const {
   forgetDeployment,
   nextDeployStep,
   noteDeployment,
+  noteLatestKnownDeployment,
   observedDeployment,
   syncDeployChecklist,
 } = await import("../src/publish/deploy-checklist");
@@ -165,6 +166,41 @@ describe("deployChecklist — the deployment link", () => {
     });
     expect(step("deployed").state).toBe("todo");
     expect(step("deployed").detail).toContain("build: failure");
+  });
+
+  test("a latest known deployment says nothing newer was reported, until something is", () => {
+    const known = {
+      createdOn: "2026-07-06T00:00:00Z",
+      environment: "production",
+      id: "d1",
+      stage: "deploy",
+      status: "success",
+      url: "https://abc.my-site.pages.dev",
+    };
+    const caveat = "has not reported a newer one since the last Deploy";
+    noteLatestKnownDeployment(known);
+    expect(step("deployed").state).toBe("done");
+    expect(step("deployed").detail).toContain("Latest known: production");
+    expect(step("deployed").detail).toContain(caveat);
+    // Reading the same deployment again does not make it newer.
+    noteDeployment({ ...known });
+    expect(step("deployed").detail).toContain(caveat);
+    noteDeployment({ ...known, id: "d2" });
+    expect(step("deployed").detail).not.toContain(caveat);
+  });
+
+  test("a latest known deployment that failed says both", () => {
+    noteLatestKnownDeployment({
+      createdOn: "2026-07-06T00:00:00Z",
+      environment: "production",
+      id: "d1",
+      stage: "build",
+      status: "failure",
+      url: "https://abc.my-site.pages.dev",
+    });
+    expect(step("deployed").state).toBe("todo");
+    expect(step("deployed").detail).toContain("build: failure");
+    expect(step("deployed").detail).toContain("has not reported a newer one");
   });
 });
 
