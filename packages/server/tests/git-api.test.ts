@@ -473,6 +473,20 @@ describe("git endpoints", () => {
     expect(await textOf("final.md")).toBe(edited);
   });
 
+  test("discard keeps a renamed file whose lines were reordered", async () => {
+    // Git scores a reorder R100: similarity ignores the order of lines
+    renamed("sorted.md", "resorted.md");
+    const text = await textOf("resorted.md");
+    const lines = text.split("\n").filter(Boolean);
+    const reordered = `${lines.toReversed().join("\n")}\n`;
+    writeFileSync(join(GIT_FIXTURE, "resorted.md"), reordered);
+    git("add -A");
+    const res = await discard("resorted.md");
+    expect(res.status).toBe(200);
+    expect(await textOf("sorted.md")).toStartWith("sorted.md line one");
+    expect(await textOf("resorted.md")).toBe(reordered);
+  });
+
   test("discard keeps a similar new page git paired with a delete", async () => {
     writeFileSync(join(GIT_FIXTURE, "gone.md"), "shared heading\nshared paragraph\nold end\n");
     git("add -A");
@@ -629,5 +643,38 @@ describe("a project inside a folder another repository ignores", () => {
     const data: GitStatusResult = await res.json();
     expect(data.isRepo).toBe(true);
     expect(data.files.map((file) => file.path)).toContain("project.json");
+  });
+});
+
+// ── A rename from elsewhere in the repository into the project ──────────────
+
+describe("a rename from outside the project into it", () => {
+  const OUTER = resolve(import.meta.dir, "_git_moved_in_fixture");
+  const SITE = join(OUTER, "site");
+  const run = (cmd: string) => execSync(`git ${cmd}`, { cwd: OUTER });
+
+  beforeAll(() => {
+    rmSync(OUTER, { force: true, recursive: true });
+    mkdirSync(SITE, { recursive: true });
+    run("init -q -b main");
+    run("config user.email test@test.com");
+    run("config user.name Test");
+    writeFileSync(join(OUTER, "outside.md"), "one\ntwo\nthree\n");
+    writeFileSync(join(SITE, "project.json"), "{}");
+    run("add -A");
+    run("commit -q -m first");
+    run("mv outside.md site/inside.md");
+  });
+
+  afterAll(() => {
+    rmSync(OUTER, { force: true, recursive: true });
+  });
+
+  test("carries no old name, which the project has no path for", async () => {
+    const url = new URL("http://localhost/__studio/git/status");
+    const res = await handleStudioApi(new Request(url), url, SITE);
+    const data: GitStatusResult = await res!.json();
+    expect(data.files.map((file) => file.path)).toEqual(["inside.md"]);
+    expect(data.files[0]).not.toHaveProperty("from");
   });
 });

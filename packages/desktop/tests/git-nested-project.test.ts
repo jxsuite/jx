@@ -111,6 +111,13 @@ describe("status", () => {
   });
 });
 
+describe("a rename from outside the project", () => {
+  test("reads as a new file with no old name, so there is nothing to restore", async () => {
+    git(REPO, "mv", "Sites/other/index.md", `${FOLDER}/moved.md`);
+    expect(await statusFiles()).toEqual([{ path: "moved.md", staged: true, status: "A" }]);
+  });
+});
+
 describe("the verbs that take a path back", () => {
   test("include all: every listed change stages, which is the reported failure", async () => {
     writeFileSync(join(PROJECT, "content/team/dylan.md"), "v2\n");

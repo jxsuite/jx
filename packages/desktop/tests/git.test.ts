@@ -270,6 +270,18 @@ describe("gitDiscard", () => {
     expect(await Bun.file(join(FIXTURES, "after.txt")).exists()).toBe(false);
   });
 
+  test("keeps a renamed file whose lines were reordered", async () => {
+    writeFileSync(join(FIXTURES, "order.txt"), "alpha\nbravo\ncharlie\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "order"]);
+    run(["git", "mv", "order.txt", "reorder.txt"]);
+    writeFileSync(join(FIXTURES, "reorder.txt"), "charlie\nbravo\nalpha\n");
+    run(["git", "add", "-A"]);
+    await gitDiscard({ files: ["reorder.txt"] });
+    expect(await Bun.file(join(FIXTURES, "order.txt")).text()).toBe("alpha\nbravo\ncharlie\n");
+    expect(await Bun.file(join(FIXTURES, "reorder.txt")).text()).toBe("charlie\nbravo\nalpha\n");
+  });
+
   test("keeps the new file of an edited rename", async () => {
     writeFileSync(join(FIXTURES, "draft.txt"), "one\ntwo\nthree\nfour\n");
     run(["git", "add", "-A"]);

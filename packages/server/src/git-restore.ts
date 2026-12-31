@@ -47,23 +47,35 @@ export function assertRestoreKeepsOtherFiles(
 /** Run git in the project folder and answer what it printed. */
 type Git = (args: string[]) => Promise<string>;
 
-/** The renames in the stage, new name to old. `exact` is a move that changed nothing. */
-async function stagedRenames(git: Git): Promise<Map<string, { from: string; exact: boolean }>> {
+/** A staged rename: the old name, and the content the new one was staged with. */
+interface Rename {
+  from: string;
+  /** The staged blob's id. */
+  blob: string;
+  /** The same blob and mode as the commit's: git's own score ignores the order of lines. */
+  exact: boolean;
+}
+
+/** The renames in the stage, by new name. */
+async function stagedRenames(git: Git): Promise<Map<string, Rename>> {
   const out = await git([
     "diff",
     "--cached",
-    "--name-status",
+    "--raw",
+    "--no-abbrev",
     "-z",
     "--find-renames",
     "--relative",
     "--diff-filter=R",
   ]);
   const records = out.split("\0");
-  const renames = new Map<string, { from: string; exact: boolean }>();
+  const renames = new Map<string, Rename>();
   for (let index = 0; index + 2 < records.length; index += 3) {
-    // SAFETY: the loop condition leaves a whole `status, old, new` record at `index`.
-    const [score, from, to] = records.slice(index, index + 3) as [string, string, string];
-    renames.set(to, { exact: score === "R100", from });
+    // SAFETY: the loop condition leaves a whole `meta, old, new` record at `index`.
+    const [meta, from, to] = records.slice(index, index + 3) as [string, string, string];
+    // `:<old mode> <new mode> <old blob> <new blob> R<score>`
+    const [oldMode, newMode, oldBlob, blob = ""] = meta.slice(1).split(" ");
+    renames.set(to, { blob, exact: oldBlob === blob && oldMode === newMode, from });
   }
   return renames;
 }
@@ -92,9 +104,9 @@ export async function restoreFromHead(
       continue;
     }
     const now = lstatSync(join(root, file), { throwIfNoEntry: false });
-    const unchanged =
-      rename.exact &&
-      (!now || (await git(["--literal-pathspecs", "diff", "--name-only", "--", file])) === "");
+    // What is on disk is compared by blob id too, after the filters that staging would apply
+    const held = now ? await git(["hash-object", "--", file]) : rename.blob;
+    const unchanged = rename.exact && held.trim() === rename.blob;
     const old = lstatSync(join(root, rename.from), { throwIfNoEntry: false });
     // Where names ignore case, a change of case finds the new file itself under the old name.
     const itself = old && now && old.dev === now.dev && old.ino === now.ino;
