@@ -724,6 +724,8 @@ export async function handleStudioApi(
         projectOptions.design = design;
       }
       await generateProject(destPath, projectOptions);
+      const { createFirstCommit } = await import("@jxsuite/create/first-commit");
+      await createFirstCommit(destPath);
 
       // It was just written by generateProject, and is relayed to the client, not interpreted.
       const configPath = projectFilePath(destPath);

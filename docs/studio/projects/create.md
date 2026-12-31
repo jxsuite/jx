@@ -8,6 +8,7 @@ code:
   - packages/studio/src/surfaces/new-project.ts
   - packages/studio/src/services/ai-import-tools.ts
   - packages/studio/src/services/import-seed.ts
+  - packages/create/first-commit.ts
   - packages/import/src/strip-classes.ts
   - packages/import/src/emit.ts
   - packages/import/src/apply-accordions.ts
@@ -68,7 +69,7 @@ The preview line shows the repository that will be created, e.g. `acme/my-site`.
 
 ## Create it
 
-Click **Create Project** (or **Create & Start Agent** on the Agent tab). Studio writes the project folder, **initializes a git repository in it**, and opens it: in this window, or, on the desktop app, in a **new window** if this one already has a project open, leaving that one exactly as it was. **Back** returns to the source step without losing what you've typed.
+Click **Create Project** (or **Create & Start Agent** on the Agent tab). Studio writes the project folder, **initializes a git repository in it** with a first commit, and opens it: in this window, or, on the desktop app, in a **new window** if this one already has a project open, leaving that one exactly as it was. **Back** returns to the source step without losing what you've typed.
 
 If the **Project Name** is missing, the error appears directly under that field. A missing or non-absolute **Location** (or, on the cloud, a missing **Owner**) is reported under the destination fields. If creation itself fails, the message appears just above the footer buttons, so it stays visible however far the form is scrolled.
 
@@ -78,6 +79,10 @@ Studio creates the folder you named, with `pages/`, `components/`, and a project
 
 :::doc-tip
 Because the new project is a git repository from its first minute, every later change, including a rename or a delete you regret, can be reviewed and reverted from [Source control](/docs/studio/publish/source-control). Cloud projects are already repositories, so nothing extra happens there.
+:::
+
+:::doc-note
+The first commit, named **Initial commit**, leaves out whatever `.gitignore` excludes, env files such as `.env` included. Studio skips it if git is not installed, if git has no name and email configured, or if the folder is inside a repository you already have. The project is still created.
 :::
 
 :::doc-warning
