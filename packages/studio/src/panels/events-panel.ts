@@ -247,8 +247,11 @@ interface FieldPlan {
   extraSignals: SurfaceOption[] | null;
   literalDefault: JsonValue | undefined;
   stateDefs: readonly string[];
-  /** Typed text is written only when the entry is finished, never on a pause. */
-  commitOnly?: boolean;
+  /**
+   * The text the document holds here. A field that has one writes only when the entry is finished,
+   * never on a pause, and goes back to this text if the entry is refused.
+   */
+  heldText?: () => string;
   /** Fills the row's control host when the active rung is a formula. */
   paint?: (host: HTMLElement) => void;
 }
@@ -509,7 +512,10 @@ export function projectLogicPanel(): LogicView {
         label,
         literalDefault: literalDefaultOf(node[name]),
         onChange: commit(name, label),
-        commitOnly: true,
+        heldText: () => {
+          const now = getNodeAtPath(activeTab.value!.doc.document, selection)?.[name];
+          return isString(now) ? now : "";
+        },
         onClear: () =>
           transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name)),
         stateDefs: held && !functionNames.includes(held) ? [...functionNames, held] : functionNames,
@@ -973,7 +979,7 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
       },
       editField: (key, value) => {
         const plan = plans.fields.get(key);
-        if (plan && !plan.commitOnly) {
+        if (plan && !plan.heldText) {
           typedInto();
           typing.edit(`field:${key}`, value, (v) => writeField(plan, v));
         }
@@ -989,8 +995,8 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         const plan = plans.fields.get(key);
         if (plan) {
           typing.commit(`field:${key}`, value, (v) => writeField(plan, v));
-          if (plan.commitOnly && plan.mode === "literal") {
-            restoreText(el, key);
+          if (plan.heldText && plan.mode === "literal") {
+            restoreText(el, key, plan.heldText());
           }
         }
       },
@@ -1159,16 +1165,13 @@ function writeCode(selection: JxPath, plan: BindingPlan, key: string, value: str
  * Put a text field back to what the document holds. The view's value did not change when an entry
  * was refused, so the binding has nothing to write over the typed text.
  */
-function restoreText(host: HTMLElement, key: string): void {
+function restoreText(host: HTMLElement, key: string, text: string): void {
   const prop = key.slice(key.lastIndexOf("|") + 1);
   const input = host.querySelector<HTMLInputElement>(
     `[data-prop="${prop}"] [part="text"] [part="input"]`,
   );
-  const node = plans.selection
-    ? getNodeAtPath(activeTab.value!.doc.document, plans.selection)
-    : null;
-  if (input && node) {
-    input.value = isString(node[prop]) ? node[prop] : "";
+  if (input) {
+    input.value = text;
   }
 }
 
