@@ -1876,6 +1876,21 @@ describe("focusShellRegion", () => {
     expect(host.tabIndex).toBe(-1);
   });
 
+  test("a press in any region gives the canvas keys back", () => {
+    for (const id of ["#left-panel", "#statusbar"]) {
+      shell.focusRegion = "navigator";
+      document.querySelector(id)!.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      // SAFETY: widens the value narrowed by the assignment above; the listener has since set it.
+      expect(shell.focusRegion as string).toBe("pane");
+    }
+  });
+
+  test("a press outside every region, such as in a menu, keeps the record", () => {
+    shell.focusRegion = "navigator";
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(shell.focusRegion).toBe("navigator");
+  });
+
   test("an absent region is refused, and the record is left alone", () => {
     shell.focusRegion = "pane";
     expect(focusShellRegion("dock")).toBe(false);

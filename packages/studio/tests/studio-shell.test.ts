@@ -1671,6 +1671,24 @@ describe("filesystem events drop the derived caches", () => {
   });
 });
 
+describe("a file written after a build check", () => {
+  test("forgets the check", async () => {
+    expect(fsWatcher, "the boot must subscribe to the backend watcher").not.toBeNull();
+    const { publishChecks, runBuildCheck } = await import("../src/publish/publish-changes");
+    const built = () => publishChecks().find((check) => check.key === "build");
+    platform.buildSite = async () => ({ errors: [], files: 1, routes: 1 });
+    try {
+      await runBuildCheck();
+      expect(built()).toMatchObject({ state: "done" });
+      fsWatcher!([{ isDir: false, path: "pages/a.json", type: "change" }]);
+      await waitFor(() => built()?.state === "unknown");
+      expect(built()).toMatchObject({ state: "unknown" });
+    } finally {
+      delete platform.buildSite;
+    }
+  });
+});
+
 describe("a component rewritten on disk", () => {
   test("a watcher change alone redefines nothing without a served subscription", async () => {
     /* The live component lane (`services/live-components.ts`) follows the project state
@@ -1875,6 +1893,13 @@ describe("parent-chrome commit guard", () => {
     const before = releaseBarMock.mock.calls.length;
     canvasPointerDown?.();
     expect(releaseBarMock.mock.calls.length).toBe(before + 1);
+  });
+
+  test("a press in the canvas gives the keys back to the pane", () => {
+    shell.focusRegion = "navigator";
+    canvasPointerDown?.();
+    // SAFETY: widens the value narrowed by the assignment above; the handler has since set it.
+    expect(shell.focusRegion as string).toBe("pane");
   });
 });
 

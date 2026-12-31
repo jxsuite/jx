@@ -31,6 +31,7 @@ import { openGithubPublishSurface } from "../surfaces/github-publish";
 import { authenticateGithub, getGithubToken, nativeGithubAuth } from "./github-auth";
 import { beginActivity } from "../panels/activity-panel";
 import { getPlatform } from "../platform";
+import { clearRefusedPush } from "../publish/protected-branch";
 import { notify } from "../services/notify";
 import type { RepoOptions } from "../surfaces/github-publish";
 import type { GithubRepositoryResult } from "./github-auth";
@@ -226,6 +227,7 @@ export async function createGithubRepository({ projectName }: { projectName: str
   activity.step(REPO_STEPS[2]);
   try {
     await platform.gitPush({ setUpstream: true });
+    clearRefusedPush();
   } catch (error) {
     activity.log(errorMessage(error));
     activity.fail("The repository was created, but the push failed.", {

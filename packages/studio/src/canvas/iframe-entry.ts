@@ -1195,7 +1195,8 @@ export function startCanvasIframe(opts: {
               (op) => !(op.op === "set-key" && echoed.has(serializeJxPath(op.path))),
             );
       const disturbs =
-        isEditing() && patchDisturbsActiveEdit(foreignOps, (op) => textOpRedraws(op, container));
+        isEditing() &&
+        patchDisturbsActiveEdit(foreignOps, (op) => textOpRedraws(op, container, shadowDoc!));
       const caret = disturbs ? captureDocSelection(container, isEditableBlock) : null;
       if (disturbs) {
         /* The block is about to be drawn again. What it holds that the document has not seen is

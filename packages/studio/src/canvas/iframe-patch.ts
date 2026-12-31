@@ -302,7 +302,7 @@ function applyOpToDom(
         return;
       }
       if (op.key === "textContent") {
-        patchText(doc, op.path, container);
+        patchText(doc, op.path, container, ctx);
         return;
       }
       // Event bindings are stripped from the design/edit render — nothing to patch.
@@ -721,10 +721,22 @@ function patchStyle(
  * Write a LITERAL node's text, syncing the empty-placeholder class like the full render. Never
  * reached for a bound node ({@link isBoundNode}): its text is the runtime's to write.
  */
-function patchText(doc: JxMutableNode, path: (string | number)[], container: HTMLElement): void {
+function patchText(
+  doc: JxMutableNode,
+  path: (string | number)[],
+  container: HTMLElement,
+  ctx: IframeRenderCtx | undefined,
+): void {
   requireElement(container, path);
   const node = getNodeAtPath(doc, path);
   const text = node?.textContent;
+  /* Text cleared from a node that has children, which an earlier op of the batch may have drawn:
+     writing "" would wipe them, and no text node says whether it is the old text or a string child,
+     so the node is drawn again. */
+  if (text == null && hasChildren(node)) {
+    replaceSubtree(doc, path, container, requireCtx(ctx));
+    return;
+  }
   // Every row draws this node, and literal text is the same text in each.
   for (const el of instancesOf(container, path)) {
     el.textContent = text == null ? "" : String(text);
@@ -749,17 +761,25 @@ function isBoundNode(
   return isTemplateString(text) || isRef(text);
 }
 
+/** Whether a node draws children: a list with entries, or a binding that produces them. */
+function hasChildren(node: JxMutableNode | undefined): boolean {
+  const children = node?.children;
+  return children != null && !(Array.isArray(children) && children.length === 0);
+}
+
 /**
  * Whether a `textContent` op REPLACES the element at its path rather than writing its text: true of
- * a node that is bound before or after the op ({@link isBoundNode}), asked before the op is
- * applied. The frame must know, because an element about to be replaced cannot go on being the
- * block the caret is editing (`canvas/iframe-entry.ts`).
+ * a node that is bound before or after the op ({@link isBoundNode}), and of text cleared from a
+ * node with children. Asked before the op is applied, with the document as it then stands. The
+ * frame must know, because an element about to be replaced cannot go on being the block the caret
+ * is editing (`canvas/iframe-entry.ts`).
  */
-export function textOpRedraws(op: JxDocOp, container: HTMLElement): boolean {
+export function textOpRedraws(op: JxDocOp, container: HTMLElement, doc: JxMutableNode): boolean {
   if (op.op !== "set-key" || op.key !== "textContent") {
     return false;
   }
   return (
+    (op.value == null && hasChildren(getNodeAtPath(doc, op.path))) ||
     isTemplateString(op.value) ||
     isRef(op.value) ||
     findElement(container, op.path)?.hasAttribute(BOUND_FIELD_ATTR) === true

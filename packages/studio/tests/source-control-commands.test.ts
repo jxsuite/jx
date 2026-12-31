@@ -509,6 +509,19 @@ describe("the panel verbs, as records", () => {
     expect(calls).toEqual([]);
   });
 
+  test("discard allows a renamed file whose old name the status carries", async () => {
+    shell.git.status = {
+      ahead: 0,
+      behind: 0,
+      branch: "main",
+      files: [{ from: "old.md", path: "renamed.md", staged: true, status: "R" }],
+      isRepo: true,
+      remotes: [],
+    };
+    await runCommand("git.discard", { path: "renamed.md" });
+    expect(calls).toEqual([["discard", ["renamed.md"]]]);
+  });
+
   test("discard refuses a newly staged file, which the last commit does not hold", async () => {
     shell.git.status = {
       ahead: 0,
