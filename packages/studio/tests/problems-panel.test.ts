@@ -12,6 +12,7 @@
  * template is one `connectedCallback` after that.
  */
 import { flush, installMockPlatform } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { nothing } from "lit-html";
 import {
@@ -330,6 +331,7 @@ describe("the recovery button is the command record", () => {
     const action = requiredPart("action");
     expect(control(action).disabled).toBe(true);
     expect(action.getAttribute("title")).toContain("requires an open document");
+    expect(hintOf(action)).toBe("Save — requires an open document");
   });
 
   test("a command the registry does not have renders no button at all", async () => {

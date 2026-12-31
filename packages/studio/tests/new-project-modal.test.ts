@@ -541,7 +541,8 @@ describe("openNewProjectModal — destination", () => {
     await flush();
     // While the native dialog is open the button is busy and further clicks are ignored.
     expect(npPart("browse")?.textContent).toContain("Choosing…");
-    expect(browseButton()?.hasAttribute("disabled")).toBe(true);
+    expect(browseButton()?.getAttribute("aria-busy")).toBe("true");
+    expect(browseButton()?.hasAttribute("disabled")).toBe(false);
     click(browseButton());
     release("/Users/dev/Projects");
     await flush(2);

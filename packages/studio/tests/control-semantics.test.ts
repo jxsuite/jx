@@ -10,6 +10,9 @@
  * `livePopup`: a control that declares a popup binds its open state (`expanded` on a kit element,
  * `aria-expanded` on a native one), so it says whether the popup is open. A literal never changes.
  *
+ * `disabledReason`: a control that can be disabled says why (`hint`, `help`, `requires`,
+ * `description` or `title`, by element).
+ *
  * Each rule keeps an allowance map in the shape of `NOT_YET_CONVERTED` in
  * `tests/run-reported.test.ts`, checked both ways: a new finding fails, and so does an allowance
  * whose site is fixed.
@@ -86,6 +89,43 @@ export function oneNameFindings(file: string, source: string): string[] {
   return found;
 }
 
+/** The prop each control takes its disabled reason in. */
+const REASON_PROP = new Map([
+  ["button", "title"],
+  ["jx-action-button", "hint"],
+  ["jx-button", "hint"],
+  ["jx-combobox", "help"],
+  ["jx-menu-item", "requires"],
+  ["jx-option", "description"],
+  ["jx-select", "help"],
+  ["jx-switch", "hint"],
+  ["jx-textfield", "help"],
+]);
+
+/** The `disabledReason` findings of one document's text: a control refused with no reason. */
+export function disabledReasonFindings(file: string, source: string): string[] {
+  const found: string[] = [];
+  // SAFETY: the file is a surface document, a JSON value.
+  const parsed = JSON.parse(source) as DocValue;
+  for (const node of elements(parsed)) {
+    const prop = REASON_PROP.get(String(node.tagName));
+    const props = isDocObject(node.$props) ? node.$props : {};
+    const attributes = isDocObject(node.attributes) ? node.attributes : {};
+    const read = (name: string) => props[name] ?? attributes[name] ?? node[name];
+    const disabled = read("disabled");
+    if (prop === undefined || disabled === undefined || disabled === false) {
+      continue;
+    }
+    const reason = read(prop);
+    // A hint that only repeats the label says what the control is, not why it is off.
+    const repeated = prop === "hint" && JSON.stringify(reason) === JSON.stringify(read("label"));
+    if (reason === undefined || repeated) {
+      found.push(siteName(file, node, attributes));
+    }
+  }
+  return found;
+}
+
 /** `<file>#<part>`, or `<file>#<tagName>` for a node with no part. */
 function siteName(file: string, node: DocObject, attributes: DocObject): string {
   const { part } = attributes;
@@ -142,6 +182,47 @@ function liveFindings(rule: typeof oneNameFindings = oneNameFindings): string[] 
     return rule(file, source);
   });
 }
+
+/** Sites allowed to break `disabledReason`, each with its reason. */
+const DISABLED_ALLOWANCES: Readonly<Record<string, string>> = {};
+
+describe("every disabled control says why", () => {
+  test("the sweep", () => {
+    const fresh = liveFindings(disabledReasonFindings).filter(
+      (found) => !(found in DISABLED_ALLOWANCES),
+    );
+    expect(fresh).toEqual([]);
+  });
+
+  test("the disabled allowances list only live findings", () => {
+    const live = new Set(liveFindings(disabledReasonFindings));
+    expect(Object.keys(DISABLED_ALLOWANCES).filter((found) => !live.has(found))).toEqual([]);
+  });
+
+  test("a missing reason or a repeated label is reported, a reason and an enabled control are not", () => {
+    const doc = JSON.stringify({
+      tagName: "div",
+      children: [
+        { tagName: "jx-button", attributes: { part: "a" }, $props: { disabled: true } },
+        {
+          tagName: "jx-action-button",
+          attributes: { part: "b" },
+          $props: { disabled: true, hint: "Save", label: "Save" },
+        },
+        {
+          tagName: "jx-action-button",
+          attributes: { part: "c" },
+          $props: { disabled: true, hint: "No edits to save", label: "Save" },
+        },
+        { tagName: "jx-select", attributes: { part: "d" }, $props: { disabled: true } },
+        { tagName: "jx-button", $props: { disabled: false } },
+        { tagName: "button", attributes: { disabled: "${a}", title: "why" } },
+        { tagName: "input", attributes: { disabled: "${a}" } },
+      ],
+    });
+    expect(disabledReasonFindings("d.json", doc)).toEqual(["d.json#a", "d.json#b", "d.json#d"]);
+  });
+});
 
 describe("every popup opener binds its open state", () => {
   test("the sweep", () => {

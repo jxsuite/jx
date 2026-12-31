@@ -353,8 +353,17 @@ function stepView(step: DeployStep): DeployStepRowView {
  */
 function actionView(
   step: DeployStep | null,
-): Pick<DeployChecklistView, "actionDisabled" | "actionLabel" | "actionTitle" | "hasAction"> {
-  const none = { actionDisabled: false, actionLabel: "", actionTitle: "", hasAction: false };
+): Pick<
+  DeployChecklistView,
+  "actionDisabled" | "actionHint" | "actionLabel" | "actionTitle" | "hasAction"
+> {
+  const none = {
+    actionDisabled: false,
+    actionHint: "",
+    actionLabel: "",
+    actionTitle: "",
+    hasAction: false,
+  };
   if (!step) {
     return none;
   }
@@ -366,6 +375,7 @@ function actionView(
   const reason = registry.disabledReason(step.command);
   return {
     actionDisabled: reason !== undefined,
+    actionHint: reason ? `${command.title} — requires ${reason}` : "",
     actionLabel: command.title,
     actionTitle: reason ? `${command.title} — requires ${reason}` : command.title,
     hasAction: true,
@@ -383,6 +393,7 @@ export function deployChecklistView(): DeployChecklistView {
   if (!projectState) {
     return {
       actionDisabled: false,
+      actionHint: "",
       actionLabel: "",
       actionTitle: "",
       hasAction: false,

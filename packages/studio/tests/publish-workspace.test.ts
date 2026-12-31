@@ -537,6 +537,47 @@ describe("Review changes", () => {
     shell.git.loading = false;
   });
 
+  test("the control that started a git operation spins; the publish button says what it waits for", async () => {
+    current = repo(FILES, { remotes: ["origin"] });
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    install({ gitPush: () => held });
+    registry();
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    // The real record, so the push runs and holds the git flag.
+    const reg = createCommandRegistry({
+      getContext: () =>
+        makeContext({ git: { hasRemote: true }, project: { isRepo: true, open: true } }),
+    });
+    reg.registerAll(sourceControlCommands());
+    setActiveRegistry(reg);
+    await drawReview();
+    const push = () => host.querySelector<HTMLElement>('[part="push"]')!;
+    push().click();
+    await flush(4);
+    const control = () => push().querySelector<HTMLButtonElement>("button")!;
+    expect(control().getAttribute("aria-busy")).toBe("true");
+    expect(control().disabled).toBe(false);
+    expect(part("publish-button")?.querySelector("button")?.disabled).toBe(true);
+    expect(hintOf(part("publish-button"))).toBe("Wait for the current git operation to finish.");
+    release();
+    await flush(6);
+    expect(control().getAttribute("aria-busy")).toBeNull();
+  });
+
+  test("a new file's discard button says why it is off", async () => {
+    current = repo([{ path: "pages/new.json", staged: true, status: "U" }]);
+    const { refreshGitStatus } = await import("../src/publish/source-control");
+    await refreshGitStatus();
+    await drawReview();
+    const discard = host.querySelector<HTMLElement>('[part="discard"]')!;
+    expect(discard.querySelector("button")?.disabled).toBe(true);
+    expect(hintOf(discard)).toBe("A new file has no saved version to go back to");
+  });
+
   test("an error is the workspace's one failure line, on the home and beside the comparison", async () => {
     await draw();
     shell.git.error = "index.lock exists";

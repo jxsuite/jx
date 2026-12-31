@@ -218,7 +218,7 @@
               "$ref": "#/state/toggleLabel"
             },
             "hint": {
-              "$ref": "#/state/toggleLabel"
+              "$ref": "#/state/toggleHint"
             },
             "disabled": {
               "$ref": "#/state/toggleDisabled"

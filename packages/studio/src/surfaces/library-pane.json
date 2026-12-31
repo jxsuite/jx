@@ -1744,6 +1744,9 @@
                             "variant": "negative",
                             "disabled": {
                               "$ref": "#/state/deleteDisabled"
+                            },
+                            "hint": {
+                              "$ref": "#/state/deleteHint"
                             }
                           },
                           "onclick": {

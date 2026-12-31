@@ -227,6 +227,7 @@ export interface AiChatView {
   sendState: string;
   sendLabel: string;
   sendDisabled: boolean;
+  sendHint: string;
   /** A sentence under the picker. */
   note: string;
   /** `shown` when {@link AiChatView.note} has anything in it. */
@@ -307,6 +308,7 @@ function project(scope: AiChatScope, view: AiChatView): void {
   scope.sendState = view.sendState;
   scope.sendLabel = view.sendLabel;
   scope.sendDisabled = view.sendDisabled;
+  scope.sendHint = view.sendHint;
   scope.note = view.note;
   scope.noteState = view.noteState;
   scope.awaiting = view.awaiting;
@@ -335,6 +337,7 @@ export function emptyAiChatView(): AiChatView {
     retry: [],
     rows: [],
     sendDisabled: true,
+    sendHint: "Type a message to send",
     sendLabel: "Send",
     sendState: "send",
     sessionCommands: [],

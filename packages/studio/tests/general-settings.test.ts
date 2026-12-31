@@ -573,6 +573,9 @@ describe("global styles shortcut", () => {
     const { container } = await setup({});
     const button = part(container, "styles-open");
     expect(button.querySelector('[part="control"]')?.hasAttribute("disabled")).toBe(true);
+    expect(button.querySelector('[part="control"]')?.getAttribute("title")).toBe(
+      "The Styles workspace is not available here",
+    );
     expect(button.getAttribute("title")).toBe("");
   });
 });

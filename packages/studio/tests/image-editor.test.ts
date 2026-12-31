@@ -18,6 +18,7 @@ import {
   stubRect,
   surfaceOf,
 } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { effect, effectScope } from "../src/reactivity";
 import {
@@ -422,7 +423,12 @@ describe("two panes over one tab", () => {
 describe("gestures", () => {
   test("the toolbar turns, flips, undoes and redoes, as whole-record steps", async () => {
     const { host, tab } = await open();
+    expect(hintOf(part(host, "undo"))).toBe("Nothing to undo");
+    expect(hintOf(part(host, "redo"))).toBe("Nothing to redo");
+    expect(hintOf(part(host, "reset"))).toBe("No changes to reset");
+    expect(hintOf(part(host, "save"))).toBe("No changes to save");
     await press(host, "rotate-left");
+    expect(hintOf(part(host, "undo"))).toBe("Undo");
     expect(part(host, "editor").style.getPropertyValue("--jx-image-transform")).toContain(
       "rotate(270deg)",
     );
@@ -464,6 +470,7 @@ describe("gestures", () => {
     await press(host, "fit");
     expect(part(host, "facts").textContent).toStartWith("Output 320");
     expect(disabled(host, "fit")).toBe(true);
+    expect(hintOf(part(host, "fit"))).toBe("Already 320 px wide");
   });
 
   test("Fit for web reads the project's own images.widths, and is withheld with none below", async () => {
@@ -1130,6 +1137,7 @@ describe("the read-only refusal", () => {
     readOnly(tab);
     await flush(4);
     expect(disabled(host, "save")).toBe(true);
+    expect(hintOf(part(host, "save"))).toBe("This shared session is read-only");
   });
 });
 
@@ -1231,6 +1239,15 @@ describe("the tab it belongs to", () => {
     await flush(2);
     expect(canUndo(tab)).toBe(false);
     expect(canRedo(tab)).toBe(false);
+    await flush(4);
+    for (const name of ["rotate-left", "flip-v", "undo", "redo", "reset"]) {
+      expect(hintOf(part(host, name))).toBe("Wait for the save to finish");
+    }
+    // Save is busy rather than off.
+    expect(disabled(host, "save")).toBe(false);
+    expect(part(host, "save").querySelector('[part="control"]')!.getAttribute("aria-busy")).toBe(
+      "true",
+    );
     const shown = () => part(host, "editor").style.getPropertyValue("--jx-image-transform");
     const during = shown();
     undo(tab);
@@ -1300,6 +1317,15 @@ describe("the surface adapter", () => {
     const view: ImageEditorView = {
       alt: "",
       aspect: "free",
+      aspectHelp: "",
+      flipHHint: "",
+      flipVHint: "",
+      redoHint: "",
+      resetHint: "",
+      rotateLeftHint: "",
+      rotateRightHint: "",
+      saveHint: "",
+      undoHint: "",
       aspectOptions: [{ label: "Free", value: "free" }],
       brightness: "100",
       busy: true,

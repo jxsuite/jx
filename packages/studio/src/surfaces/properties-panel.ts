@@ -101,8 +101,10 @@ export interface ContentRowView {
   hasSource: boolean;
   /** The rung's name in the ladder's own vocabulary — "Fixed value", "From data…". */
   sourceLabel: string;
-  /** The chip's accessible name and its tooltip. */
+  /** The chip's accessible name. */
   sourceName: string;
+  /** Its tooltip: the name, or the one source there is once it is locked. */
+  sourceHint: string;
   /** The position permits exactly one rung, so the chip states it and refuses to open. */
   sourceLocked: boolean;
   /** `"bound"` once the value is produced from something else; `"fixed"` while it is typed. */

@@ -212,6 +212,12 @@ describe("openCfAccountPicker", () => {
     // Its own row says so; the whole list does not go grey, but nothing else may be pressed.
     expect(row("acc-1")?.querySelector('[part="choose"]')?.textContent).toBe("Selecting…");
     expect(row("acc-2")?.querySelector('[part="choose"]')?.textContent).toBe("Use this account");
+    const control = (id: string): HTMLButtonElement =>
+      row(id)!.querySelector<HTMLButtonElement>('[part="choose"] [part="control"]')!;
+    expect(control("acc-1").getAttribute("aria-busy")).toBe("true");
+    expect(control("acc-1").disabled).toBe(false);
+    expect(control("acc-2").disabled).toBe(true);
+    expect(control("acc-2").getAttribute("title")).toBe("Wait for selecting Personal to finish");
     click(row("acc-2")!.querySelector('[part="choose"]')!);
     await flush();
     expect(cfSelectAccount).toHaveBeenCalledTimes(1);

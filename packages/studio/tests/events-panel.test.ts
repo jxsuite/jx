@@ -20,6 +20,7 @@
  *   instead of a helper a caller could disagree with.
  */
 import { answerPromptDialog, flush, installMockPlatform, pause, pointer } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
@@ -844,6 +845,9 @@ describe("Logic tab — repeating list", () => {
     const c = await logic(repeaterDoc());
     const set = controlAt(row(c, "items"), '[part="set"] [part="control"]');
     expect(set.disabled).toBe(true);
+    expect(hintOf(row(c, "items")!.querySelector('[part="set"]'))).toBe(
+      "Items is required, so it cannot be cleared",
+    );
   });
 
   test("Edit template moves the selection into the map node", async () => {
@@ -1039,6 +1043,7 @@ describe("Logic tab — condition", () => {
     await pick(row(c, "$switch")!.querySelector('[part="source"]'), "ref");
     const source = row(c, "$switch")!.querySelector('[part="source"]')!;
     expect(source.querySelector('[part="control"]')!.hasAttribute("disabled")).toBe(true);
+    expect(hintOf(source)).toBe("Only the From data source can supply this field");
   });
 });
 

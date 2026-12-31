@@ -35,7 +35,12 @@ import { removeExtensionPackage } from "./extension-commands";
 import { showProgressModal } from "../ui/progress-modal";
 import { isUpgrade, stripRange } from "../packages/semver";
 import { renderPackagesSurface } from "../surfaces/settings-packages";
-import type { PackageRow, PackagesActions, PackagesView } from "../surfaces/settings-packages";
+import type {
+  PackageRow,
+  PackagesActions,
+  PackagesRun,
+  PackagesView,
+} from "../surfaces/settings-packages";
 import type { PackageInfo } from "../types";
 
 interface Update {
@@ -47,7 +52,7 @@ interface Update {
 let _container: HTMLElement | null = null;
 let _packages: PackageInfo[] | null = null;
 let _latest = new Map<string, string>();
-let _busy = false;
+let _run: PackagesRun | null = null;
 let _addName = "";
 
 /** This package's newest published version, or null when the registry did not answer for it. */
@@ -92,11 +97,11 @@ async function load() {
   render();
 }
 
-async function withBusy(fn: () => Promise<void>) {
-  if (_busy) {
+async function withBusy(run: PackagesRun, fn: () => Promise<void>) {
+  if (_run) {
     return;
   }
-  _busy = true;
+  _run = run;
   render();
   const progress = showProgressModal({
     status: "Resolving dependencies…",
@@ -108,7 +113,7 @@ async function withBusy(fn: () => Promise<void>) {
   } catch (error) {
     progress.fail(error instanceof Error ? error.message : String(error));
   } finally {
-    _busy = false;
+    _run = null;
     await load();
   }
 }
@@ -118,7 +123,12 @@ async function onAdd() {
   if (!name) {
     return;
   }
-  await withBusy(async () => {
+  const run: PackagesRun = {
+    control: "add",
+    name: "",
+    reason: `Wait for adding ${name} to finish`,
+  };
+  await withBusy(run, async () => {
     await getPlatform().addPackage(name);
     _addName = "";
     notify.success(`Added ${name}.`);
@@ -126,7 +136,12 @@ async function onAdd() {
 }
 
 async function onRemove(name: string) {
-  await withBusy(async () => {
+  const run: PackagesRun = {
+    control: "remove",
+    name,
+    reason: `Wait for removing ${name} to finish`,
+  };
+  await withBusy(run, async () => {
     await removeExtensionPackage(name);
   });
 }
@@ -138,7 +153,12 @@ async function onUpdate(name: string) {
   if (!platform.setPackageVersions || !p || !latest) {
     return;
   }
-  await withBusy(async () => {
+  const run: PackagesRun = {
+    control: "update",
+    name: p.name,
+    reason: `Wait for updating ${p.name} to finish`,
+  };
+  await withBusy(run, async () => {
     const target = stripRange(latest);
     const res = await platform.setPackageVersions!([
       { dev: Boolean(p.dev), name: p.name, version: `^${target}` },
@@ -166,7 +186,12 @@ async function onUpdateAll() {
   if (updates.length === 0) {
     return;
   }
-  await withBusy(async () => {
+  const run: PackagesRun = {
+    control: "update-all",
+    name: "",
+    reason: "Wait for updating the packages to finish",
+  };
+  await withBusy(run, async () => {
     const res = await platform.setPackageVersions!(updates);
     if (!res.ok) {
       throw new Error(res.log ?? "Update failed");
@@ -180,7 +205,12 @@ async function onReinstall() {
   if (!platform.installDependencies) {
     return;
   }
-  await withBusy(async () => {
+  const run: PackagesRun = {
+    control: "reinstall",
+    name: "",
+    reason: "Wait for the reinstall to finish",
+  };
+  await withBusy(run, async () => {
     const res = await platform.installDependencies!();
     if (!res.ok) {
       throw new Error(res.log ?? "Install failed");
@@ -210,9 +240,9 @@ function row(p: PackageInfo): PackageRow {
 function view(): PackagesView {
   return {
     addName: _addName,
-    busy: _busy,
     loading: _packages === null,
     rows: (_packages ?? []).map((p) => row(p)),
+    run: _run,
   };
 }
 

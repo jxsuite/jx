@@ -12,6 +12,7 @@ import {
   resetStudioState,
   setValue,
 } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { GitStatusResult } from "../src/types";
 import type { AnyCommand } from "../src/commands/registry";
@@ -159,6 +160,45 @@ describe("the panel", () => {
     const names = calls.map(([name]) => name);
     expect(names.slice(0, 3)).toEqual(["gitStage", "gitCommit", "gitPush"]);
     expect(dialog()).toBeNull();
+  });
+
+  test("a refused Publish now says why in its tooltip, and waits while git runs", async () => {
+    seed(0);
+    const handle = quick.openQuickPublish();
+    await handle.ready;
+    await flush(4);
+    const button = () => part("publish-now")!.querySelector<HTMLButtonElement>("button")!;
+    expect(button().disabled).toBe(true);
+    expect(hintOf(part("publish-now"))).toBe("There is nothing to publish.");
+    shell.git.loading = true;
+    await flush(2);
+    expect(hintOf(part("publish-now"))).toBe("Wait for the current git operation to finish.");
+    shell.git.loading = false;
+  });
+
+  test("Publish now spins while its publish is sending", async () => {
+    seed(2);
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    installMockPlatform({
+      gitBranches: async () => ({ branches: ["main"], current: "main" }),
+      gitPush: () => held,
+      gitStatus: async () => shell.git.status!,
+    });
+    const handle = quick.openQuickPublish();
+    await handle.ready;
+    await flush(4);
+    setValue(dialog()!.querySelector<HTMLInputElement>('[part="summary"] input')!, "Ship it");
+    await flush(2);
+    part("publish-now")!.click();
+    await flush(6);
+    const button = part("publish-now")!.querySelector<HTMLButtonElement>("button")!;
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.disabled).toBe(false);
+    release();
+    await flush(8);
   });
 
   test("a refused publish keeps the panel up with the reason", async () => {

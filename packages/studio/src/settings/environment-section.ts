@@ -66,11 +66,17 @@ function cloudflareAuth(): CloudflareAuth | null {
   return token === "" ? null : { accountId, token };
 }
 
-/** Whether a push can reach the deployment from here. */
-function canPush(platform: StudioPlatform | null): boolean {
-  return (
-    buildsForCloudflare() && cloudflareAuth() !== null && isFunction(platform?.setRemoteSecrets)
-  );
+/** Why a push cannot reach the deployment from here; `""` when it can. */
+function pushBlocked(platform: StudioPlatform | null): string {
+  if (!buildsForCloudflare()) {
+    return "This project is not built for Cloudflare";
+  }
+  if (cloudflareAuth() === null) {
+    return "Connect a Cloudflare account first";
+  }
+  return isFunction(platform?.setRemoteSecrets)
+    ? ""
+    : "This platform cannot push secrets to Cloudflare";
 }
 
 /** One variable's row. */
@@ -128,9 +134,9 @@ function valuesFor(container: HTMLElement, error = ""): EnvironmentValues {
   const vars = read?.vars ?? [];
   const selected = selections.get(container) ?? vars[0]?.name ?? "";
   return {
-    canPush: canPush(platform),
     canSaveLocal: isFunction(platform?.setSecrets),
     error,
+    pushBlocked: pushBlocked(platform),
     rows: read ? read.vars.map((variable) => rowOf(variable, read)) : [],
     selected,
     selectedSecret: vars.find((variable) => variable.name === selected)?.secret ?? true,

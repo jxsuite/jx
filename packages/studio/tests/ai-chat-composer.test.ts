@@ -135,7 +135,10 @@ describe("the draft", () => {
     c.composer.send();
     expect(c.onSend).not.toHaveBeenCalled();
 
+    expect(c.view().sendHint).toBe("Type a message to send");
+
     c.composer.edit("real text");
+    expect(c.view().sendHint).toBe("Send");
     expect(c.view().sendDisabled).toBe(false);
     c.composer.send();
     expect(c.onSend).toHaveBeenCalledWith("real text");

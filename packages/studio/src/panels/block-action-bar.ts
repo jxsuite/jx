@@ -1576,14 +1576,22 @@ function rowsView(
   selection: JxPath,
 ): Pick<
   BlockBarView,
-  "rowState" | "rowLabel" | "rowsHint" | "rowPrevDisabled" | "rowNextDisabled"
+  | "rowState"
+  | "rowLabel"
+  | "rowsHint"
+  | "rowPrevDisabled"
+  | "rowNextDisabled"
+  | "rowPrevHint"
+  | "rowNextHint"
 > {
   const path = repeaterPathOf(tab.doc.document, selection);
   if (!path) {
     return {
       rowLabel: "",
       rowNextDisabled: true,
+      rowNextHint: "Next row",
       rowPrevDisabled: true,
+      rowPrevHint: "Previous row",
       rowState: "hidden",
       rowsHint: "",
     };
@@ -1598,10 +1606,15 @@ function rowsView(
       ? "No rows"
       : `Row ${active + 1} of ${count.drawn}`;
   const cap = tab.session.ui.repeaterRows;
+  const nextDisabled = count ? active >= count.drawn - 1 : false;
+  const prevDisabled = active <= 0;
+  const empty = count?.drawn === 0 ? "This list has no rows" : "";
   return {
     rowLabel,
-    rowNextDisabled: count ? active >= count.drawn - 1 : false,
-    rowPrevDisabled: active <= 0,
+    rowNextDisabled: nextDisabled,
+    rowNextHint: nextDisabled ? empty || "This is the last row" : "Next row",
+    rowPrevDisabled: prevDisabled,
+    rowPrevHint: prevDisabled ? empty || "This is the first row" : "Previous row",
     rowState: "shown",
     rowsHint:
       count && count.total > count.drawn

@@ -8,6 +8,7 @@
  * account and then stops.
  */
 import { flush, mountOverlayLayers } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { closeToast } from "@jxsuite/ui/behaviors/toast";
 import { themeTokens } from "@jxsuite/ui/theme";
@@ -229,6 +230,7 @@ describe("the recovery action", () => {
     const button = action.querySelector<HTMLButtonElement>('[part="control"]')!;
     expect(button.disabled).toBe(true);
     expect(action.getAttribute("title")).toContain("something to undo");
+    expect(hintOf(action)).toBe("Undo — requires something to undo");
   });
 
   test("an unregistered command id renders no button at all", async () => {

@@ -12,6 +12,7 @@
  * names is unchanged.
  */
 import { flush, installMockPlatform, resetStudioState, mountOverlayLayers } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import type { DeployConfig, JsonValue } from "@jxsuite/schema/types";
 import type { CfConnectOutcome, StudioPlatform } from "../src/types";
@@ -649,5 +650,34 @@ describe("openPublishPanel — connected status view", () => {
     expect(part("deployment")?.textContent).toContain("No deployments yet");
     expect(control("refresh")?.disabled).toBe(false);
     expect(control("disconnect")?.disabled).toBe(false);
+  });
+
+  test("while disconnecting, Disconnect spins and Refresh says what it waits for", async () => {
+    resetStudioState({
+      projectConfig: { build: { adapter: "cloudflare-pages", deploy: DEPLOY }, name: "My Site" },
+    });
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    installMockPlatform({
+      cfApi: cfApiMock({
+        "/accounts": [{ id: DEPLOY.accountId, name: "Acme" }],
+        "/deployments": [],
+      }),
+      cfConnection: () =>
+        Promise.resolve({ accountId: DEPLOY.accountId, accountName: "Acme", connected: true }),
+      writeFile: () => held,
+    });
+    openPublishPanel();
+    await flush();
+    click("disconnect");
+    await flush();
+    expect(control("disconnect")?.getAttribute("aria-busy")).toBe("true");
+    expect(control("disconnect")?.disabled).toBe(false);
+    expect(control("refresh")?.disabled).toBe(true);
+    expect(hintOf(part("refresh"))).toBe("Wait for the disconnect to finish");
+    release();
+    await flush();
   });
 });

@@ -61,6 +61,8 @@ export interface LogicFieldView {
   sourceHint: string;
   /** This position permits exactly one rung, so the chip is a label rather than a control. */
   sourceLocked: boolean;
+  /** The chip's tooltip: its name, or the one source there is once it is locked. */
+  sourceTip: string;
   /** Whether the Value Source menu is open. */
   sourceOpen?: boolean;
   /** `set`, `mixed` or `unset` — what the dot reports. */
@@ -71,6 +73,8 @@ export interface LogicFieldView {
   clearTitle: string;
   /** The position is mandatory and cannot be cleared. */
   clearLocked: boolean;
+  /** The clear button's tooltip: its name, or why it cannot clear. */
+  clearHint: string;
 }
 
 /** One case of a `$switch`, as a row of the Condition section. */

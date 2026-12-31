@@ -945,6 +945,9 @@ describe("secret control", () => {
     const m = await mountSecret(inertCtx);
     const input = control(field(m));
     expect(input.disabled).toBe(true);
+    expect(field(m).querySelector('[part="help"]')?.textContent.trim()).toBe(
+      "This platform has no store for secrets",
+    );
     expect(input.getAttribute("placeholder")).toBe("Not set");
     expect(input.getAttribute("type")).toBe("password");
     // A change is inert while disabled: there is nowhere for the value to go.

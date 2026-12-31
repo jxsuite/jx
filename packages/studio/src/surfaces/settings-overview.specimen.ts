@@ -36,6 +36,7 @@ function section(refusal: string, favicon: string): OverviewScope {
       scope.urlValue = value;
     },
     stylesDisabled: false,
+    stylesHint: "",
     stylesTitle: "Open the project's styles",
     templateError: refusal,
     templateInvalid: refusal !== "",

@@ -66,7 +66,11 @@ export interface DiffToolbarSurfaceHandle {
 }
 
 /** The scope the document reads: {@link DiffToolbarView} plus the actions its controls call. */
-interface DiffToolbarScope extends DiffToolbarView, DiffToolbarActions {}
+interface DiffToolbarScope extends DiffToolbarView, DiffToolbarActions {
+  /** Each stepper button's tooltip: its name, or why it cannot step. */
+  prevHint: string;
+  nextHint: string;
+}
 
 /** Write a projection into the scope. */
 function project(scope: DiffToolbarScope, view: DiffToolbarView): void {
@@ -77,6 +81,8 @@ function project(scope: DiffToolbarScope, view: DiffToolbarView): void {
   scope.stepper = view.stepper;
   scope.prevDisabled = view.prevDisabled;
   scope.nextDisabled = view.nextDisabled;
+  scope.prevHint = view.prevDisabled ? "This is the first change" : "Previous change";
+  scope.nextHint = view.nextDisabled ? "This is the last change" : "Next change";
   scope.degraded = view.degraded;
   scope.rootKeys = view.rootKeys;
   scope.rootKeysTitle = view.rootKeysTitle;
@@ -104,7 +110,9 @@ export function mountDiffToolbarSurface(
     degraded: "hidden",
     next: actions.next,
     nextDisabled: true,
+    nextHint: "Next change",
     prevDisabled: true,
+    prevHint: "Previous change",
     previous: actions.previous,
     rootKeys: "hidden",
     rootKeysTitle: "",

@@ -292,7 +292,10 @@ export interface LibrarySurfaceHandle {
 }
 
 /** The scope the document reads: {@link LibraryView} plus the actions its controls call. */
-interface LibraryScope extends LibraryView, LibraryActions {}
+interface LibraryScope extends LibraryView, LibraryActions {
+  /** Why **Delete** is off; empty once something is ticked. */
+  deleteHint: string;
+}
 
 /** Write a projection into the scope. */
 function project(scope: LibraryScope, view: LibraryView): void {
@@ -339,6 +342,8 @@ function project(scope: LibraryScope, view: LibraryView): void {
   scope.selectAllLabel = view.selectAllLabel;
   scope.bulkState = view.bulkState;
   scope.bulkText = view.bulkText;
+  /* While nothing is ticked the bar's text already says what to do. */
+  scope.deleteHint = view.deleteDisabled ? view.bulkText : "";
 }
 
 /** The `part` a node's definition carries, or "" for a text node or an unmarked element. */
@@ -431,6 +436,7 @@ export function mountLibrarySurface(
     rowCount: 0,
     rowSize: "normal",
     deleteDisabled: true,
+    deleteHint: "",
     toggleSelecting: actions.toggleSelecting,
     someChecked: false,
     subtitle: "",

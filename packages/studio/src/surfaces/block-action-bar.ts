@@ -107,6 +107,9 @@ export interface BlockBarView {
   rowsHint: string;
   rowPrevDisabled: boolean;
   rowNextDisabled: boolean;
+  /** Each arrow's tooltip: its name, or why it cannot step. */
+  rowPrevHint: string;
+  rowNextHint: string;
   /** The case picker of a selected `$switch`. */
   caseState: Shown;
   /** "Case: open". */
@@ -223,7 +226,9 @@ export function emptyBlockBarView(): BlockBarView {
     pills: [],
     rowLabel: "",
     rowNextDisabled: true,
+    rowNextHint: "Next row",
     rowPrevDisabled: true,
+    rowPrevHint: "Previous row",
     rowState: "hidden",
     rowsHint: "",
     rowsOpen: false,

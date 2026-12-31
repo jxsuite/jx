@@ -304,6 +304,27 @@ function sourceHint(mode: SlotMode, offered: readonly SlotMode[]): string {
     : `Value source: ${label} (no other source available here)`;
 }
 
+/** The chip's tooltip: its name while it can open, else the one source there is. */
+function sourceTip(mode: SlotMode, offered: readonly SlotMode[]): string {
+  if (canMove(mode, offered)) {
+    return sourceHint(mode, offered);
+  }
+  const [only] = offered;
+  return only === undefined
+    ? "No other source is available for this field"
+    : `Only the ${VALUE_SOURCE_LABELS[only].replace("…", "")} source can supply this field`;
+}
+
+/** The clear button's tooltip: its name, or why there is no clearing. */
+function clearTip(plan: FieldPlan, set: boolean): string {
+  if (plan.onClear) {
+    return `Clear ${plan.label}`;
+  }
+  return set
+    ? `${plan.label} is required, so it cannot be cleared`
+    : "Nothing is set here to clear";
+}
+
 /** Every pointer the From data… rung offers on a bindable position. */
 function refOptions(plan: FieldPlan): SurfaceOption[] {
   return [
@@ -323,6 +344,7 @@ function fieldView(key: string, prop: string, plan: FieldPlan): LogicFieldView {
   const set = plan.value !== undefined && plan.value !== "";
   const literal = plan.mode === "literal" || plan.mode === "function";
   return {
+    clearHint: clearTip(plan, set),
     clearLocked: !plan.onClear,
     clearTitle: plan.onClear ? `Clear ${plan.label}` : `${plan.label} cannot be cleared`,
     dotState: set ? "set" : "unset",
@@ -337,6 +359,7 @@ function fieldView(key: string, prop: string, plan: FieldPlan): LogicFieldView {
     sourceHint: sourceHint(plan.mode, plan.offered),
     sourceLabel: VALUE_SOURCE_LABELS[plan.mode],
     sourceLocked: !canMove(plan.mode, plan.offered),
+    sourceTip: sourceTip(plan.mode, plan.offered),
     sourceOpen: openRowMenus.has(`source:${key}`),
     tone: "",
     value: literal

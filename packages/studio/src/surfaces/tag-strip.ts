@@ -47,6 +47,8 @@ export interface TagStripView {
   /** The value as stored, for the text field. */
   template: string;
   toggleLabel: string;
+  /** The toggle's tooltip: its name, or why there are no characters to edit. */
+  toggleHint: string;
   /** A `{ "$ref" }` has no characters to type: it is edited in its popover. */
   toggleDisabled: boolean;
 }

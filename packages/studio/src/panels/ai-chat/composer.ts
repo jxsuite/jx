@@ -63,6 +63,8 @@ export interface ComposerView {
   sendState: string;
   sendLabel: string;
   sendDisabled: boolean;
+  /** The send button's tooltip: its name, or what is missing. */
+  sendHint: string;
   note: string;
   noteState: string;
   awaiting: boolean;
@@ -288,6 +290,9 @@ export function createComposer(opts: ComposerOptions): Composer {
     const note = modelPicker.selectedLacksTools()
       ? "This model can't use editing tools — the assistant will answer but not edit."
       : "";
+    const sendDisabled = draft.trim().length === 0;
+    const sendLabel = awaiting ? "Answer" : "Send";
+    const missing = awaiting ? "Type an answer to send" : "Type a message to send";
     return {
       attachOpen,
       awaiting,
@@ -299,8 +304,9 @@ export function createComposer(opts: ComposerOptions): Composer {
       placeholder: awaiting
         ? "Answer the assistant… (Enter to reply)"
         : "Ask the assistant… (Enter to send)",
-      sendDisabled: draft.trim().length === 0,
-      sendLabel: awaiting ? "Answer" : "Send",
+      sendDisabled,
+      sendHint: sendDisabled ? missing : sendLabel,
+      sendLabel,
       /* Answer, else Stop, else Send. A waiting question outranks Stop because the composer is its
          answer field, and a turn in flight otherwise offers Stop for all of it, tools included. */
       sendState: !awaiting && streaming ? "stop" : "send",

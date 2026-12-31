@@ -213,6 +213,24 @@ describe("ai-credentials-form", () => {
     expect(globalThis.localStorage.getItem("jx.ai.model")).toBe("gpt-4o");
   });
 
+  test("a listing in flight leaves Fetch loading rather than disabled", async () => {
+    let answer: (value: Response) => void = () => {};
+    fetchImpl = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    const c = await makeForm();
+    press(c.container, "fetch");
+    await flush(2);
+    expect(buttonControl(c.container, "fetch").getAttribute("aria-busy")).toBe("true");
+    expect(buttonControl(c.container, "fetch").hasAttribute("disabled")).toBe(false);
+    press(c.container, "fetch");
+    expect(fetchCalls).toHaveLength(1);
+    answer(Response.json({ models: [] }, { status: 200 }));
+    await flush(4);
+    expect(buttonControl(c.container, "fetch").getAttribute("aria-busy")).toBeNull();
+  });
+
   /**
    * The catalogue is FETCHED, so the rows arrive after the field is drawn — and after whatever the
    * reader typed while they waited. The field is one `jx-combobox` with `allows-custom-value`, so a

@@ -414,9 +414,23 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
   const known = session.source !== null && session.decoded && session.size !== null;
   const dirty = known && (session.typed || !isIdentity(recipe, size));
   const odd = swapsAxes(recipe.turns);
+  /* What every control is waiting for, if anything. */
+  const waiting = session.saving
+    ? "Wait for the save to finish"
+    : known
+      ? ""
+      : "Wait for the picture to load";
+  const readOnly = collabReadOnly(pane.tab);
+  const fitReason =
+    fit === null
+      ? "Already no wider than the largest width the build derives."
+      : fit === out.width
+        ? `Already ${fit} px wide`
+        : "The largest of the project's image widths (images.widths, or the build's defaults) below this crop.";
   return {
     alt: `${name}, being edited`,
     aspect: recipe.aspect,
+    aspectHelp: known ? "" : "Wait for the picture to load",
     aspectOptions: ASPECT_OPTIONS,
     brightness: String(recipe.brightness),
     busy: session.saving || !known,
@@ -425,7 +439,8 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
     undecoded: !known,
     cannotFit: session.saving || !known || fit === null || fit === out.width,
     cannotRedo: session.saving || session.history.future.length === 0,
-    cannotSave: session.saving || !dirty || collabReadOnly(pane.tab),
+    /* The Save button is busy (`loading`) while it saves, rather than off. */
+    cannotSave: !session.saving && (!dirty || readOnly),
     cannotUndo: session.saving || session.history.past.length === 0,
     clean: session.saving || !dirty,
     contrast: String(recipe.contrast),
@@ -437,10 +452,27 @@ function viewOf(pane: ImagePane, session: ImageSession): ImageEditorView {
       ? `Output ${out.width} × ${out.height} · crop ${oriented.width} × ${oriented.height} · source ${size.width} × ${size.height}`
       : "",
     filter: filterString(recipe) || "none",
-    fitHint:
-      fit === null
-        ? "Already no wider than the largest width the build derives."
-        : "The largest of the project's image widths (images.widths, or the build's defaults) below this crop.",
+    fitHint: waiting || fitReason,
+    flipHHint: waiting || "Flip horizontally",
+    flipVHint: waiting || "Flip vertically",
+    redoHint: session.saving
+      ? waiting
+      : session.history.future.length === 0
+        ? "Nothing to redo"
+        : "Redo",
+    resetHint: waiting || (dirty ? "" : "No changes to reset"),
+    rotateLeftHint: waiting || "Rotate left",
+    rotateRightHint: waiting || "Rotate right",
+    saveHint: session.saving
+      ? ""
+      : readOnly
+        ? "This shared session is read-only"
+        : waiting || (dirty ? "" : "No changes to save"),
+    undoHint: session.saving
+      ? waiting
+      : session.history.past.length === 0
+        ? "Nothing to undo"
+        : "Undo",
     fitLabel: fit === null ? "Fit for web" : `Fit for web (${fit} px)`,
     handleHelpId: `${paneRegion(pane.paneId, "image")}/handle-help`,
     handles: handleRows(pane),

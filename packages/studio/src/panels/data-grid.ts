@@ -208,9 +208,17 @@ interface ActionsState {
   testing: string | null;
   testResult: (DataConnectionTestResult & { connection: string; section: string }) | null;
   pushing: boolean;
-  /** What the store upkeep in progress says on its button, when there is one. */
-  upkeep: string | null;
+  /** The store upkeep in progress, when there is one: which, and what Optimize's label reads. */
+  upkeep: { kind: UpkeepKind; label: string } | null;
 }
+
+type UpkeepKind = "optimize" | "prune";
+
+/** What the other upkeep button says while one runs. */
+const UPKEEP_WAIT: Record<UpkeepKind, string> = {
+  optimize: "Wait for the image optimization to finish",
+  prune: "Wait for the removal of unused sizes to finish",
+};
 
 let actionsState: ActionsState = {
   pushing: false,
@@ -238,19 +246,37 @@ function projectActions(sectionKey: string, selected: string | null): DataAction
   const { testing, upkeep } = actionsState;
   const testResult =
     actionsState.testResult?.section === sectionKey ? actionsState.testResult : null;
+  const testDisabled = !selected && testing === null;
+  const noun = upkeepAvailable(sectionKey) ? "store" : "connection";
+  /* The button that started an upkeep is busy; the other waits for it. */
+  const upkeepButton = (kind: UpkeepKind, toChoose: string) => {
+    const busy = upkeep?.kind === kind;
+    const disabled = !busy && (!selected || upkeep !== null);
+    const hint = !disabled ? "" : upkeep ? UPKEEP_WAIT[upkeep.kind] : toChoose;
+    return { busy, disabled, hint };
+  };
+  const optimize = upkeepButton("optimize", "Select a store to optimize its images");
+  const prune = upkeepButton("prune", "Select a store to remove its unused sizes");
   return {
     dataState: shownWhen(isDataSection(sectionKey)),
-    optimizeLabel: upkeep ?? OPTIMIZE_LABEL,
+    optimizeBusy: optimize.busy,
+    optimizeDisabled: optimize.disabled,
+    optimizeHint: optimize.hint,
+    optimizeLabel: upkeep?.kind === "optimize" ? upkeep.label : OPTIMIZE_LABEL,
+    pruneBusy: prune.busy,
+    pruneDisabled: prune.disabled,
+    pruneHint: prune.hint,
     resultOk: testResult?.ok ? "true" : "false",
     resultState: shownWhen(testResult !== null),
     resultText: testResult
       ? `${testResult.connection}: ${testResult.ok ? (testResult.detail ?? "connected") : (testResult.error ?? "failed")}`
       : "",
     resultTitle: testResult?.error ?? "",
-    testDisabled: !selected || testing !== null,
+    testBusy: testing !== null,
+    testDisabled,
+    testHint: testDisabled ? `Select a ${noun} to test it` : "",
     testLabel: testing ? "Testing…" : "Test Connection",
     testState: shownWhen(sectionKey !== "data"),
-    upkeepDisabled: !selected || upkeep !== null,
     upkeepState: shownWhen(upkeepAvailable(sectionKey)),
   };
 }
@@ -305,7 +331,7 @@ async function runTest(section: string, connection: string, rerender: () => void
 async function runUpkeep(
   connection: string,
   ctx: Pick<SectionActionsContext, "sectionKey" | "rerender">,
-  label: string,
+  { kind, label }: { kind: UpkeepKind; label: string },
   work: (show: (label: string) => boolean) => Promise<DataConnectionTestResult | null>,
 ): Promise<void> {
   /* The state is replaced when the project is, and a pass that outlived its project then has nobody
@@ -315,7 +341,7 @@ async function runUpkeep(
     if (actionsState !== state) {
       return false;
     }
-    state.upkeep = text;
+    state.upkeep = text === null ? null : { kind, label: text };
     ctx.rerender();
     return true;
   };
@@ -351,7 +377,7 @@ function paintSectionActions(
       optimize: () => {
         const { selected } = record.ctx;
         if (selected) {
-          void runUpkeep(selected, record.ctx, "Optimizing…", (show) =>
+          void runUpkeep(selected, record.ctx, { kind: "optimize", label: "Optimizing…" }, (show) =>
             optimizeStoreImages(selected, show),
           );
         }
@@ -359,7 +385,9 @@ function paintSectionActions(
       prune: () => {
         const { selected } = record.ctx;
         if (selected) {
-          void runUpkeep(selected, record.ctx, OPTIMIZE_LABEL, () => removeUnusedSizes(selected));
+          void runUpkeep(selected, record.ctx, { kind: "prune", label: OPTIMIZE_LABEL }, () =>
+            removeUnusedSizes(selected),
+          );
         }
       },
       push: () => {

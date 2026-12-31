@@ -536,6 +536,18 @@ describe("add statement", () => {
     ]);
   });
 
+  test("the add button says its menu is open until the menu says otherwise", async () => {
+    const m = await mount([]);
+    const add = () => adds(m.host)[0]!.querySelector('[part="control"]')!;
+    press(adds(m.host)[0]!);
+    menus[0]!.expanded?.(true);
+    await flush(4);
+    expect(add().getAttribute("aria-expanded")).toBe("true");
+    menus[0]!.expanded?.(false);
+    await flush(4);
+    expect(add().getAttribute("aria-expanded")).toBe("false");
+  });
+
   const seeds: [string, JxStatement][] = [
     ["set", { operator: "=", target: { $ref: "" }, value: null }],
     ["call", { operator: "call", target: { $ref: "" }, value: [] }],

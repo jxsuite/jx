@@ -61,6 +61,8 @@ export interface ReviewItemRow {
   selected: AriaBoolean;
   discardLabel: string;
   cannotDiscard: boolean;
+  /** The discard button's tooltip: what it does, or why it cannot. */
+  discardHint: string;
 }
 
 /** The heading over the centre: the change the comparison is of. */
@@ -93,6 +95,8 @@ export interface PublishCheckRow {
   actionLabel: string;
   actionTitle: string;
   actionDisabled: boolean;
+  /** Why the button is off, or "" while it may run. */
+  actionHint: string;
 }
 
 /** A command, drawn as a button: its id, its own title, and whether it may run now. */
@@ -102,6 +106,8 @@ export interface CommandButtonRow {
   /** The tooltip: the title, or the title and the reason it is refused. */
   title: string;
   disabled: boolean;
+  /** Why it is off, or "" while it may run. */
+  hint: string;
 }
 
 /** One deployment, in History or under Branch previews. */
@@ -133,6 +139,11 @@ export interface BranchRow {
   switchLabel: string;
   /** The switch button's accessible name, which names the branch: "Switch to feature". */
   switchName: string;
+  /** This branch is the one being switched to. */
+  switching: boolean;
+  switchDisabled: boolean;
+  /** Why it is off, or "" while it may run. */
+  switchHint: string;
 }
 
 /** Everything the document draws, as one value. */
@@ -142,20 +153,32 @@ export interface SetupStepState {
   label: string;
 }
 
+/** A source-control record as a button, plus what it is doing. */
+export interface SourceControl extends CommandControlView {
+  /** The reader started this one and it has not finished. */
+  loading: boolean;
+  /** Why it is off, or "" while it may run. */
+  reason: string;
+}
+
 /** The source-control records the document draws, each projected once. */
 export interface SourceControls {
-  init: CommandControlView;
-  createRepository: CommandControlView;
-  push: CommandControlView;
-  pull: CommandControlView;
-  refresh: CommandControlView;
-  clone: CommandControlView;
-  newBranch: CommandControlView;
+  init: SourceControl;
+  createRepository: SourceControl;
+  push: SourceControl;
+  pull: SourceControl;
+  refresh: SourceControl;
+  clone: SourceControl;
+  newBranch: SourceControl;
 }
 
 /** What the controls hold before a registry is published: nothing drawn, nothing offered. */
 export function emptySourceControls(): SourceControls {
-  const none = (id: string): CommandControlView => commandControl(null, id);
+  const none = (id: string): SourceControl => ({
+    ...commandControl(null, id),
+    loading: false,
+    reason: "",
+  });
   return {
     clone: none("git.clone"),
     createRepository: none("git.createGithubRepository"),
@@ -193,7 +216,6 @@ export interface PublishWorkspaceView {
   remoteState: "remote" | "local";
   incomingState: "some" | "none";
   incomingLabel: string;
-  pulling: boolean;
   filesState: Listed;
   includedLabel: string;
   allIncluded: boolean;
@@ -211,6 +233,10 @@ export interface PublishWorkspaceView {
   summary: string;
   primaryLabel: string;
   primaryDisabled: boolean;
+  /** Why the primary button is off, or "" while it may run. */
+  primaryHint: string;
+  /** The primary button's own publish is running. */
+  publishing: boolean;
   hasBlocker: boolean;
   blocker: string;
   reviewState: "none" | "opened";
@@ -359,10 +385,11 @@ export function emptyPublishWorkspaceView(): PublishWorkspaceView {
     previews: [],
     previewsState: "empty",
     primaryDisabled: true,
+    primaryHint: "",
     primaryLabel: "",
+    publishing: false,
     incomingLabel: "",
     incomingState: "none",
-    pulling: false,
     refusal: "",
     region: "",
     remoteState: "local",

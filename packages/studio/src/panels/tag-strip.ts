@@ -132,6 +132,7 @@ export function paintTagStrip(host: HTMLElement, opts: TagStripOpts): void {
     tab?.session.ui.stateValues ?? null,
   ]);
   const raw = isString(opts.value) && rawFields.has(opts.fieldKey);
+  const toggleLabel = raw ? "Show as tags" : "Edit as text";
 
   renderTagStripSurface(
     host,
@@ -140,7 +141,10 @@ export function paintTagStrip(host: HTMLElement, opts: TagStripOpts): void {
       runs: stripRuns(opts.value, tags, values.get(key)),
       template: isString(opts.value) ? opts.value : "",
       toggleDisabled: !isString(opts.value),
-      toggleLabel: raw ? "Show as tags" : "Edit as text",
+      toggleHint: isString(opts.value)
+        ? toggleLabel
+        : "This is linked data, so edit it from its chip",
+      toggleLabel,
       view: raw ? "raw" : "strip",
     },
     {

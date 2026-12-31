@@ -72,6 +72,13 @@ interface SecretScope extends SecretFieldView, SecretFieldActions {
    * bounce; nothing else is ever assigned to it.
    */
   shown: string;
+  /** Why the field is disabled; `""` while it is not. */
+  help: string;
+}
+
+/** Why a disabled field cannot be typed into: only a host with no secret store disables it. */
+function helpFor(disabled: boolean): string {
+  return disabled ? "This platform has no store for secrets" : "";
 }
 
 /** What a freshly mounted field says: no store named, and nothing to say about the value. */
@@ -91,7 +98,13 @@ export function mountSecretFieldSurface(
   actions: SecretFieldActions,
 ): SecretFieldSurfaceHandle {
   host.textContent = "";
-  const scope: SecretScope = reactive<SecretScope>({ ...emptyView(), ...actions, shown: "" });
+  const initial = emptyView();
+  const scope: SecretScope = reactive<SecretScope>({
+    ...initial,
+    ...actions,
+    help: helpFor(initial.disabled),
+    shown: "",
+  });
 
   /** `null` while a mount is in flight — which is a standing surface, not a missing one. */
   let handle: SurfaceHandle | null = null;
@@ -130,6 +143,7 @@ export function mountSecretFieldSurface(
     ready,
     update(view) {
       scope.disabled = view.disabled;
+      scope.help = helpFor(view.disabled);
       scope.label = view.label;
       scope.placeholder = view.placeholder;
       /* A standing mount is only ASSIGNED to: rebuilding it on every repaint of the form around it

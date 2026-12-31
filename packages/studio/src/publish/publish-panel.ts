@@ -39,7 +39,12 @@ import type { CfConnection } from "../types";
 import { layerHost } from "../ui/layers";
 import { normalizeProjectDir } from "../utils/project-dir";
 import { openPublishSurface } from "../surfaces/publish";
-import type { PublishForm, PublishSurfaceHandle, PublishView } from "../surfaces/publish";
+import type {
+  PublishForm,
+  PublishOperation,
+  PublishSurfaceHandle,
+  PublishView,
+} from "../surfaces/publish";
 import type { CfAccount, ConnectOptions, PagesDeploymentInfo } from "./pages-service";
 import {
   connectDeploy,
@@ -54,7 +59,7 @@ let _connection: CfConnection | null | "loading" = "loading";
 let _accounts: CfAccount[] = [];
 let _deployment: PagesDeploymentInfo | null = null;
 let _error = "";
-let _busy = false;
+let _running: PublishOperation | null = null;
 /** Whether the reader has asked to replace a token that is already stored. */
 let _replacing = false;
 let _form: PublishForm = { accountId: "", branch: "main", owner: "", projectName: "", repo: "" };
@@ -109,7 +114,7 @@ function viewOf(): PublishView {
   const connection = _connection === "loading" ? null : _connection;
   return {
     accounts: _accounts.map((account) => ({ label: account.name, value: account.id })),
-    busy: _busy,
+    running: _running,
     connected: connection?.connected === true,
     deploy: deployView(),
     deployment: _deployment
@@ -231,7 +236,7 @@ function openAccounts(): void {
  * was already navigating away.
  */
 async function hostedConnect(): Promise<void> {
-  _busy = true;
+  _running = "connect";
   _error = "";
   paint();
   try {
@@ -249,7 +254,7 @@ async function hostedConnect(): Promise<void> {
   } catch (error) {
     _error = error instanceof Error ? error.message : String(error);
   }
-  _busy = false;
+  _running = null;
   // The assistant's gate reads the same grant through /models, so a reconnect it does not hear
   // About leaves it insisting the connection is dead.
   resetModelCache();
@@ -266,7 +271,7 @@ async function submitConnect(): Promise<void> {
     paint();
     return;
   }
-  _busy = true;
+  _running = "submit";
   _error = "";
   paint();
   try {
@@ -286,7 +291,7 @@ async function submitConnect(): Promise<void> {
   } catch (error) {
     _error = error instanceof Error ? error.message : String(error);
   }
-  _busy = false;
+  _running = null;
   paint();
 }
 
@@ -295,7 +300,7 @@ async function disconnect(): Promise<void> {
   if (!config) {
     return;
   }
-  _busy = true;
+  _running = "disconnect";
   paint();
   try {
     await writeDeployConfig(config, null);
@@ -303,7 +308,7 @@ async function disconnect(): Promise<void> {
   } catch (error) {
     _error = error instanceof Error ? error.message : String(error);
   }
-  _busy = false;
+  _running = null;
   paint();
 }
 
@@ -334,7 +339,7 @@ export function seedPublishConnected(options: {
   _deployment = options.deployment;
   noteDeployment(options.deployment);
   _error = "";
-  _busy = false;
+  _running = null;
   _replacing = false;
   paint();
 }
@@ -347,7 +352,7 @@ export function openPublishPanel(): void {
   _accounts = [];
   _deployment = null;
   _error = "";
-  _busy = false;
+  _running = null;
   _replacing = false;
   _form = {
     accountId: "",

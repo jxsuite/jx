@@ -111,6 +111,8 @@ export interface OverviewScope {
   hasSectionError: boolean;
   stylesTitle: string;
   stylesDisabled: boolean;
+  /** Why the styles button is refused; `""` while it is not. */
+  stylesHint: string;
   setName: (value: string) => void;
   setDescription: (value: string) => void;
   setUrl: (value: string) => void;
@@ -159,6 +161,7 @@ function project(scope: OverviewScope, patch: Partial<OverviewValues>): void {
   }
   if (patch.stylesDisabled !== undefined) {
     scope.stylesDisabled = patch.stylesDisabled;
+    scope.stylesHint = patch.stylesDisabled ? "The Styles workspace is not available here" : "";
   }
   if (patch.error !== undefined) {
     const { error } = patch;
@@ -208,6 +211,7 @@ export function mountOverviewSurface(
     setTemplate: actions.setTemplate,
     setUrl: actions.setUrl,
     stylesDisabled: false,
+    stylesHint: "",
     stylesTitle: "",
     templateError: "",
     templateInvalid: false,

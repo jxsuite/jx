@@ -58,6 +58,10 @@ export interface PublishQuickView {
   checksIcon: string;
   checksLine: string;
   blocked: boolean;
+  /** Why Publish now is off, or "" while it may run. */
+  blockedHint: string;
+  /** Publish now's own publish is running. */
+  sending: boolean;
   hasBlocker: boolean;
   blocker: string;
 }

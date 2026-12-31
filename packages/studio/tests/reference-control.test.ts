@@ -202,6 +202,9 @@ describe("the control", () => {
        SELECTED option's text, so a picker with no rows would sit there looking empty and enabled. */
     expect(control(picker(m.container)!).disabled).toBe(true);
     expect(optionLabels(m.container)).toEqual(["Loading…"]);
+    expect(picker(m.container)!.querySelector('[part="help"]')?.textContent.trim()).toBe(
+      "Wait for the entry listing to finish",
+    );
 
     await land();
     expect(control(picker(m.container)!).disabled).toBe(false);

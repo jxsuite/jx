@@ -3,6 +3,7 @@
  * entry in the form-only editor, through its file's grid buffer (studio.md §22.5).
  */
 import { flush, installMockPlatform, resetStudioState, surfaceOf } from "./harness";
+import { hintOf } from "./kit-readers";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Tab } from "../src/tabs/tab";
 import type { EntryFields } from "../src/content/entry-fields";
@@ -191,10 +192,14 @@ describe("the entry form over a record", () => {
     expect(part("name")?.textContent).toBe("First");
     expect(part("place")?.textContent).toBe("1 of 2");
     expect(part("collection")?.textContent).toBe("projects");
+    expect(hintOf(part("previous"))).toBe("This is the first record");
+    expect(hintOf(part("next"))).toBe("Next record");
     part("next")!.click();
     await flush(4);
     expect(part("name")?.textContent).toBe("Second");
     expect(part("place")?.textContent).toBe("2 of 2");
+    expect(hintOf(part("previous"))).toBe("Previous record");
+    expect(hintOf(part("next"))).toBe("This is the last record");
     // The last record has no next; the first, no previous.
     part("next")!.click();
     part("previous")!.click();

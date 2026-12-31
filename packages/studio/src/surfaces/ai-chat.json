@@ -1621,14 +1621,16 @@
                                 "tagName": "jx-button",
                                 "attributes": {
                                   "part": "error-retry",
-                                  "data-command": "${$map.item.id}",
-                                  "title": "${$map.item.hint}"
+                                  "data-command": "${$map.item.id}"
                                 },
                                 "$props": {
                                   "size": "sm",
                                   "variant": "secondary",
                                   "disabled": {
                                     "$ref": "$map/item/disabled"
+                                  },
+                                  "hint": {
+                                    "$ref": "$map/item/hint"
                                   }
                                 },
                                 "children": [
@@ -1993,7 +1995,9 @@
                             "quiet": false,
                             "icon": "paper-plane-tilt",
                             "label": "${state.sendLabel}",
-                            "hint": "${state.sendLabel}",
+                            "hint": {
+                              "$ref": "#/state/sendHint"
+                            },
                             "disabled": {
                               "$ref": "#/state/sendDisabled"
                             }

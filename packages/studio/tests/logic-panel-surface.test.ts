@@ -82,6 +82,7 @@ function islands(): LogicIslands {
 /** One bindable row, in whichever of the three control shapes the flow asked for. */
 function field(key: string, kind: LogicFieldView["kind"]): LogicFieldView {
   return {
+    clearHint: `Clear ${key}`,
     clearLocked: false,
     clearTitle: `Clear ${key}`,
     dotState: "set",
@@ -96,6 +97,7 @@ function field(key: string, kind: LogicFieldView["kind"]): LogicFieldView {
     sourceHint: `${key} comes from a signal`,
     sourceLabel: "Signal",
     sourceLocked: false,
+    sourceTip: `${key} comes from a signal`,
     tone: "neutral",
     value: "",
   };

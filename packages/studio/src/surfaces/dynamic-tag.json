@@ -741,6 +741,9 @@
                         "disabled": {
                           "$ref": "#/state/draftClean"
                         },
+                        "hint": {
+                          "$ref": "#/state/applyHint"
+                        },
                         "label": "Apply expression"
                       },
                       "onclick": {

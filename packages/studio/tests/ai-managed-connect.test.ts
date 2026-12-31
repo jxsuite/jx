@@ -450,11 +450,11 @@ describe("connect", () => {
 
     pointer(connectControl(container), "click");
     await flush(2);
-    // Busy: the button reads "Connecting…" and its control is disabled.
+    // Busy: the button reads "Connecting…" and is loading rather than disabled.
     expect(connectButton(container)!.textContent).toContain("Connecting");
-    expect(connectControl(container).hasAttribute("disabled")).toBe(true);
-    /* Dispatched at the HOST, because the control the reader would press is now disabled: the
-       second click is refused by the flow's own `busy` guard, which is what this pins. */
+    expect(connectControl(container).getAttribute("aria-busy")).toBe("true");
+    expect(connectControl(container).hasAttribute("disabled")).toBe(false);
+    // The loading button swallows a second press.
     pointer(connectButton(container)!, "click");
     await flush(2);
     expect(cfConnect).toHaveBeenCalledTimes(1);

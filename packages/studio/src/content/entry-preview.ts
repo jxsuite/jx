@@ -118,7 +118,14 @@ export function entryPreviewView(paneId: string, tab: Tab): EntryPreviewView {
   const target = entryPreviewTarget(tab);
   const options = target ? optionsFor(tab, target) : [];
   const value = target ? (tab.session.ui.previewParams[target.param] ?? "") : "";
-  const quiet = { nextDisabled: true, options: [], prevDisabled: true, value };
+  const quiet = {
+    nextDisabled: true,
+    nextHint: "Next entry",
+    options: [],
+    prevDisabled: true,
+    prevHint: "Previous entry",
+    value,
+  };
   if (options === undefined) {
     return { ...quiet, note: "Reading entries…", region, status: "note" };
   }
@@ -127,11 +134,16 @@ export function entryPreviewView(paneId: string, tab: Tab): EntryPreviewView {
     return { ...quiet, note: `No ${item} to preview yet`, region, status: "note" };
   }
   const index = options.findIndex((option) => option.value === value);
+  const nextDisabled = index === -1 || index >= options.length - 1;
+  const prevDisabled = index <= 0;
+  const unchosen = index === -1 ? "Choose an entry first" : "";
   return {
-    nextDisabled: index === -1 || index >= options.length - 1,
+    nextDisabled,
+    nextHint: nextDisabled ? unchosen || "This is the last entry" : "Next entry",
     note: "",
     options,
-    prevDisabled: index <= 0,
+    prevDisabled,
+    prevHint: prevDisabled ? unchosen || "This is the first entry" : "Previous entry",
     region,
     status: "ready",
     value,
@@ -220,9 +232,11 @@ export function attachEntryPreview(paneId: string, host: HTMLElement | null): vo
     host,
     {
       nextDisabled: true,
+      nextHint: "Next entry",
       note: "",
       options: [],
       prevDisabled: true,
+      prevHint: "Previous entry",
       region: paneRegion(paneId, "entry-preview"),
       status: "note",
       value: "",

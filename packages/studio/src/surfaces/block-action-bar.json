@@ -639,7 +639,9 @@
                         "quiet": true,
                         "icon": "caret-left",
                         "label": "Previous row",
-                        "hint": "Previous row",
+                        "hint": {
+                          "$ref": "#/state/rowPrevHint"
+                        },
                         "disabled": {
                           "$ref": "#/state/rowPrevDisabled"
                         }
@@ -700,7 +702,9 @@
                         "quiet": true,
                         "icon": "caret-right",
                         "label": "Next row",
-                        "hint": "Next row",
+                        "hint": {
+                          "$ref": "#/state/rowNextHint"
+                        },
                         "disabled": {
                           "$ref": "#/state/rowNextDisabled"
                         }

@@ -53,13 +53,23 @@ export interface PackageRow {
   dev: boolean;
 }
 
+/** A `bun` run in flight. */
+export interface PackagesRun {
+  /** The control that started it. */
+  control: "add" | "update" | "update-all" | "remove" | "reinstall";
+  /** The row's package, for `update` and `remove`; `""` otherwise. */
+  name: string;
+  /** Why every other control is refused. */
+  reason: string;
+}
+
 /** What the section shows — the flow's projection of the project's dependencies. */
 export interface PackagesView {
   rows: PackageRow[];
   /** The list has not come back yet. Distinct from a project that has no dependencies. */
   loading: boolean;
-  /** A `bun` run is in flight; every control on the surface is refused until it settles. */
-  busy: boolean;
+  /** The run in flight, or null; every control is refused until it settles. */
+  run: PackagesRun | null;
   /** The package name being typed, kept so an outside redraw does not take it away. */
   addName: string;
 }
@@ -79,10 +89,21 @@ export interface PackagesActions {
   reinstall: () => void;
 }
 
+/** How one button stands while a run is or is not in flight. */
+export interface ControlState {
+  disabled: boolean;
+  /** This is the button that started the run. */
+  loading: boolean;
+  /** The reason while disabled, otherwise the button's own tooltip. */
+  hint: string;
+}
+
 /** One row plus the flag its buttons switch on. */
 interface RowScope extends PackageRow {
   /** Whether to draw the update button — `upgrade` said as something a `$switch` can read. */
   canUpdate: boolean;
+  updateButton: ControlState;
+  removeButton: ControlState;
 }
 
 /** What the document discriminates on. Derived here, so the flow never has to spell it. */
@@ -98,8 +119,13 @@ interface PackagesFlags {
 }
 
 /** Everything {@link derive} computes from a view: the scope minus the reader's actions. */
-interface PackagesDerived extends Omit<PackagesView, "rows">, PackagesFlags {
+interface PackagesDerived extends Omit<PackagesView, "rows" | "run">, PackagesFlags {
   rows: RowScope[];
+  busy: boolean;
+  busyReason: string;
+  addButton: ControlState;
+  updateAllButton: ControlState;
+  reinstallButton: ControlState;
 }
 
 export interface PackagesScope extends PackagesDerived, PackagesActions {}
@@ -112,16 +138,45 @@ interface Mounted {
 
 const mounts = new WeakMap<HTMLElement, Mounted>();
 
+/**
+ * The state of one button: loading if it started the run, refused if another did.
+ *
+ * @param {PackagesRun | null} run - The run in flight
+ * @param {PackagesRun["control"]} control - Which button
+ * @param {string} name - The row's package, `""` outside the table
+ * @param {string} idle - Its tooltip when nothing is running
+ */
+export function controlState(
+  run: PackagesRun | null,
+  control: PackagesRun["control"],
+  name = "",
+  idle = "",
+): ControlState {
+  const loading = run?.control === control && run.name === name;
+  const disabled = run !== null && !loading;
+  return { disabled, hint: disabled ? run.reason : idle, loading };
+}
+
 /** The view plus the flags the document switches on. */
 function derive(view: PackagesView): PackagesDerived {
-  const rows = view.rows.map((row): RowScope => ({ ...row, canUpdate: row.upgrade !== "" }));
+  const { run } = view;
+  const rows = view.rows.map((row): RowScope => ({
+    ...row,
+    canUpdate: row.upgrade !== "",
+    removeButton: controlState(run, "remove", row.name, `Remove ${row.name}`),
+    updateButton: controlState(run, "update", row.name, `Update ${row.name} to ${row.upgrade}`),
+  }));
   return {
+    addButton: controlState(run, "add"),
     addName: view.addName,
-    busy: view.busy,
+    busy: run !== null,
+    busyReason: run?.reason ?? "",
     hasUpdates: rows.some((row) => row.canUpdate),
     listState: view.loading ? "loading" : listedWhen(rows.length > 0),
     loading: view.loading,
+    reinstallButton: controlState(run, "reinstall"),
     rows,
+    updateAllButton: controlState(run, "update-all"),
   };
 }
 
