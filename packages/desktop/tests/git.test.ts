@@ -394,6 +394,35 @@ describe("gitPush from a branch with no upstream", () => {
     const upstream = sh(["rev-parse", "--abbrev-ref", "studio/default@{upstream}"]);
     expect(upstream.stdout.toString().trim()).toBe("fork/studio/default");
   });
+
+  test("goes through where git speaks another language", async () => {
+    sh(["checkout", "-b", "studio/german"]);
+    const bin = join(work, ".git", "german-bin");
+    mkdirSync(bin);
+    // Stands for a git with a German catalogue: like gettext, it translates unless messages are "C".
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh
+real='${Bun.which("git")}'
+[ "$1" = push ] && [ "\${LC_ALL:-\${LC_MESSAGES:-$LANG}}" != C ] || exec "$real" "$@"
+said=$("$real" "$@" 2>&1); code=$?
+printf '%s\\n' "$said" | sed 's/has no upstream branch/hat keinen Upstream-Branch/' >&2
+exit $code
+`,
+      { mode: 0o755 },
+    );
+    const { LC_ALL, PATH } = process.env;
+    Object.assign(process.env, { LC_ALL: "de_DE.UTF-8", PATH: `${bin}:${PATH}` });
+    try {
+      setProjectRoot(work);
+      await gitPush();
+    } finally {
+      setProjectRoot(FIXTURES);
+      Object.assign(process.env, { LC_ALL: LC_ALL ?? "", PATH });
+    }
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/german@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("fork/studio/german");
+  });
 });
 
 describe("gitUnstage before the first commit", () => {

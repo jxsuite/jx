@@ -1788,9 +1788,10 @@ export async function handleStudioApi(
     }
     const gitCmd = path.slice("/__studio/git/".length);
 
-    const runGit = async (args: string[]) => {
+    const runGit = async (args: string[], env?: Record<string, string | undefined>) => {
       const proc = Bun.spawn(["git", ...args], {
         cwd,
+        ...(env && { env }),
         stderr: "pipe",
         stdout: "pipe",
       });
@@ -2023,7 +2024,10 @@ export async function handleStudioApi(
           return Response.json({ ok: true });
         }
         try {
-          await runGit(["push"]);
+          /* The refusal below is told by git's words, so this push asks for them untranslated.
+             `LC_ALL` would override that, so it is kept for the character set only. */
+          const { LC_ALL, ...env } = process.env;
+          await runGit(["push"], { ...env, ...(LC_ALL && { LC_CTYPE: LC_ALL }), LC_MESSAGES: "C" });
         } catch (error) {
           /* A branch never pushed. Where the repository's settings let git accept a plain push
              (`push.autoSetupRemote`, say), it never gets here; a push remote alone does not. */
