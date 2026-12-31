@@ -53,6 +53,8 @@ export interface FormulaPaletteOpts {
   onPick: (entry: FormulaCatalogEntry) => void;
   /** Optional anchor element the panel is positioned under; centered when absent. */
   anchor?: HTMLElement | null;
+  /** The opener's `aria-expanded` (`studio-ui-guidelines.md` §10): `true` on show, `false` on close. */
+  expanded?: (open: boolean) => void;
 }
 
 /** One catalog entry, as the document draws it. */
@@ -322,6 +324,8 @@ function pickEntry(entry: FormulaCatalogEntry): void {
  * @param {FormulaPaletteOpts} opts
  */
 export function openFormulaPalette(opts: FormulaPaletteOpts): void {
+  // Reopening takes the panel from whoever had it.
+  _opts?.expanded?.(false);
   _open = true;
   _opts = opts;
   _query = "";
@@ -334,13 +338,16 @@ export function openFormulaPalette(opts: FormulaPaletteOpts): void {
   ensureMounted();
   project();
   focusInput();
+  opts.expanded?.(true);
 }
 
 /** Close the palette. A no-op when it is not up. */
 export function closeFormulaPalette(): void {
+  const opts = _opts;
   _open = false;
   _opts = null;
   if (_mount) {
     project();
   }
+  opts?.expanded?.(false);
 }

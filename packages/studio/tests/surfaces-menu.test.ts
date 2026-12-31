@@ -432,3 +432,33 @@ describe("openMenu", () => {
     opener.remove();
   });
 });
+
+describe("openMenu: expanded", () => {
+  const base = { label: "Things", origin: { x: 0, y: 0 }, region: "test", rows: ROWS };
+
+  test("expanded hears true once the menu shows and false however it closes", async () => {
+    const heard: boolean[] = [];
+    const first = openMenu({ ...base, expanded: (state) => heard.push(state), run: () => {} });
+    await first.ready;
+    await flush();
+    expect(heard).toEqual([true]);
+    menuIn(first.host)!.querySelector<HTMLElement>('[data-command-id="a"]')!.click();
+    await flush();
+    expect(heard).toEqual([true, false]);
+
+    const second = openMenu({ ...base, expanded: (state) => heard.push(state), run: () => {} });
+    await second.ready;
+    await flush();
+    // A second menu over the same region takes the slot, and the first hears that it went.
+    open = openMenu({ ...base, run: () => {} });
+    await open.ready;
+    await flush();
+    expect(heard).toEqual([true, false, true, false]);
+  });
+
+  test("a menu closed before it showed reports only false", () => {
+    const heard: boolean[] = [];
+    openMenu({ ...base, expanded: (state) => heard.push(state), run: () => {} }).close();
+    expect(heard).toEqual([false]);
+  });
+});

@@ -101,6 +101,11 @@ export function viewHostIn(paneId: string): ViewHost | null {
   return host && tabOfPane(paneId)?.id === host.tabId ? host : null;
 }
 
+/** Whether a pane has its View panel up: the View button states it. */
+export function viewPanelOpen(paneId: string): boolean {
+  return panels.has(paneId);
+}
+
 /** Re-project a pane's open View panel. */
 export function refreshViewPanel(paneId: string): void {
   const open = panels.get(paneId);
@@ -215,11 +220,15 @@ export function openViewPanel(host: ViewHost, anchor: HTMLElement): void {
      down the slot the second was just mounted into. */
   if (panels.get(paneId)?.handle.isOpen()) {
     closePanel(paneId);
+    host.bump();
     return;
   }
   const rect = rectOf(anchor);
   const at = { x: Math.max(4, rect.left), y: rect.bottom + 4 };
-  const close = () => closePanel(paneId);
+  const close = () => {
+    closePanel(paneId);
+    host.bump();
+  };
   /* Read on each press, never captured: a surface may move to other rows while the panel is up. */
   const fieldsNow = () => host.columns().map((column) => column.field);
 
@@ -246,6 +255,7 @@ export function openViewPanel(host: ViewHost, anchor: HTMLElement): void {
       },
       dismissed: () => {
         panels.delete(paneId);
+        host.bump();
       },
       reset: () => {
         resetGridLayout(host.gridId);

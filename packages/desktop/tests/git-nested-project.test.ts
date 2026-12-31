@@ -101,7 +101,20 @@ describe("status", () => {
 
   test("a rename inside the project reads as its new project-relative name", async () => {
     git(PROJECT, "mv", "old.md", "renamed.md");
-    expect(await statusFiles()).toEqual([{ path: "renamed.md", staged: true, status: "R" }]);
+    expect(await statusFiles()).toEqual([
+      { from: "old.md", path: "renamed.md", staged: true, status: "R" },
+    ]);
+    await gitDiscard({ files: ["renamed.md"] });
+    expect(await statusFiles()).toEqual([]);
+    expect(readFileSync(join(PROJECT, "old.md"), "utf8")).toBe("v1\n");
+    git(PROJECT, "mv", "old.md", "renamed.md");
+  });
+});
+
+describe("a rename from outside the project", () => {
+  test("reads as a new file with no old name, so there is nothing to restore", async () => {
+    git(REPO, "mv", "Sites/other/index.md", `${FOLDER}/moved.md`);
+    expect(await statusFiles()).toEqual([{ path: "moved.md", staged: true, status: "A" }]);
   });
 });
 

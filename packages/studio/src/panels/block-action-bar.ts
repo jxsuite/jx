@@ -941,8 +941,43 @@ let _surface: BlockBarSurface | null = null;
 /** The last projection handed to the surface, so a fast path can vary one field of it. */
 let _view: BlockBarView = emptyBlockBarView();
 
+/** Which of the bar's buttons has its list or popover showing: a slot name, a pill's key, or "". */
+let _openSlot = "";
+
+/** The `expanded` callback of the button in `slot`. */
+function slotExpanded(slot: string): (open: boolean) => void {
+  return (open) => {
+    if (open) {
+      _openSlot = slot;
+    } else if (_openSlot === slot) {
+      _openSlot = "";
+    }
+    applyBarView(_view);
+  };
+}
+
+/** `showSlashMenu` under one of the bar's buttons, which says while it is open. */
+function showBarMenu(
+  slot: string,
+  anchor: HTMLElement,
+  options: Parameters<typeof showSlashMenu>[2],
+): void {
+  const expanded = slotExpanded(slot);
+  const closed = () => expanded(false);
+  showSlashMenu(anchor, "", { ...options, onDismiss: closed, onReplaced: closed });
+  expanded(true);
+}
+
 /** Hand the surface a projection, remembering it. */
-function applyBarView(next: BlockBarView): void {
+function applyBarView(projection: BlockBarView): void {
+  const next: BlockBarView = {
+    ...projection,
+    caseOpen: _openSlot === "case",
+    insertOpen: _openSlot === "insert",
+    pills: projection.pills.map((pill) => ({ ...pill, open: pill.key === _openSlot })),
+    rowsOpen: _openSlot === "rows",
+    tagOpen: _openSlot === "tag",
+  };
   _view = next;
   const toolbar = _surface?.toolbar() ?? null;
   const slot = toolbar ? keyboardSlot(toolbar) : -1;
@@ -1018,6 +1053,8 @@ function ensureSurface(): BlockBarSurface {
         anchor,
         registry,
         registry.forPlacement("blockbar").slice(BLOCKBAR_MAX_ITEMS),
+        null,
+        setBarOverflowOpen,
       );
     },
     openTagMenu: openConvertMenu,
@@ -1071,14 +1108,22 @@ function attachDragHandle(handle: HTMLElement): void {
 /** The open overflow menu, so a second press (or a re-render) closes rather than stacks it. */
 let _overflowHandle: MenuHandle | null = null;
 
+/** Whether the BAR's own `⋮` menu is open; an Outline row's menu is not the bar's. */
+let _barOverflowOpen = false;
+
+/** The bar's `⋮` `expanded` callback. */
+function setBarOverflowOpen(open: boolean): void {
+  _barOverflowOpen = open;
+  if (_view.overflowOpen !== open) {
+    applyBarView({ ..._view, overflowOpen: open });
+  }
+}
+
 /** Close the block action bar's `⋮` menu if it is open. */
 export function dismissBlockBarOverflow(): void {
   const handle = _overflowHandle;
   _overflowHandle = null;
   handle?.close();
-  if (_view.overflowOpen) {
-    applyBarView({ ..._view, overflowOpen: false });
-  }
 }
 
 /**
@@ -1095,6 +1140,7 @@ export function showCommandOverflow(
   registry: CommandRegistry,
   commands: readonly AnyCommand[],
   target: JxPath | null = null,
+  expanded?: (open: boolean) => void,
 ): void {
   dismissBlockBarOverflow();
   // Resolve every row's name / chord / refusal against the TARGET, not the selection, before the
@@ -1124,21 +1170,16 @@ export function showCommandOverflow(
   const rows = target ? withCommandTarget(target, project) : project();
   _overflowHandle = openMenu({
     label: "More block actions",
+    ...(expanded && { expanded }),
     onClosed: (closed) => {
       if (_overflowHandle === closed) {
         _overflowHandle = null;
-        if (_view.overflowOpen) {
-          applyBarView({ ..._view, overflowOpen: false });
-        }
       }
     },
     opener: anchor,
     region: "block-actions",
     rows,
   });
-  if (!target) {
-    applyBarView({ ..._view, overflowOpen: true });
-  }
 }
 
 // ─── Keyboard ────────────────────────────────────────────────────────────────
@@ -1297,7 +1338,7 @@ function openConvertMenu(anchor: HTMLElement): void {
   if (!selection || targets.length === 0) {
     return;
   }
-  showSlashMenu(anchor, "", {
+  showBarMenu("tag", anchor, {
     commands: targets,
     onSelect: (cmd) => {
       transactDoc(activeTab.value, (t) => {
@@ -1333,7 +1374,7 @@ function openMergeTagMenu(anchor: HTMLElement): void {
     /* SAFETY: the scope snapshot is the frame's resolved state as JSON, which a scope record is. */
     tab.session.canvas.scope as ScopeRecord | null,
   );
-  showSlashMenu(anchor, "", {
+  showBarMenu("insert", anchor, {
     commands: groups.flatMap((group) =>
       group.rows.map((row) => ({
         description: row.hint ?? "",
@@ -1422,7 +1463,11 @@ function openPillTag(path: JxPath, key: string, anchor: HTMLElement): void {
   const box = rectOf(anchor);
   openTagPopover(
     { index, path, slot },
-    { at: { x: box.left, y: box.bottom + TAG_POPOVER_GAP }, returnFocus: anchor },
+    {
+      at: { x: box.left, y: box.bottom + TAG_POPOVER_GAP },
+      expanded: slotExpanded(key),
+      returnFocus: anchor,
+    },
   );
 }
 
@@ -1431,7 +1476,7 @@ function openMorePills(tab: ActiveTab, path: JxPath, anchor: HTMLElement): void 
   const node = getNodeAtPath(tab.doc.document, path);
   const titles = tagTitlesAt(tab.doc.document, path, projectState?.projectConfig ?? null);
   const rest = boundTagsOf(node, titles).slice(MAX_PILLS);
-  showSlashMenu(anchor, "", {
+  showBarMenu(MORE_PILLS_KEY, anchor, {
     commands: rest.map((tag) => ({
       description: "",
       label: pillLabel(tag),
@@ -1532,14 +1577,22 @@ function rowsView(
   selection: JxPath,
 ): Pick<
   BlockBarView,
-  "rowState" | "rowLabel" | "rowsHint" | "rowPrevDisabled" | "rowNextDisabled"
+  | "rowState"
+  | "rowLabel"
+  | "rowsHint"
+  | "rowPrevDisabled"
+  | "rowNextDisabled"
+  | "rowPrevHint"
+  | "rowNextHint"
 > {
   const path = repeaterPathOf(tab.doc.document, selection);
   if (!path) {
     return {
       rowLabel: "",
       rowNextDisabled: true,
+      rowNextHint: "Next row",
       rowPrevDisabled: true,
+      rowPrevHint: "Previous row",
       rowState: "hidden",
       rowsHint: "",
     };
@@ -1554,10 +1607,20 @@ function rowsView(
       ? "No rows"
       : `Row ${active + 1} of ${count.drawn}`;
   const cap = tab.session.ui.repeaterRows;
+  const nextDisabled = count ? active >= count.drawn - 1 : false;
+  const prevDisabled = active <= 0;
+  const empty = count?.drawn === 0 ? "This list has no rows" : "";
   return {
     rowLabel,
-    rowNextDisabled: count ? active >= count.drawn - 1 : false,
-    rowPrevDisabled: active <= 0,
+    rowNextDisabled: nextDisabled,
+    rowNextHint: nextDisabled
+      ? empty ||
+        (count && count.total > count.drawn
+          ? "This is the last row the canvas draws"
+          : "This is the last row")
+      : "Next row",
+    rowPrevDisabled: prevDisabled,
+    rowPrevHint: prevDisabled ? empty || "This is the first row" : "Previous row",
     rowState: "shown",
     rowsHint:
       count && count.total > count.drawn
@@ -1594,7 +1657,7 @@ const ROW_CAPS = [6, 12, 24, 48, 100, MAX_ROW_LIMIT];
 /** Open the list of how many rows of a repeater to draw (`canvas.setRepeaterRows`). */
 function openRowsMenu(anchor: HTMLElement): void {
   const cap = activeTab.value?.session.ui.repeaterRows;
-  showSlashMenu(anchor, "", {
+  showBarMenu("rows", anchor, {
     commands: ROW_CAPS.map((rows) => ({
       description: rows === cap ? "Drawn now" : "",
       label: `Draw up to ${rows} rows`,
@@ -1678,7 +1741,7 @@ function openCaseMenu(anchor: HTMLElement): void {
     return;
   }
   const chosen = tab.session.ui.switchCases[JSON.stringify(selection)];
-  showSlashMenu(anchor, "", {
+  showBarMenu("case", anchor, {
     commands: [
       {
         description: chosen === undefined ? "Drawn now" : "What the page selects",
@@ -1967,14 +2030,19 @@ function projectBar(): BlockBarView | null {
     hasPills: pills.length > 0,
     ...insertView(node),
     offscreen: false,
-    overflowOpen: _overflowHandle !== null,
+    overflowOpen: _barOverflowOpen,
     parentDisabled: !parentPath,
-    parentHint: parentChord ? `${parentLabel} (${parentChord})` : parentLabel,
+    parentHint: !parentPath
+      ? "This element has no parent to select"
+      : parentChord
+        ? `${parentLabel} (${parentChord})`
+        : parentLabel,
     parentLabel,
     pills,
     showFormat,
     tagDisabled: convertTargets.length === 0,
-    tagHint: convertTargets.length > 0 ? "Change element type" : tagLabel,
+    tagHint:
+      convertTargets.length > 0 ? "Change element type" : `${tagLabel} cannot change element type`,
     tagLabel,
     tagPopup: convertTargets.length > 0 ? "menu" : "",
     verbs: placed.slice(0, BLOCKBAR_MAX_ITEMS).map((command) => toolOf(registry, command)),

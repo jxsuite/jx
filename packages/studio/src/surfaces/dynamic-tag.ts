@@ -114,6 +114,8 @@ interface DynamicTagScope extends DynamicTagView {
   y: number;
   draft: string;
   draftClean: boolean;
+  /** Why Apply is off; empty once the draft differs. */
+  applyHint: string;
   draftInvalid: boolean;
   draftNote: string;
   setSource: (key: string, value: string) => void;
@@ -126,6 +128,14 @@ interface DynamicTagScope extends DynamicTagView {
   applyDraft: () => void;
   applyDraftOnChord: (ctrl: boolean, meta: boolean) => void;
   toggled: (scope: JxScope, event: Event) => void;
+}
+
+const NOTHING_TO_APPLY = "Change the expression to apply it";
+
+/** Whether the draft still matches the tag, and what Apply says about that. */
+function setClean(scope: DynamicTagScope, clean: boolean): void {
+  scope.draftClean = clean;
+  scope.applyHint = clean ? NOTHING_TO_APPLY : "";
 }
 
 /** A `jx-popover`, with the members a host is allowed to touch. */
@@ -221,13 +231,14 @@ export function mountDynamicTag(host: HTMLElement, actions: DynamicTagActions): 
         scope.applyDraft();
       }
     },
+    applyHint: NOTHING_TO_APPLY,
     draft: "",
     draftClean: true,
     draftInvalid: false,
     draftNote: "",
     editDraft: (value: string) => {
       scope.draft = isString(value) ? value : "";
-      scope.draftClean = scope.draft.trim() === scope.expr.trim();
+      setClean(scope, scope.draft.trim() === scope.expr.trim());
       scope.draftInvalid = scope.draft.trim() === "";
       scope.draftNote = scope.draftClean ? "" : actions.describeDraft(scope.draft);
     },
@@ -361,7 +372,7 @@ export function mountDynamicTag(host: HTMLElement, actions: DynamicTagActions): 
       /* Whatever was typed for the tag shown before is its draft and nobody else's: the flow
          updates the view before it opens, so the field starts from this tag's expression. */
       scope.draft = scope.expr;
-      scope.draftClean = true;
+      setClean(scope, true);
       scope.draftInvalid = false;
       scope.draftNote = "";
       wanted = true;
@@ -384,7 +395,7 @@ export function mountDynamicTag(host: HTMLElement, actions: DynamicTagActions): 
       // The tag changed under the field (an edit landed, another tag was opened): start from it.
       if (moved || scope.draftClean) {
         scope.draft = view.expr;
-        scope.draftClean = true;
+        setClean(scope, true);
         scope.draftInvalid = false;
         scope.draftNote = "";
       }

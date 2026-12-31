@@ -440,6 +440,12 @@
             "variant": "accent",
             "disabled": {
               "$ref": "#/state/blocked"
+            },
+            "hint": {
+              "$ref": "#/state/blockedHint"
+            },
+            "loading": {
+              "$ref": "#/state/sending"
             }
           },
           "onclick": {

@@ -32,6 +32,8 @@ export interface TagPopoverHint {
   at: (ViewportPoint & { above?: number }) | null;
   /** What takes focus back when the popover closes; the canvas when there is none. */
   returnFocus: HTMLElement | null;
+  /** The pressed control's `aria-expanded`, told when the popover shows and when it goes. */
+  expanded?: ((open: boolean) => void) | undefined;
 }
 
 let pending: TagPopoverHint | null = null;
@@ -64,9 +66,17 @@ function sameAddress(a: TagAddress, b: TagAddress): boolean {
  */
 export function openTagPopover(
   address: TagAddress,
-  hint: { at?: ViewportPoint & { above?: number }; returnFocus?: HTMLElement | null } = {},
+  hint: {
+    at?: ViewportPoint & { above?: number };
+    returnFocus?: HTMLElement | null;
+    expanded?: ((open: boolean) => void) | undefined;
+  } = {},
 ): void {
-  pending = { at: hint.at ?? null, returnFocus: hint.returnFocus ?? null };
+  pending = {
+    at: hint.at ?? null,
+    expanded: hint.expanded,
+    returnFocus: hint.returnFocus ?? null,
+  };
   const open = activeTab.value?.session.ui.tagPopover;
   if (open && sameAddress(open, address)) {
     // The same tag pressed again is the same state, so nothing the flow watches moves.

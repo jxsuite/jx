@@ -245,6 +245,8 @@ export interface LibraryView {
   truncatedState: Shown;
   /** The View button: the applied saved view's name, with a dot once it has drifted. */
   viewLabel: string;
+  /** Whether the View panel is up. */
+  viewsOpen?: boolean;
 }
 
 /** What a control can ask the home to do. Every one of them is a decision the pane owns. */
@@ -300,7 +302,10 @@ export interface LibrarySurfaceHandle {
 }
 
 /** The scope the document reads: {@link LibraryView} plus the actions its controls call. */
-interface LibraryScope extends LibraryView, LibraryActions {}
+interface LibraryScope extends LibraryView, LibraryActions {
+  /** Why **Delete** is off; empty once something is ticked. */
+  deleteHint: string;
+}
 
 /** Write a projection into the scope. */
 function project(scope: LibraryScope, view: LibraryView): void {
@@ -337,6 +342,7 @@ function project(scope: LibraryScope, view: LibraryView): void {
   scope.truncated = view.truncated;
   scope.truncatedState = view.truncatedState;
   scope.viewLabel = view.viewLabel;
+  scope.viewsOpen = view.viewsOpen === true;
   scope.coverState = view.coverState;
   scope.selectState = view.selectState;
   scope.selectToggleState = view.selectToggleState;
@@ -348,6 +354,8 @@ function project(scope: LibraryScope, view: LibraryView): void {
   scope.selectAllLabel = view.selectAllLabel;
   scope.bulkState = view.bulkState;
   scope.bulkText = view.bulkText;
+  /* While nothing is ticked the bar's text already says what to do. */
+  scope.deleteHint = view.deleteDisabled ? view.bulkText : "";
 }
 
 /** The `part` a node's definition carries, or "" for a text node or an unmarked element. */
@@ -416,6 +424,7 @@ export function mountLibrarySurface(
     openNew: actions.openNew,
     openViews: actions.openViews,
     viewLabel: "View",
+    viewsOpen: false,
     pad: "",
     padBottom: "",
     padTop: "",
@@ -442,6 +451,7 @@ export function mountLibrarySurface(
     rowCount: 0,
     rowSize: "normal",
     deleteDisabled: true,
+    deleteHint: "",
     toggleSelecting: actions.toggleSelecting,
     someChecked: false,
     subtitle: "",

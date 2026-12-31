@@ -407,6 +407,9 @@
             },
             "disabled": {
               "$ref": "#/state/noLocales"
+            },
+            "help": {
+              "$ref": "#/state/pickerHelp"
             }
           },
           "onchange": {
@@ -455,6 +458,9 @@
             },
             "disabled": {
               "$ref": "#/state/noLocales"
+            },
+            "help": {
+              "$ref": "#/state/pickerHelp"
             }
           },
           "onchange": {

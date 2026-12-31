@@ -1719,7 +1719,7 @@
                   "$props": {
                     "size": "sm",
                     "variant": "secondary",
-                    "disabled": {
+                    "loading": {
                       "$ref": "#/state/moreBusy"
                     }
                   },
@@ -1974,6 +1974,9 @@
                                 "disabled": {
                                   "$ref": "#/state/recordBusy"
                                 },
+                                "help": {
+                                  "$ref": "#/state/recordHint"
+                                },
                                 "labelledby": "${state.titleId}-alt"
                               },
                               "onchange": {
@@ -2060,6 +2063,7 @@
                                               "quiet": true,
                                               "icon": "x",
                                               "label": "${$map.item.removeLabel}",
+                                              "hint": "${$map.item.removeHint}",
                                               "disabled": {
                                                 "$ref": "#/state/recordBusy"
                                               }
@@ -2111,6 +2115,9 @@
                                 },
                                 "disabled": {
                                   "$ref": "#/state/recordBusy"
+                                },
+                                "help": {
+                                  "$ref": "#/state/recordHint"
                                 }
                               },
                               "onchange": {
@@ -2313,6 +2320,9 @@
                                     "size": "sm",
                                     "disabled": {
                                       "$ref": "#/state/focusCleared"
+                                    },
+                                    "hint": {
+                                      "$ref": "#/state/focusClearHint"
                                     }
                                   },
                                   "textContent": "Clear",

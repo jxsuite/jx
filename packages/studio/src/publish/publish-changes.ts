@@ -41,7 +41,12 @@ import { shell } from "../shell";
 import { projectState } from "../store";
 import { currentDeploy, nextDeployStep } from "./deploy-checklist";
 import { platformSupportsPublish } from "./pages-service";
-import { offerBranchForRefusedPush, reviewBranchName } from "./protected-branch";
+import {
+  clearRefusedPush,
+  offerBranchForRefusedPush,
+  reportRefusedPush,
+  reviewBranchName,
+} from "./protected-branch";
 import { runDeploy } from "./publish-commands";
 import {
   platformHostsGit,
@@ -487,6 +492,7 @@ export async function publishChanges(
           shipped = await runDeploy({ summary: message });
         } else if (!platformHostsGit() && firstRemote() !== "") {
           await plat.gitPush();
+          clearRefusedPush();
         }
       }
       await refreshGitStatus();
@@ -496,11 +502,20 @@ export async function publishChanges(
         /* The commit landed and its push was refused. When the refusal is the branch's rules, the
            way on is a branch of its own and a pull request, which is offered rather than relayed. */
         shell.git.loading = false;
+        // What stopped the commit last: the new branch's push error, where one was tried.
+        let stopped = errorMessage(error);
         const moved = await offerBranchForRefusedPush(errorMessage(error), {
+          failed: (reason) => {
+            stopped = reason;
+          },
           refresh: refreshGitStatus,
           summary: message,
         });
         if (moved !== null) {
+          if (!moved) {
+            // No Push button: the branch's rules would refuse it again, or the new one has no upstream.
+            reportRefusedPush(stopped);
+          }
           return moved;
         }
       }
@@ -513,6 +528,9 @@ export async function publishChanges(
         // Declined: the refusal still stands, and it is what the author must read.
         shell.git.error ??= errorMessage(error);
         return false;
+      }
+      if (committed && destination === "live") {
+        reportRefusedPush(errorMessage(error), "git.push");
       }
       shell.git.error = errorMessage(error);
       shell.git.loading = false;
@@ -648,7 +666,14 @@ async function commitForReview(
   await plat.gitCreateBranch(head);
   await plat.gitCommit(message);
   onCommitted();
-  await plat.gitPush({ setUpstream: true });
+  try {
+    await plat.gitPush({ setUpstream: true });
+  } catch (error) {
+    // No Push button: the new branch tracks nothing yet.
+    reportRefusedPush(errorMessage(error));
+    throw error;
+  }
+  clearRefusedPush();
   return base ? { base, head, title: message } : { head, title: message };
 }
 

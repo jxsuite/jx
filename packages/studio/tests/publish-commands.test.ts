@@ -15,8 +15,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { isString } from "@jxsuite/schema/guards";
 
 const { activities, resetActivities } = await import("../src/panels/activity-panel");
+const { projectState } = await import("../src/store");
 const { problems, resetNotifications, toasts } = await import("../src/services/notify");
-const { forgetDeployment, observedDeployment } = await import("../src/publish/deploy-checklist");
+const { deployChecklist, forgetDeployment, observedDeployment } =
+  await import("../src/publish/deploy-checklist");
 const { dashboardUrl, publishCommands, registerPublishCommands, runDeploy } =
   await import("../src/publish/publish-commands");
 const { createCommandRegistry } = await import("../src/commands/registry");
@@ -38,6 +40,18 @@ const DEPLOYMENT_WIRE = {
   latest_stage: { name: "deploy", status: "success" },
   created_on: "2026-07-06T00:00:00Z",
 };
+
+/** A host with nothing deployed before the push, and one deployment after it. */
+function deploysAfterPush() {
+  let reads = 0;
+  return async (path: string) => {
+    if (!path.includes("/deployments")) {
+      return {};
+    }
+    reads += 1;
+    return reads > 1 ? [DEPLOYMENT_WIRE] : [];
+  };
+}
 
 function command(id: string) {
   return publishCommands().find((candidate) => candidate.id === id)!;
@@ -194,7 +208,7 @@ describe("the records", () => {
   test("Deploy's run wrapper drives the same activity the direct call does", async () => {
     connect();
     installMockPlatform({
-      cfApi: async (path: string) => (path.includes("/deployments") ? [DEPLOYMENT_WIRE] : {}),
+      cfApi: deploysAfterPush(),
     });
     await runCommand("publish.deploy");
     expect(activities).toHaveLength(1);
@@ -267,7 +281,7 @@ describe("runDeploy", () => {
   test("pushes, reads the deployment back, and records it for the checklist", async () => {
     connect();
     const { state } = installMockPlatform({
-      cfApi: async (path: string) => (path.includes("/deployments") ? [DEPLOYMENT_WIRE] : {}),
+      cfApi: deploysAfterPush(),
     });
     expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
     expect(state.calls.some((call) => call[0] === "gitPush")).toBe(true);
@@ -277,6 +291,216 @@ describe("runDeploy", () => {
     expect(activities[0]!.status).toBe("deploy: success");
     expect(activities[0]!.steps.every((step) => step.state === "done")).toBe(true);
     expect(problems).toHaveLength(0);
+  });
+
+  test("a deployment that was there before the push is not reported as this push's", async () => {
+    connect();
+    installMockPlatform({ cfApi: async () => [DEPLOYMENT_WIRE] });
+    expect(await runDeploy({ attempts: 2, delayMs: 0 })).toBe(true);
+    expect(activities[0]!.status).toBe("Pushed. Cloudflare has not reported a new deployment yet.");
+    // The older deployment is still the latest one known, and the checklist says it is no newer.
+    expect(observedDeployment()?.id).toBe(DEPLOYMENT_WIRE.id);
+    expect(deployChecklist().find((row) => row.id === "deployed")?.detail).toContain(
+      "has not reported a newer one since the last Deploy",
+    );
+  });
+
+  test("the deployment that appears after the push is the one reported", async () => {
+    connect();
+    let reads = 0;
+    const newer = { ...DEPLOYMENT_WIRE, id: "newer", url: "https://newer.example" };
+    installMockPlatform({
+      cfApi: async () => {
+        reads += 1;
+        return reads < 3 ? [DEPLOYMENT_WIRE] : [newer, DEPLOYMENT_WIRE];
+      },
+    });
+    expect(await runDeploy({ attempts: 3, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()?.id).toBe("newer");
+  });
+
+  test("when the read before the push fails, no deployment is claimed for it", async () => {
+    connect();
+    let reads = 0;
+    installMockPlatform({
+      cfApi: async () => {
+        reads += 1;
+        if (reads === 1) {
+          throw new Error("502 Bad Gateway");
+        }
+        return [DEPLOYMENT_WIRE];
+      },
+    });
+    expect(await runDeploy({ attempts: 3, delayMs: 0 })).toBe(true);
+    expect(activities[0]!.status).toBe(
+      "Pushed. Publish › Deploys lists what Cloudflare did with it.",
+    );
+    expect(observedDeployment()).toBeNull();
+    expect(problems).toHaveLength(0);
+  });
+
+  test("a Cloudflare that stalls before the push does not hold the push up", async () => {
+    connect();
+    let reads = 0;
+    let whileStalled: string | undefined;
+    const { state } = installMockPlatform({
+      cfApi: () => {
+        reads += 1;
+        whileStalled ??= activities[0]!.status;
+        return reads === 1 ? new Promise(() => {}) : Promise.resolve([DEPLOYMENT_WIRE]);
+      },
+    });
+    expect(await runDeploy({ attempts: 1, readMs: 1, delayMs: 0 })).toBe(true);
+    expect(whileStalled).toBe("Asking Cloudflare what it already holds…");
+    expect(state.calls.some((call) => call[0] === "gitPush")).toBe(true);
+    expect(activities[0]!.status).toBe(
+      "Pushed. Publish › Deploys lists what Cloudflare did with it.",
+    );
+  });
+
+  test("a read that stalls after the push is asked again", async () => {
+    connect();
+    let reads = 0;
+    installMockPlatform({
+      cfApi: () => {
+        reads += 1;
+        if (reads === 2) {
+          return new Promise(() => {});
+        }
+        return Promise.resolve(reads === 1 ? [] : [DEPLOYMENT_WIRE]);
+      },
+    });
+    expect(await runDeploy({ attempts: 2, delayMs: 0, readMs: 1 })).toBe(true);
+    expect(observedDeployment()?.id).toBe(DEPLOYMENT_WIRE.id);
+  });
+
+  test("a Cloudflare that only stalls after the push ends the Deploy as pushed", async () => {
+    connect();
+    let reads = 0;
+    installMockPlatform({
+      cfApi: () => {
+        reads += 1;
+        return reads === 1 ? Promise.resolve([]) : new Promise(() => {});
+      },
+    });
+    expect(await runDeploy({ attempts: 2, delayMs: 0, readMs: 1 })).toBe(true);
+    expect(activities[0]!.status).toBe("Pushed. Cloudflare has not reported a deployment yet.");
+    expect(problems).toHaveLength(0);
+  });
+
+  test("another branch's deployment is not this push's", async () => {
+    connect();
+    shell.git.status = {
+      ahead: 0,
+      behind: 0,
+      branch: "main",
+      files: [],
+      isRepo: true,
+      remotes: [],
+    };
+    let reads = 0;
+    const row = (id: string, branch: string) => ({
+      ...DEPLOYMENT_WIRE,
+      id,
+      deployment_trigger: { metadata: { branch } },
+    });
+    installMockPlatform({
+      cfApi: async () => {
+        reads += 1;
+        return reads === 1 ? [] : [row("theirs", "feature"), row("ours", "main")];
+      },
+    });
+    expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()?.id).toBe("ours");
+  });
+
+  /** Cloudflare holds nothing before the push, then `branches`' deployments, one each, in order. */
+  function deploysBranchesAfterPush(...branches: string[]) {
+    const row = (branch: string) => ({
+      ...DEPLOYMENT_WIRE,
+      id: branch,
+      deployment_trigger: { metadata: { branch } },
+    });
+    let reads = 0;
+    return async () => {
+      reads += 1;
+      return reads === 1 ? [] : branches.map((branch) => row(branch));
+    };
+  }
+
+  test("the branch is read from git when the Git panel has not loaded it", async () => {
+    connect();
+    resetProjectShell();
+    expect(shell.git.status).toBeNull();
+    installMockPlatform({
+      cfApi: deploysBranchesAfterPush("feature", "main"),
+      gitStatus: async () => ({
+        ahead: 1,
+        behind: 0,
+        branch: "main",
+        files: [],
+        isRepo: true,
+        remotes: [],
+      }),
+    });
+    expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()?.id).toBe("main");
+  });
+
+  test("a deployment naming a branch is not claimed when git cannot name the pushed one", async () => {
+    connect();
+    resetProjectShell();
+    installMockPlatform({
+      cfApi: deploysBranchesAfterPush("feature"),
+      gitStatus: async () => {
+        throw new Error("not a git repository");
+      },
+    });
+    expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()).toBeNull();
+    expect(activities[0]!.status).toBe("Pushed. Cloudflare has not reported a deployment yet.");
+  });
+
+  test.each([
+    { ahead: 0, branch: "main", gitHosted: false, reads: 3, when: "nothing to push" },
+    { ahead: 1, branch: "main", gitHosted: false, reads: 5, when: "a commit to push" },
+    { ahead: 0, branch: "new", gitHosted: false, reads: 5, when: "a branch never built" },
+    { ahead: 0, branch: "main", gitHosted: true, reads: 5, when: "a host that holds the git" },
+  ])("$when: Cloudflare is read $reads times", async ({ ahead, branch, gitHosted, reads }) => {
+    connect();
+    let count = 0;
+    const row = { ...DEPLOYMENT_WIRE, deployment_trigger: { metadata: { branch: "main" } } };
+    installMockPlatform({
+      cfApi: async () => {
+        count += 1;
+        return [row];
+      },
+      gitHosted,
+      gitStatus: async () => ({
+        ahead,
+        behind: 0,
+        branch,
+        files: [],
+        isRepo: true,
+        remotes: ["origin"],
+      }),
+    });
+    expect(await runDeploy({ attempts: 4, delayMs: 0 })).toBe(true);
+    expect(count).toBe(reads);
+  });
+
+  test("a status that cannot be read keeps the full wait", async () => {
+    connect();
+    let count = 0;
+    installMockPlatform({
+      cfApi: async () => {
+        count += 1;
+        return [DEPLOYMENT_WIRE];
+      },
+      gitStatus: () => Promise.reject(new Error("no git")),
+    });
+    expect(await runDeploy({ attempts: 4, delayMs: 0 })).toBe(true);
+    expect(count).toBe(5);
   });
 
   test("a failed push is one Problem carrying the log, and no toast beside it", async () => {
@@ -311,11 +535,11 @@ describe("runDeploy", () => {
     installMockPlatform({
       cfApi: () => {
         calls += 1;
-        return Promise.reject(new Error("502 Bad Gateway"));
+        return calls === 1 ? Promise.resolve([]) : Promise.reject(new Error("502 Bad Gateway"));
       },
     });
     expect(await runDeploy({ attempts: 3, delayMs: 0 })).toBe(false);
-    expect(calls).toBe(1);
+    expect(calls).toBe(2);
     expect(problems).toHaveLength(1);
     expect(problems[0]!.message).toBe("Cloudflare did not answer.");
     expect(problems[0]!.detail).toContain("502 Bad Gateway");
@@ -364,5 +588,24 @@ describe("runDeploy", () => {
     expect(cancelActivity(activities[0]!.id)).toBe(true);
     expect(await promise).toBe(false);
     expect(activities[0]!.state).toBe("cancelled");
+  });
+});
+
+describe("a refused push left in Problems", () => {
+  test("goes when a Deploy's push gets through, for this project only", async () => {
+    connect();
+    installMockPlatform({ cfApi: () => Promise.resolve([]) });
+    for (const root of [projectState?.projectRoot ?? "", "/other"]) {
+      problems.push({
+        at: 0,
+        id: root,
+        key: `publish.push:${root}`,
+        message: "refused",
+        severity: "error",
+        tier: "problem",
+      });
+    }
+    await runDeploy({ attempts: 1, delayMs: 0 });
+    expect(problems.map((problem) => problem.id)).toEqual(["/other"]);
   });
 });

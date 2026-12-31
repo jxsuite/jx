@@ -167,7 +167,7 @@
                 "quiet": true,
                 "icon": "caret-up",
                 "label": "Previous change",
-                "hint": "Previous change",
+                "hint": { "$ref": "#/state/prevHint" },
                 "disabled": { "$ref": "#/state/prevDisabled" }
               },
               "onclick": {
@@ -198,7 +198,7 @@
                 "quiet": true,
                 "icon": "caret-down",
                 "label": "Next change",
-                "hint": "Next change",
+                "hint": { "$ref": "#/state/nextHint" },
                 "disabled": { "$ref": "#/state/nextDisabled" }
               },
               "onclick": {

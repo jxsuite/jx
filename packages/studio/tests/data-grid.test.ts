@@ -14,6 +14,7 @@ import {
   topDialog,
 } from "./harness";
 import type { DialogButton } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import {
@@ -265,6 +266,7 @@ describe("data section actions", () => {
     const calls = installDataPlatform();
     const none = await mountActions("connections", null);
     expect(control(none, "test").hasAttribute("disabled")).toBeTrue();
+    expect(hintOf(part(none, "test"))).toBe("Select a connection to test it");
 
     const host = await mountActions("connections", "main");
     expect(control(host, "test").hasAttribute("disabled")).toBeFalse();
@@ -328,6 +330,9 @@ describe("data section actions", () => {
     });
     const none = await mountActions("storage", null, true);
     expect(control(none, "optimize").hasAttribute("disabled")).toBeTrue();
+    expect(hintOf(part(none, "optimize"))).toBe("Select a store to optimize its images");
+    expect(hintOf(part(none, "prune"))).toBe("Select a store to remove its unused sizes");
+    expect(hintOf(part(none, "test"))).toBe("Select a store to test it");
     control(none, "optimize").dispatchEvent(new Event("click", { bubbles: true }));
     none.remove();
     const host = await mountActions("storage", "media", true);
@@ -364,7 +369,10 @@ describe("data section actions", () => {
     const host = await mountActions("storage", "media", true);
     control(host, "prune").click();
     await flush(3);
-    expect(control(host, "prune").hasAttribute("disabled")).toBeTrue();
+    // The button that started it is busy; the other says what it is waiting for.
+    expect(control(host, "prune").hasAttribute("disabled")).toBeFalse();
+    expect(control(host, "prune").getAttribute("aria-busy")).toBe("true");
+    expect(hintOf(part(host, "optimize"))).toBe("Wait for the removal of unused sizes to finish");
     resetDataGridState();
     finish();
     await flush(3);

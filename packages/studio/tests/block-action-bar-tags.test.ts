@@ -10,6 +10,7 @@
  * runs the right one with the right arguments.
  */
 import { flush, resetStudioState, resetWorkspaceWithTab } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { dismissSlashMenu, isSlashMenuOpen } from "../src/editor/slash-menu";
 import { initLayers } from "../src/ui/layers";
@@ -340,6 +341,16 @@ describe("the row stepper", () => {
     expect(part("row-count")?.querySelector('[part="cmd-label"]')?.textContent).toBe("No rows");
     expect(control(part("row-prev"))?.hasAttribute("disabled")).toBe(true);
     expect(control(part("row-next"))?.hasAttribute("disabled")).toBe(true);
+    expect(hintOf(part("row-prev"))).toBe("This list has no rows");
+    expect(hintOf(part("row-next"))).toBe("This list has no rows");
+  });
+
+  test("the last drawn row of a capped list does not claim to be the last row", async () => {
+    counts.set(JSON.stringify(POSTS), { active: 23, drawn: 24, total: 512 });
+    tab.session.ui.activeRows = { [JSON.stringify(POSTS)]: 23 };
+    await select(HEADING);
+    await flush(6);
+    expect(hintOf(part("row-next"))).toBe("This is the last row the canvas draws");
   });
 
   test("the arrows set the row before and after, and bring the selection on screen", async () => {
@@ -364,6 +375,8 @@ describe("the row stepper", () => {
     await flush(6);
     expect(control(part("row-prev"))?.hasAttribute("disabled")).toBe(true);
     expect(control(part("row-next"))?.hasAttribute("disabled")).toBe(false);
+    expect(hintOf(part("row-prev"))).toBe("This is the first row");
+    expect(hintOf(part("row-next"))).toBe("Next row");
     tab.session.ui.activeRows = { [JSON.stringify(POSTS)]: 1 };
     await select(HEADING);
     await flush(6);

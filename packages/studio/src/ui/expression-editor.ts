@@ -490,7 +490,7 @@ export interface ExpressionEditorOpts {
 /** Everything one gesture on one row may ask for. Each row registers only what it offers. */
 interface RowPlan {
   setOperator?: (value: string) => void;
-  browse?: (anchor: HTMLElement) => void;
+  browse?: (anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   setSource?: (value: string) => void;
   setLiteralType?: (value: string) => void;
   setText?: (value: string) => void;
@@ -946,9 +946,10 @@ function walkExpression(
     setOperator: (newOp) => onChange(reoperate(safeNode, newOp)),
   };
   if (!grammar) {
-    operatorPlan.browse = (anchor: HTMLElement) =>
+    operatorPlan.browse = (anchor: HTMLElement, expanded?: (open: boolean) => void) =>
       openFormulaPalette({
         anchor,
+        ...(expanded && { expanded }),
         entries: operand
           ? formulaCatalog(opts.stateEntries).filter(
               (entry) => !(entry.kind === "operator" && MUTATING_OPERATORS.has(entry.name)),
@@ -1157,7 +1158,7 @@ function actionsFor(host: HTMLElement): ExpressionActions {
   const plan = (key: string) => held.get(host)?.projection.plans.get(key);
   return {
     act: (key) => plan(key)?.act?.(),
-    browse: (key, anchor) => plan(key)?.browse?.(anchor),
+    browse: (key, anchor, expanded) => plan(key)?.browse?.(anchor, expanded),
     editText: (key, value) => {
       const write = plan(key)?.setText;
       if (write) {

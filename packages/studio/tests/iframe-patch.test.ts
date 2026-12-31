@@ -202,6 +202,74 @@ describe("applyIframePatch — set-style", () => {
 });
 
 describe("applyIframePatch — set-text", () => {
+  test("drops the old text beside a child inserted before the text was cleared", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        { index: 0, node: { tagName: "em" }, op: "insert-child", parentPath: ["children", 0] },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).querySelector("em")).not.toBeNull();
+    expect(elAt(container, ["children", 0]).textContent).toBe("");
+  });
+
+  test("drops the old text beside a string child inserted before the text was cleared", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        { index: 0, node: "Say ", op: "insert-child", parentPath: ["children", 0] },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).textContent).toBe("Say ");
+  });
+
+  test("keeps the text runs among children that were set before the text was cleared", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        {
+          key: "children",
+          op: "set-key",
+          path: ["children", 0],
+          value: ["Say ", { tagName: "em", textContent: "hi" }],
+        },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).textContent).toBe("Say hi");
+  });
+
+  test("leaves a node's children in place when its text is cleared after they are set", () => {
+    const { container, shadow } = mount(BASE);
+    applyIframePatch(
+      shadow,
+      [
+        { key: "children", op: "set-key", path: ["children", 0], value: [{ tagName: "em" }] },
+        { key: "textContent", op: "set-key", path: ["children", 0], value: undefined },
+      ],
+      container,
+      CTX,
+    );
+
+    expect(elAt(container, ["children", 0]).querySelector("em")).not.toBeNull();
+    // The text that was cleared is gone.
+    expect(elAt(container, ["children", 0]).textContent).toBe("");
+  });
+
   test("writes the node's display text and folds it into the shadow doc", () => {
     const { container, shadow } = mount(BASE);
     const op: JxDocOp = {

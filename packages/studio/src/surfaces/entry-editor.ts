@@ -72,6 +72,9 @@ export interface EntryEditorView {
   place: string;
   previousDisabled: boolean;
   nextDisabled: boolean;
+  /** Each arrow's tooltip: its name, or why it cannot step. */
+  previousHint: string;
+  nextHint: string;
 }
 
 /** What the reader can do here. Both are decisions the editor owns. */
@@ -122,6 +125,8 @@ function project(scope: EntryEditorScope, view: EntryEditorView): void {
   scope.place = view.place;
   scope.previousDisabled = view.previousDisabled;
   scope.nextDisabled = view.nextDisabled;
+  scope.previousHint = view.previousHint;
+  scope.nextHint = view.nextHint;
 }
 
 /** The `part` a node was authored with, or `""` — the only thing this adapter asks about a node. */
@@ -160,12 +165,14 @@ export function mountEntryEditorSurface(
     fieldsRegion: "",
     name: "",
     nextDisabled: true,
+    nextHint: "Next record",
     note: "",
     noteState: "hidden",
     openContentTypes: actions.openContentTypes,
     openGrid: actions.openGrid,
     place: "",
     previousDisabled: true,
+    previousHint: "Previous record",
     recordNav: "hidden",
     region: "",
     setHold: actions.setHold,

@@ -124,6 +124,8 @@
           "tagName": "div",
           "attributes": {
             "part": "panel",
+            "role": "dialog",
+            "aria-label": "Formula catalog",
             "data-anchored": "${state.anchored ? '' : null}"
           },
           "onclick": {

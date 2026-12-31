@@ -25,6 +25,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
+import { keepOpen } from "./keep-open";
 import stylePanelDoc from "./style-panel.json";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
@@ -143,6 +144,10 @@ export interface StyleRowView {
   sourceState: string;
   sourceLabel: string;
   sourceHint: string;
+  /** Whether the Value Source menu is open. */
+  sourceOpen?: boolean;
+  /** Whether the row's choices menu is open. */
+  choicesOpen?: boolean;
   /** The control's value, always as a string. */
   value: string;
   /**
@@ -293,9 +298,9 @@ export interface StylePanelActions {
   /** The provenance chip, a custom pair's remove and a nested rule's remove are one verb. */
   chipClick: (key: string) => void;
   /** Open the Value Source picker under the chip that was pressed. */
-  pickSource: (key: string, anchor: EventTarget | null) => void;
+  pickSource: (key: string, anchor: EventTarget | null, expanded?: (open: boolean) => void) => void;
   /** Open the row's list of offerable values under the button that was pressed. */
-  pickChoice: (key: string, anchor: EventTarget | null) => void;
+  pickChoice: (key: string, anchor: EventTarget | null, expanded?: (open: boolean) => void) => void;
   pressButton: (key: string, value: string) => void;
   toggleShorthand: (key: string) => void;
   renameCustom: (key: string, name: string) => void;
@@ -342,7 +347,11 @@ function project(scope: StylePanelScope, view: StylePanelView): void {
   scope.hasEmptyAction = view.hasEmptyAction;
   scope.emptyActionLabel = view.emptyActionLabel;
   scope.filter = view.filter;
-  scope.sections = view.sections;
+  scope.sections = view.sections.map((section) => {
+    const previous = scope.sections.find((candidate) => candidate.key === section.key)?.rows ?? [];
+    const rows = keepOpen(previous, section.rows, "choicesOpen");
+    return { ...section, rows: keepOpen(previous, rows, "sourceOpen") };
+  });
   scope.restyle = view.restyle;
   scope.appliesTo = view.appliesTo;
 }
@@ -377,6 +386,21 @@ export function mountStylePanelSurface(
     view: "empty",
   });
   project(scope, view);
+  /* The two row menus say whether they are open on the row that opened them. */
+  const mark = (key: string, patch: Partial<StyleRowView>): void => {
+    for (const section of scope.sections) {
+      const row = section.rows.find((candidate) => candidate.key === key);
+      if (row) {
+        Object.assign(row, patch);
+      }
+    }
+  };
+  scope.pickChoice = (key, anchor) => {
+    actions.pickChoice(key, anchor, (open) => mark(key, { choicesOpen: open }));
+  };
+  scope.pickSource = (key, anchor) => {
+    actions.pickSource(key, anchor, (open) => mark(key, { sourceOpen: open }));
+  };
 
   host.replaceChildren();
   let mounted: SurfaceHandle | null = null;

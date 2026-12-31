@@ -422,6 +422,31 @@ describe("applyInlineInsert", () => {
     expect(kids()[1]!.tagName).toBe("h2");
   });
 
+  test("makes a list with an empty item and puts the caret in it, in place or after", () => {
+    const ul: SlashCommand = { description: "", label: "Bulleted list", tag: "ul" };
+    const list = { children: [{ tagName: "li" }], tagName: "ul" };
+
+    const after = applyInlineInsert(tab, ["children", 0], ul, { textContent: "Hello" });
+    expect(after).toEqual(["children", 1, "children", 0]);
+    expect(kids()[1]).toEqual(list);
+
+    applyInlineCommit(tab, ["children", 0], null, "");
+    const inPlace = applyInlineInsert(tab, ["children", 0], ul, { textContent: "" });
+    expect(inPlace).toEqual(["children", 0, "children", 0]);
+    expect(kids()[0]).toEqual(list);
+  });
+
+  test("keeps a table's rows when an empty block becomes one", () => {
+    applyInlineCommit(tab, ["children", 0], null, "");
+    applyInlineInsert(
+      tab,
+      ["children", 0],
+      { description: "", label: "Table", tag: "table" },
+      { textContent: "" },
+    );
+    expect(nodesOf(kids()[0]!).map((row) => row.tagName)).toEqual(["thead", "tbody"]);
+  });
+
   /* The caret opens in the new block and the author goes on typing, so a sample word in it would
      end up beside what they type. */
   test("leaves a block with no sample words to type over, in place or after", () => {

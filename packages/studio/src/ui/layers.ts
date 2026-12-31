@@ -689,6 +689,8 @@ export interface ToastProjection {
   actionDisabled: boolean;
   /** The command's tooltip: its title, or its title with the reason it is off. */
   actionTitle: string;
+  /** Why the button is off, or "" while it may run. */
+  actionHint: string;
 }
 
 interface ToastScope {
@@ -740,6 +742,8 @@ function projectToast(record: Notification): ToastProjection {
   const reason = command && id !== undefined ? registry!.disabledReason(id) : undefined;
   return {
     actionDisabled: reason !== undefined,
+    actionHint:
+      command === null || reason === undefined ? "" : `${command.title} — requires ${reason}`,
     actionLabel: command?.title ?? "",
     actionTitle:
       command === null

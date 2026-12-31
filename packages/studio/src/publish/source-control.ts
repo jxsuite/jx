@@ -50,7 +50,11 @@ import { notify } from "../services/notify";
 import { authenticateGithub } from "../github/github-auth";
 import { createGithubRepository } from "../github/github-publish";
 import { pullWithPackageSync } from "../packages/pull-package-sync";
-import { offerBranchForRefusedPush } from "./protected-branch";
+import {
+  clearRefusedPush,
+  offerBranchForRefusedPush,
+  restateRefusedPush,
+} from "./protected-branch";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import {
   argsSchema,
@@ -462,16 +466,32 @@ export function runCloneRepository(): void {
 }
 
 /**
- * Whether discarding this path has something to go back to and costs nothing else. The last commit
- * does not hold an untracked file, a newly staged one, a copy or a rename's new name. And where a
- * new file has taken a folder's place, or the reverse, restoring the old one would delete the new.
+ * Why this path cannot be discarded, or `""` where it can. The last commit does not hold an
+ * untracked file, a newly staged one or a copy. A rename's new name goes back to the old one where
+ * the status carries it. And where a new file has taken a folder's place, or the reverse, restoring
+ * the old one would delete the new.
  */
-export function canDiscard(path: string): boolean {
-  return !(shell.git.status?.files ?? []).some(
+export function discardRefusal(path: string): string {
+  const unsaved = (shell.git.status?.files ?? []).filter(
     (file: GitFileStatus) =>
       ["U", "A", "R", "C"].includes(file.status) &&
-      (file.path === path || file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`)),
+      !(file.status === "R" && file.from !== undefined && file.path === path),
   );
+  const own = unsaved.find((file) => file.path === path);
+  if (own) {
+    return own.status === "U" || own.status === "A"
+      ? "A new file has no saved version to go back to"
+      : "A renamed or copied file has no saved version to go back to";
+  }
+  const inItsPlace = unsaved.some(
+    (file) => file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`),
+  );
+  return inItsPlace ? "Restoring this would delete the new file in its place" : "";
+}
+
+/** Whether discarding this path has something to go back to and costs nothing else. */
+export function canDiscard(path: string): boolean {
+  return discardRefusal(path) === "";
 }
 
 // ─── Verbs ───────────────────────────────────────────────────────────────────
@@ -530,12 +550,24 @@ export async function pushCurrentBranch(): Promise<void> {
   await withGitVerb(async () => {
     try {
       await plat.gitPush();
+      clearRefusedPush();
       await refreshGitStatus();
     } catch (error) {
       shell.git.loading = false;
       const message = errorMessage(error);
-      if ((await offerBranchForRefusedPush(message, { refresh: refreshGitStatus })) === null) {
+      // What stopped the commit last: the new branch's push error, where one was tried.
+      let stopped = message;
+      const moved = await offerBranchForRefusedPush(message, {
+        failed: (reason) => {
+          stopped = reason;
+        },
+        refresh: refreshGitStatus,
+      });
+      if (moved === null) {
         shell.git.error = message;
+        restateRefusedPush(message, "git.push");
+      } else if (!moved) {
+        restateRefusedPush(stopped);
       }
     }
   });
@@ -690,7 +722,11 @@ export async function discardFile(path: string): Promise<void> {
   if (!canDiscard(path)) {
     return;
   }
-  const confirmed = await showConfirmDialog("Discard Changes", `Discard changes to ${path}?`, {
+  const from = shell.git.status?.files.find((file) => file.path === path && file.from)?.from;
+  const question = from
+    ? `Restore ${from}? ${path} is removed if nothing in it changed, and kept otherwise.`
+    : `Discard changes to ${path}?`;
+  const confirmed = await showConfirmDialog("Discard Changes", question, {
     confirmLabel: "Discard",
     destructive: true,
   });

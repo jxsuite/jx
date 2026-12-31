@@ -42,6 +42,8 @@ export interface DiffToolbarView {
   stepper: Shown;
   prevDisabled: boolean;
   nextDisabled: boolean;
+  /** No change has been stepped to yet, so there is none before it either. */
+  unstepped: boolean;
   /** Whether a sibling group was too large to pair up, so some changes read as add/remove. */
   degraded: Shown;
   /** Whether document settings moved — root keys, which have no node to tint. */
@@ -66,7 +68,11 @@ export interface DiffToolbarSurfaceHandle {
 }
 
 /** The scope the document reads: {@link DiffToolbarView} plus the actions its controls call. */
-interface DiffToolbarScope extends DiffToolbarView, DiffToolbarActions {}
+interface DiffToolbarScope extends DiffToolbarView, DiffToolbarActions {
+  /** Each stepper button's tooltip: its name, or why it cannot step. */
+  prevHint: string;
+  nextHint: string;
+}
 
 /** Write a projection into the scope. */
 function project(scope: DiffToolbarScope, view: DiffToolbarView): void {
@@ -77,6 +83,9 @@ function project(scope: DiffToolbarScope, view: DiffToolbarView): void {
   scope.stepper = view.stepper;
   scope.prevDisabled = view.prevDisabled;
   scope.nextDisabled = view.nextDisabled;
+  const first = view.unstepped ? "No change is selected yet" : "This is the first change";
+  scope.prevHint = view.prevDisabled ? first : "Previous change";
+  scope.nextHint = view.nextDisabled ? "This is the last change" : "Next change";
   scope.degraded = view.degraded;
   scope.rootKeys = view.rootKeys;
   scope.rootKeysTitle = view.rootKeysTitle;
@@ -104,7 +113,10 @@ export function mountDiffToolbarSurface(
     degraded: "hidden",
     next: actions.next,
     nextDisabled: true,
+    nextHint: "Next change",
     prevDisabled: true,
+    unstepped: true,
+    prevHint: "Previous change",
     previous: actions.previous,
     rootKeys: "hidden",
     rootKeysTitle: "",

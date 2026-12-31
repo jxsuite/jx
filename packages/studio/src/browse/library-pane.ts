@@ -109,7 +109,13 @@ import {
 } from "./library-model";
 import { applyGridLayout, loadGridLayout, saveGridLayout } from "../grid/grid-layout";
 import { orderRowKeys, rowMatchesText } from "../grid/row-order";
-import { openViewPanel, refreshViewPanel, setViewHost, viewButtonLabel } from "../grid/saved-views";
+import {
+  openViewPanel,
+  refreshViewPanel,
+  setViewHost,
+  viewButtonLabel,
+  viewPanelOpen,
+} from "../grid/saved-views";
 import { PATH_FIELD } from "../grid/sources/content-source";
 import type { ViewHost } from "../grid/saved-views";
 import type { GridColumn, GridCellValue } from "../grid/grid-source";
@@ -1748,6 +1754,7 @@ function homeView(panel: ActiveLibraryPane | null, paneId: string): LibraryView 
     truncatedState: shownWhen(calendar.truncated !== ""),
     view: kind,
     viewLabel: viewButtonLabel(savedViewId(collection.key)),
+    viewsOpen: viewPanelOpen(paneId),
   };
 }
 

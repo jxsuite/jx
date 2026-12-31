@@ -7,7 +7,7 @@
  * All paths are relative to the project root. Directory traversal above root is rejected.
  */
 
-import { assertRestoreKeepsOtherFiles } from "./git-restore.ts";
+import { restoreFromHead } from "./git-restore.ts";
 import { resolveProjectPaths } from "./resolve.ts";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
@@ -271,15 +271,15 @@ export async function projectHasRepository(dir: string): Promise<boolean> {
  * path holding a byte outside printable ASCII (`72” Grapple.md` arrives as `"72\342\200\235
  * Grapple.md"`), so Studio listed octal escapes inside stray quotes and asked git to stage a file
  * that does not exist. With `-z` each record ends in NUL and every path is verbatim; a rename's
- * original path is the record after it, which is skipped. Newline-separated output is still read,
- * for callers and tests that hand it plain text.
+ * original path is the record after it, kept as `from` on a staged rename. Newline-separated output
+ * is still read, for callers and tests that hand it plain text.
  *
  * @param {string} out
  * @returns {{
  *   branch: string;
  *   ahead: number;
  *   behind: number;
- *   files: { path: string; status: string; staged: boolean }[];
+ *   files: { path: string; status: string; staged: boolean; from?: string }[];
  *   isRepo?: boolean;
  *   remotes?: string[];
  * }}
@@ -288,8 +288,7 @@ export function parseGitStatus(out: string) {
   let branch = "";
   let ahead = 0;
   let behind = 0;
-  /** @type {{ path: string; status: string; staged: boolean }[]} */
-  const files = [];
+  const files: { path: string; status: string; staged: boolean; from?: string }[] = [];
 
   const nulTerminated = out.includes("\0");
   const records = out.split(nulTerminated ? "\0" : "\n");
@@ -313,10 +312,12 @@ export function parseGitStatus(out: string) {
       const stagedCode = xy[0]!;
       const unstagedCode = xy[1]!;
       let filePath;
+      let from: string | undefined;
       if (line.startsWith("2 ") && nulTerminated) {
         // `2 XY sub mH mI mW hH hI Xscore path`, then the original path as its own record.
         filePath = parts.slice(9).join(" ");
         index += 1;
+        from = records[index];
       } else if (line.startsWith("2 ")) {
         const tabIdx = line.indexOf("\t");
         const pathPart = line.slice(tabIdx + 1);
@@ -330,6 +331,7 @@ export function parseGitStatus(out: string) {
           path: filePath,
           staged: true,
           status: stagedCode,
+          ...(stagedCode === "R" && from !== undefined && { from }),
         });
       }
       if (unstagedCode !== ".") {
@@ -1855,6 +1857,9 @@ export async function handleStudioApi(
         const status = parseGitStatus(out);
         for (const file of status.files) {
           file.path = projectRelativePath(prefix, file.path);
+          if (file.from !== undefined) {
+            file.from = projectRelativePath(prefix, file.from);
+          }
         }
         const fullStatus = {
           ...status,
@@ -2079,10 +2084,7 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        assertRestoreKeepsOtherFiles(cwd, files, await runGit(["ls-files", "-z"]));
-        // From the last commit, not the index: Review changes stages every change it shows.
-        // Literal: a route file such as `[slug].json` is a name, not a pattern.
-        await runGit(["--literal-pathspecs", "checkout", "HEAD", "--", ...files]);
+        await restoreFromHead(cwd, files, runGit);
         return Response.json({ ok: true });
       }
 

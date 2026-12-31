@@ -263,10 +263,12 @@ function entryView(paneId: string, tab: Tab, collection: EntryCollection | null)
       holdSwitch: "hidden",
       name: "",
       nextDisabled: true,
+      nextHint: "Next record",
       note: "",
       noteState: "hidden",
       place: "",
       previousDisabled: true,
+      previousHint: "Previous record",
       recordNav: "hidden",
       region,
       stage: "empty",
@@ -277,6 +279,7 @@ function entryView(paneId: string, tab: Tab, collection: EntryCollection | null)
   const toggle = holdSwitch(collection.def);
   const record = isRecordTab(tab);
   const place = recordPlace(tab);
+  const lost = place.index === -1 ? "This record is not among the file's rows" : "";
   return {
     collection: collection.name,
     emptyLine: "",
@@ -290,10 +293,12 @@ function entryView(paneId: string, tab: Tab, collection: EntryCollection | null)
       ? recordName(collection, fields, place.index)
       : (tab.documentPath?.split("/").pop() ?? "Untitled"),
     nextDisabled: place.next === null,
+    nextHint: place.next === null ? lost || "This is the last record" : "Next record",
     note: holdMeaning(label),
     noteState: shownWhen(label !== null),
     place: place.index === -1 ? "" : `${place.index + 1} of ${place.total}`,
     previousDisabled: place.previous === null,
+    previousHint: place.previous === null ? lost || "This is the first record" : "Previous record",
     recordNav: shownWhen(record),
     region,
     stage: "entry",

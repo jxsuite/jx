@@ -140,7 +140,9 @@
                             "size": "sm",
                             "quiet": true,
                             "label": "Previous record",
-                            "hint": "Previous record",
+                            "hint": {
+                              "$ref": "#/state/previousHint"
+                            },
                             "disabled": {
                               "$ref": "#/state/previousDisabled"
                             }
@@ -180,7 +182,9 @@
                             "size": "sm",
                             "quiet": true,
                             "label": "Next record",
-                            "hint": "Next record",
+                            "hint": {
+                              "$ref": "#/state/nextHint"
+                            },
                             "disabled": {
                               "$ref": "#/state/nextDisabled"
                             }

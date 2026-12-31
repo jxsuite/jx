@@ -11,6 +11,7 @@
  * tells a user to redo a deploy that already succeeded.
  */
 import { flush, installMockPlatform, resetStudioState } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { GitStatusResult } from "@jxsuite/protocol";
 
@@ -25,6 +26,7 @@ const {
   forgetDeployment,
   nextDeployStep,
   noteDeployment,
+  noteLatestKnownDeployment,
   observedDeployment,
   syncDeployChecklist,
 } = await import("../src/publish/deploy-checklist");
@@ -165,6 +167,41 @@ describe("deployChecklist — the deployment link", () => {
     });
     expect(step("deployed").state).toBe("todo");
     expect(step("deployed").detail).toContain("build: failure");
+  });
+
+  test("a latest known deployment says nothing newer was reported, until something is", () => {
+    const known = {
+      createdOn: "2026-07-06T00:00:00Z",
+      environment: "production",
+      id: "d1",
+      stage: "deploy",
+      status: "success",
+      url: "https://abc.my-site.pages.dev",
+    };
+    const caveat = "has not reported a newer one since the last Deploy";
+    noteLatestKnownDeployment(known);
+    expect(step("deployed").state).toBe("done");
+    expect(step("deployed").detail).toContain("Latest known: production");
+    expect(step("deployed").detail).toContain(caveat);
+    // Reading the same deployment again does not make it newer.
+    noteDeployment({ ...known });
+    expect(step("deployed").detail).toContain(caveat);
+    noteDeployment({ ...known, id: "d2" });
+    expect(step("deployed").detail).not.toContain(caveat);
+  });
+
+  test("a latest known deployment that failed says both", () => {
+    noteLatestKnownDeployment({
+      createdOn: "2026-07-06T00:00:00Z",
+      environment: "production",
+      id: "d1",
+      stage: "build",
+      status: "failure",
+      url: "https://abc.my-site.pages.dev",
+    });
+    expect(step("deployed").state).toBe("todo");
+    expect(step("deployed").detail).toContain("build: failure");
+    expect(step("deployed").detail).toContain("has not reported a newer one");
   });
 });
 
@@ -341,6 +378,7 @@ describe("the deploy-checklist surface", () => {
     // `jx-button` draws the native control, and `disabled` is what that control carries.
     expect(action.querySelector<HTMLButtonElement>('[part="control"]')?.disabled).toBe(true);
     expect(action.getAttribute("title")).toContain("requires an open project");
+    expect(hintOf(action)).toBe("Initialize Repository — requires an open project");
   });
 
   test("a whole chain says so and offers no next action", async () => {

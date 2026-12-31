@@ -75,7 +75,15 @@ export interface ReferenceFieldSurfaceHandle {
   dispose: () => void;
 }
 
-interface ReferenceScope extends ReferenceFieldView, ReferenceFieldActions {}
+interface ReferenceScope extends ReferenceFieldView, ReferenceFieldActions {
+  /** Why the picker is disabled; `""` while it is not. */
+  help: string;
+}
+
+/** Why a disabled picker cannot be used: the one state that disables it is the read in flight. */
+function helpFor(disabled: boolean): string {
+  return disabled ? "Wait for the entry listing to finish" : "";
+}
 
 /** The view a freshly mounted surface starts on: a picker that has not been told anything. */
 function emptyView(): ReferenceFieldView {
@@ -104,7 +112,12 @@ export function mountReferenceFieldSurface(
   actions: ReferenceFieldActions,
 ): ReferenceFieldSurfaceHandle {
   host.textContent = "";
-  const scope: ReferenceScope = reactive<ReferenceScope>({ ...emptyView(), ...actions });
+  const initial = emptyView();
+  const scope: ReferenceScope = reactive<ReferenceScope>({
+    ...initial,
+    ...actions,
+    help: helpFor(initial.disabled),
+  });
 
   /** `null` while a mount is in flight — which is a standing surface, not a missing one. */
   let handle: SurfaceHandle | null = null;
@@ -141,6 +154,7 @@ export function mountReferenceFieldSurface(
       scope.canRetry = view.canRetry;
       scope.disabled = view.disabled;
       scope.hasNote = view.hasNote;
+      scope.help = helpFor(view.disabled);
       scope.kind = view.kind;
       scope.label = view.label;
       scope.note = view.note;

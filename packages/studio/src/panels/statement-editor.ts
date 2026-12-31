@@ -969,7 +969,7 @@ export function mountStatementEditor(
     opts.region,
     {
       act: (key) => projection.actions.get(key)?.(),
-      add: (key, anchor) => {
+      add: (key, anchor, expanded) => {
         const plan = projection.adds.get(key);
         if (!plan) {
           return;
@@ -977,6 +977,7 @@ export function mountStatementEditor(
         openMenu({
           label: "Add statement",
           opener: anchor,
+          ...(expanded && { expanded }),
           region: "statement-add",
           rows: STATEMENT_CHOICES.map((choice) => ({
             destructive: false,

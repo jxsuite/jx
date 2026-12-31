@@ -28,6 +28,7 @@ import {
   transactDoc,
 } from "../tabs/transact";
 import { defaultDef } from "../panels/shared";
+import type { JxNodeValue } from "../tabs/transact";
 import {
   INNER_TEXT,
   holdsOpaqueLiteral,
@@ -765,13 +766,24 @@ function insertComponentBlock(
    filled (editable-tags.ts). */
 const TYPED_INTO = /^(h[1-6]|p)$/;
 
-/** The block a slash insert places: the palette's default, without sample words to type around. */
+/**
+ * The block a slash insert places: the palette's default, without sample words to type around. A
+ * new list's item is empty, since the caret opens in it.
+ */
 function slashBlock(tag: string): JxMutableNode {
   const block = defaultDef(tag);
   if (TYPED_INTO.test(tag)) {
     delete block.textContent;
   }
+  if (tag === "ul" || tag === "ol") {
+    block.children = [{ tagName: "li" }];
+  }
   return block;
+}
+
+/** Where the caret goes in a block placed at `path`: a list's item, else the block itself. */
+function caretPath(path: JxPath, tag: string): JxPath {
+  return tag === "ul" || tag === "ol" ? [...path, "children", 0] : path;
 }
 
 /**
@@ -815,19 +827,21 @@ export function applyInlineInsert(
         mutateUpdateProperty(t, path, "attributes", { ...starts, ...had });
       }
       dropMarkup(t, path, getNodeAtPath(t.doc.document, path));
-      mutateUpdateProperty(t, path, "children");
-      mutateUpdateProperty(t, path, "textContent", slashBlock(cmd.tag).textContent);
+      const def = slashBlock(cmd.tag);
+      /* SAFETY: defaultDef builds literal elements only, so its children are plain JSON. */
+      mutateUpdateProperty(t, path, "children", def.children as JxNodeValue);
+      mutateUpdateProperty(t, path, "textContent", def.textContent);
       if (isTabActive(tab)) {
-        t.session.selection = [path];
+        t.session.selection = [caretPath(path, cmd.tag)];
       }
     });
-    return path;
+    return caretPath(path, cmd.tag);
   }
 
   const { parentPath, index: idx } = blockSlot(path);
   const newPath = [...parentPath, "children", idx + 1];
   if (!tab) {
-    return newPath;
+    return caretPath(newPath, cmd.tag);
   }
   const elementDef = slashBlock(cmd.tag);
 
@@ -843,10 +857,10 @@ export function applyInlineInsert(
     }
     mutateInsertNode(t, parentPath, idx + 1, structuredClone(elementDef));
     if (isTabActive(tab)) {
-      t.session.selection = [newPath];
+      t.session.selection = [caretPath(newPath, cmd.tag)];
     }
   });
-  return newPath;
+  return caretPath(newPath, cmd.tag);
 }
 
 /**

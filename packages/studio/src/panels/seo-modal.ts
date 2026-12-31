@@ -500,8 +500,11 @@ function uploadInto(key: string): void {
  * panel. The field and this dialog answer "what media does this project have" from the same listing
  * (studio.md §9.3).
  */
-function browseFor(key: string, anchor: HTMLElement): void {
-  showMediaPickerPopover(anchor, (ref: string) => commitField(key, ref), { images: true });
+function browseFor(key: string, anchor: HTMLElement, expanded: (open: boolean) => void): void {
+  showMediaPickerPopover(anchor, (ref: string) => commitField(key, ref), {
+    expanded,
+    images: true,
+  });
 }
 
 /** Open it over `tab`. Idempotent — opening it again re-points it at the current document. */

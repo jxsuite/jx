@@ -13,8 +13,9 @@
  * used to do would now assert against an empty container.
  */
 import { flush, installMockPlatform, pointer, resetStudioState, topDialog } from "./harness";
-import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test, spyOn } from "bun:test";
 import { renderImportsPanel } from "../src/panels/imports-panel";
+import { problems, resetNotifications } from "../src/services/notify";
 import { componentRegistry, loadComponentRegistry } from "../src/files/components";
 import { initLayers } from "../src/ui/layers";
 import { requireProjectState } from "../src/store";
@@ -280,6 +281,164 @@ describe("site-level imports (project.json)", () => {
     await flush(4);
     expect(calls.some((c) => c[0] === "removePackage")).toBe(false);
     expect(renders).toBe(0);
+  });
+
+  test("a failed install says why, and keeps the typed name to correct", async () => {
+    resetNotifications();
+    platform.addPackage = async () => {
+      throw new Error("404 Not Found: no-such-pkg");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    type(input, "no-such-pkg");
+    await flush(2);
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush(4);
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not add no-such-pkg: 404 Not Found: no-such-pkg",
+    ]);
+    expect(input.value).toBe("no-such-pkg");
+  });
+
+  test("a retried failure is one Problem, with a long log behind its first line", async () => {
+    resetNotifications();
+    platform.addPackage = async () => {
+      throw new Error("ERESOLVE unable to resolve\nwhile resolving x\nconflicting peer y");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      type(input, "x");
+      await flush(2);
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      await flush(4);
+    }
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not add x: ERESOLVE unable to resolve",
+    ]);
+    expect(problems[0]?.detail).toContain("conflicting peer y");
+  });
+
+  test("a retry that works takes its failure off the list", async () => {
+    resetNotifications();
+    const working = platform.addPackage;
+    platform.addPackage = async () => {
+      throw new Error("offline");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    type(input, "new-pkg");
+    await flush(2);
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush(4);
+    expect(problems).toHaveLength(1);
+    platform.addPackage = working;
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush(4);
+    expect(problems).toHaveLength(0);
+  });
+
+  test("a package that works at another version, or is removed, clears its failure", async () => {
+    resetNotifications();
+    const working = platform.addPackage;
+    platform.addPackage = async () => {
+      throw new Error("no such version");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    const submit = async (spec: string) => {
+      type(input, spec);
+      await flush(2);
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      await flush(4);
+    };
+    await submit("@scope/pkg@bad");
+    await submit("@acme/kit@bad");
+    expect(problems).toHaveLength(2);
+    platform.addPackage = working;
+    await submit("@scope/pkg");
+    expect(problems).toHaveLength(1);
+    pointer(
+      host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
+      "click",
+    );
+    await flush();
+    topDialog()!.dispatchEvent(new Event("confirm"));
+    await flush(4);
+    expect(problems).toHaveLength(0);
+  });
+
+  test("a failed removal says why", async () => {
+    resetNotifications();
+    platform.removePackage = async () => {
+      throw new Error("nope");
+    };
+    const host = await draw(siteCtx());
+    pointer(
+      host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
+      "click",
+    );
+    await flush();
+    topDialog()!.dispatchEvent(new Event("confirm"));
+    await flush(4);
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not remove @acme/kit: nope",
+    ]);
+  });
+
+  test("an installed package is not reported as failed when redrawing after it throws", async () => {
+    resetNotifications();
+    const said = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const host = await draw({
+        ...siteCtx(),
+        renderLeftPanel: () => {
+          throw new Error("no panel");
+        },
+      });
+      const input = field(host, "package");
+      type(input, "new-pkg");
+      await flush(2);
+      input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      await flush(4);
+      expect(calls.some((c) => c[0] === "addPackage" && c[1] === "new-pkg")).toBe(true);
+      expect(problems).toHaveLength(0);
+      expect(input.value).toBe("");
+      expect(said).toHaveBeenCalledWith(
+        "Failed to refresh after adding a package:",
+        expect.any(Error),
+      );
+    } finally {
+      said.mockRestore();
+    }
+  });
+
+  test("a removed package is not reported as failed when tidying up after it throws", async () => {
+    resetNotifications();
+    const said = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const host = await draw({
+        ...siteCtx(),
+        renderLeftPanel: () => {
+          throw new Error("no panel");
+        },
+      });
+      pointer(
+        host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
+        "click",
+      );
+      await flush();
+      topDialog()!.dispatchEvent(new Event("confirm"));
+      await flush(4);
+      expect(calls.some((c) => c[0] === "removePackage" && c[1] === "@acme/kit")).toBe(true);
+      expect(problems).toHaveLength(0);
+      expect(said).toHaveBeenCalledWith(
+        "Failed to tidy up after removing a package:",
+        expect.any(Error),
+      );
+    } finally {
+      said.mockRestore();
+    }
   });
 
   test("package removal failure is caught and does not re-render", async () => {

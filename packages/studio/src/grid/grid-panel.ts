@@ -44,7 +44,13 @@ import { clearGridReveal, pendingGridReveal } from "./grid-reveal";
 import { mountGridPanelSurface } from "../surfaces/grid-panel";
 import { openGridReplaceSurface } from "../surfaces/grid-replace";
 import { loadGridLayout, saveGridLayout } from "./grid-layout";
-import { openViewPanel, refreshViewPanel, setViewHost, viewButtonLabel } from "./saved-views";
+import {
+  openViewPanel,
+  refreshViewPanel,
+  setViewHost,
+  viewButtonLabel,
+  viewPanelOpen,
+} from "./saved-views";
 import type { ViewHost } from "./saved-views";
 import type { EffectScope } from "@vue/reactivity";
 import type { GridController } from "./grid-controller";
@@ -408,7 +414,7 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
       void engine.buffer.dirtyCount();
       void local.views;
 
-      panel.surface?.update(projectPanel(engine));
+      panel.surface?.update({ ...projectPanel(engine), viewsOpen: viewPanelOpen(paneId) });
       refreshViewPanel(paneId);
 
       // Create the engine once the columns exist and the host div is in the DOM.

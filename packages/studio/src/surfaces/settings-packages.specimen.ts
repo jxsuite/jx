@@ -6,14 +6,28 @@ import { reactive } from "../reactivity";
 import { defineSpecimen } from "./specimen";
 import type { PackagesScope } from "./settings-packages";
 
+/** A button with nothing running. */
+const idle = (hint = "") => ({ disabled: false, hint, loading: false });
+
+/** One row as the adapter draws it at rest. */
+function at(row: Omit<PackagesScope["rows"][number], "removeButton" | "updateButton">) {
+  return {
+    ...row,
+    removeButton: idle(`Remove ${row.name}`),
+    updateButton: idle(`Update ${row.name} to ${row.upgrade}`),
+  };
+}
+
 /** The section; `rows` is what the project lists, `loading` the lookup in flight. */
 function section(rows: PackagesScope["rows"], loading: boolean): PackagesScope {
   const scope: PackagesScope = reactive<PackagesScope>({
     add: () => {
       scope.addName = "";
     },
+    addButton: idle(),
     addName: "",
     busy: false,
+    busyReason: "",
     edit: (value) => {
       scope.addName = value;
     },
@@ -21,10 +35,12 @@ function section(rows: PackagesScope["rows"], loading: boolean): PackagesScope {
     listState: loading ? "loading" : rows.length > 0 ? "listed" : "empty",
     loading,
     reinstall: () => null,
+    reinstallButton: idle(),
     remove: () => null,
     rows,
     update: () => null,
     updateAll: () => null,
+    updateAllButton: idle(),
   });
   return scope;
 }
@@ -47,22 +63,22 @@ export const specimen = defineSpecimen<PackagesScope>({
   scope: () =>
     section(
       [
-        {
+        at({
           canUpdate: true,
           dev: false,
           latest: "1.4.0",
           name: "@jxsuite/core",
           upgrade: "1.4.0",
           version: "1.2.0",
-        },
-        {
+        }),
+        at({
           canUpdate: false,
           dev: true,
           latest: "5.9.0",
           name: "typescript",
           upgrade: "",
           version: "5.9.0",
-        },
+        }),
       ],
       false,
     ),

@@ -703,6 +703,9 @@
                                           "hint": "More actions",
                                           "icon": "dots-three-vertical",
                                           "haspopup": "menu",
+                                          "expanded": {
+                                            "$ref": "$map/item/overflowOpen"
+                                          },
                                           "size": "sm",
                                           "quiet": true
                                         },

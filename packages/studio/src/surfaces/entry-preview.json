@@ -118,7 +118,9 @@
                     "quiet": true,
                     "icon": "caret-left",
                     "label": "Previous entry",
-                    "hint": "Previous entry",
+                    "hint": {
+                      "$ref": "#/state/prevHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/prevDisabled"
                     }
@@ -146,7 +148,9 @@
                     "quiet": true,
                     "icon": "caret-right",
                     "label": "Next entry",
-                    "hint": "Next entry",
+                    "hint": {
+                      "$ref": "#/state/nextHint"
+                    },
                     "disabled": {
                       "$ref": "#/state/nextDisabled"
                     }

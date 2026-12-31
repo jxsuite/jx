@@ -20,6 +20,8 @@ import {
 } from "../src/settings/extension-commands";
 import { refreshFormats, setExtensionCatalog, setExtensions } from "../src/format/format-host";
 import { isString } from "@jxsuite/schema/guards";
+import { notify, problems, resetNotifications } from "../src/services/notify";
+import { packageFailureKey } from "../src/services/package-problems";
 import type { CommandContext } from "../src/commands/context";
 import type { ExtensionCatalogEntry } from "../src/types";
 
@@ -274,6 +276,36 @@ describe("one operation at a time", () => {
     expect(
       state.calls.some(([name, arg]) => name === "removePackage" && arg === "@acme/gone"),
     ).toBe(true);
+  });
+
+  test("an uninstall that works takes the package's earlier remove failure off the list", async () => {
+    resetNotifications();
+    resetStudioState({ projectConfig: { extensions: [] } });
+    installMockPlatform();
+    notify("error", "Could not remove @acme/gone: nope", {
+      key: packageFailureKey("@acme/gone"),
+      source: "Packages",
+    });
+    await registryWith(true).run("packages.remove", { package: "@acme/gone" });
+    expect(problems).toHaveLength(0);
+  });
+
+  test("an uninstall that fails keeps the package's earlier failure on the list", async () => {
+    resetNotifications();
+    resetStudioState({ projectConfig: { extensions: [] } });
+    installMockPlatform({
+      removePackage: async () => {
+        throw new Error("still nope");
+      },
+    });
+    notify("error", "Could not remove @acme/gone: nope", {
+      key: packageFailureKey("@acme/gone"),
+      source: "Packages",
+    });
+    await expect(
+      registryWith(true).run("packages.remove", { package: "@acme/gone" }),
+    ).rejects.toThrow("still nope");
+    expect(problems).toHaveLength(1);
   });
 
   test("a second operation is refused while the first is in flight", async () => {

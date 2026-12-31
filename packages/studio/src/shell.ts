@@ -346,6 +346,8 @@ export interface ShellGit {
 export interface ShellPublish {
   tab: PublishTab;
   destination: PublishDestination;
+  /** Whether the quick publish panel is showing, which the chevron that opens it says. */
+  quickOpen: boolean;
   /** What the host said about the connected project's deployments, and for which Pages project. */
   deploys: {
     state: "idle" | "loading" | "loaded" | "failed";
@@ -727,6 +729,7 @@ function freshPublish(): ShellPublish {
     build: { for: "", state: "idle", text: "" },
     deploys: { error: "", project: "", rows: [], state: "idle" },
     destination: DEFAULT_PUBLISH_DESTINATION,
+    quickOpen: false,
     review: { number: 0, url: "" },
     selected: null,
     tab: DEFAULT_PUBLISH_TAB,

@@ -325,6 +325,8 @@ export function invalidateMediaCache() {
 /** What a chooser offers: every media file, or only images, for a field whose value is a picture. */
 export interface MediaPickOptions {
   images?: boolean;
+  /** The opener's `aria-expanded`: `true` once the popover shows, `false` when it goes. */
+  expanded?: (open: boolean) => void;
 }
 
 /**
@@ -521,6 +523,9 @@ let _stopStores: (() => void) | null = null;
 /** Take the panel down. Idempotent, and it forgets what a pick would have committed. */
 function dismissMediaPickerPopover() {
   const open = _browser;
+  if (open) {
+    _browserOptions.expanded?.(false);
+  }
   _browser = null;
   _browserCommit = null;
   _browserFilter = "";
@@ -607,6 +612,9 @@ export function showMediaPickerPopover(
         }
       },
       dismissed: () => {
+        if (_browser) {
+          _browserOptions.expanded?.(false);
+        }
         _stopStores?.();
         _stopStores = null;
         _browser = null;
@@ -643,6 +651,7 @@ export function showMediaPickerPopover(
     },
     anchorEl,
   );
+  options.expanded?.(true);
 }
 
 // ─── Upload ──────────────────────────────────────────────────────────────────

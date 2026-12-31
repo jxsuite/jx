@@ -734,6 +734,20 @@ describe("packages", () => {
     expect(await p.addPackage("@scope/pkg")).toEqual({ added: "@scope/pkg" });
   });
 
+  test("addPackage says a problem body's detail, not the JSON around it", async () => {
+    route("/__studio/packages/add", () =>
+      textRes(JSON.stringify({ detail: "No such package: bad", title: "Install failed" }), 502),
+    );
+    const p = createDevServerPlatform();
+    await expect(p.addPackage("bad")).rejects.toThrow(/^No such package: bad$/);
+  });
+
+  test("addPackage keeps a JSON body that names no reason", async () => {
+    route("/__studio/packages/add", () => textRes(JSON.stringify({ code: "ENOSPC" }), 500));
+    const p = createDevServerPlatform();
+    await expect(p.addPackage("bad")).rejects.toThrow('{"code":"ENOSPC"}');
+  });
+
   test("addPackage throws the response text on failure", async () => {
     route("/__studio/packages/add", () => textRes("registry unreachable", 502));
     const p = createDevServerPlatform();

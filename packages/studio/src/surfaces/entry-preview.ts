@@ -30,6 +30,9 @@ export interface EntryPreviewView {
   value: string;
   prevDisabled: boolean;
   nextDisabled: boolean;
+  /** Each arrow's tooltip: its name, or why it cannot step. */
+  prevHint: string;
+  nextHint: string;
 }
 
 export interface EntryPreviewActions {
@@ -85,6 +88,8 @@ export function mountEntryPreviewSurface(
       scope.value = next.value;
       scope.prevDisabled = next.prevDisabled;
       scope.nextDisabled = next.nextDisabled;
+      scope.prevHint = next.prevHint;
+      scope.nextHint = next.nextHint;
     },
   };
 }
