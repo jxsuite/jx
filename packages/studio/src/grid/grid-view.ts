@@ -437,20 +437,11 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       if (e.key === "Delete" || e.key === "Backspace") {
         openBurstGroup();
       }
-      // A cell being typed in keeps its own keys.
-      const typing =
-        e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === "d" && !typing) {
-        // The browser's own chord is "bookmark this page".
-        e.preventDefault();
-        e.stopPropagation();
-        view.fillDown();
-      }
     },
     true,
   );
 
-  const view: GridView = {
+  return {
     destroy() {
       // Before `table.destroy()`: a probe left registered against a torn-down table would be asking
       // Tabulator questions it can no longer answer.
@@ -525,5 +516,4 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       );
     },
   };
-  return view;
 }
