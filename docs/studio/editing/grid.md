@@ -77,7 +77,7 @@ Views belong to the table they were saved on: each collection, each CSV file, ea
 :::
 
 :::doc-tip
-The same four verbs are in the Command Bar (:kbd[⌘K]) whenever a grid is on screen: **Save Grid View…**, **Apply Grid View**, **Delete Grid View** and **Reset Grid View**. **Apply Grid View** takes the name, and naming one that doesn't exist tells you which views the table does have. You can also ask the assistant to save the current arrangement, or to apply a view by name.
+The same four verbs are in the Command Bar (:kbd[⌘K]) whenever a grid is on screen: **Save Grid View…**, **Apply Grid View**, **Delete Grid View** and **Reset Grid View**. **Apply Grid View** takes the name, and naming one that doesn't exist tells you which views the table does have.
 :::
 
 ## Add and remove rows
