@@ -764,8 +764,10 @@ describe("one publish operation at a time", () => {
     click("reconnect");
     await flush();
     expect(cfConnect).toHaveBeenCalledTimes(1);
+    expect(control("reconnect")?.getAttribute("aria-busy")).toBe("true");
     held.resolve({ status: "canceled" });
     await flush();
+    expect(control("reconnect")?.getAttribute("aria-busy")).not.toBe("true");
   });
 
   test("a second Disconnect does not write the config again", async () => {
@@ -776,7 +778,7 @@ describe("one publish operation at a time", () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const writeFile = mock(() => held);
+    const writeFile = mock((_path: string, _content: string) => held);
     installMockPlatform({
       cfApi: cfApiMock({
         "/accounts": [{ id: DEPLOY.accountId, name: "Acme" }],
@@ -792,6 +794,10 @@ describe("one publish operation at a time", () => {
     click("disconnect");
     await flush();
     expect(writeFile).toHaveBeenCalledTimes(1);
+    const [path, content] = writeFile.mock.calls[0]!;
+    expect(path).toBe("project.json");
+    expect(JSON.parse(content).build).toEqual({ adapter: "cloudflare-pages" });
+    expect(control("disconnect")?.getAttribute("aria-busy")).toBe("true");
     release();
     await flush();
   });
