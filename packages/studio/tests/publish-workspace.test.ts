@@ -537,7 +537,7 @@ describe("Review changes", () => {
     shell.git.loading = false;
   });
 
-  test("the control that started a git operation spins; the publish button says what it waits for", async () => {
+  test("the control that started a git operation spins and is off; the publish button says what it waits for", async () => {
     current = repo(FILES, { remotes: ["origin"] });
     let release = (): void => {};
     const held = new Promise<void>((resolve) => {
@@ -560,7 +560,8 @@ describe("Review changes", () => {
     await flush(4);
     const control = () => push().querySelector<HTMLButtonElement>("button")!;
     expect(control().getAttribute("aria-busy")).toBe("true");
-    expect(control().disabled).toBe(false);
+    expect(control().disabled).toBe(true);
+    expect(hintOf(push())).toBe("Wait for the current git operation to finish.");
     expect(part("publish-button")?.querySelector("button")?.disabled).toBe(true);
     expect(hintOf(part("publish-button"))).toBe("Wait for the current git operation to finish.");
     release();

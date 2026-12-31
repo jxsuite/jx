@@ -672,17 +672,15 @@ function start(id: string, work: Promise<unknown>): void {
  * Read inside the mount's effect, so the registry holder (a `shallowRef`) and the gates (which read
  * `shell.git.status`) are both tracked. `busy` folds into `disabled`, with {@link BUSY_REASON} as
  * the hint, here, because the adapter decides and the document binds values. The control that
- * started the operation spins instead. A count is state, so it joins the label, not the title.
+ * started the operation is off too, and spins. A count is state, so it joins the label, not the
+ * title.
  */
 function sourceControls(busy: boolean, status: GitStatusResult | null): SourceControls {
   const registry = activeRegistry();
   const control = (id: string, suffix = ""): SourceControl => {
     const view = commandControl(registry, id, suffix);
     const loading = _started.has(id) || (id === "git.pull" && shell.git.pulling);
-    if (loading) {
-      return { ...view, disabled: false, loading, reason: "" };
-    }
-    if (busy) {
+    if (loading || busy) {
       return { ...view, disabled: true, hint: BUSY_REASON, loading, reason: BUSY_REASON };
     }
     return { ...view, loading, reason: view.disabled ? view.hint : "" };
@@ -764,7 +762,7 @@ export function publishWorkspaceView(
     branchSummary: current ? `On ${current}` : "",
     branches: branches.map((name): BranchRow => {
       const switching = _started.has(`git.checkout:${name}`);
-      const switchDisabled = git.loading && !switching;
+      const switchDisabled = git.loading || switching;
       return {
         current: name === current,
         key: name,
