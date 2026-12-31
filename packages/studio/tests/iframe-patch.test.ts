@@ -215,6 +215,8 @@ describe("applyIframePatch — set-text", () => {
     );
 
     expect(elAt(container, ["children", 0]).querySelector("em")).not.toBeNull();
+    // The text that was cleared is gone.
+    expect(elAt(container, ["children", 0]).textContent).toBe("");
   });
 
   test("writes the node's display text and folds it into the shadow doc", () => {

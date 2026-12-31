@@ -699,13 +699,22 @@ function patchText(doc: JxMutableNode, path: (string | number)[], container: HTM
   requireElement(container, path);
   const node = getNodeAtPath(doc, path);
   const text = node?.textContent;
-  // A node with children has no text of its own to write, and writing none would take them away.
-  if (text == null && Array.isArray(node?.children) && node.children.length > 0) {
-    return;
-  }
+  // A node with children may have had them drawn by an earlier op of the batch: clear only its text.
+  const keepsChildren = text == null && Array.isArray(node?.children) && node.children.length > 0;
   // Every row draws this node, and literal text is the same text in each.
   for (const el of instancesOf(container, path)) {
-    el.textContent = text == null ? "" : String(text);
+    if (keepsChildren) {
+      let child = el.firstChild;
+      while (child) {
+        const next = child.nextSibling;
+        if (child.nodeType === Node.TEXT_NODE) {
+          child.remove();
+        }
+        child = next;
+      }
+    } else {
+      el.textContent = text == null ? "" : String(text);
+    }
     syncPlaceholderClass(el, node);
   }
 }
