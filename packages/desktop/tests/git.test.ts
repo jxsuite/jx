@@ -307,6 +307,9 @@ describe("gitUnstage before the first commit", () => {
     writeFileSync(join(unborn, "page.json"), "{}");
     setProjectRoot(unborn);
     await gitStage({ files: ["page.json"] });
+    await gitUnstage({ files: [] });
+    const staged = await gitStatus();
+    expect(staged.files[0]?.staged).toBe(true);
     await gitUnstage({ files: ["page.json"] });
     const { files } = await gitStatus();
     setProjectRoot(FIXTURES);
