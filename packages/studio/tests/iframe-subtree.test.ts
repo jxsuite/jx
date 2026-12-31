@@ -85,26 +85,6 @@ describe("renderSubtreeIframe", () => {
   });
 });
 
-describe("a block redrawn inside a component's slot", () => {
-  /* The instance is closed to the caret and the author's own content in it is opened again. A block
-     drawn on its own has to be opened too, or what is typed into it goes nowhere. */
-  test("can be typed into, at any depth below the instance", () => {
-    const doc = docOf({
-      children: [{ children: [{ tagName: "h2" }], tagName: "div" }],
-      tagName: "x-intro",
-    });
-    const heading = elementOf(
-      renderSubtreeIframe(doc, ["children", 0, "children", 0, "children", 0], ctx),
-    );
-    expect(heading.contentEditable).toBe("true");
-  });
-
-  test("is left alone outside one", () => {
-    const heading = elementOf(renderSubtreeIframe(docOf({ tagName: "h2" }), ["children", 0], ctx));
-    expect(heading.getAttribute("contenteditable")).toBeNull();
-  });
-});
-
 describe("disposeSubtree / disposeAllSubtrees", () => {
   test("stops the subtree's scope and hands its rule set back", () => {
     const el = elementOf(

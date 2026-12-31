@@ -1540,3 +1540,57 @@ describe("applyIframePatch — $props the instance cannot take in place", () => 
     container.remove();
   });
 });
+
+describe("content drawn or moved into a closed component instance", () => {
+  /* What the full render leaves: an instance closed to the caret, here with a paragraph beside it.
+     The instance may be the page's own or a layout's, which the document does not say. */
+  function closedInstance(): Mounted {
+    const mounted = mount({
+      children: [{ tagName: "x-intro" }, { tagName: "p", textContent: "Outside" }],
+      tagName: "div",
+    });
+    elAt(mounted.container, ["children", 0]).contentEditable = "false";
+    return mounted;
+  }
+
+  test("an inserted block can be typed into", () => {
+    const { container, shadow } = closedInstance();
+    applyIframePatch(
+      shadow,
+      [{ index: 0, node: { tagName: "h2" }, op: "insert-child", parentPath: ["children", 0] }],
+      container,
+      CTX,
+    );
+    expect(elAt(container, ["children", 0, "children", 0]).contentEditable).toBe("true");
+  });
+
+  test("a moved block can be typed into", () => {
+    const { container, shadow } = closedInstance();
+    applyIframePatch(
+      shadow,
+      [
+        {
+          fromIndex: 1,
+          fromParentPath: [],
+          op: "move-child",
+          toIndex: 0,
+          toParentPath: ["children", 0],
+        },
+      ],
+      container,
+      CTX,
+    );
+    expect(elAt(container, ["children", 0, "children", 0]).contentEditable).toBe("true");
+  });
+
+  test("a block outside one is left alone", () => {
+    const { container, shadow } = closedInstance();
+    applyIframePatch(
+      shadow,
+      [{ index: 2, node: { tagName: "h2" }, op: "insert-child", parentPath: [] }],
+      container,
+      CTX,
+    );
+    expect(elAt(container, ["children", 2]).getAttribute("contenteditable")).toBeNull();
+  });
+});
