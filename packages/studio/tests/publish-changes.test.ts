@@ -37,7 +37,12 @@ void mock.module("../src/publish/publish-commands.js", () => ({
 }));
 
 const notes: NotifyCall[] = [];
-void mock.module("../src/services/notify.js", () => notifyModule((call) => notes.push(call)));
+const cleared: string[] = [];
+void mock.module("../src/services/notify.js", () => ({
+  ...notifyModule((call) => notes.push(call)),
+  clearProblems: (match: (record: { key: string }) => boolean) =>
+    cleared.push(...["publish.push", "git.init"].filter((key) => match({ key }))),
+}));
 
 const { installMockPlatform, resetStudioState } = await import("./harness");
 const { resetProjectShell, shell } = await import("../src/shell.js");
@@ -94,6 +99,7 @@ beforeEach(() => {
   deploys = 0;
   deployResult = true;
   notes.length = 0;
+  cleared.length = 0;
   promptAnswer = null;
   prompts.length = 0;
 });
@@ -372,6 +378,28 @@ describe("publishChanges", () => {
     shell.git.commitMessage = "Fix the header";
     expect(await pc.publishChanges("live")).toBe(true);
     expect(asked()).toContain("gitCreateBranch");
+  });
+
+  test("…a refused push stays in Problems after the status is read again", async () => {
+    let refuse = true;
+    install({
+      gitPush: () => (refuse ? Promise.reject(new Error("non-fast-forward")) : Promise.resolve()),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      message: "Committed, but the push was refused.",
+      options: { action: "git.push", detail: "non-fast-forward", key: "publish.push" },
+      severity: "error",
+    });
+    // A later publish that reaches the remote takes the Problem down.
+    refuse = false;
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Again";
+    expect(await pc.publishChanges("live")).toBe(true);
+    expect(cleared).toEqual(["publish.push"]);
   });
 
   test("…any other refused push is relayed as it stands", async () => {

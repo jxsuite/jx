@@ -28,7 +28,7 @@
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform, hasPlatform } from "../platform";
 import { pushRefusedByRule } from "../platform-errors";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
 import { shell } from "../shell";
 import { showPromptDialog } from "../ui/layers";
 import { slugify } from "../files/new-file-name";
@@ -57,6 +57,14 @@ export function githubRepoOf(output: string): string | null {
  * The branch a review is sent from: `studio/` and the summary as a slug, cut short enough to read
  * in a branch picker. A summary with nothing sluggable in it still names a branch.
  */
+/** The Problem a refused push leaves behind. */
+export const REFUSED_PUSH_KEY = "publish.push";
+
+/** A push reached the remote, so the refusal no longer stands. */
+export function clearRefusedPush(): void {
+  clearProblems((record) => record.key === REFUSED_PUSH_KEY);
+}
+
 export function reviewBranchName(summary: string): string {
   const slug = slugify(summary).replaceAll(/-+/g, "-").replaceAll(/^-|-$/g, "").slice(0, 48);
   return `studio/${slug.replace(/-$/, "") || "changes"}`;

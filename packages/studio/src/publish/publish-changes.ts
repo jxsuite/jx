@@ -40,7 +40,12 @@ import { shell } from "../shell";
 import { projectState } from "../store";
 import { currentDeploy, nextDeployStep } from "./deploy-checklist";
 import { platformSupportsPublish } from "./pages-service";
-import { offerBranchForRefusedPush, reviewBranchName } from "./protected-branch";
+import {
+  REFUSED_PUSH_KEY,
+  clearRefusedPush,
+  offerBranchForRefusedPush,
+  reviewBranchName,
+} from "./protected-branch";
 import { runDeploy } from "./publish-commands";
 import {
   platformHostsGit,
@@ -461,6 +466,7 @@ export async function publishChanges(
           shipped = await runDeploy({ summary: message });
         } else if (!platformHostsGit() && firstRemote() !== "") {
           await plat.gitPush();
+          clearRefusedPush();
         }
       }
       await refreshGitStatus();
@@ -487,6 +493,16 @@ export async function publishChanges(
         // Declined: the refusal still stands, and it is what the author must read.
         shell.git.error ??= errorMessage(error);
         return false;
+      }
+      if (committed && destination === "live") {
+        /* The next status read clears `shell.git.error`, and the commit is still here to send, so
+           the refusal is kept as a Problem too. */
+        notify("error", "Committed, but the push was refused.", {
+          action: "git.push",
+          detail: errorMessage(error),
+          key: REFUSED_PUSH_KEY,
+          source: "Source Control",
+        });
       }
       shell.git.error = errorMessage(error);
       shell.git.loading = false;
