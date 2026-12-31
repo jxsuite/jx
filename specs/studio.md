@@ -2081,7 +2081,7 @@ One reactive record (`commands/context.ts`), derived from the reactive `shell` r
 
 **`capability.*` replaces scattered platform branching.** A cloud/desktop/dev-server difference becomes one `when` clause on one record instead of an `if (platform.x)` in every template that touches the feature.
 
-**A pointer press returns `focus.region` to `pane`.** F6 and the `panel.focus.*` commands park it on a dock, where the element chords are off; a press in any shell region or in the canvas puts it back. A press in an overlay leaves it.
+**A pointer press returns `focus.region` to `pane`.** F6 and the `panel.focus.*` commands can park it on a region other than the pane, where the element chords are off; a press in any shell region or in the canvas puts it back. A press in an overlay leaves it.
 
 **Project-level keys are never sourced from the focused document.** Git status is a property of the project, so it lives on the `shell` record: sourcing it from `activeTab` made the rail's Source Control badge vanish when the last tab closed, and let two tabs disagree about the branch.
 

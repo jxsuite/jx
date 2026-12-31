@@ -552,9 +552,9 @@ export function focusShellRegion(region: FocusRegion): boolean {
 
 /**
  * A pointer press gives the keyboard back to the pane, wherever in the shell it lands. F6 and the
- * `panel.focus.*` commands (a chord or a palette row) park the record on a dock, and a pointer user
- * has no other way back. A canvas press is a frame's, so `studio.ts` does the same for those. A
- * press outside every region is an overlay's and changes nothing.
+ * `panel.focus.*` commands (a chord or a palette row) can park the record on a region other than
+ * the pane, and a pointer user has no other way back. A canvas press is a frame's, so `studio.ts`
+ * does the same for those. A press outside every region is an overlay's and changes nothing.
  */
 function followPointer(event: PointerEvent): void {
   if (event.target instanceof Element && focusRegionOf(event.target) !== null) {
