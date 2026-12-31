@@ -44,6 +44,7 @@ import { shell } from "../shell";
 import { activeRegistry } from "../commands/active-registry";
 import { argsSchema, enumArg, enumProperty } from "../commands/command-args";
 import { PUBLISH_TABS } from "./publish-ids";
+import type { PagesDeploymentInfo } from "./pages-service";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { CommandArgValues } from "../commands/command-args";
 
@@ -54,8 +55,16 @@ import type { CommandArgValues } from "../commands/command-args";
  * — it is "wait for the deployment RECORD", which appears within seconds of the push. The activity
  * says which of the two it is waiting for, because a progress line that implies the former and
  * delivers the latter is the dishonesty §16.4 exists to end.
+ *
+ * `unchangedAttempts` is the shorter wait of a push with nothing to send, where no record is
+ * expected. It is not zero, because a push made just before may not be listed yet.
  */
-export const DEPLOY_POLL = { attempts: 6, readMs: 10_000, delayMs: 5000 } as const;
+export const DEPLOY_POLL = {
+  attempts: 6,
+  unchangedAttempts: 2,
+  readMs: 10_000,
+  delayMs: 5000,
+} as const;
 
 /** Cloudflare's dashboard, for a connected project. */
 export function dashboardUrl(accountId: string, projectName: string): string {
@@ -88,6 +97,26 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
     ]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Whether the push has no commit to send, to a branch Cloudflare has already built.
+ *
+ * A host that holds the git pushes at commit time, so its count says nothing about what is new. A
+ * branch with no upstream counts none ahead too, which is why Cloudflare must know the branch.
+ */
+async function pushAddsNothing(rows: readonly PagesDeploymentInfo[]): Promise<boolean> {
+  const platform = getPlatform();
+  if (platform.gitHosted) {
+    return false;
+  }
+  try {
+    // Read now: the cached status can be older than the commit being deployed.
+    const { ahead, branch } = await platform.gitStatus();
+    return ahead === 0 && rows.some((row) => row.branch === branch);
+  } catch {
+    return false;
   }
 }
 
@@ -128,6 +157,8 @@ export async function runDeploy(
   }
 
   activity.step("Push to the remote");
+  // Asked before the push, which leaves nothing ahead whatever it sent.
+  const unchanged = before ? await pushAddsNothing(before) : false;
   try {
     await getPlatform().gitPush({ setUpstream: true });
     activity.log("Pushed the current branch.");
@@ -171,7 +202,8 @@ export async function runDeploy(
   }
   const branch = shell.git.status?.branch;
   const seen = new Set(before.map((row) => row.id));
-  const attempts = options.attempts ?? DEPLOY_POLL.attempts;
+  const fullAttempts = options.attempts ?? DEPLOY_POLL.attempts;
+  const attempts = unchanged ? Math.min(fullAttempts, DEPLOY_POLL.unchangedAttempts) : fullAttempts;
   const delayMs = options.delayMs ?? DEPLOY_POLL.delayMs;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (cancellation.signal.aborted) {

@@ -413,6 +413,48 @@ describe("runDeploy", () => {
     expect(observedDeployment()?.id).toBe("ours");
   });
 
+  test.each([
+    { ahead: 0, branch: "main", gitHosted: false, reads: 3, when: "nothing to push" },
+    { ahead: 1, branch: "main", gitHosted: false, reads: 5, when: "a commit to push" },
+    { ahead: 0, branch: "new", gitHosted: false, reads: 5, when: "a branch never built" },
+    { ahead: 0, branch: "main", gitHosted: true, reads: 5, when: "a host that holds the git" },
+  ])("$when: Cloudflare is read $reads times", async ({ ahead, branch, gitHosted, reads }) => {
+    connect();
+    let count = 0;
+    const row = { ...DEPLOYMENT_WIRE, deployment_trigger: { metadata: { branch: "main" } } };
+    installMockPlatform({
+      cfApi: async () => {
+        count += 1;
+        return [row];
+      },
+      gitHosted,
+      gitStatus: async () => ({
+        ahead,
+        behind: 0,
+        branch,
+        files: [],
+        isRepo: true,
+        remotes: ["origin"],
+      }),
+    });
+    expect(await runDeploy({ attempts: 4, delayMs: 0 })).toBe(true);
+    expect(count).toBe(reads);
+  });
+
+  test("a status that cannot be read keeps the full wait", async () => {
+    connect();
+    let count = 0;
+    installMockPlatform({
+      cfApi: async () => {
+        count += 1;
+        return [DEPLOYMENT_WIRE];
+      },
+      gitStatus: () => Promise.reject(new Error("no git")),
+    });
+    expect(await runDeploy({ attempts: 4, delayMs: 0 })).toBe(true);
+    expect(count).toBe(5);
+  });
+
   test("a failed push is one Problem carrying the log, and no toast beside it", async () => {
     connect();
     installMockPlatform({
