@@ -364,7 +364,8 @@ export function createGitOps(
 
   async function gitDiscard(params: { files: string[] }): Promise<void> {
     // From the last commit, not the index: Review changes stages every change it shows.
-    await repoGit("checkout", "HEAD", "--", ...params.files);
+    // Literal: a route file such as `[slug].json` is a name, not a pattern.
+    await repoGit("--literal-pathspecs", "checkout", "HEAD", "--", ...params.files);
   }
 
   async function gitInit(): Promise<void> {

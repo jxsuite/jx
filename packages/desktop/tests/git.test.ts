@@ -214,6 +214,18 @@ describe("gitDiscard", () => {
     expect(content).toBe("data");
   });
 
+  test("reads a bracketed file name as a name, not a pattern", async () => {
+    writeFileSync(join(FIXTURES, "[slug].txt"), "route");
+    writeFileSync(join(FIXTURES, "s.txt"), "sibling");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "routes"]);
+    writeFileSync(join(FIXTURES, "[slug].txt"), "route edited");
+    writeFileSync(join(FIXTURES, "s.txt"), "sibling edited");
+    await gitDiscard({ files: ["[slug].txt"] });
+    expect(await Bun.file(join(FIXTURES, "[slug].txt")).text()).toBe("route");
+    expect(await Bun.file(join(FIXTURES, "s.txt")).text()).toBe("sibling edited");
+  });
+
   test("throws a staged change away, back to the last commit", async () => {
     writeFileSync(join(FIXTURES, "committed.txt"), "staged edit");
     await gitStage({ files: ["committed.txt"] });

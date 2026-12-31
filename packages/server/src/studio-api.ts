@@ -2083,7 +2083,8 @@ export async function handleStudioApi(
           }
         }
         // From the last commit, not the index: Review changes stages every change it shows.
-        await runGit(["checkout", "HEAD", "--", ...files]);
+        // Literal: a route file such as `[slug].json` is a name, not a pattern.
+        await runGit(["--literal-pathspecs", "checkout", "HEAD", "--", ...files]);
         return Response.json({ ok: true });
       }
 

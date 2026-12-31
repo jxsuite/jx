@@ -391,6 +391,19 @@ describe("git endpoints", () => {
     expect(data.files.find((f) => f.path === "kept.txt")).toBeUndefined();
   });
 
+  test("POST discard reads a bracketed file name as a name, not a pattern", async () => {
+    writeFileSync(join(GIT_FIXTURE, "[slug].txt"), "route");
+    writeFileSync(join(GIT_FIXTURE, "s.txt"), "sibling");
+    git("add -A");
+    git("commit -m routes");
+    writeFileSync(join(GIT_FIXTURE, "[slug].txt"), "route edited");
+    writeFileSync(join(GIT_FIXTURE, "s.txt"), "sibling edited");
+    git("add -A");
+    await studioGitReq("/__studio/git/discard", "POST", { files: ["[slug].txt"] });
+    expect(await Bun.file(join(GIT_FIXTURE, "[slug].txt")).text()).toBe("route");
+    expect(await Bun.file(join(GIT_FIXTURE, "s.txt")).text()).toBe("sibling edited");
+  });
+
   test("POST push fails without remote (500)", async () => {
     const res = await studioGitReq("/__studio/git/push", "POST");
     expect(res.status).toBe(500);

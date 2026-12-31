@@ -467,12 +467,15 @@ export function changedFileAt(path: string): GitFileStatus | undefined {
 }
 
 /**
- * Whether the last commit holds this path, so that discarding has something to go back to. An
- * untracked file, a newly staged one and a rename's new name do not.
+ * Whether discarding this path has something to go back to and costs nothing else. The last commit
+ * does not hold an untracked file, a newly staged one, a copy or a rename's new name. And where a
+ * new file has taken a folder's place, or the reverse, restoring the old one would delete the new.
  */
 export function canDiscard(path: string): boolean {
   return !(shell.git.status?.files ?? []).some(
-    (file: GitFileStatus) => file.path === path && ["U", "A", "R"].includes(file.status),
+    (file: GitFileStatus) =>
+      ["U", "A", "R", "C"].includes(file.status) &&
+      (file.path === path || file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`)),
   );
 }
 
@@ -1186,7 +1189,7 @@ export function sourceControlCommands(): AnyCommand[] {
         args: argsSchema({
           path: derivedEnumProperty(
             () => changedPaths((file) => canDiscard(file.path)),
-            "A changed file git already tracks.",
+            "A changed file the last commit holds.",
           ),
         }),
         destructive: true,
