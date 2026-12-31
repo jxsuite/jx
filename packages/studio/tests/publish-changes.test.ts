@@ -402,6 +402,34 @@ describe("publishChanges", () => {
     expect(cleared).toEqual(["publish.push:/p"]);
   });
 
+  test("…and when the new branch's push fails too, Problems says why that one did", async () => {
+    install({
+      gitPush: (opts) =>
+        Promise.reject(
+          new Error(
+            opts?.setUpstream ? "could not reach origin" : "protected branch hook declined",
+          ),
+        ),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    promptAnswer = "studio/fix";
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.options.detail).toBe("could not reach origin");
+  });
+
+  test("a refused push on the way to review stays in Problems", async () => {
+    install({
+      createPullRequest: async () => ({ number: 1, url: "u" }),
+      gitPush: () => Promise.reject(new Error("could not reach origin")),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("review")).toBe(false);
+    expect(notes).toMatchObject([{ options: { detail: "could not reach origin" } }]);
+  });
+
   test("…a protected branch left unmoved stays in Problems, with no Push button", async () => {
     install({ gitPush: () => Promise.reject(new Error("(protected branch hook declined)")) });
     status([{ path: "a.json", staged: true, status: "M" }]);

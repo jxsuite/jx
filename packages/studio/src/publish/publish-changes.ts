@@ -483,7 +483,8 @@ export async function publishChanges(
         if (moved !== null) {
           if (!moved) {
             // No Push button: the branch's rules would refuse it again, or the new one has no upstream.
-            reportRefusedPush(errorMessage(error));
+            // What stopped it last: the new branch's push error, where one was tried.
+            reportRefusedPush(shell.git.error ?? errorMessage(error));
           }
           return moved;
         }
@@ -635,7 +636,13 @@ async function commitForReview(
   await plat.gitCreateBranch(head);
   await plat.gitCommit(message);
   onCommitted();
-  await plat.gitPush({ setUpstream: true });
+  try {
+    await plat.gitPush({ setUpstream: true });
+  } catch (error) {
+    // No Push button: the new branch tracks nothing yet.
+    reportRefusedPush(errorMessage(error));
+    throw error;
+  }
   clearRefusedPush();
   return base ? { base, head, title: message } : { head, title: message };
 }
