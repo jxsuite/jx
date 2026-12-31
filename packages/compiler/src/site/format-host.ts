@@ -108,10 +108,26 @@ export async function importImplementation(path: string): Promise<Implementation
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
+/** The project's own package name, which it may import itself by. */
+function projectPackageName(projectRoot: string): string | undefined {
+  try {
+    const manifest: unknown = JSON.parse(
+      readFileSync(resolve(projectRoot, "package.json"), "utf8"),
+    );
+    /* SAFETY: a parsed package.json is an object or null, and only its `name` is read. */
+    return (manifest as { name?: string } | null)?.name;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether a `node_modules` at or above the project holds the specifier's package. */
 function isInstalledFor(projectRoot: string, specifier: string): boolean {
   const [first = "", second = ""] = specifier.split("/");
   const name = first.startsWith("@") ? `${first}/${second}` : first;
+  if (isAbsolute(specifier) || name === projectPackageName(projectRoot)) {
+    return true;
+  }
   let dir = resolve(projectRoot);
   while (!existsSync(join(dir, "node_modules", name, "package.json"))) {
     const parent = dirname(dir);

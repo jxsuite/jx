@@ -15,13 +15,13 @@ import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import { isClassFilePath, isJxnPath, parseClassFile } from "@jxsuite/schema/jxn";
 import { isFunction, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { projectDevEnv } from "./dev-vars.ts";
 import { containedPath } from "./net-guard.ts";
 import { serverScriptAddress, serverScriptImporter } from "./server-script.ts";
 import {
   buildProjectExtensionRegistry,
   importClassImplementation,
+  resolveFromProject,
 } from "@jxsuite/compiler/format-host";
 import { loadProjectSections } from "@jxsuite/compiler/project-sections";
 import { loadAssetMounts } from "@jxsuite/compiler/asset-mounts";
@@ -611,7 +611,7 @@ export async function resolveEntryBody(
     } else {
       // Npm/bare specifier — the project's own install, never the server's (a class package is an
       // Extension of the project, specs/extensions.md §3, and the build resolves it the same way).
-      moduleAbsPath = createRequire(resolve(projectRoot, "package.json")).resolve($src);
+      moduleAbsPath = resolveFromProject(projectRoot, $src);
       trustedResolution = true;
     }
   } catch (error) {
@@ -916,7 +916,7 @@ export async function runSiteServerExport(
       module =
         entry.src.startsWith("./") || entry.src.startsWith("../")
           ? resolve(root, entry.src)
-          : createRequire(resolve(root, "package.json")).resolve(entry.src);
+          : resolveFromProject(root, entry.src);
     } catch (error) {
       return { message: errorMessage(error), ok: false, stage: "import" };
     }
