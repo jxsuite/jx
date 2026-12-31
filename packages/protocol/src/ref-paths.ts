@@ -17,7 +17,12 @@
  * @docs studio/projects/pages-layouts-components
  */
 
-import { BUILD_LANES, projectPathsForSiteUrl, siteUrlForPath } from "@jxsuite/schema/asset-paths";
+import {
+  BUILD_LANES,
+  encodeProjectPath,
+  projectPathsForSiteUrl,
+  siteUrlForPath,
+} from "@jxsuite/schema/asset-paths";
 import type { AssetLane, AssetMount } from "@jxsuite/schema/asset-paths";
 import { STORE_URL_ROOT, encodeStorePath } from "@jxsuite/schema/asset-store";
 import { isString } from "@jxsuite/schema/guards";
@@ -100,6 +105,43 @@ export function classifyRef(value: JsonValue | undefined): RefClass {
     return { kind: "none" };
   }
   return { core, kind: "path", rooted: core.startsWith("/"), suffix };
+}
+
+/** The reference types (`refs.ts`) whose value a browser reads as a URL, so it may be encoded. */
+export const URL_REF_TYPES: ReadonlySet<string> = new Set(["attr", "url", "path"]);
+
+/** A reference's path as the file system spells it; a malformed escape is left as written. */
+export function decodeRefPath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * The paths a reference can be read as naming, none for a value that is no path.
+ *
+ * The first is the URL it is. A URL reference holding `#`, `?` or `%` is also read as written,
+ * encoded here so that both readings decode alike: a file named `my #1.png` that a document wrote
+ * unencoded shows broken, and the document still means that file. A delete has to count it, and a
+ * rename repairs it.
+ *
+ * @param {string} value - The authored reference
+ * @param {boolean} urlRef - Whether the value is read as a URL ({@link URL_REF_TYPES})
+ */
+export function refReadings(
+  value: string,
+  urlRef: boolean,
+): { core: string; suffix: string; rooted: boolean }[] {
+  const cls = classifyRef(value);
+  if (cls.kind !== "path") {
+    return [];
+  }
+  if (!urlRef || value.includes("${") || !/[#?%]/.test(value)) {
+    return [cls];
+  }
+  return [cls, { core: encodeProjectPath(value), rooted: cls.rooted, suffix: "" }];
 }
 
 /** Collapse `.`/`..` segments in a POSIX path. Absolute paths cannot escape above root. */
@@ -264,11 +306,15 @@ export interface RemapCtx {
  * (layout-resolver.ts). Treating a `./` value as document-relative there missed every page's own
  * `$layout`, so a renamed layout left them pointing at the old name. Used for `$layout` and for
  * `build.copy` keys, which are project paths too.
+ *
+ * With `urlRef`, a relative reference is matched percent-decoded, and written encoded when it was
+ * before or when its new name has to be.
  */
 export function rewriteRef(
   cls: { core: string; suffix: string; rooted: boolean },
   ctx: RemapCtx,
   rootRelativeBare = false,
+  urlRef = false,
 ): string | null {
   const { core, rooted, suffix } = cls;
   if (rooted) {
@@ -277,7 +323,9 @@ export function rewriteRef(
   const baseOld = rootRelativeBare ? ctx.root : ctx.docOldDir;
   const baseNew = rootRelativeBare ? ctx.root : ctx.docNewDir;
 
-  const targetOld = joinPosix(baseOld, core);
+  const asUrl = urlRef && !core.includes("${");
+  const named = asUrl ? decodeRefPath(core) : core;
+  const targetOld = joinPosix(baseOld, named);
   const targetNew = remapTarget(targetOld, ctx.oldAbs, ctx.newAbs);
   if (targetNew === targetOld && baseOld === baseNew) {
     return null;
@@ -291,6 +339,9 @@ export function rewriteRef(
     out = `./${rel}`;
   } else {
     out = rel;
+  }
+  if (asUrl && (named !== core || /[#?%]/.test(out))) {
+    out = encodeProjectPath(out);
   }
   out = keepTrailingSlash(out, core) + suffix;
   return out === core + suffix ? null : out;

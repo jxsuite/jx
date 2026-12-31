@@ -279,7 +279,8 @@ function isAllowedRemote(src: string, config: ImageConfig) {
  *
  * Extension asset mounts win first — they publish directories that may sit outside the project root
  * (extensions.md §8.5), so a mounted src has no other resolution. Otherwise paths starting with "/"
- * resolve into `public/`, and relative ones from the project root.
+ * resolve into `public/`, and relative ones from the project root. A reference is a URL, so one
+ * that names no file as written is percent-decoded, except for an encoded dot or separator.
  *
  * @param {string} src
  * @param {string} projectRoot
@@ -291,10 +292,18 @@ export function resolveImagePath(src: string, projectRoot: string, mounts?: read
   if (mounted) {
     return mounted;
   }
-  if (src.startsWith("/")) {
-    return resolve(projectRoot, "public", src.slice(1));
+  const rooted = src.startsWith("/");
+  const base = rooted ? resolve(projectRoot, "public") : projectRoot;
+  const path = rooted ? src.slice(1) : src;
+  const literal = resolve(base, path);
+  if (!path.includes("%") || /%2e|%2f|%5c/i.test(path) || existsSync(literal)) {
+    return literal;
   }
-  return resolve(projectRoot, src);
+  try {
+    return resolve(base, decodeURIComponent(path));
+  } catch {
+    return literal;
+  }
 }
 
 /** Focal points already read, keyed by the file's path, modified time and size. */
