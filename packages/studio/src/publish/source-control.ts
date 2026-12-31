@@ -683,8 +683,8 @@ export async function setAllIncluded(included: boolean): Promise<void> {
  * The changed paths Review changes has already shown, for the project it showed them in.
  *
  * Module state rather than a field of `shell.git`: it is read and written from inside an effect,
- * and it says nothing anybody draws. A path leaves it when it leaves the status (committed or
- * discarded), so its next change is new again.
+ * and it says nothing anybody draws. A path leaves it when it is committed ({@link noteCommitted})
+ * or leaves the status (discarded, or committed outside Studio), so its next change is new again.
  */
 interface ShownChanges {
   /** The project the paths belong to (`projectState.projectRoot`). */
@@ -693,6 +693,19 @@ interface ShownChanges {
 }
 
 let _shown: ShownChanges = { paths: new Set(), root: "" };
+
+/**
+ * A commit landed with `paths` in it. Each is done with, so its next change is new, one saved while
+ * the commit ran included. They leave the drawn status before it is read again, so a read that
+ * fails cannot leave them there to be marked shown a second time.
+ */
+export async function noteCommitted(paths: readonly string[]): Promise<void> {
+  const { status } = shell.git;
+  if (status) {
+    setStatus({ ...status, files: status.files.filter((file) => !paths.includes(file.path)) });
+  }
+  await refreshGitStatus();
+}
 
 /**
  * The changes Review changes has not shown before and git does not have staged: what an untouched
