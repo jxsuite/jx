@@ -702,6 +702,35 @@ describe("JSON collections", () => {
   });
 });
 
+describe("a folder collection that names no format", () => {
+  test("lists every entry whatever its extension, as the build loads it", async () => {
+    installMockPlatform(
+      { formatAction: mockFormatAction },
+      {
+        "content/mixed/jane.json": '{ "name": "Jane" }',
+        "content/mixed/hello.md": HELLO_MD,
+        "content/mixed/photo.png": "png-bytes",
+      },
+    );
+    resetStudioState({
+      projectConfig: { content: { mixed: { schema: {}, source: "./content/mixed/" } } },
+    });
+    const source = createCollectionSource("mixed");
+    const { rows } = await source.rows();
+    expect(rows.map((row) => row.key)).toEqual([
+      "content/mixed/hello.md",
+      "content/mixed/jane.json",
+    ]);
+    expect(await listCollectionEntryIds("mixed")).toEqual(["hello", "jane"]);
+    const result = await source.commit({
+      cells: [],
+      deletes: [],
+      inserts: [{ cells: { [PATH_FIELD]: "sam.json", name: "Sam" }, tempKey: "t" }],
+    });
+    expect(result.inserts[0]).toMatchObject({ newKey: "content/mixed/sam.json", ok: true });
+  });
+});
+
 describe("an entry that will not read", () => {
   test("is reported by unreadable() and raises one Problem naming it", async () => {
     resetNotifications();

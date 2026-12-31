@@ -7,10 +7,11 @@
  * `discover` capability lists entry files and its `load` capability parses each into
  * ContentLoaderEntry[].
  *
- * There are no implicit format defaults: a content type either names a format class provided by an
- * enabled extension via its `format` key, or its source extension must match a registered format. A
- * type that names a `store` reads from it (store-source.ts). Remote http(s) sources require an
- * explicit `format` whose class declares `format.remote: true`.
+ * A content type either names a format class provided by an enabled extension via its `format` key,
+ * or each file's extension picks one: a file source's own, and in a folder source every file that
+ * is `.json` or that a content format claims. There is no default for a file nothing claims. A type
+ * that names a `store` reads from it (store-source.ts). Remote http(s) sources require an explicit
+ * `format` whose class declares `format.remote: true`.
  *
  * Runs with `timing: ["compiler", "server"]` only (node `fs` on the code path, like
  * Markdown.discover).
@@ -1560,6 +1561,17 @@ async function loadContentType(
       ? await named.call("discover", source, discoverOptions)
       : [resolvedSource];
   } else {
+    // A walk of nothing is empty, which would publish an empty collection for a misspelled source
+    if (statSync(resolvedSource, { throwIfNoEntry: false })?.isDirectory() !== true && !mirror) {
+      const problem =
+        `Content type "${name}": source "${source}" is not a folder. Check its spelling, or name a ` +
+        `"format" if it is a file without an extension.`;
+      // A language nothing has been translated into yet has no folder, and that is not a mistake
+      if (locale === undefined) {
+        throw new Error(problem);
+      }
+      console.warn(problem);
+    }
     const readable = new Set(folderExtensions(registry));
     discovered = walkFiles(
       resolvedSource,

@@ -132,7 +132,10 @@ interface CollectionInfo {
   name: string;
   def: ContentSectionEntry;
   dir: string;
+  /** The extension a new entry gets. */
   ext: string;
+  /** Every extension an entry file may have: more than one only when no format is named. */
+  exts: string[];
 }
 
 /** The open project's `content` section (collection name → entry), or an empty one. */
@@ -157,7 +160,9 @@ export function collectionInfo(typeName: string): CollectionInfo | null {
       : (formatByName(def.format)?.extensions[0] ??
         defaultContentFormat()?.extensions[0] ??
         ".json");
-  return { def, dir, ext, name: typeName };
+  // With no format the build reads each file by its own extension (site-architecture.md §6)
+  const exts = def.format ? [ext] : [...new Set([ext, ".json", ...documentExtensions("content")])];
+  return { def, dir, ext, exts, name: typeName };
 }
 
 /** Directory-backed collections in the project (for "Edit collection in Grid" affordances). */
@@ -229,7 +234,7 @@ export async function collectionSourceDirs(info: { dir: string; name: string }):
 /** Every entry file of a collection, across all of its directories. */
 async function listCollectionFiles(info: CollectionInfo): Promise<string[]> {
   const dirs = await collectionSourceDirs(info);
-  const lists = await Promise.all(dirs.map((dir) => listEntryFiles(dir, [info.ext])));
+  const lists = await Promise.all(dirs.map((dir) => listEntryFiles(dir, info.exts)));
   return lists.flat().toSorted();
 }
 
@@ -269,7 +274,8 @@ export async function listCollectionEntryIds(typeName: string): Promise<string[]
   const files = await listCollectionFiles(info);
   return files.map((path) => {
     const base = path.split("/").pop() ?? path;
-    return base.slice(0, base.length - info.ext.length);
+    const ext = info.exts.find((candidate) => base.endsWith(candidate)) ?? info.ext;
+    return base.slice(0, base.length - ext.length);
   });
 }
 
@@ -798,7 +804,7 @@ export function createCollectionSource(typeName: string): CollectionSource {
     insertFormatName: (path) => {
       const info = requireInfo();
       // `json` is the one built-in format and no format class claims it: it is written as itself.
-      if (info.def.format === "json") {
+      if (info.def.format === "json" || (!info.def.format && isJsonPath(path))) {
         return JSON_FORMAT;
       }
       return (
@@ -816,7 +822,7 @@ export function createCollectionSource(typeName: string): CollectionSource {
       if (!path.includes("/")) {
         path = `${info.dir}/${path}`;
       }
-      if (!path.endsWith(info.ext)) {
+      if (!info.exts.some((ext) => path.endsWith(ext))) {
         path = `${path}${info.ext}`;
       }
       return path;

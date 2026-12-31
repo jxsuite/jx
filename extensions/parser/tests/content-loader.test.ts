@@ -372,6 +372,15 @@ describe("loadContentSection", () => {
     ]);
   });
 
+  it("refuses a folder source with no format that is not a folder", async () => {
+    writeFileSync(resolve(TMP, "content/bare"), "a file with no extension");
+    for (const source of ["./content/nope/", "./content/bare"]) {
+      const promise = loadContentSection({ docs: { source } }, TMP, makeRegistry());
+      // oxlint-disable-next-line typescript/await-thenable -- bun:test async matcher returns a Promise; type-aware engine misresolves its return type
+      await expect(promise).rejects.toThrow(/Content type "docs": source ".*" is not a folder/);
+    }
+  });
+
   it("uses the discover capability to enumerate entry files", async () => {
     const { calls, entry } = makeFakeEntry("FakeFmt", {
       discoverResult: ["/virtual/a.fake", "/virtual/b.fake"],
