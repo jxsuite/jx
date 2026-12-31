@@ -554,6 +554,7 @@ describe("the verbs", () => {
 
   test("a Push that fails again leaves its own output on the refused push", async () => {
     problems.push({
+      action: "git.push",
       at: 0,
       id: "refused",
       key: "publish.push:/p",
@@ -583,6 +584,44 @@ describe("the verbs", () => {
     });
     await sc.pushCurrentBranch();
     expect(notes.at(-1)?.options.detail).toBe("new branch: denied");
+    problems.length = 0;
+  });
+
+  test("a Push from a branch with no upstream keeps the refused push as it was filed", async () => {
+    // A refused Send for review: filed with no button, the new branch tracking nothing.
+    problems.length = 0;
+    problems.push({
+      at: 0,
+      detail: "could not reach origin",
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    const noUpstream =
+      "git push failed: fatal: The current branch studio/fix has no upstream branch.";
+    install({ gitPush: () => Promise.reject(new Error(noUpstream)) });
+    await sc.pushCurrentBranch();
+    expect(notes).toEqual([]);
+    expect(shell.git.error).toBe(noUpstream);
+    problems.length = 0;
+  });
+
+  test("a failed Push gives a refused push filed without a button none", async () => {
+    problems.length = 0;
+    problems.push({
+      at: 0,
+      id: "refused",
+      key: "publish.push:/p",
+      message: "refused",
+      severity: "error",
+      tier: "problem",
+    });
+    install({ gitPush: () => Promise.reject(new Error("offline")) });
+    await sc.pushCurrentBranch();
+    expect(notes.at(-1)?.options.detail).toBe("offline");
+    expect(notes.at(-1)?.options.action).toBeUndefined();
     problems.length = 0;
   });
 

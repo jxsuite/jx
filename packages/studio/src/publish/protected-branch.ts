@@ -67,11 +67,16 @@ export function reportRefusedPush(detail: string, action?: "git.push"): void {
   });
 }
 
-/** A later push failed too: a listed refusal takes its output, and with none listed none is filed. */
+/**
+ * A later push failed too: a listed refusal takes its output, and with none listed none is filed.
+ * It never gains a Push button it was filed without. A branch with no upstream is not why the
+ * commit is unsent, so that failure leaves the refusal as it was.
+ */
 export function restateRefusedPush(detail: string, action?: "git.push"): void {
   const key = refusedPushKey();
-  if (problems.some((record) => record.key === key)) {
-    reportRefusedPush(detail, action);
+  const listed = problems.find((record) => record.key === key);
+  if (listed && !/has no upstream branch/i.test(detail)) {
+    reportRefusedPush(detail, listed.action === "git.push" ? action : undefined);
   }
 }
 
