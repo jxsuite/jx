@@ -82,7 +82,9 @@ Because the new project is a git repository from its first minute, every later c
 :::
 
 :::doc-note
-The first commit, named **Initial commit**, leaves out whatever `.gitignore` excludes, env files such as `.env` included. Studio skips it if git is not installed, if git has no name and email configured, or if the folder is inside a repository you already have. The project is still created. An imported site gets no first commit.
+The first commit, named **Initial commit**, leaves out whatever `.gitignore` excludes, env files such as `.env` included. When Studio first installs the project's dependencies, it commits the new `package-lock.json` by itself, as long as you haven't committed anything or changed `package.json` yet.
+
+Studio skips these commits if git is not installed, if git has no name and email configured, or if the folder is inside a repository you already have. The project is still created. An imported site gets no first commit.
 :::
 
 :::doc-warning
