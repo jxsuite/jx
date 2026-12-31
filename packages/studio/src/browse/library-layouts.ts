@@ -26,6 +26,7 @@ import { fileToRoute } from "@jxsuite/site/routes";
 import { PAGES_COLLECTION } from "../content/content-collections";
 import { filenameDate, groupByDate, groupByFolder, libraryDate } from "./library-model";
 import { entryFieldOfKey } from "./library-source";
+import { groupBy } from "../grid/row-order";
 import type { EntryFieldColumn } from "./library-source";
 import type { EntryFieldTexts } from "../content/entry-summaries";
 import type { LibraryFile, LibraryLayout } from "./library-model";
@@ -270,6 +271,11 @@ export function cellTextOf(value: GridCellValue | undefined): string {
 
 // ─── Rows ────────────────────────────────────────────────────────────────────
 
+/** A Table column's own width, when a saved view gives it one; "" leaves the stylesheet's. */
+export function columnStyle(width: number | undefined): string {
+  return width ? `flex:0 0 ${width}px;min-width:${width}px` : "";
+}
+
 /**
  * One file, as the surface reads it.
  *
@@ -284,7 +290,7 @@ export function cellTextOf(value: GridCellValue | undefined): string {
  */
 export function libraryRow(
   file: LibraryFile,
-  columns: readonly GridColumn[],
+  columns: readonly (GridColumn & { width?: number })[],
   live: boolean,
   entry?: EntryFacts,
 ): LibraryRow {
@@ -301,6 +307,7 @@ export function libraryRow(
           : "glyph",
     cells: columns.map((column) => ({
       field: column.field,
+      style: columnStyle(column.width),
       sub: "",
       text: cellText(file, column.field, entry),
     })),
@@ -432,6 +439,29 @@ function groupByStatus(
     .toSorted((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group));
 }
 
+/**
+ * Group entries by the field a saved view groups by: the groups its grid shows, in the order the
+ * rows first reach them. A list field still stands an entry under each of its values.
+ */
+function groupByChosen(
+  files: readonly LibraryFile[],
+  factsOf: EntryFactsOf,
+  field: BoardField,
+): { group: string; files: LibraryFile[] }[] {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  const valuesByPath = new Map(
+    files.map((file) => {
+      const values = fieldValues(factsOf(file)?.fields?.[field.name], field.list);
+      return [file.path, values.length === 0 ? [""] : [...new Set(values)]];
+    }),
+  );
+  const groups = groupBy([...byPath.keys()], (path) => valuesByPath.get(path) ?? []);
+  return [...groups].map(([value, paths]) => ({
+    files: paths.flatMap((path) => byPath.get(path) ?? []),
+    group: value === "" ? `No ${field.title.toLowerCase()}` : value,
+  }));
+}
+
 /** Group entries by one field's value, in the schema's `enum` order, then any other value by name. */
 function groupByField(
   files: readonly LibraryFile[],
@@ -481,13 +511,15 @@ export function boardView(
   field: BoardField | null = null,
   chosen = false,
 ): LibraryGroup[] {
-  const byStatus =
-    !(chosen && field !== null) && files.some((file) => (factsOf(file)?.status ?? "") !== "");
-  const groups = byStatus
-    ? groupByStatus(files, factsOf)
-    : field
-      ? groupByField(files, factsOf, field)
-      : groupByFolder(files);
+  const byStatus = files.some((file) => (factsOf(file)?.status ?? "") !== "");
+  const groups =
+    chosen && field
+      ? groupByChosen(files, factsOf, field)
+      : byStatus
+        ? groupByStatus(files, factsOf)
+        : field
+          ? groupByField(files, factsOf, field)
+          : groupByFolder(files);
   return groups.map((group) => {
     const hidden = group.files.length - BOARD_COLUMN_LIMIT;
     return {

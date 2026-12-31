@@ -21,16 +21,15 @@ import { onForeignDocumentChange } from "../project-state/foreign";
 import { showConfirmDialog } from "../ui/layers";
 import { beginActivity } from "../panels/activity-panel";
 import { errorMessage } from "@jxsuite/schema/parse";
-import { isNonNullObject, isNumber, isString } from "@jxsuite/schema/guards";
+import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { createEditBuffer } from "./edit-buffer";
-import { cellToText } from "./schema-columns";
+import { groupRowKeys, orderRowKeys } from "./row-order";
 import type { EditBuffer } from "./edit-buffer";
 import type { GridSortSpec } from "./grid-layout";
 import type {
   CommitResult,
   GridCellValue,
   GridColumn,
-  GridColumnKind,
   GridEditBatch,
   GridQuery,
   GridRow,
@@ -232,20 +231,6 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
 
   // ─── Row order: grouping first, then sort ───────────────────────────────────
 
-  /** Whether a cell has nothing in it. Blanks sort LAST in both directions — a hole is not a value. */
-  const isBlank = (value: GridCellValue) =>
-    value === null || value === "" || (Array.isArray(value) && value.length === 0);
-
-  const compareCells = (a: GridCellValue, b: GridCellValue, kind: GridColumnKind | undefined) => {
-    if (kind === "number") {
-      return (isNumber(a) ? a : 0) - (isNumber(b) ? b : 0);
-    }
-    if (kind === "boolean") {
-      return (a === true ? 1 : 0) - (b === true ? 1 : 0);
-    }
-    return cellToText(a).localeCompare(cellToText(b));
-  };
-
   /**
    * Committed row keys in display order: grouped, then sorted within each group.
    *
@@ -256,36 +241,14 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
    * into it.
    */
   const orderedKeys = (): string[] => {
-    let keys = state.rows.map((row) => row.key);
     const { dir, orderBy } = state.query;
-    if (orderBy && !source.capabilities.remoteSort) {
-      const kind = state.columns.find((column) => column.field === orderBy)?.kind;
-      const sign = dir === "desc" ? -1 : 1;
-      keys = keys.toSorted((ka, kb) => {
-        const a = buffer.effectiveValue(ka, orderBy);
-        const b = buffer.effectiveValue(kb, orderBy);
-        if (isBlank(a) !== isBlank(b)) {
-          return isBlank(a) ? 1 : -1;
-        }
-        return sign * compareCells(a, b, kind);
-      });
-    }
-    return state.grouping ? [...groupBuckets(keys).values()].flat() : keys;
-  };
-
-  /** Group key → row keys, in first-appearance order. Called only when `state.grouping` is set. */
-  const groupBuckets = (keys: string[]): Map<string, string[]> => {
-    const buckets = new Map<string, string[]>();
-    for (const key of keys) {
-      const value = cellToText(buffer.effectiveValue(key, state.grouping!));
-      const bucket = buckets.get(value);
-      if (bucket) {
-        bucket.push(key);
-      } else {
-        buckets.set(value, [key]);
-      }
-    }
-    return buckets;
+    return orderRowKeys(
+      state.rows.map((row) => row.key),
+      (key, field) => buffer.effectiveValue(key, field),
+      state.columns,
+      orderBy && !source.capabilities.remoteSort ? { dir: dir ?? "asc", field: orderBy } : null,
+      state.grouping,
+    );
   };
 
   let viewBinding: GridViewBinding | null = null;
@@ -372,7 +335,13 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
       if (!state.grouping) {
         return [];
       }
-      return [...groupBuckets(orderedKeys())].map(([value, keys]) => ({
+      return [
+        ...groupRowKeys(
+          orderedKeys(),
+          (key, field) => buffer.effectiveValue(key, field),
+          state.grouping,
+        ),
+      ].map(([value, keys]) => ({
         count: keys.length,
         value,
       }));

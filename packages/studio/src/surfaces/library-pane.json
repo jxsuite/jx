@@ -609,6 +609,41 @@
               }
             },
             {
+              "tagName": "jx-action-button",
+              "attributes": {
+                "part": "view-menu"
+              },
+              "$props": {
+                "size": "sm",
+                "quiet": true,
+                "label": "${state.viewLabel}",
+                "hint": "Saved views, columns, sort and grouping",
+                "haspopup": "dialog"
+              },
+              "onclick": {
+                "$prototype": "Function",
+                "body": [
+                  {
+                    "operator": "call",
+                    "target": {
+                      "$ref": "#/state/openViews"
+                    },
+                    "value": [
+                      {
+                        "$ref": "event#/currentTarget"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "children": [
+                {
+                  "tagName": "span",
+                  "textContent": "${state.viewLabel}"
+                }
+              ]
+            },
+            {
               "tagName": "div",
               "attributes": {
                 "part": "select-toggle-slot",
@@ -1414,7 +1449,8 @@
                         "attributes": {
                           "part": "cell",
                           "role": "columnheader",
-                          "data-field": "${$map.item.field}"
+                          "data-field": "${$map.item.field}",
+                          "style": "${$map.item.style}"
                         },
                         "textContent": "${$map.item.title}"
                       }
@@ -1677,7 +1713,8 @@
                           "attributes": {
                             "part": "cell",
                             "role": "cell",
-                            "data-field": "${$map.item.field}"
+                            "data-field": "${$map.item.field}",
+                            "style": "${$map.item.style}"
                           },
                           "children": [
                             {

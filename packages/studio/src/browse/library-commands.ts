@@ -104,7 +104,9 @@ export function contentViewCommands(): AnyCommand[] {
       args: {
         additionalProperties: false,
         properties: {
-          query: stringProperty("Text matched against each file's name and path. Empty clears it."),
+          query: stringProperty(
+            "Text matched against each file's columns and path. Empty clears it.",
+          ),
         },
         type: "object",
       },

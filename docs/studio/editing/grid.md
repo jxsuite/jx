@@ -8,6 +8,8 @@ code:
   - packages/studio/src/surfaces/grid-replace.ts
   - packages/studio/src/surfaces/grid-cell.ts
   - packages/studio/src/grid/grid-layout.ts
+  - packages/studio/src/grid/row-order.ts
+  - packages/studio/src/grid/saved-views.ts
   - packages/studio/src/grid/grid-view.ts
   - packages/studio/src/grid/grid-controller.ts
   - packages/studio/src/grid/grid-open.ts
@@ -68,7 +70,7 @@ Name an arrangement and it becomes a **saved view** you can return to:
 2. Give it a name, say "Recent drafts" or "Price check". A blank name is refused in the field, and reusing a name updates that view.
 3. The name appears in the panel's **Saved views** list. Click it to apply it; the ✕ beside it deletes it, after a confirmation that says the table keeps whatever it is currently showing.
 
-A view holds all seven facets at once: which columns are shown, their order, their widths, the sort, the group-by column, the filter text, and the layout the [Content workspace](/docs/studio/projects/browse) shows the collection in (Table, Cards, Calendar or Board). A collection's views are shared with the Content workspace: choosing a layout or a search there is stored in the collection's own record, and the group-by column is the field its Board groups by.
+A view holds all seven facets at once: which columns are shown, their order, their widths, the sort, the group-by column, the filter text, and the layout the [Content workspace](/docs/studio/projects/browse) shows the collection in (Table, Cards, Calendar or Board). A collection's views are shared with the Content workspace, which has the same **View** button: choosing a layout or a search there is stored in the collection's own record, and the group-by column is the field its Board groups by.
 
 The **View** button shows the applied view's name, with a dot after it (`Recent drafts •`), as soon as you change something the view doesn't hold. Saving under that same name folds the change in; applying the view again goes back to it. **Reset** puts columns, sort, grouping and filter back to how the grid comes, and keeps every named view.
 
@@ -77,7 +79,7 @@ Views belong to the table they were saved on: each collection, each CSV file, ea
 :::
 
 :::doc-tip
-The same four verbs are in the Command Bar (:kbd[⌘K]) whenever a grid is on screen: **Save Grid View…**, **Apply Grid View**, **Delete Grid View** and **Reset Grid View**. **Apply Grid View** takes the name, and naming one that doesn't exist tells you which views the table does have. You can also ask the assistant to save the current arrangement, or to apply a view by name.
+The same four verbs are in the Command Bar (:kbd[⌘K]) whenever a grid or the Content workspace is on screen: **Save Grid View…**, **Apply Grid View**, **Delete Grid View** and **Reset Grid View**. **Apply Grid View** takes the name, and naming one that doesn't exist tells you which views the table does have. You can also ask the assistant to save the current arrangement, or to apply a view by name.
 :::
 
 ## Add and remove rows

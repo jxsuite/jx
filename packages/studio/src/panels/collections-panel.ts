@@ -34,6 +34,7 @@ import {
   collectionCounts,
   collectionEntryPaths,
   contentView,
+  savedViewId,
   shownCollectionKey,
 } from "../browse/library-pane";
 import { localeLabel, localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
@@ -42,7 +43,8 @@ import { inWorkingLanguage, workingLanguage } from "../i18n/working-language";
 import { peekEntrySummaries, trackEntrySummaries } from "../content/entry-summaries";
 import { openEntry } from "../content/entry-open";
 import { workspaceHomeTabId } from "../workspace/workspace-ids";
-import { makeGridTabId, parseGridTabId } from "../grid/grid-source";
+import { parseGridTabId } from "../grid/grid-source";
+import { openFileInTab } from "../files/files";
 import { applySavedView, listSavedViews } from "../grid/grid-layout";
 import {
   emptyCollectionsPanelValues,
@@ -64,9 +66,7 @@ const SOURCE = "Collections";
 
 /** The grid tab id a collection's saved views are stored under. */
 export function collectionGridId(key: string): string {
-  return key === PAGES_COLLECTION
-    ? makeGridTabId({ kind: "pages" })
-    : makeGridTabId({ kind: "collection", name: key });
+  return savedViewId(key);
 }
 
 /**
@@ -205,7 +205,10 @@ export function entriesEmptyText(plural: string, working: string, hidden: number
  */
 async function applyCollectionView(key: string, name: string): Promise<void> {
   const gridId = collectionGridId(key);
-  const showing = activeTab.value?.id === gridId;
+  const tab = activeTab.value;
+  // A CSV file's grid is its file's tab; every other grid is a tab of its own.
+  const fileGrid = !gridId.startsWith("grid://");
+  const showing = fileGrid ? tab?.documentPath === gridId : tab?.id === gridId;
   applySavedView(gridId, name);
   if (showing) {
     await runActiveReported("grid.applyView", { name }, SOURCE);
@@ -214,6 +217,8 @@ async function applyCollectionView(key: string, name: string): Promise<void> {
   const { openCollectionGrid, openPagesGrid } = await import("../grid/grid-open");
   if (key === PAGES_COLLECTION) {
     openPagesGrid();
+  } else if (fileGrid) {
+    await openFileInTab(gridId);
   } else {
     openCollectionGrid(key);
   }

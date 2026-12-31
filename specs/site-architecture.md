@@ -888,38 +888,24 @@ Studio extends from a component editor to a full content management interface.
 
 The left panel includes a file tree (`Files` tab) that displays the project directory structure. When a site project is detected (i.e., `project.json` exists), the tree auto-expands conventional directories.
 
-Additionally, the **Browse** canvas mode provides a full-screen project file table with category filtering (All, Pages, Layouts, Components, Content, Media), text search, and click-to-open. Files are categorized by directory path, with media extensions (`.jpg`, `.png`, `.svg`, `.webp`, etc.) always classified as "Media" regardless of location.
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│ [All] [Pages] [Layouts] [Components] [Content] [Media]  🔍     │
-├───────────────┬────────────┬───────┬────────────────────────────┤
-│ Name          │ Category   │ Type  │ Path                       │
-├───────────────┼────────────┼───────┼────────────────────────────┤
-│ index.json    │ Pages      │ .json │ pages/index.json           │
-│ about.json    │ Pages      │ .json │ pages/about.json           │
-│ header.json   │ Components │ .json │ components/header.json     │
-│ hello.md      │ Content    │ .md   │ content/blog/hello.md      │
-│ hero.jpg      │ Media      │ .jpg  │ content/blog/images/hero…  │
-└───────────────┴────────────┴───────┴────────────────────────────┘
-```
+Browsing content by collection, rather than by directory, is the Content workspace's home (§7.2; `studio.md` §22.5).
 
 ### 7.2 Content Collection Browser
 
-> **Status: Partial.** The browser ships as the Content workspace's home (`studio.md` §22.5): one collection at a time, the built-in Pages or a declared collection, over a `GridSource` scan with four views and windowed, LRU-capped previews (`packages/studio/src/browse/library-pane.ts`, `library-source.ts`, `library-layouts.ts`, `library-preview.ts`). Cards, Calendar and Board read the entries' own fields (title, picture, summary, date and the grouping field), and a collection's layout and search are the `layout` and `filter` facets of the record its grid saves (`packages/studio/src/grid/grid-layout.ts`). What is still missing is the View panel in the home itself: a named view is saved and applied from the grid.
+> **Status: Implemented.** The browser ships as the Content workspace's home (`studio.md` §22.5): one collection at a time, the built-in Pages or a declared collection, over a `GridSource` scan with four views and windowed, LRU-capped previews (`packages/studio/src/browse/library-pane.ts`, `library-source.ts`, `library-layouts.ts`, `library-preview.ts`). Cards, Calendar and Board read the entries' own fields (title, picture, summary, date and the grouping field), and a collection's layout and search are the `layout` and `filter` facets of the record its grid saves (`packages/studio/src/grid/grid-layout.ts`). The home has the grid's View panel (`packages/studio/src/grid/saved-views.ts`), and sorts, groups and searches by the grid's own rules (`grid/row-order.ts`).
 
 The **Content home** is the collection browser, over a `GridSource`, so a collection is the same kind of thing as a data table and is windowed by the same primitive. Media is not a collection: it is browsed in the Media workspace (`studio.md` §22.6).
 
 | Layout       | Status          | Description                                                               |
 | ------------ | --------------- | ------------------------------------------------------------------------- |
-| **Table**    | **Implemented** | Name, URL (for Pages), Locale, Modified, Path. Filterable by search.      |
+| **Table**    | **Implemented** | Fields, URL (for Pages), Locale and file, as the saved view arranges them |
 | **Cards**    | **Implemented** | Hero image, title and summary, with previews mounted only while on screen |
 | **Calendar** | **Implemented** | Date-sorted, for date-bearing collections                                 |
 | **Board**    | **Implemented** | Grouped by a chosen field                                                 |
 
 **Views are windowed, and the window is the contract.** Rendering a live runtime instance per card does not survive a real project: the measured case is 300 pages in one category, where the whole list is 300 cards and 1,830 DOM nodes against a window's 40 and 270. Previews are mounted by an `IntersectionObserver` and held in an LRU whose cap must exceed one window's worth — a cap smaller than the window thrashes against itself and re-renders continuously.
 
-The layout is selectable per collection and remembered, along with the filter, sort, columns and grouping, as a **saved view**.
+The layout is selectable per collection and remembered, along with the filter, sort, columns and grouping, as a **saved view**. The collection's grid and the home read and write one record, so a view is saved, applied, deleted and reset from either, and the four `grid.*View` commands act on whichever is on screen. The home's Table draws the view's columns in its order and widths, without the hidden ones; Table and Cards follow its sort and grouping; the search matches the text of any column, or the file's path.
 
 ### 7.3 Markdown WYSIWYG Editing (Implemented)
 

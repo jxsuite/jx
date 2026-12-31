@@ -118,7 +118,7 @@
               "attributes": {
                 "part": "empty"
               },
-              "textContent": "A saved view keeps this grid's arrangement under a name. Arrange the grid, then save it."
+              "textContent": "A saved view keeps this arrangement under a name. Arrange the columns, sort or grouping, then save it."
             },
             "listed": {
               "tagName": "div",

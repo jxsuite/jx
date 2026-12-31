@@ -313,7 +313,7 @@ import { invalidateSearchIndex } from "./services/project-search";
 import { registerFileFormatCommands } from "./format/convert-file";
 import { registerFileMoveCommands } from "./files/file-move";
 import { registerPublishCommands } from "./publish/publish-commands";
-import { registerGridViewCommands } from "./grid/grid-panel";
+import { registerGridViewCommands } from "./grid/saved-views";
 import { registerRedirectsCommands } from "./grid/redirects-grid";
 import { registerContentCommands } from "./content/entry-commands";
 import { registerAddNewCommands } from "./create/add-new-commands";

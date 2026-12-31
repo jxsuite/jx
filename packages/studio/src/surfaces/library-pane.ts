@@ -95,6 +95,8 @@ export interface LibraryRow {
 export interface LibraryCell {
   field: string;
   text: string;
+  /** The column's saved width as an inline declaration, or "". */
+  style: string;
   /** A second, smaller line: what a page is ("Home page", "One page per post · 6 posts"), or "". */
   sub: string;
 }
@@ -103,6 +105,8 @@ export interface LibraryCell {
 export interface LibraryColumn {
   field: string;
   title: string;
+  /** The column's saved width as an inline declaration, or "". */
+  style: string;
 }
 
 /**
@@ -239,6 +243,8 @@ export interface LibraryView {
   groups: LibraryGroup[];
   truncated: string;
   truncatedState: Shown;
+  /** The View button: the applied saved view's name, with a dot once it has drifted. */
+  viewLabel: string;
 }
 
 /** What a control can ask the home to do. Every one of them is a decision the pane owns. */
@@ -256,6 +262,8 @@ export interface LibraryActions {
   openFields: () => void;
   /** **Edit in grid** opens the collection's grid (`collection.editInGrid`). */
   openGrid: () => void;
+  /** The View button: saved views, columns, sort and grouping, under its own button. */
+  openViews: (anchor: HTMLElement) => void;
   /** **Design the <item> page** opens the collection's page in Design. */
   designPage: () => void;
   /** **Add one** writes the collection's page. */
@@ -328,6 +336,7 @@ function project(scope: LibraryScope, view: LibraryView): void {
   scope.groups = view.groups;
   scope.truncated = view.truncated;
   scope.truncatedState = view.truncatedState;
+  scope.viewLabel = view.viewLabel;
   scope.coverState = view.coverState;
   scope.selectState = view.selectState;
   scope.selectToggleState = view.selectToggleState;
@@ -405,6 +414,8 @@ export function mountLibrarySurface(
     openGrid: actions.openGrid,
     openFile: actions.openFile,
     openNew: actions.openNew,
+    openViews: actions.openViews,
+    viewLabel: "View",
     pad: "",
     padBottom: "",
     padTop: "",

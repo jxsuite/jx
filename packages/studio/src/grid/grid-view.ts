@@ -27,6 +27,7 @@ import {
 import "tabulator-tables/dist/css/tabulator.min.css";
 import { cellValuesEqual } from "./grid-source";
 import { cellToText, coerceCellInput } from "./schema-columns";
+import { rowMatchesText } from "./row-order";
 import { rectOf } from "../utils/geometry";
 import { editorForColumn, formatterForColumn } from "./cell-editors";
 import { hasPopoverEditor, openCellValuePopover } from "./cell-popovers";
@@ -505,14 +506,13 @@ export function createGridView(host: HTMLElement, controller: GridController): G
     },
 
     setSearch(term: string) {
-      const query = term.trim().toLowerCase();
-      if (query === "") {
+      if (term.trim() === "") {
         table.clearFilter(false);
         return;
       }
       const fields = columns.map((column) => column.field);
       table.setFilter((data: RowData<GridCellValue>) =>
-        fields.some((field) => cellToText(data[field]).toLowerCase().includes(query)),
+        rowMatchesText((field) => data[field] ?? null, fields, term),
       );
     },
   };
