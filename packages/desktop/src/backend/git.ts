@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
-import { assertRestoreKeepsOtherFiles } from "@jxsuite/server/git-restore";
+import { restoreFromHead } from "@jxsuite/server/git-restore";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import type {
   GitBranchesResult,
@@ -67,9 +67,11 @@ export function parsePorcelainV1(out: string): GitFileStatus[] {
       continue;
     }
     let path = rest;
+    let from: string | undefined;
     if (nulTerminated) {
       if (xy.includes("R") || xy.includes("C")) {
         index += 1;
+        from = records[index];
       }
     } else {
       const arrow = rest.indexOf(" -> ");
@@ -77,7 +79,8 @@ export function parsePorcelainV1(out: string): GitFileStatus[] {
     }
     const [x = " ", y = " "] = xy;
     if (x !== " ") {
-      files.push({ path, staged: true, status: STATUS_LETTERS.get(x) ?? x });
+      const status = STATUS_LETTERS.get(x) ?? x;
+      files.push({ path, staged: true, status, ...(status === "R" && from && { from }) });
     }
     if (y !== " ") {
       files.push({ path, staged: false, status: STATUS_LETTERS.get(y) ?? y });
@@ -221,6 +224,9 @@ export function createGitOps(
     const files = parsePorcelainV1(out);
     for (const file of files) {
       file.path = projectRelativePath(prefix, file.path);
+      if (file.from !== undefined) {
+        file.from = projectRelativePath(prefix, file.from);
+      }
     }
 
     let ahead = 0;
@@ -368,11 +374,7 @@ export function createGitOps(
     if (params.files.length === 0) {
       return;
     }
-    const staged = await repoGit("ls-files", "-z");
-    assertRestoreKeepsOtherFiles(session.projectRoot ?? "", params.files, staged);
-    // From the last commit, not the index: Review changes stages every change it shows.
-    // Literal: a route file such as `[slug].json` is a name, not a pattern.
-    await repoGit("--literal-pathspecs", "checkout", "HEAD", "--", ...params.files);
+    await restoreFromHead(session.projectRoot ?? "", params.files, (args) => repoGit(...args));
   }
 
   async function gitInit(): Promise<void> {

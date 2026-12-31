@@ -463,13 +463,15 @@ export function runCloneRepository(): void {
 
 /**
  * Whether discarding this path has something to go back to and costs nothing else. The last commit
- * does not hold an untracked file, a newly staged one, a copy or a rename's new name. And where a
- * new file has taken a folder's place, or the reverse, restoring the old one would delete the new.
+ * does not hold an untracked file, a newly staged one or a copy. A rename's new name goes back to
+ * the old one where the status carries it. And where a new file has taken a folder's place, or the
+ * reverse, restoring the old one would delete the new.
  */
 export function canDiscard(path: string): boolean {
   return !(shell.git.status?.files ?? []).some(
     (file: GitFileStatus) =>
       ["U", "A", "R", "C"].includes(file.status) &&
+      !(file.status === "R" && file.from !== undefined && file.path === path) &&
       (file.path === path || file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`)),
   );
 }
@@ -690,7 +692,11 @@ export async function discardFile(path: string): Promise<void> {
   if (!canDiscard(path)) {
     return;
   }
-  const confirmed = await showConfirmDialog("Discard Changes", `Discard changes to ${path}?`, {
+  const from = shell.git.status?.files.find((file) => file.path === path && file.from)?.from;
+  const question = from
+    ? `Restore ${from}? ${path} is removed if nothing in it changed, and kept otherwise.`
+    : `Discard changes to ${path}?`;
+  const confirmed = await showConfirmDialog("Discard Changes", question, {
     confirmLabel: "Discard",
     destructive: true,
   });

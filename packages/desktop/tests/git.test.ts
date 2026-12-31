@@ -258,6 +258,29 @@ describe("gitDiscard", () => {
     expect(run(["git", "show", ":swap2"])).toBe("new work");
   });
 
+  test("restores a renamed file under its old name, which status carries", async () => {
+    writeFileSync(join(FIXTURES, "before.txt"), "one\ntwo\nthree\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "before"]);
+    run(["git", "mv", "before.txt", "after.txt"]);
+    const status = await gitStatus();
+    expect(status.files.find((f) => f.path === "after.txt")?.from).toBe("before.txt");
+    await gitDiscard({ files: ["after.txt"] });
+    expect(await Bun.file(join(FIXTURES, "before.txt")).text()).toBe("one\ntwo\nthree\n");
+    expect(await Bun.file(join(FIXTURES, "after.txt")).exists()).toBe(false);
+  });
+
+  test("keeps the new file of an edited rename", async () => {
+    writeFileSync(join(FIXTURES, "draft.txt"), "one\ntwo\nthree\nfour\n");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "draft"]);
+    run(["git", "mv", "draft.txt", "final.txt"]);
+    writeFileSync(join(FIXTURES, "final.txt"), "one\ntwo\nthree\nfour\nfive\n");
+    await gitDiscard({ files: ["final.txt"] });
+    expect(await Bun.file(join(FIXTURES, "draft.txt")).text()).toBe("one\ntwo\nthree\nfour\n");
+    expect(await Bun.file(join(FIXTURES, "final.txt")).text()).toContain("five");
+  });
+
   test("throws a staged change away, back to the last commit", async () => {
     writeFileSync(join(FIXTURES, "committed.txt"), "staged edit");
     await gitStage({ files: ["committed.txt"] });
