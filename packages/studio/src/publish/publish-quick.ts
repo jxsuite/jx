@@ -48,6 +48,9 @@ export const QUICK_LIST_LIMIT = 4;
 /** How many pages each changed template is drawn on, by path, once the panel has read them. */
 const _reach = reactive<Record<string, number>>({});
 
+/** Publish now is waiting on its own publish. */
+const _sending = reactive({ active: false });
+
 /** What else a change touches, as its row says it: "affects 4 pages", or "" for none known. */
 function reachNote(item: ReviewItem): string {
   const pages = _reach[item.path];
@@ -108,11 +111,16 @@ export function quickPublishView(): PublishQuickView {
   const destination = effectiveDestination(chosen);
   const checks = publishChecks();
   const open = checks.some((check) => check.state !== "done");
-  const blocker = shell.git.error || publishBlocker(destination, true);
+  const refused = publishBlocker(destination, true);
+  const blocker = shell.git.error || refused;
+  const sending = _sending.active;
+  const blocked = !sending && refused !== "";
+  const blockedHint = shell.git.loading ? "Wait for the current git operation to finish." : refused;
   const shown = items.slice(0, QUICK_LIST_LIMIT);
   const rest = items.slice(QUICK_LIST_LIMIT);
   return {
-    blocked: publishBlocker(destination, true) !== "",
+    blocked,
+    blockedHint: blocked ? blockedHint : "",
     blocker,
     checksIcon: open ? "warning-circle" : "check",
     checksLine: checksLine(checks),
@@ -128,6 +136,7 @@ export function quickPublishView(): PublishQuickView {
     listState: listedWhen(files.length > 0),
     more: moreLine(rest),
     rows: shown.map((item) => quickRow(item)),
+    sending,
     summary: shell.git.commitMessage,
   };
 }
@@ -144,6 +153,7 @@ export function closeQuickPublish(): void {
   const open = _open;
   _open = null;
   if (open) {
+    shell.publish.quickOpen = false;
     open.scope.stop();
     open.handle.close();
   }
@@ -164,18 +174,24 @@ export function openQuickPublish(): PublishQuickSurfaceHandle {
     actions: {
       closed: () => {
         if (_open?.handle === handle) {
+          shell.publish.quickOpen = false;
           _open.scope.stop();
           _open = null;
         }
       },
       confirm: () => {
+        _sending.active = true;
         void publishChanges(effectiveDestination(shell.publish.destination), {
           includeAll: true,
-        }).then((published) => {
-          if (published) {
-            closeQuickPublish();
-          }
-        });
+        })
+          .then((published) => {
+            if (published) {
+              closeQuickPublish();
+            }
+          })
+          .finally(() => {
+            _sending.active = false;
+          });
       },
       editSummary: (value) => {
         shell.git.commitMessage = value;
@@ -203,5 +219,6 @@ export function openQuickPublish(): PublishQuickSurfaceHandle {
     });
   });
   _open = { handle, scope };
+  shell.publish.quickOpen = true;
   return handle;
 }

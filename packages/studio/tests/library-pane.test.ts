@@ -27,6 +27,7 @@ import {
   surfaceOf,
   topDialog,
 } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { getPlatform } from "../src/platform";
@@ -778,6 +779,7 @@ describe("the Table's selection and Cover column", () => {
     expect(part("bulk-text")!.textContent).toBe("Tick the posts to delete");
     const del = part("bulk-delete")!;
     expect("disabled" in del ? del.disabled : null).toBe(true);
+    expect(hintOf(del)).toBe("Tick the posts to delete");
     // Done turns selecting off and forgets what was ticked.
     tick(parts("select-row")[0]!, true);
     await flush();

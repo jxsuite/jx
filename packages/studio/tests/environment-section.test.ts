@@ -184,6 +184,23 @@ describe("the Environment section", () => {
     expect(container.textContent).not.toContain("s3cret");
   });
 
+  test("a refused button says why", async () => {
+    const { container } = await setup(WORKERS);
+    const why = (part: string): string | null =>
+      container.querySelector(`[part="${part}"] [part="control"]`)!.getAttribute("title");
+    await choose(container, "BETTER_AUTH_SECRET");
+    expect(why("save-local")).toBe("Type a value first");
+    expect(why("push-remote")).toBe("Type a value first");
+    expect(why("save-project")).toBe("A secret is never saved in the project file");
+    await type(container, "x");
+    expect(why("save-local")).toBeNull();
+    await choose(container, "PLAIN");
+    expect(why("push-remote")).toBe("Only a secret is pushed to Cloudflare");
+    clearCfConnection();
+    await press(container, "refresh");
+    expect(why("push-remote")).toBe("Connect a Cloudflare account first");
+  });
+
   test("a secret pushed to Cloudflare goes to setRemoteSecrets with the stored connection", async () => {
     const setRemoteSecrets = mock(async (_auth: CloudflareAuth, _patch: KeyValuePatch) => ({
       names: ["BETTER_AUTH_SECRET"],

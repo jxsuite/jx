@@ -40,6 +40,7 @@ function section(
     noLocales: locales.length === 0,
     originRouting: routing === "origin",
     pending,
+    pickerHelp: locales.length === 0 ? "Add a language first" : "",
     problems,
     refusal,
     remove: () => null,

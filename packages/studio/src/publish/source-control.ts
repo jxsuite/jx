@@ -466,18 +466,32 @@ export function runCloneRepository(): void {
 }
 
 /**
- * Whether discarding this path has something to go back to and costs nothing else. The last commit
- * does not hold an untracked file, a newly staged one or a copy. A rename's new name goes back to
- * the old one where the status carries it. And where a new file has taken a folder's place, or the
- * reverse, restoring the old one would delete the new.
+ * Why this path cannot be discarded, or `""` where it can. The last commit does not hold an
+ * untracked file, a newly staged one or a copy. A rename's new name goes back to the old one where
+ * the status carries it. And where a new file has taken a folder's place, or the reverse, restoring
+ * the old one would delete the new.
  */
-export function canDiscard(path: string): boolean {
-  return !(shell.git.status?.files ?? []).some(
+export function discardRefusal(path: string): string {
+  const unsaved = (shell.git.status?.files ?? []).filter(
     (file: GitFileStatus) =>
       ["U", "A", "R", "C"].includes(file.status) &&
-      !(file.status === "R" && file.from !== undefined && file.path === path) &&
-      (file.path === path || file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`)),
+      !(file.status === "R" && file.from !== undefined && file.path === path),
   );
+  const own = unsaved.find((file) => file.path === path);
+  if (own) {
+    return own.status === "U" || own.status === "A"
+      ? "A new file has no saved version to go back to"
+      : "A renamed or copied file has no saved version to go back to";
+  }
+  const inItsPlace = unsaved.some(
+    (file) => file.path.startsWith(`${path}/`) || path.startsWith(`${file.path}/`),
+  );
+  return inItsPlace ? "Restoring this would delete the new file in its place" : "";
+}
+
+/** Whether discarding this path has something to go back to and costs nothing else. */
+export function canDiscard(path: string): boolean {
+  return discardRefusal(path) === "";
 }
 
 // ─── Verbs ───────────────────────────────────────────────────────────────────

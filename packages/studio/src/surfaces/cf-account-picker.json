@@ -262,7 +262,13 @@
                               "size": "sm",
                               "variant": "accent",
                               "disabled": {
-                                "$ref": "$map/item/busy"
+                                "$ref": "$map/item/disabled"
+                              },
+                              "loading": {
+                                "$ref": "$map/item/loading"
+                              },
+                              "hint": {
+                                "$ref": "$map/item/hint"
                               }
                             },
                             "onclick": {

@@ -1285,7 +1285,7 @@
                                       },
                                       "$props": {
                                         "size": "sm",
-                                        "disabled": {
+                                        "loading": {
                                           "$ref": "#/state/browsing"
                                         }
                                       },

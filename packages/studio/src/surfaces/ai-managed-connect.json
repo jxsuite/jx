@@ -52,7 +52,7 @@
       "$props": {
         "size": "sm",
         "variant": "accent",
-        "disabled": {
+        "loading": {
           "$ref": "#/state/busy"
         }
       },

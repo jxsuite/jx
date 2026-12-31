@@ -100,7 +100,10 @@ export interface GridViewsSurfaceHandle extends PopoverSurfaceHandle {
   update: (view: GridViewsView) => void;
 }
 
-interface GridViewsScope extends GridViewsView, GridViewsActions {}
+interface GridViewsScope extends GridViewsView, GridViewsActions {
+  /** The direction field's help line while it is off. */
+  sortDirHelp: string;
+}
 
 /** Write a projection into the scope. */
 function project(scope: GridViewsScope, view: GridViewsView): void {
@@ -116,6 +119,7 @@ function project(scope: GridViewsScope, view: GridViewsView): void {
   scope.sortField = view.sortField;
   scope.sortDir = view.sortDir;
   scope.sortDirDisabled = view.sortDirDisabled;
+  scope.sortDirHelp = view.sortDirDisabled ? "Choose a column to sort by" : "";
   scope.groupField = view.groupField;
 }
 
@@ -148,6 +152,7 @@ export function openGridViewsSurface(
     setSortField: actions.setSortField,
     sortDir: "asc",
     sortDirDisabled: true,
+    sortDirHelp: "",
     sortField: "",
     moveColumn: actions.moveColumn,
     toggleColumn: actions.toggleColumn,

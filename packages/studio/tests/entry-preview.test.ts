@@ -4,6 +4,7 @@
  * title, and a step through the rest.
  */
 import { enableContentExtension, flush, installMockPlatform, resetStudioState } from "./harness";
+import { hintOf } from "./kit-readers";
 import { refreshFormats } from "../src/format/format-host";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { CommandArgValues } from "../src/commands/command-args";
@@ -132,6 +133,7 @@ describe("what the bar says", () => {
     tab.session.ui.previewParams = { slug: "designing" };
     expect(entryPreviewView("primary", tab)).toEqual({
       nextDisabled: false,
+      nextHint: "Next entry",
       note: "",
       options: [
         { label: "Designing for Slowness", value: "designing" },
@@ -139,6 +141,7 @@ describe("what the bar says", () => {
         { label: "untitled", value: "untitled" },
       ],
       prevDisabled: true,
+      prevHint: "This is the first entry",
       region: "pane.primary/entry-preview",
       status: "ready",
       value: "designing",
@@ -146,13 +149,17 @@ describe("what the bar says", () => {
     tab.session.ui.previewParams = { slug: "untitled" };
     expect(entryPreviewView("primary", tab)).toMatchObject({
       nextDisabled: true,
+      nextHint: "This is the last entry",
       prevDisabled: false,
+      prevHint: "Previous entry",
     });
     // A value the list does not hold steps nowhere.
     tab.session.ui.previewParams = {};
     expect(entryPreviewView("primary", tab)).toMatchObject({
       nextDisabled: true,
+      nextHint: "Choose an entry first",
       prevDisabled: true,
+      prevHint: "Choose an entry first",
       value: "",
     });
   });
@@ -229,6 +236,7 @@ describe("the mounted bar", () => {
     expect(root.textContent).toContain("Previewing entry");
     const select = host.querySelector<HTMLElement & { value: string }>('[part="entry"]')!;
     expect(select.value).toBe("notes");
+    expect(hintOf(host.querySelector('[part="previous"]'))).toBe("Previous entry");
 
     host.querySelector<HTMLElement>('[part="next"]')!.click();
     host.querySelector<HTMLElement>('[part="previous"]')!.click();
@@ -248,6 +256,7 @@ describe("the mounted bar", () => {
     attachEntryPreview("primary", host);
     renderEntryPreview("primary", tab);
     await flush(12);
+    expect(hintOf(host.querySelector('[part="previous"]'))).toBe("This is the first entry");
     host.querySelector<HTMLElement>('[part="previous"]')!.click();
     closeAllTabs();
     host.querySelector<HTMLElement>('[part="next"]')!.click();

@@ -55,6 +55,8 @@ export interface GridPanelView {
   canDelete: boolean;
   /** The View button's label: "View", the applied view's name, or that name with a drift dot. */
   viewLabel: string;
+  /** Whether the View panel is showing. */
+  viewsOpen?: boolean;
   /** What the filter box holds. Part of the saved view, so it survives a tab switch. */
   filter: string;
   groupState: Shown;
@@ -101,19 +103,56 @@ export interface GridPanelSurfaceHandle {
   dispose: () => void;
 }
 
+/** Each toolbar button's tooltip, and the save running on the button that started it. */
+interface GridPanelReasons {
+  saving: boolean;
+  saveHint: string;
+  refreshHint: string;
+  addHint: string;
+  deleteHint: string;
+  fillHint: string;
+  replaceHint: string;
+  prevHint: string;
+  nextHint: string;
+}
+
 /** The scope the document reads: {@link GridPanelView} plus the actions its controls call. */
-interface GridPanelScope extends GridPanelView, GridPanelActions {}
+interface GridPanelScope extends GridPanelView, GridPanelActions, GridPanelReasons {}
+
+/** Why each control cannot act, or what it does while it can. */
+function reasons(view: GridPanelView): GridPanelReasons {
+  /* The edit controls are off exactly while a save runs. */
+  const saving = view.editDisabled;
+  const loading = view.countState === "loading" ? "Wait for the rows to finish loading" : "";
+  const busy = saving ? "Wait for the save to finish" : loading;
+  const edit = (hint: string) => (saving ? "Wait for the save to finish" : hint);
+  return {
+    addHint: edit("Add a row (saved on Save)"),
+    deleteHint: edit("Mark selected rows for deletion"),
+    fillHint: edit("Fill the selected range down from its first row (Ctrl/Cmd-D)"),
+    /* A save turns neither page button off, so it is never their reason. */
+    nextHint: view.nextDisabled ? loading || "This is the last page" : "Next page",
+    prevHint: view.prevDisabled ? loading || "This is the first page" : "Previous page",
+    refreshHint: view.refreshDisabled ? busy : "Reload from source",
+    replaceHint: edit("Find & replace across text cells"),
+    saveHint: view.saveDisabled && !saving ? "No edits to save" : "",
+    saving,
+  };
+}
 
 /** Write a projection into the scope. */
 function project(scope: GridPanelScope, view: GridPanelView): void {
   scope.view = view.view;
   scope.saveLabel = view.saveLabel;
-  scope.saveDisabled = view.saveDisabled;
+  Object.assign(scope, reasons(view));
+  /* The button that saves is busy (`loading`) rather than off. */
+  scope.saveDisabled = view.saveDisabled && !view.editDisabled;
   scope.editDisabled = view.editDisabled;
   scope.refreshDisabled = view.refreshDisabled;
   scope.canInsert = view.canInsert;
   scope.canDelete = view.canDelete;
   scope.viewLabel = view.viewLabel;
+  scope.viewsOpen = view.viewsOpen === true;
   scope.filter = view.filter;
   scope.groupState = view.groupState;
   scope.groupNote = view.groupNote;
@@ -148,7 +187,16 @@ export function mountGridPanelSurface(
 ): GridPanelSurfaceHandle {
   host.replaceChildren();
   const scope: GridPanelScope = reactive<GridPanelScope>({
+    addHint: "",
     addRow: actions.addRow,
+    deleteHint: "",
+    fillHint: "",
+    nextHint: "",
+    prevHint: "",
+    refreshHint: "",
+    replaceHint: "",
+    saveHint: "",
+    saving: false,
     canDelete: false,
     canInsert: false,
     countLabel: "",
@@ -178,6 +226,7 @@ export function mountGridPanelSurface(
     setFilter: actions.setFilter,
     view: "grid",
     viewLabel: "View",
+    viewsOpen: false,
   });
   project(scope, view);
 

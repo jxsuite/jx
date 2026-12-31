@@ -55,7 +55,7 @@ export interface AiCredentialsView {
   endpointPlaceholder: string;
   /** The catalogue the last successful listing returned; empty draws no chevron on the field. */
   models: SurfaceOption[];
-  /** A listing is in flight: the button says so and refuses a second one. */
+  /** A listing is in flight: the button says so, and `loading` swallows a second press. */
   modelsLoading: boolean;
   /** What the fetch button reads — including while it is working, and once a list has landed. */
   fetchLabel: string;

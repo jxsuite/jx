@@ -62,7 +62,6 @@ export const SETTINGS_MENU_PLACEMENT = "settings/menu" as const;
 
 let _menu: MenuHandle | null = null;
 let _unsubscribe: (() => void) | null = null;
-let _rerender: (() => void) | null = null;
 
 // ─── Where a submenu's rows come from ─────────────────────────────────────────
 
@@ -194,13 +193,14 @@ export function dismissSettingsMenu(): void {
 /**
  * Open the gear menu anchored to `anchor` — or close it, when it is already open.
  *
- * `rerender` is called on open and on dismiss so the trigger's `aria-expanded` and its open-state
- * class stay lit BINDINGS rather than imperative attribute writes; a stale `aria-expanded` is a
- * defect this app has shipped before. Same seam as `showContextMenu(e, path, { rerender })`.
- *
  * @param anchor - The control the menu hangs off — the top bar's gear.
+ * @param opts - `expanded` is the trigger's `aria-expanded`, a binding rather than an attribute
+ *   write; a stale one is a defect this app has shipped before.
  */
-export function openSettingsMenu(anchor: HTMLElement, opts: { rerender?: () => void } = {}): void {
+export function openSettingsMenu(
+  anchor: HTMLElement,
+  opts: { expanded?: (open: boolean) => void } = {},
+): void {
   if (_menu) {
     dismissSettingsMenu();
     return;
@@ -213,8 +213,8 @@ export function openSettingsMenu(anchor: HTMLElement, opts: { rerender?: () => v
   if (rows.length === 0) {
     return;
   }
-  _rerender = opts.rerender ?? null;
   const handle = openMenu({
+    ...(opts.expanded && { expanded: opts.expanded }),
     label: "Settings",
     onClosed: (closedHandle) => {
       if (_menu !== closedHandle) {
@@ -223,10 +223,6 @@ export function openSettingsMenu(anchor: HTMLElement, opts: { rerender?: () => v
       _menu = null;
       _unsubscribe?.();
       _unsubscribe = null;
-      const rerender = _rerender;
-      _rerender = null;
-      // Last, so `aria-expanded` repaints against the cleared state.
-      rerender?.();
     },
     opener: anchor,
     /* Below the gear, its RIGHT edge flush with the gear's. The gear sits at the right-hand end of
@@ -250,5 +246,4 @@ export function openSettingsMenu(anchor: HTMLElement, opts: { rerender?: () => v
     }
     handle.setRows(buildSettingsMenuRows(live));
   });
-  _rerender?.();
 }

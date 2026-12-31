@@ -9,6 +9,7 @@
 
 import "./harness";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { hintOf } from "./kit-readers";
 import type { ChangeMap } from "../src/canvas/diff-marks";
 import type { AnyCommand } from "../src/commands/registry";
 import type { CommandArgValues } from "../src/commands/command-args";
@@ -197,6 +198,18 @@ describe("what the toolbar says", () => {
     setDiffChangeMap("primary", mapOf([modified(0), modified(1), modified(2)]));
     const el = await draw("primary");
     expect(el.textContent).toContain("3 changes");
+  });
+
+  test("a step that cannot be taken says why, and a live one keeps its name", async () => {
+    setDiffChangeMap("primary", mapOf([modified(0), modified(1)]));
+    const el = await draw("primary");
+    expect(hintOf(stepper(el, "previous"))).toBe("No change is selected yet");
+    expect(hintOf(stepper(el, "next"))).toBe("Next change");
+    await stepDiffAndReveal("primary", 1);
+    await stepDiffAndReveal("primary", 1);
+    await flush();
+    expect(hintOf(stepper(el, "previous"))).toBe("Previous change");
+    expect(hintOf(stepper(el, "next"))).toBe("This is the last change");
   });
 
   test("counts one change in the singular", async () => {

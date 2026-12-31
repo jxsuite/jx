@@ -137,6 +137,8 @@ function projectRow(record: Notification): ProblemRowView {
   const reason = command && id !== undefined ? registry!.disabledReason(id) : undefined;
   return {
     actionDisabled: reason !== undefined,
+    actionHint:
+      command === null || reason === undefined ? "" : `${command.title} — requires ${reason}`,
     actionLabel: command?.title ?? "",
     actionTitle:
       command === null

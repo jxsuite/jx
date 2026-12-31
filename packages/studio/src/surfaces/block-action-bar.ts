@@ -82,6 +82,11 @@ export interface BlockBarView {
   /** `"menu"` when the badge opens the convert list, `""` when it cannot. */
   tagPopup: string;
   tagDisabled: boolean;
+  /** Whether the list each of these four buttons opens is showing. */
+  tagOpen?: boolean;
+  insertOpen?: boolean;
+  rowsOpen?: boolean;
+  caseOpen?: boolean;
   canDrag: boolean;
   dragHint: string;
   verbs: BlockBarTool[];
@@ -103,6 +108,9 @@ export interface BlockBarView {
   rowsHint: string;
   rowPrevDisabled: boolean;
   rowNextDisabled: boolean;
+  /** Each arrow's tooltip: its name, or why it cannot step. */
+  rowPrevHint: string;
+  rowNextHint: string;
   /** The case picker of a selected `$switch`. */
   caseState: Shown;
   /** "Case: open". */
@@ -124,6 +132,8 @@ export interface BlockBarPill {
   property: string;
   /** What a press opens: the tag's popover (`dialog`), or the list of the bindings left (`menu`). */
   popup: "dialog" | "menu";
+  /** Whether that popover or list is showing. */
+  open?: boolean;
 }
 
 /** What the bar's controls do. Every one of these is a decision, so every one comes from the flow. */
@@ -200,6 +210,7 @@ export function emptyBlockBarView(): BlockBarView {
     canDrag: false,
     caseHint: "",
     caseLabel: "",
+    caseOpen: false,
     caseState: "hidden",
     dragHint: "",
     formats: [],
@@ -207,6 +218,7 @@ export function emptyBlockBarView(): BlockBarView {
     hasOverflow: false,
     insertDisabled: false,
     insertHint: "Insert dynamic tag",
+    insertOpen: false,
     offscreen: false,
     overflowOpen: false,
     parentDisabled: true,
@@ -215,13 +227,17 @@ export function emptyBlockBarView(): BlockBarView {
     pills: [],
     rowLabel: "",
     rowNextDisabled: true,
+    rowNextHint: "Next row",
     rowPrevDisabled: true,
+    rowPrevHint: "Previous row",
     rowState: "hidden",
     rowsHint: "",
+    rowsOpen: false,
     showFormat: false,
     tagDisabled: true,
     tagHint: "",
     tagLabel: "",
+    tagOpen: false,
     tagPopup: "",
     verbs: [],
     visible: false,

@@ -572,6 +572,9 @@
                       "$ref": "#/state/quickTooltip"
                     },
                     "haspopup": "dialog",
+                    "expanded": {
+                      "$ref": "#/state/quickOpen"
+                    },
                     "disabled": {
                       "$ref": "#/state/quickDisabled"
                     }

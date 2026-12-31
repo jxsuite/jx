@@ -387,8 +387,7 @@
                 "quiet": true,
                 "icon": "arrows-clockwise",
                 "label": "Refreshing\u2026",
-                "loading": true,
-                "disabled": true
+                "loading": true
               },
               "textContent": "Refreshing\u2026"
             }

@@ -79,6 +79,8 @@ interface LocalesFlags {
   listState: Listed;
   /** Both pickers are disabled with nothing to pick — the empty case, said to the controls. */
   noLocales: boolean;
+  /** Why the pickers are disabled; `""` while they are not. */
+  pickerHelp: string;
   /** The tag field's own refusal state, beside the sentence it draws under itself. */
   invalid: boolean;
   hasError: boolean;
@@ -99,14 +101,16 @@ const mounts = new WeakMap<HTMLElement, Mounted>();
 
 /** The view plus the flags the document switches on. */
 function derive(view: LocalesView): LocalesView & LocalesFlags {
+  const noLocales = view.locales.length === 0;
   return {
     ...view,
     hasError: view.error !== "",
     hasProblems: view.problems !== "",
     invalid: view.refusal !== "",
-    listState: listedWhen(view.locales.length > 0),
-    noLocales: view.locales.length === 0,
+    listState: listedWhen(!noLocales),
+    noLocales,
     originRouting: view.routing === "origin",
+    pickerHelp: noLocales ? "Add a language first" : "",
   };
 }
 

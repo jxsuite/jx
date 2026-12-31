@@ -421,6 +421,9 @@
                                     "size": "sm",
                                     "disabled": {
                                       "$ref": "$map/item/actionDisabled"
+                                    },
+                                    "hint": {
+                                      "$ref": "$map/item/actionHint"
                                     }
                                   },
                                   "attributes": {

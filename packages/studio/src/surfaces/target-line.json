@@ -264,6 +264,7 @@
                 "type": "button",
                 "data-seg": "selector",
                 "aria-haspopup": "menu",
+                "aria-expanded": "${state.selectorOpen}",
                 "title": "The state or nested rule these edits land in — click to choose another"
               },
               "textContent": "${state.selectorLabel} ⌄",

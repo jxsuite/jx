@@ -452,7 +452,11 @@ export function dismissPresetMenu(): void {
  * typeahead, light dismissal, the disabled row's `requires` sentence and the Escape that closes it
  * (`studio-ui-guidelines.md` §12.5); this hands it rows.
  */
-function openPresetMenu(paneId: string, anchor: HTMLElement): void {
+function openPresetMenu(
+  paneId: string,
+  anchor: HTMLElement,
+  expanded?: (open: boolean) => void,
+): void {
   dismissPresetMenu();
   const registry = activeRegistry();
   if (!registry) {
@@ -462,6 +466,7 @@ function openPresetMenu(paneId: string, anchor: HTMLElement): void {
   _presetMenu = openMenu({
     label: "Show beside this pane",
     opener: anchor,
+    ...(expanded && { expanded }),
     onClosed: () => {
       _presetMenu = null;
     },
@@ -1082,8 +1087,8 @@ function actionsFor(paneId: string, ctx: PaneContextCtx): PaneContextActions {
     manageContexts: () => {
       void runActiveReported("settings.open", { section: "contexts" }, "Context Bar");
     },
-    openPresetMenu: (anchor) => {
-      openPresetMenu(paneId, anchor);
+    openPresetMenu: (anchor, expanded) => {
+      openPresetMenu(paneId, anchor, expanded);
     },
     setBreakpoint: (media) => {
       // The base row's value is the empty string, which the command reads back as "no breakpoint".

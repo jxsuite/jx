@@ -933,17 +933,40 @@ describe("repository-access footer", () => {
     granted = true;
     click(refreshButton()!);
     await flush();
-    // Mid-refresh the list is unknown again, so Refresh cannot be double-fired.
-    expect(refreshButton()!.disabled).toBe(true);
+    // Mid-refresh Refresh is loading rather than disabled, so it swallows a second press.
+    expect(refreshButton()!.getAttribute("aria-busy")).toBe("true");
+    expect(refreshButton()!.disabled).toBe(false);
     expect(emptyText()).toContain("Loading repositories…");
 
     release!();
     await flush(2);
     expect(rows()).toHaveLength(2);
-    expect(refreshButton()!.disabled).toBe(false);
+    expect(refreshButton()!.getAttribute("aria-busy")).toBeNull();
 
     dismiss();
     expect(await promise).toBeNull();
+  });
+
+  test("while an import runs Refresh says what it is waiting for", async () => {
+    let finish: (value: { root: string }) => void = () => {};
+    installMockPlatform({
+      getAccountStatus: () => Promise.resolve(accessStatus()),
+      importProject: () =>
+        new Promise<{ root: string }>((resolve) => {
+          finish = resolve;
+        }),
+      listRepos: () => Promise.resolve(REPOS),
+    });
+    const promise = openAddRepoModal();
+    await flush(3);
+    click(rows()[0]!);
+    await flush();
+    pressOpen();
+    await flush();
+    expect(refreshButton()!.disabled).toBe(true);
+    expect(refreshButton()!.getAttribute("title")).toBe("Wait for adding octocat/site to finish");
+    finish({ root: "octocat/site@main" });
+    await promise;
   });
 
   test("Refresh scans the chosen repository again, since a project.json may have just landed", async () => {

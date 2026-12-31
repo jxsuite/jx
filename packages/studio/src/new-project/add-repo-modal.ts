@@ -673,6 +673,9 @@ function viewOf(): AddRepoView {
     ...detail,
     access: accessOf(),
     busy: _busy,
+    busyReason: _busy
+      ? `Wait for ${_mode === "open" ? "opening" : "adding"} ${_selected} to finish`
+      : "",
     canConfirm: canConfirm(),
     confirmLabel: _busy ? (_mode === "open" ? "Opening…" : "Adding…") : verb,
     emptyState: emptyStateOf(),

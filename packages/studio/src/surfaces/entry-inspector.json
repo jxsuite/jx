@@ -189,8 +189,7 @@
               "$props": {
                 "size": "sm",
                 "quiet": true,
-                "hint": "Edit this collection's fields in Project Settings",
-                "haspopup": "dialog"
+                "hint": "Edit this collection's fields in Project Settings"
               },
               "onclick": {
                 "$prototype": "Function",

@@ -840,6 +840,9 @@
                                 },
                                 "hint": {
                                   "$ref": "#/state/controls/clone/hint"
+                                },
+                                "loading": {
+                                  "$ref": "#/state/controls/clone/loading"
                                 }
                               },
                               "onclick": {
@@ -910,6 +913,9 @@
                                 },
                                 "hint": {
                                   "$ref": "#/state/controls/init/hint"
+                                },
+                                "loading": {
+                                  "$ref": "#/state/controls/init/loading"
                                 }
                               },
                               "onclick": {
@@ -949,6 +955,9 @@
                                 },
                                 "hint": {
                                   "$ref": "#/state/controls/createRepository/hint"
+                                },
+                                "loading": {
+                                  "$ref": "#/state/controls/createRepository/loading"
                                 }
                               },
                               "onclick": {
@@ -1009,6 +1018,9 @@
                                 },
                                 "disabled": {
                                   "$ref": "#/state/controls/refresh/disabled"
+                                },
+                                "loading": {
+                                  "$ref": "#/state/controls/refresh/loading"
                                 }
                               },
                               "onclick": {
@@ -1101,6 +1113,9 @@
                                         },
                                         "disabled": {
                                           "$ref": "#/state/controls/push/disabled"
+                                        },
+                                        "loading": {
+                                          "$ref": "#/state/controls/push/loading"
                                         }
                                       },
                                       "onclick": {
@@ -1130,6 +1145,9 @@
                                     },
                                     "hint": {
                                       "$ref": "#/state/controls/createRepository/hint"
+                                    },
+                                    "loading": {
+                                      "$ref": "#/state/controls/createRepository/loading"
                                     }
                                   },
                                   "onclick": {
@@ -1396,6 +1414,9 @@
                                   "disabled": {
                                     "$ref": "$map/item/disabled"
                                   },
+                                  "hint": {
+                                    "$ref": "$map/item/hint"
+                                  },
                                   "quiet": false
                                 },
                                 "onclick": {
@@ -1566,7 +1587,7 @@
                                 "quiet": true,
                                 "label": "Refresh deployments",
                                 "hint": "Ask the host again",
-                                "disabled": {
+                                "loading": {
                                   "$ref": "#/state/deploysBusy"
                                 }
                               },
@@ -1940,6 +1961,9 @@
                                   "disabled": {
                                     "$ref": "$map/item/disabled"
                                   },
+                                  "hint": {
+                                    "$ref": "$map/item/hint"
+                                  },
                                   "quiet": false
                                 },
                                 "onclick": {
@@ -2046,6 +2070,9 @@
                                   "size": "sm",
                                   "disabled": {
                                     "$ref": "$map/item/disabled"
+                                  },
+                                  "hint": {
+                                    "$ref": "$map/item/hint"
                                   },
                                   "quiet": false
                                 },
@@ -2378,6 +2405,9 @@
                                 },
                                 "hint": {
                                   "$ref": "#/state/controls/newBranch/hint"
+                                },
+                                "loading": {
+                                  "$ref": "#/state/controls/newBranch/loading"
                                 }
                               },
                               "onclick": {
@@ -2534,7 +2564,13 @@
                                                 "$ref": "$map/item/switchName"
                                               },
                                               "disabled": {
-                                                "$ref": "#/state/busy"
+                                                "$ref": "$map/item/switchDisabled"
+                                              },
+                                              "hint": {
+                                                "$ref": "$map/item/switchHint"
+                                              },
+                                              "loading": {
+                                                "$ref": "$map/item/switching"
                                               }
                                             },
                                             "onclick": {
@@ -2665,10 +2701,13 @@
                   "$props": {
                     "variant": "accent",
                     "loading": {
-                      "$ref": "#/state/pulling"
+                      "$ref": "#/state/controls/pull/loading"
                     },
                     "disabled": {
                       "$ref": "#/state/controls/pull/disabled"
+                    },
+                    "hint": {
+                      "$ref": "#/state/controls/pull/reason"
                     }
                   },
                   "onclick": {
@@ -2794,10 +2833,13 @@
                   "$props": {
                     "variant": "accent",
                     "loading": {
-                      "$ref": "#/state/pulling"
+                      "$ref": "#/state/controls/pull/loading"
                     },
                     "disabled": {
                       "$ref": "#/state/controls/pull/disabled"
+                    },
+                    "hint": {
+                      "$ref": "#/state/controls/pull/reason"
                     }
                   },
                   "onclick": {
@@ -3039,7 +3081,7 @@
                             "$ref": "$map/item/discardLabel"
                           },
                           "hint": {
-                            "$ref": "$map/item/discardLabel"
+                            "$ref": "$map/item/discardHint"
                           },
                           "disabled": {
                             "$ref": "$map/item/cannotDiscard"
@@ -3155,6 +3197,9 @@
                                   "size": "sm",
                                   "disabled": {
                                     "$ref": "$map/item/actionDisabled"
+                                  },
+                                  "hint": {
+                                    "$ref": "$map/item/actionHint"
                                   }
                                 },
                                 "onclick": {
@@ -3212,6 +3257,9 @@
                     },
                     "disabled": {
                       "$ref": "#/state/controls/refresh/disabled"
+                    },
+                    "loading": {
+                      "$ref": "#/state/controls/refresh/loading"
                     }
                   },
                   "onclick": {
@@ -3304,6 +3352,9 @@
                             },
                             "disabled": {
                               "$ref": "#/state/controls/push/disabled"
+                            },
+                            "loading": {
+                              "$ref": "#/state/controls/push/loading"
                             }
                           },
                           "onclick": {
@@ -3333,6 +3384,9 @@
                         },
                         "hint": {
                           "$ref": "#/state/controls/createRepository/hint"
+                        },
+                        "loading": {
+                          "$ref": "#/state/controls/createRepository/loading"
                         }
                       },
                       "onclick": {
@@ -3656,6 +3710,12 @@
                     "size": "md",
                     "disabled": {
                       "$ref": "#/state/primaryDisabled"
+                    },
+                    "hint": {
+                      "$ref": "#/state/primaryHint"
+                    },
+                    "loading": {
+                      "$ref": "#/state/publishing"
                     }
                   },
                   "onclick": {

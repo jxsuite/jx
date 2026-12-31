@@ -718,6 +718,7 @@ function blankRow(key: string, prop: string, label: string): ContentRowView {
     resolved: "",
     source: "fixed",
     sourceLabel: "",
+    sourceHint: "",
     sourceLocked: false,
     sourceName: "",
     text: "",
@@ -1140,6 +1141,12 @@ function applyLadder(row: ContentRowView, plan: RowPlan, opts: LadderOpts): void
   row.sourceName = locked
     ? `Value source: ${label} (no other source available here)`
     : `Value source: ${label} — click to change`;
+  const [only] = offered;
+  row.sourceHint = locked
+    ? only === undefined
+      ? "No other source is available for this field"
+      : `Only the ${VALUE_SOURCE_LABELS[only].replace("…", "")} source can supply this field`
+    : row.sourceName;
   row.source = mode === "literal" ? "fixed" : "bound";
   plan.ladder = {
     extraSignals: [...(opts.extraSignals ?? [])],

@@ -49,6 +49,7 @@ import targetLineDoc from "./target-line.json";
 import type { MenuHandle, MenuRowProjection } from "./menu";
 import type { SurfaceHandle } from "../ui/surface";
 import { ariaBoolean } from "../ui/surface-states";
+import type { AriaBoolean } from "../ui/surface-states";
 
 registerSurface("target-line", targetLineDoc);
 
@@ -129,6 +130,8 @@ interface TargetLineScope {
   region: string;
   segments: ProjectedSegment[];
   selectorLabel: string;
+  /** The selector trigger's `aria-expanded`: whether its menu is open. */
+  selectorOpen: AriaBoolean;
   scopeKind: string;
   scopeLabel: string;
   scopeTitle: string;
@@ -200,6 +203,7 @@ function scope(): TargetLineScope {
     scopeTitle: "",
     segments: [],
     selectorLabel: BASE_SELECTOR_LABEL,
+    selectorOpen: "false",
     showAffected: false,
     toggleAffected: () => {
       _model?.scope.onToggleAffected?.();
@@ -344,6 +348,9 @@ export function openSelectorMenu(): void {
     },
   ];
   _menu = openMenu({
+    expanded: (open) => {
+      scope().selectorOpen = ariaBoolean(open);
+    },
     label: "Edit target",
     onClosed: (closed) => {
       if (_menu === closed) {

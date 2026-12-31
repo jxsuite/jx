@@ -259,6 +259,9 @@
             "size": "sm",
             "disabled": {
               "$ref": "#/state/cannotSaveLocal"
+            },
+            "hint": {
+              "$ref": "#/state/saveLocalHint"
             }
           },
           "onclick": {
@@ -290,6 +293,9 @@
             "size": "sm",
             "disabled": {
               "$ref": "#/state/cannotPush"
+            },
+            "hint": {
+              "$ref": "#/state/pushHint"
             }
           },
           "onclick": {
@@ -321,6 +327,9 @@
             "size": "sm",
             "disabled": {
               "$ref": "#/state/cannotSaveProject"
+            },
+            "hint": {
+              "$ref": "#/state/saveProjectHint"
             }
           },
           "onclick": {

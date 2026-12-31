@@ -446,6 +446,9 @@
                 "size": "sm",
                 "disabled": {
                   "$ref": "#/state/stylesDisabled"
+                },
+                "hint": {
+                  "$ref": "#/state/stylesHint"
                 }
               },
               "attributes": {

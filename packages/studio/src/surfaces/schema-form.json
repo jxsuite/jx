@@ -180,6 +180,9 @@
                       },
                       "size": "sm",
                       "haspopup": "menu",
+                      "expanded": {
+                        "$ref": "$map/item/sourceOpen"
+                      },
                       "disabled": {
                         "$ref": "$map/item/sourceLocked"
                       }

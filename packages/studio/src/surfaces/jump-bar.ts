@@ -23,6 +23,8 @@
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import jumpBarDoc from "./jump-bar.json";
+import { ariaBoolean } from "../ui/surface-states";
+import type { AriaBoolean } from "../ui/surface-states";
 import type { SurfaceHandle } from "../ui/surface";
 import type { SegmentControl } from "./target-line";
 
@@ -55,6 +57,8 @@ export interface ProjectedStep {
   hasChoices: boolean;
   /** The chevron's accessible name and tooltip. */
   altsLabel: string;
+  /** The chevron's `aria-expanded`: whether its menu is open. */
+  expanded: AriaBoolean;
 }
 
 /** What a gesture on the bar asks of the flow. Read once, when the scope is made. */
@@ -68,6 +72,8 @@ export interface JumpBarActions {
 export interface JumpBarSurface {
   /** Bring the standing document up to date. An assignment; the mount is never rebuilt. */
   update: (steps: readonly ProjectedStep[]) => void;
+  /** Say whether one step's sibling menu is open. */
+  expanded: (key: string, open: boolean) => void;
   /** Take the document down. Idempotent. */
   dispose: () => void;
 }
@@ -119,6 +125,12 @@ export function mountJumpBarSurface(
       mounted?.dispose();
       mounted = null;
       host.replaceChildren();
+    },
+    expanded(key, open) {
+      const step = scope.segments.find((s) => s.key === key);
+      if (step) {
+        step.expanded = ariaBoolean(open);
+      }
     },
     update(steps) {
       scope.segments = [...steps];

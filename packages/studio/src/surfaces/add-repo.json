@@ -952,6 +952,12 @@
                     "size": "sm",
                     "disabled": {
                       "$ref": "#/state/refreshDisabled"
+                    },
+                    "loading": {
+                      "$ref": "#/state/loading"
+                    },
+                    "hint": {
+                      "$ref": "#/state/refreshHint"
                     }
                   },
                   "onclick": {

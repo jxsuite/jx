@@ -42,8 +42,8 @@ export interface EnvironmentValues {
   error: string;
   /** Whether this host can save a secret locally (it has a `.dev.vars` store). */
   canSaveLocal: boolean;
-  /** Whether this host can reach the Cloudflare deployment. */
-  canPush: boolean;
+  /** Why this host cannot reach the Cloudflare deployment; `""` when it can. */
+  pushBlocked: string;
 }
 
 /** What each control does. The value typed is handed over, and never kept by the section. */
@@ -66,7 +66,10 @@ export interface EnvironmentSurfaceHandle {
   dispose: () => void;
 }
 
-/** The scope the document reads. The `cannot*` flags, `valueType` and `options` are derived here. */
+/**
+ * The scope the document reads. The `cannot*` flags, hints, `valueType` and `options` are derived
+ * here.
+ */
 export interface EnvironmentScope {
   rows: EnvironmentRowView[];
   options: SurfaceOption[];
@@ -79,6 +82,10 @@ export interface EnvironmentScope {
   cannotSaveLocal: boolean;
   cannotPush: boolean;
   cannotSaveProject: boolean;
+  /** Why each button is refused; `""` while it is not. */
+  saveLocalHint: string;
+  pushHint: string;
+  saveProjectHint: string;
   select: (name: string) => void;
   setDraft: (value: string) => void;
   saveLocal: () => void;
@@ -91,16 +98,28 @@ export interface EnvironmentScope {
 interface EnvironmentInputs {
   selectedSecret: boolean;
   canSaveLocal: boolean;
-  canPush: boolean;
+  pushBlocked: string;
 }
 
 /** Recompute what the buttons may do from what is selected and typed. */
 function derive(scope: EnvironmentScope, inputs: EnvironmentInputs): void {
-  const none = scope.selected === "" || scope.draftShown === "";
-  scope.valueType = inputs.selectedSecret ? "password" : "text";
-  scope.cannotSaveLocal = none || !inputs.canSaveLocal;
-  scope.cannotPush = none || !inputs.canPush || !inputs.selectedSecret;
-  scope.cannotSaveProject = none || inputs.selectedSecret;
+  const unchosen = scope.selected === "" ? "Choose a variable first" : "";
+  const untyped = scope.draftShown === "" ? "Type a value first" : "";
+  const secret = inputs.selectedSecret;
+  scope.valueType = secret ? "password" : "text";
+  scope.saveLocalHint = inputs.canSaveLocal
+    ? unchosen || untyped
+    : "This platform cannot store a secret on this machine";
+  scope.pushHint =
+    inputs.pushBlocked ||
+    unchosen ||
+    (secret ? "" : "Only a secret is pushed to Cloudflare") ||
+    untyped;
+  scope.saveProjectHint =
+    unchosen || (secret ? "A secret is never saved in the project file" : "") || untyped;
+  scope.cannotSaveLocal = scope.saveLocalHint !== "";
+  scope.cannotPush = scope.pushHint !== "";
+  scope.cannotSaveProject = scope.saveProjectHint !== "";
 }
 
 /** Write a patch into the scope and the adapter's inputs. */
@@ -129,8 +148,8 @@ function project(
   if (patch.canSaveLocal !== undefined) {
     inputs.canSaveLocal = patch.canSaveLocal;
   }
-  if (patch.canPush !== undefined) {
-    inputs.canPush = patch.canPush;
+  if (patch.pushBlocked !== undefined) {
+    inputs.pushBlocked = patch.pushBlocked;
   }
   derive(scope, inputs);
 }
@@ -147,7 +166,11 @@ export function mountEnvironmentSurface(
   values: EnvironmentValues,
   actions: EnvironmentActions,
 ): EnvironmentSurfaceHandle {
-  const inputs: EnvironmentInputs = { canPush: false, canSaveLocal: false, selectedSecret: true };
+  const inputs: EnvironmentInputs = {
+    canSaveLocal: false,
+    pushBlocked: "",
+    selectedSecret: true,
+  };
   const scope: EnvironmentScope = reactive<EnvironmentScope>({
     cannotPush: true,
     cannotSaveLocal: true,
@@ -156,11 +179,14 @@ export function mountEnvironmentSurface(
     error: "",
     hasError: false,
     options: [],
+    pushHint: "",
     pushRemote: () => actions.pushRemote(scope.draftShown),
     refresh: actions.refresh,
     rows: [],
     saveLocal: () => actions.saveLocal(scope.draftShown),
+    saveLocalHint: "",
     saveProject: () => actions.saveProject(scope.draftShown),
+    saveProjectHint: "",
     select: (name: string) => {
       scope.selected = name;
       actions.select(name);

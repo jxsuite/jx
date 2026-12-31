@@ -149,8 +149,14 @@
                   "tagName": "jx-button",
                   "$props": {
                     "variant": "accent",
+                    "loading": {
+                      "$ref": "#/state/connecting"
+                    },
                     "disabled": {
-                      "$ref": "#/state/busy"
+                      "$ref": "#/state/connectOff"
+                    },
+                    "hint": {
+                      "$ref": "#/state/connectHint"
                     }
                   },
                   "attributes": {
@@ -197,8 +203,14 @@
                 {
                   "tagName": "jx-button",
                   "$props": {
+                    "loading": {
+                      "$ref": "#/state/connecting"
+                    },
                     "disabled": {
-                      "$ref": "#/state/busy"
+                      "$ref": "#/state/connectOff"
+                    },
+                    "hint": {
+                      "$ref": "#/state/connectHint"
                     }
                   },
                   "attributes": {
@@ -253,6 +265,9 @@
                       "$props": {
                         "disabled": {
                           "$ref": "#/state/busy"
+                        },
+                        "hint": {
+                          "$ref": "#/state/busyReason"
                         }
                       },
                       "attributes": {
@@ -377,6 +392,9 @@
                         "variant": "accent",
                         "disabled": {
                           "$ref": "#/state/busy"
+                        },
+                        "hint": {
+                          "$ref": "#/state/busyReason"
                         }
                       },
                       "attributes": {
@@ -671,8 +689,14 @@
                   "tagName": "jx-button",
                   "$props": {
                     "variant": "accent",
+                    "loading": {
+                      "$ref": "#/state/submitting"
+                    },
                     "disabled": {
-                      "$ref": "#/state/busy"
+                      "$ref": "#/state/submitOff"
+                    },
+                    "hint": {
+                      "$ref": "#/state/submitHint"
                     }
                   },
                   "attributes": {
@@ -823,6 +847,9 @@
                       "$props": {
                         "disabled": {
                           "$ref": "#/state/busy"
+                        },
+                        "hint": {
+                          "$ref": "#/state/busyReason"
                         }
                       },
                       "attributes": {
@@ -851,8 +878,14 @@
                       "tagName": "jx-button",
                       "$props": {
                         "variant": "negative",
+                        "loading": {
+                          "$ref": "#/state/disconnecting"
+                        },
                         "disabled": {
-                          "$ref": "#/state/busy"
+                          "$ref": "#/state/disconnectOff"
+                        },
+                        "hint": {
+                          "$ref": "#/state/disconnectHint"
                         }
                       },
                       "attributes": {

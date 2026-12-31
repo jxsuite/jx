@@ -11,6 +11,7 @@
  * tells a user to redo a deploy that already succeeded.
  */
 import { flush, installMockPlatform, resetStudioState } from "./harness";
+import { hintOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { GitStatusResult } from "@jxsuite/protocol";
 
@@ -377,6 +378,7 @@ describe("the deploy-checklist surface", () => {
     // `jx-button` draws the native control, and `disabled` is what that control carries.
     expect(action.querySelector<HTMLButtonElement>('[part="control"]')?.disabled).toBe(true);
     expect(action.getAttribute("title")).toContain("requires an open project");
+    expect(hintOf(action)).toBe("Initialize Repository — requires an open project");
   });
 
   test("a whole chain says so and offers no next action", async () => {

@@ -92,6 +92,18 @@ function clearButton(panel: HTMLElement, name: string): HTMLElement | null {
   return entryRow(panel, name).querySelector<HTMLElement>('[part="clear-value"]');
 }
 
+describe("a refresh in flight", () => {
+  test("the button that started it spins rather than refusing", async () => {
+    const { panel, repaint } = await draw();
+    activeTab.value!.session.canvas.refreshing = true;
+    repaint();
+    await settle();
+    const button = panel.querySelector<HTMLElement>('[part="refresh"] [part="control"]')!;
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.hasAttribute("disabled")).toBe(false);
+  });
+});
+
 describe("the control that sets a value for the canvas", () => {
   test("is offered on every plain entry, and on nothing whose value is decided elsewhere", async () => {
     const { panel } = await draw();

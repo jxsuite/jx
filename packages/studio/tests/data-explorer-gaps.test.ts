@@ -247,7 +247,8 @@ describe("the Refresh button", () => {
     expect(control().textContent).toContain("Refreshing");
     // The kit's own spinner, swapped in for the glyph — the panel carries no second one.
     expect(btn().querySelector('[part="spinner"]')?.hasAttribute("hidden")).toBe(false);
-    expect(control().hasAttribute("disabled")).toBe(true);
+    // Loading, not disabled: the kit swallows the click and the button keeps its place in focus.
+    expect(control().hasAttribute("disabled")).toBe(false);
 
     activeTab.value!.session.canvas.refreshing = false;
     ctx.renderLeftPanel();
