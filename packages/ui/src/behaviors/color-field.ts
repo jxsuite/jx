@@ -158,6 +158,44 @@ function currentRgb(state: ColorFieldState): Rgb {
   });
 }
 
+/**
+ * Whether the engine reads `text` as a colour. Asked of the platform, so a named colour, an
+ * `hsl()`, a `color-mix()` or a `var()` is a colour without this kit keeping a table of them.
+ */
+function isCssColor(text: string): boolean {
+  return typeof CSS !== "undefined" && CSS.supports("color", text);
+}
+
+/**
+ * Commit what the reader typed. Text the engine reads as a colour becomes the value in their own
+ * spelling. Anything else is written out in `format` when this module can still read it, which is a
+ * hex typed without its `#`, and so is a translucent colour in a field that offers no alpha.
+ *
+ * @param state - The element's reactive scope.
+ * @param typed - The text field's content.
+ * @returns Whether it was a colour, and so whether the value was written.
+ */
+function commitText(state: ColorFieldState, typed: string): boolean {
+  const written = typed.trim();
+  const parsed = parseColor(written);
+  const translucent = state.alpha !== true && parsed !== null && parsed.a < 1;
+  if (isCssColor(written) && !translucent) {
+    /* `resolved` answered for the value being replaced, not for this one. */
+    if (written !== state.value) {
+      state.resolved = "";
+    }
+    state.value = written;
+    syncFromValue(state);
+    return true;
+  }
+  if (!parsed) {
+    return false;
+  }
+  applyRgb(state, parsed);
+  compose(state);
+  return true;
+}
+
 /** Say the value moved, from the HOST, in the platform's own names. */
 function announce(host: HTMLElement, ...names: string[]): void {
   for (const name of names) {
@@ -306,18 +344,15 @@ function route(state: ColorFieldState, event: Event, name: ValueEventType): void
   if (channel === "text") {
     const typed = targetValue(event);
     state.text = typed;
-    const parsed = parseColor(typed);
     if (name === "input") {
       /* Half a hex is not a colour and not an error either: the refusal waits for the commit. */
       state.invalid = false;
       return;
     }
-    if (!parsed) {
+    if (!commitText(state, typed)) {
       state.invalid = typed !== "";
       return;
     }
-    applyRgb(state, parsed);
-    compose(state);
     announce(host, "input", "change");
     return;
   }

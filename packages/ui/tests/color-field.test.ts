@@ -1,5 +1,5 @@
 import "./with-dom.ts";
-import { afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
 import { registerUi } from "../src/index.ts";
 import { onFieldInput, onFieldMount } from "../src/behaviors/color-field.ts";
@@ -28,10 +28,40 @@ type JxColorField = HTMLElement & {
   resolved: string;
 };
 
+/**
+ * What the pretend engine reads as a colour: the strings these tests type and mean to be read.
+ * happy-dom's own `CSS.supports` says yes to everything, so a refusal needs an honest answer.
+ */
+const ENGINE_COLOURS = new Set([
+  "red",
+  "navy",
+  "rebeccapurple",
+  "transparent",
+  "hsl(200, 80%, 40%)",
+  "color-mix(in srgb, red, blue)",
+  "var(--color-primary-blue)",
+  "rgb(34 197 94)",
+  "#22C55E",
+  "#22c55e80",
+]);
+/* The shim exposes `CSS` through a read-only accessor that answers a new object every time, so the
+   global is redefined rather than the method. */
+const shimCss = Object.getOwnPropertyDescriptor(globalThis, "CSS")!;
+
 beforeAll(async () => {
   await registerUi();
 });
+beforeEach(() => {
+  Object.defineProperty(globalThis, "CSS", {
+    configurable: true,
+    value: {
+      supports: (property: string, value: string) =>
+        property !== "color" || ENGINE_COLOURS.has(value),
+    },
+  });
+});
 afterEach(() => {
+  Object.defineProperty(globalThis, "CSS", shimCss);
   document.body.replaceChildren();
   Reflect.deleteProperty(globalThis, "EyeDropper");
 });
@@ -220,13 +250,68 @@ describe("jx-color-field", () => {
     const el = await field({ format: "oklch", value: "#ff0000" });
     move(trackOf(el, "hue"), 29);
     expect(el.value).toStartWith("oklch(");
-    /* And a reader may still type any of the three the module can read. */
+    /* And a reader may still type any colour, which is kept in the spelling they chose. */
     const input = textInput(el);
     input.value = "rgb(34 197 94)";
     input.dispatchEvent(new Event("change", { bubbles: true }));
     expect(el.invalid).toBe(false);
-    expect(el.value).toStartWith("oklch(");
+    expect(el.value).toBe("rgb(34 197 94)");
     expect(Math.round(el.hue)).toBe(142);
+  });
+
+  test.each([
+    "red",
+    "navy",
+    "rebeccapurple",
+    "transparent",
+    "hsl(200, 80%, 40%)",
+    "color-mix(in srgb, red, blue)",
+    "var(--color-primary-blue)",
+    "rgb(34 197 94)",
+    "#22C55E",
+  ])("typed %s is committed exactly as written", async (typed) => {
+    const el = await field({ alpha: "", value: "#3b82f6" });
+    const heard = record(el);
+    const input = textInput(el);
+    input.value = typed;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(el.invalid).toBe(false);
+    expect(el.value).toBe(typed);
+    expect(el.text).toBe(typed);
+    expect(el.style.getPropertyValue("--jx-color-field-preview")).toBe(typed);
+    expect(heard.input).toEqual([`jx-color-field=${typed}`]);
+    expect(heard.change).toEqual([`jx-color-field=${typed}`]);
+  });
+
+  test("the spaces around a typed colour are not part of it, and a bare hex gets its hash", async () => {
+    const el = await field({ value: "#3b82f6" });
+    const input = textInput(el);
+    input.value = "  navy  ";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(el.value).toBe("navy");
+    /* A bare `22c55e` is not CSS, so it is written out rather than kept. */
+    input.value = "22c55e";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(el.value).toBe("#22c55e");
+  });
+
+  test("with alpha off a typed translucent hex is still written opaque", async () => {
+    const el = await field({ value: "#3b82f6" });
+    const input = textInput(el);
+    input.value = "#22c55e80";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(el.value).toBe("#22c55e");
+  });
+
+  test("a colour typed over a resolved reference drops the reference's colour", async () => {
+    const el = await field({ resolved: "#0d9488", value: "var(--color-accent)" });
+    const input = textInput(el);
+    input.value = "red";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(el.resolved).toBe("");
+    expect(el.style.getPropertyValue("--jx-color-field-preview")).toBe("red");
   });
 
   test("typing is not committing: a half-typed colour is neither taken nor refused", async () => {
@@ -251,7 +336,7 @@ describe("jx-color-field", () => {
     const el = await field({ value: "#3b82f6" });
     const heard = record(el);
     const input = textInput(el);
-    input.value = "rebeccapurple";
+    input.value = "rebecca purple";
     input.dispatchEvent(new Event("change", { bubbles: true }));
     expect(el.invalid).toBe(true);
     expect(el.value).toBe("#3b82f6");

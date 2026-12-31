@@ -19,8 +19,8 @@
  *
  * **The colour well is a native `<input type="color">` beside a free-text `jx-textfield`,** not a
  * `jx-color-field`. A token's value is typed CSS (an alias `var()`, an `hsl()`, a `color-mix()`, a
- * keyword), and the kit's colour field commits only a typed hex, `rgb()` or `oklch()` it can
- * decompose (`ui.md` §5.6). It is the one form row that reaches past the kit
+ * keyword), and most of these rows are not colours at all, while the kit's colour field commits
+ * only a colour (`ui.md` §5.6). It is the one form row that reaches past the kit
  * (`studio-ui-guidelines.md` §4.3); the text field is the value and the well is a quick pick.
  *
  * **Keyed by host, not by module.** The Variables view is a pane document and a pane can be split,
