@@ -32,7 +32,7 @@ import { clearProblems, notify, problems } from "../services/notify";
 import { shell } from "../shell";
 import { projectState } from "../store";
 import { showPromptDialog } from "../ui/layers";
-import { slugify } from "../files/new-file-name";
+import { slugifyFileName } from "@jxsuite/schema/slug";
 
 /**
  * The GitHub repository a push went to, from the `To <url>` line git prints above its refusal, as
@@ -92,7 +92,7 @@ export function clearRefusedPush(): void {
  */
 export function reviewBranchName(summary: string): string {
   // Cut by code point: a letter outside the basic plane is two string units.
-  const slug = [...slugify(summary)].slice(0, 48).join("");
+  const slug = [...slugifyFileName(summary)].slice(0, 48).join("");
   return `studio/${slug.replace(/-$/, "") || "changes"}`;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { projectSlug, slugifyAscii, slugifySegment } from "../src/slug";
+import { projectSlug, slugifyAscii, slugifyFileName, slugifySegment } from "../src/slug";
 
 describe("slugifySegment", () => {
   test("folds Latin accents and reads & as and", () => {
@@ -14,10 +14,17 @@ describe("slugifySegment", () => {
     expect(slugifySegment("ガイド")).toBe("ガイド");
   });
 
+  test("spells a published content URL as it always has", () => {
+    expect(slugifySegment("❤️ Love")).toBe("\uFE0F-love");
+  });
+});
+
+describe("slugifyFileName", () => {
   test("leaves nothing invisible behind an emoji or a keycap", () => {
-    expect(slugifySegment("❤️")).toBe("");
-    expect(slugifySegment("❤️ Love")).toBe("love");
-    expect(slugifySegment("1️⃣ Install")).toBe("1-install");
+    expect(slugifyFileName("❤️")).toBe("");
+    expect(slugifyFileName("❤️ Love")).toBe("love");
+    expect(slugifyFileName("1️⃣ Install")).toBe("1-install");
+    expect(slugifyFileName("Cafe\u0301 हिन्दी")).toBe("cafe-हिन्दी");
   });
 });
 

@@ -32,6 +32,7 @@ import {
 import { installMockPlatform, resetStudioState } from "./harness";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { validateDocOrNull, validateProjectConfig } from "../src/services/jx-validate";
+import { SAFE_CONTENT_TYPE_NAME } from "@jxsuite/schema/asset-paths";
 import type { CreationContext, TakenLookup } from "../src/create/add-new";
 
 const CTX: CreationContext = {
@@ -702,7 +703,19 @@ describe("names with accents, symbols and other scripts", () => {
   test("a name in another script keeps its own letters", () => {
     expect(deriveCreation("page", "Меню 2", {}, CTX).path).toBe("pages/меню-2.jxn");
     expect(deriveCreation("template", "記事", {}, CTX).path).toBe("layouts/記事.jxn");
-    expect(deriveCreation("collection", "Новости", {}, CTX).config?.name).toBe("новости");
+  });
+
+  test("a collection's name is URL-safe, which its asset mount needs", () => {
+    const streets = deriveCreation("collection", "Straße Café", {}, CTX);
+    expect(streets.config?.name).toBe("strasse-cafe");
+    expect(SAFE_CONTENT_TYPE_NAME.test(streets.config!.name)).toBe(true);
+    for (const name of ["Новости", "東京"]) {
+      const none = deriveCreation("collection", name, {}, CTX);
+      expect(none.fileName).toBe("");
+      expect(creationProblem(none, name, {}, CTX, NOTHING_TAKEN)).toBe(
+        "A collection name is written in Latin letters: use at least one, or a number.",
+      );
+    }
   });
 
   test("a name of emoji alone is refused, never written as an invisible file name", () => {

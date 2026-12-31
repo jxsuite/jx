@@ -42,7 +42,7 @@
 import { keyToLabel } from "../utils/labels";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
-import { slugifyAscii, slugifySegment } from "@jxsuite/schema/slug";
+import { slugifyAscii } from "@jxsuite/schema/slug";
 import { getPlatform } from "../platform";
 import { commitProjectConfig } from "../tabs/project-config";
 import { projectState } from "../store";
@@ -290,12 +290,16 @@ function applyPatch<V>(target: Record<string, V>, patch: Record<string, V | unde
 }
 
 /**
- * The key a typed entry name is stored under. A content type's key names its folder, so it keeps
- * every script, as page names do. The other sections' keys are identifiers (a table, a store), so
- * they are ASCII.
+ * The key a typed entry name is stored under, or `""` with the reason said. Keys are ASCII: a
+ * content type's is the segment of its `/content/<name>` asset mount, and the others name a table,
+ * a store or a connection.
  */
-function typedEntryKey(sectionKey: string, name: string): string {
-  return sectionKey === "content" ? slugifySegment(name) : slugifyAscii(name);
+function typedEntryKey(typed: string): string {
+  const key = slugifyAscii(typed);
+  if (key === "" && typed.trim() !== "") {
+    notify.warn(`“${typed.trim()}” has no Latin letter or number, so it cannot be a name.`);
+  }
+  return key;
 }
 
 /** Instantiate a newEntry template, substituting `${key}` in every string value. */
@@ -660,7 +664,7 @@ function actionsFor(record: SectionMount): ContributedActions {
     },
     createNew() {
       const sectionKey = keyOf();
-      const slug = typedEntryKey(sectionKey, newEntryNames.get(sectionKey) ?? "");
+      const slug = typedEntryKey(newEntryNames.get(sectionKey) ?? "");
       const target = sectionValue(sectionKey);
       if (!slug || !target || target[slug]) {
         return;
@@ -702,7 +706,7 @@ function actionsFor(record: SectionMount): ContributedActions {
       const sectionKey = keyOf();
       const selected = selectedEntries.get(sectionKey) ?? null;
       const target = sectionValue(sectionKey);
-      const slug = typedEntryKey(sectionKey, value);
+      const slug = typedEntryKey(value);
       if (!selected || !target || !slug || slug === selected || target[slug]) {
         refuse();
         return;

@@ -18,7 +18,7 @@
  */
 
 import type { FormatDocumentKind } from "@jxsuite/schema/format-registry";
-import { slugifySegment } from "@jxsuite/schema/slug";
+import { slugifyFileName } from "@jxsuite/schema/slug";
 
 /**
  * The picker row meaning "I will type the whole name myself".
@@ -42,14 +42,6 @@ export type FormatChoice =
   | { kind: "locked"; ext: string; because: string }
   /** No picker. The field is a DISPLAY NAME, slugified, and `ext` is appended. */
   | { kind: "fixed"; ext: string };
-
-/**
- * A display name, reduced to a file stem. Lowercase by design: this is a slug, spelled the way a
- * content route spells one, so accents fold and another script keeps its own letters.
- */
-export function slugify(input: string): string {
-  return slugifySegment(input);
-}
 
 /** The extension of a file name, including the dot, or `""`. */
 export function extensionOfName(name: string): string {
@@ -75,7 +67,7 @@ export function composeNewFileName(input: string, picked: string, choice?: Forma
     return trimmed;
   }
   if (choice.kind === "fixed") {
-    const slug = slugify(trimmed);
+    const slug = slugifyFileName(trimmed);
     return slug === "" ? "" : `${slug}${choice.ext}`;
   }
   return trimmed.toLowerCase().endsWith(picked.toLowerCase()) ? trimmed : `${trimmed}${picked}`;
@@ -116,7 +108,7 @@ export function validateNewFileName(
   if (!trimmed) {
     return choice?.kind === "fixed" ? "Enter a name." : "Enter a file name.";
   }
-  if (choice?.kind === "fixed" && slugify(trimmed) === "") {
+  if (choice?.kind === "fixed" && slugifyFileName(trimmed) === "") {
     return "Enter at least one letter or number.";
   }
   const normalized = trimmed.replaceAll("\\", "/");

@@ -20,10 +20,6 @@
  * `&` becoming `and` is deliberate: `Git & Dev Tools` should read `git-and-dev-tools`, which is
  * what a person writes by hand, instead of the `git-dev-tools` a plain strip would produce.
  *
- * A variation selector or keycap only says how a character is drawn, and a mark with no letter
- * under it spells nothing. Both are dropped, or an emoji would leave an invisible character
- * behind.
- *
  * @param {string} text
  * @returns {string} The slug, or `""` when the text holds no letter or digit
  */
@@ -32,13 +28,28 @@ export function slugifySegment(text: string): string {
     .normalize("NFKD")
     .replaceAll(/(?<=\p{Script=Latin})\p{M}+/gu, "")
     .normalize("NFC")
-    .replaceAll(/[\p{Variation_Selector}\p{Me}]/gu, "")
-    .replaceAll(/(?<![\p{L}\p{N}\p{M}])\p{M}+/gu, "")
     .replaceAll("&", " and ")
     .replaceAll(/['’]/g, "")
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replaceAll(/^-+|-+$/g, "");
+}
+
+/**
+ * {@link slugifySegment} for a new file or branch name, with what only says how a character is drawn
+ * taken out first: a variation selector, a keycap, a mark with no letter under it. An emoji would
+ * otherwise leave an invisible character as the name. Content routes keep {@link slugifySegment}, so
+ * no published URL moves.
+ *
+ * @param {string} text
+ * @returns {string} The slug, or `""` when the text holds no letter or digit
+ */
+export function slugifyFileName(text: string): string {
+  return slugifySegment(
+    text
+      .replaceAll(/[\p{Variation_Selector}\p{Me}]/gu, "")
+      .replaceAll(/(?<![\p{L}\p{N}\p{M}])\p{M}+/gu, ""),
+  );
 }
 
 /** Latin letters that carry no separable diacritic, spelled out in ASCII. */
