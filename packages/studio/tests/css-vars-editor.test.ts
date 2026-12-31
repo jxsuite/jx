@@ -1177,6 +1177,59 @@ describe("adding a name that is already taken", () => {
   });
 });
 
+describe("a name with accents", () => {
+  test("Café and Caf are two variables, and Café typed either way is one", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await addVar(colors, "Café", "#111111");
+    await addVar(colors, "Caf", "#222222");
+    expect(writtenStyle(state)["--color-caf\u00E9"]).toBe("#111111");
+    expect(writtenStyle(state)["--color-caf"]).toBe("#222222");
+
+    await addVar(colors, "Cafe\u0301", "#333333");
+    expect(style()["--color-caf\u00E9"]).toBe("#111111");
+    expect(addRefusal(colors)).toBe(
+      "--color-caf\u00E9 already exists in Colors. Edit it there, or use another name.",
+    );
+  });
+});
+
+describe("a name with no letter or digit", () => {
+  const sentence = "Use at least one letter or number in the name.";
+
+  for (const value of ["#00ff00", ""]) {
+    test(`Add says why, with the value ${value === "" ? "empty" : "filled"}`, async () => {
+      const { container, state } = await setup(baseStyle());
+      const colors = groupByTitle(container, "Colors");
+      await addVar(colors, "!!!", value);
+      expect(addRefusal(colors)).toBe(sentence);
+      expect(field(colors, "add-name").getAttribute("aria-invalid")).toBe("true");
+      expect(field(colors, "add-name").value).toBe("!!!");
+      expect(writeCount(state)).toBe(0);
+    });
+  }
+
+  test("Enter says it too, and typing a letter takes it down", async () => {
+    const { container, state } = await setup(baseStyle());
+    const fonts = groupByTitle(container, "Fonts");
+    await type(field(fonts, "add-name"), "!!!");
+    await press(field(fonts, "add-name"), "Enter");
+    expect(addRefusal(fonts)).toBe(sentence);
+    expect(writeCount(state)).toBe(0);
+    await type(field(fonts, "add-name"), "!!!a");
+    await flush(4);
+    expect(addRefusal(fonts)).toBe("");
+  });
+
+  test("an empty name is left alone", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await addVar(colors, "  ", "#00ff00");
+    expect(addRefusal(colors)).toBe("");
+    expect(writeCount(state)).toBe(0);
+  });
+});
+
 describe("Enter in the add row", () => {
   for (const part of ["add-value", "add-name"]) {
     test(`Enter in ${part} adds the variable`, async () => {
@@ -1190,6 +1243,20 @@ describe("Enter in the add row", () => {
       expect(field(fonts, "add-value").value).toBe("");
     });
   }
+
+  test("Enter on the Add button adds once", async () => {
+    const { container, state } = await setup(baseStyle());
+    const fonts = groupByTitle(container, "Fonts");
+    await type(field(fonts, "add-name"), "Heading Sans");
+    await type(field(fonts, "add-value"), "system-ui");
+    const button = fonts.querySelector<HTMLElement>('[part="add-button"] [part="control"]')!;
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" });
+    button.dispatchEvent(event);
+    await flush(4);
+    // Claimed, so the browser makes no click of it on top of the add.
+    expect(event.defaultPrevented).toBe(true);
+    expect(writeCount(state)).toBe(1);
+  });
 
   test("Enter refuses a taken name the way Add does", async () => {
     const { container, state } = await setup(baseStyle());

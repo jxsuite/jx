@@ -120,6 +120,31 @@ describe("friendlyNameToVar", () => {
     expect(friendlyNameToVar("", "--font-")).toBe("");
   });
 
+  test("keeps accented letters, so two names that differ by an accent stay two", () => {
+    expect(friendlyNameToVar("Café", "--color-")).toBe("--color-caf\u00E9");
+    expect(friendlyNameToVar("Caf", "--color-")).toBe("--color-caf");
+  });
+
+  test("a decomposed accent is the same name as a precomposed one", () => {
+    expect(friendlyNameToVar("Cafe\u0301", "--color-")).toBe("--color-caf\u00E9");
+  });
+
+  test("keeps the letters, digits and marks of every script", () => {
+    expect(friendlyNameToVar("Основной Синий", "--color-")).toBe("--color-основной-синий");
+    expect(friendlyNameToVar("本文", "--font-")).toBe("--font-本文");
+    expect(friendlyNameToVar("हिन्दी", "--font-")).toBe("--font-हिन्दी");
+  });
+
+  test("drops an emoji with its invisible variation selector", () => {
+    expect(friendlyNameToVar("Brand ✔️", "--color-")).toBe("--color-brand");
+  });
+
+  test("returns empty string for a name with no letter or digit", () => {
+    for (const name of ["!!!", "$$$", "- -", "\u0301", "🎨"]) {
+      expect(friendlyNameToVar(name, "--color-")).toBe("");
+    }
+  });
+
   test("works with different prefixes", () => {
     expect(friendlyNameToVar("Primary Blue", "--color-")).toBe("--color-primary-blue");
   });
@@ -149,6 +174,11 @@ describe("varDisplayName", () => {
   test("title-cases each word (acronyms become title case)", () => {
     // "System UI" → --font-system-ui → "System Ui"
     expect(varDisplayName("--font-system-ui", "--font-")).toBe("System Ui");
+  });
+
+  test("capitalizes each word once, whatever letters are in it", () => {
+    expect(varDisplayName("--color-crème-brûlée", "--color-")).toBe("Crème Brûlée");
+    expect(varDisplayName("--color-été", "--color-")).toBe("Été");
   });
 
   test("returns original if prefix doesn't match", () => {

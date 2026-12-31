@@ -1361,6 +1361,55 @@
             "attributes": {
               "part": "add"
             },
+            "$description": "Enter anywhere in the row is Add. The handler sits here, where both fields' keys bubble, so there is one. An input method's Enter accepts a candidate and is left alone.",
+            "onkeydown": {
+              "$prototype": "Function",
+              "body": [
+                {
+                  "$switch": {
+                    "$ref": "event#/key"
+                  },
+                  "cases": {
+                    "Enter": [
+                      {
+                        "if": {
+                          "operator": "&&",
+                          "target": {
+                            "operator": "!",
+                            "target": {
+                              "$ref": "event#/isComposing"
+                            }
+                          },
+                          "value": {
+                            "operator": "!==",
+                            "target": {
+                              "$ref": "event#/keyCode"
+                            },
+                            "value": 229
+                          }
+                        },
+                        "then": [
+                          {
+                            "preventDefault": true
+                          },
+                          {
+                            "operator": "call",
+                            "target": {
+                              "$ref": "#/state/addToken"
+                            },
+                            "value": [
+                              {
+                                "$ref": "$map/item/id"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
             "children": [
               {
                 "tagName": "jx-textfield",
@@ -1403,54 +1452,6 @@
                       ]
                     }
                   ]
-                },
-                "onkeydown": {
-                  "$prototype": "Function",
-                  "body": [
-                    {
-                      "$switch": {
-                        "$ref": "event#/key"
-                      },
-                      "cases": {
-                        "Enter": [
-                          {
-                            "if": {
-                              "operator": "&&",
-                              "target": {
-                                "operator": "!",
-                                "target": {
-                                  "$ref": "event#/isComposing"
-                                }
-                              },
-                              "value": {
-                                "operator": "!==",
-                                "target": {
-                                  "$ref": "event#/keyCode"
-                                },
-                                "value": 229
-                              }
-                            },
-                            "then": [
-                              {
-                                "preventDefault": true
-                              },
-                              {
-                                "operator": "call",
-                                "target": {
-                                  "$ref": "#/state/addToken"
-                                },
-                                "value": [
-                                  {
-                                    "$ref": "$map/item/id"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    }
-                  ]
                 }
               },
               {
@@ -1486,54 +1487,6 @@
                           "$ref": "event#/target/value"
                         }
                       ]
-                    }
-                  ]
-                },
-                "onkeydown": {
-                  "$prototype": "Function",
-                  "body": [
-                    {
-                      "$switch": {
-                        "$ref": "event#/key"
-                      },
-                      "cases": {
-                        "Enter": [
-                          {
-                            "if": {
-                              "operator": "&&",
-                              "target": {
-                                "operator": "!",
-                                "target": {
-                                  "$ref": "event#/isComposing"
-                                }
-                              },
-                              "value": {
-                                "operator": "!==",
-                                "target": {
-                                  "$ref": "event#/keyCode"
-                                },
-                                "value": 229
-                              }
-                            },
-                            "then": [
-                              {
-                                "preventDefault": true
-                              },
-                              {
-                                "operator": "call",
-                                "target": {
-                                  "$ref": "#/state/addToken"
-                                },
-                                "value": [
-                                  {
-                                    "$ref": "$map/item/id"
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
                     }
                   ]
                 }

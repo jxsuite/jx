@@ -113,7 +113,7 @@ interface Form {
   scheme: string;
 }
 
-/** One group's add row. `refused` says Add was asked for a name the project already has. */
+/** One group's add row. `refused` says Add was asked for a name it cannot take. */
 interface Draft {
   name: string;
   value: string;
@@ -187,12 +187,19 @@ async function persist(container: HTMLElement): Promise<void> {
 }
 
 /**
- * Why an add row's name is refused, or `""`. Derived at each draw, so deleting the variable that
- * held the name withdraws the sentence with it.
+ * Why a group cannot take a name, or `""` when it can (an empty one included: nothing was asked).
+ *
+ * @param {string} name - The friendly name as typed
  */
-function refusal(draft: Draft, group: TokenGroup, rootStyle: JxStyle): string {
-  const varName = friendlyNameToVar(draft.name, group.prefix);
-  if (!draft.refused || !Object.hasOwn(rootStyle, varName)) {
+function refusal(name: string, group: TokenGroup, rootStyle: JxStyle): string {
+  if (name.trim() === "") {
+    return "";
+  }
+  const varName = friendlyNameToVar(name, group.prefix);
+  if (!varName) {
+    return "Use at least one letter or number in the name.";
+  }
+  if (!Object.hasOwn(rootStyle, varName)) {
     return "";
   }
   // The bare `--` prefix of Other can name another group's variable, so say where it is listed.
@@ -505,7 +512,8 @@ function view(container: HTMLElement): CssVarsView {
       continue;
     }
     const draft = pending(container, group.id);
-    const addError = refusal(draft, group, rootStyle);
+    // Derived at each draw, so deleting the variable that held the name withdraws the sentence.
+    const addError = draft.refused ? refusal(draft.name, group, rootStyle) : "";
     groups.push({
       addError,
       addInvalid: addError !== "",
@@ -576,13 +584,13 @@ function addToken(container: HTMLElement, groupId: string): void {
   }
   const draft = pending(container, group.id);
   const varName = friendlyNameToVar(draft.name, group.prefix);
-  if (!varName || !draft.value) {
-    return;
-  }
   // Adding never overwrites: an existing variable is changed in its own row.
-  draft.refused = Object.hasOwn(style(), varName);
+  draft.refused = refusal(draft.name, group, style()) !== "";
   if (draft.refused) {
     refresh(container);
+    return;
+  }
+  if (!varName || !draft.value) {
     return;
   }
   style()[varName] = draft.value;
