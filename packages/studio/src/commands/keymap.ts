@@ -246,6 +246,24 @@ export function chordFromEvent(event: KeyChordEvent, mac: boolean): string {
   return serializeChord(parsed);
 }
 
+/**
+ * Every chord a keystroke may be bound as, most specific first.
+ *
+ * German and Nordic ⇧, used to be recorded as `mod+shift+;`, so a saved rebinding still has to
+ * answer before the comma it now reads as.
+ */
+export function chordsFromEvent(event: KeyChordEvent, mac: boolean): string[] {
+  const chord = chordFromEvent(event, mac);
+  if (chord === "") {
+    return [];
+  }
+  if (event.key !== ";" || !commaFromShift(event)) {
+    return [chord];
+  }
+  const { altKey, ctrlKey, key, metaKey, shiftKey } = event;
+  return [chordFromEvent({ altKey, ctrlKey, key, metaKey, shiftKey }, mac), chord];
+}
+
 /** `"mod+shift+p"` → `⌘⇧P` on mac, `Ctrl+Shift+P` elsewhere. The only place a chord is styled. */
 export function formatChord(chord: string, mac: boolean): string {
   const parsed = parseChord(chord);
@@ -540,9 +558,9 @@ export function createKeymap(options: { mac?: boolean } = {}): Keymap {
         : { chord: normalized, commandId: held.id, scope };
     },
     resolveEvent(event, scopeStack) {
-      const chord = chordFromEvent(event, mac);
-      // A bare modifier press resolves to nothing rather than throwing on a keyless chord.
-      return chord === "" ? undefined : this.resolveChord(chord, scopeStack);
+      return chordsFromEvent(event, mac)
+        .map((chord) => this.resolveChord(chord, scopeStack))
+        .find((match) => match !== undefined);
     },
     entries() {
       const all: KeymapMatch[] = [];

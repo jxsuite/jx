@@ -447,6 +447,16 @@ describe("the digit row, and the platform decision made once", () => {
     }
   });
 
+  test("a rebinding saved as `mod+shift+;` before the comma key was read still fires", () => {
+    // German and Nordic ⇧, types ";", which the Keyboard sheet used to record as it came.
+    const keymap = createKeymap({ mac: false });
+    keymap.add({ id: "settings.open", keybinding: "mod+shift+," });
+    keymap.add({ id: "other.command", keybinding: "mod+k" });
+    keymap.setOverrides(new Map([["other.command", ["mod+shift+;"]]]));
+    const press = { ...keyEvent(";", { ctrl: true, shift: true }), code: "Comma" };
+    expect(keymap.resolveEvent(press, ["global"])?.commandId).toBe("other.command");
+  });
+
   test("a `;` that ⇧ did not make from the comma key stays `;`", () => {
     // French prints ";" UNSHIFTED on the Comma position; US keeps ";" on the Semicolon key.
     expect(chordFromEvent({ ...keyEvent(";", { ctrl: true }), code: "Comma" }, false)).toBe(
