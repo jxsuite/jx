@@ -98,7 +98,7 @@ Studio checks your project's `@jxsuite/*` dependencies against each package's ow
 
 ## For developers: scaffolding from a terminal
 
-Today the visual editor runs as the desktop app above. The Nix commands build and launch that same app, and there is no way to serve Studio itself as a headless web app. If you'd rather generate a project's files from a terminal before opening them in Studio, see [CLI commands](/docs/framework/build/cli) for `bun create @jxsuite` and the `jx` CLI.
+Most people use the desktop app above, and the Nix commands build and launch that same app. You can also run Studio in your own browser from a source checkout: clone the [Jx repository](https://github.com/jxsuite/jx), run `bun install`, then `bun run dev`, and open your project by its folder path as described in [working in the monorepo](/docs/extending/contributing/monorepo). That is a development server for your own machine, not a hosted web app to put online. If you'd rather generate a project's files from a terminal before opening them in Studio, see [CLI commands](/docs/framework/build/cli) for `bun create @jxsuite` and the `jx` CLI.
 
 ## Next
 
