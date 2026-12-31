@@ -300,6 +300,53 @@ describe("checks", () => {
     expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
   });
 
+  test("a passed check is forgotten once a file is written again", async () => {
+    status([{ path: "a.json", staged: false, status: "M" }]);
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    // The same file saved again: the status reads exactly as it did.
+    pc.forgetBuildCheck();
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+    // Even with nothing changed, which is what an empty status signs as.
+    status([]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
+  test("what the build itself writes does not forget its check", async () => {
+    status([]);
+    resetStudioState({
+      name: "Demo",
+      projectConfig: { build: { outDir: "./public/" }, name: "Demo" },
+      projectRoot: "/p",
+    });
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    pc.forgetBuildCheck([
+      { isDir: true, path: "public", type: "add" },
+      { isDir: false, path: "public/index.html", type: "change" },
+      { isDir: false, path: ".cache/images/a.webp", type: "add" },
+    ]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    pc.forgetBuildCheck([{ isDir: false, path: "pages/index.json", type: "change" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
+  test("making the parent of a nested output folder keeps the check", async () => {
+    status([]);
+    resetStudioState({
+      name: "Demo",
+      projectConfig: { build: { outDir: "build/site" }, name: "Demo" },
+      projectRoot: "/p",
+    });
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    pc.forgetBuildCheck([{ isDir: true, path: "build", type: "add" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    pc.forgetBuildCheck([{ isDir: false, path: "build/notes.txt", type: "add" }]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
   test("a build with errors fails the check; a live preview says it is not a build", async () => {
     status([]);
     install({ buildSite: async () => ({ errors: ["pages/a.json: bad"], files: 0, routes: 0 }) });
