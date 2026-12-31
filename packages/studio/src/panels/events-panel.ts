@@ -47,6 +47,7 @@ import { parseStateRef, stateRef } from "../ui/state-pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
+import { classifyFunctionEntries } from "@jxsuite/schema/function-role";
 import { projectState } from "../store";
 import { activeTab } from "../workspace/workspace";
 import { primarySelection, unifyValues } from "../tabs/selection";
@@ -92,12 +93,7 @@ import {
   mapSignalsFor,
   setInspectorSection,
 } from "./properties-panel";
-import {
-  defCategory,
-  extensionStateClasses,
-  isCustomElementDoc,
-  mountEntrySettings,
-} from "./signals-panel";
+import { extensionStateClasses, isCustomElementDoc, mountEntrySettings } from "./signals-panel";
 import type { ExtensionStateClass } from "./signals-panel";
 import { openLogicTarget } from "./formula-workspace";
 import { emptyLogicView, mountLogicSurface } from "../surfaces/logic-panel";
@@ -106,6 +102,7 @@ import {
   isExpressionDef,
   isFunctionDef,
   isJsonObject,
+  isNamedFormulaDef,
   isRef,
   isObservedAttributeName,
   isString,
@@ -251,8 +248,8 @@ interface FieldPlan {
   extraSignals: SurfaceOption[] | null;
   literalDefault: JsonValue | undefined;
   stateDefs: readonly string[];
-  /** Says why a finished entry was not saved. */
-  refuse?: (text: string) => void;
+  /** Typed text is written only when the entry is finished, never on a pause. */
+  commitOnly?: boolean;
   /** Fills the row's control host when the active rung is a formula. */
   paint?: (host: HTMLElement) => void;
 }
@@ -479,42 +476,49 @@ export function projectLogicPanel(): LogicView {
     view.hasRepeater = true;
     view.repeaterOpen = isInspectorSectionOpen("__repeater", true);
     /* Filter and Sort are each a `$ref` to a function (spec.md §10.3), so typed text is the name of
-       one: a Function entry, or a formula that declares parameters. */
+       one: a named formula, or a Function entry that is not a computed. */
+    const roles = classifyFunctionEntries(doc);
     const functionNames = Object.entries(defs).flatMap(([defName, d]) =>
-      defCategory(d) === "function" || (isJsonObject(d) && d.$expression && d.parameters)
+      isNamedFormulaDef(d) || (isFunctionDef(d) && roles.get(defName) === "callable")
         ? [defName]
         : [],
     );
-    const commit = (name: string) => (v?: JsonValue) => {
+    const commit = (name: string, label: string) => (v?: JsonValue) => {
       let next = v || undefined;
-      if (isString(v) && v.trim()) {
-        if (!functionNames.includes(v.trim())) {
+      if (isString(v)) {
+        const typed = v.trim();
+        if (typed && !functionNames.includes(typed)) {
+          notify(
+            "warn",
+            `${label} takes the name of a function in this document. “${typed}” is not one.`,
+          );
           return;
         }
-        next = { $ref: stateRef(v.trim()) };
+        next = typed ? { $ref: stateRef(typed) } : undefined;
+      } else if (isRef(v) && !v.$ref) {
+        // From data… with nothing to offer seeds an empty pointer, which binds nothing.
+        notify("warn", `This document has no function for ${label} to use.`);
+        return;
       }
       transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name, next));
     };
-    const optional = (name: RepeaterCallbackKey, label: string) =>
-      addField(fields, `prop|${key}|${name}`, name, {
+    const optional = (name: RepeaterCallbackKey, label: string) => {
+      // What the row already holds stays listed, function or not.
+      const raw = node[name];
+      const held = isRef(raw) ? parseStateRef(raw.$ref)?.name : undefined;
+      return addField(fields, `prop|${key}|${name}`, name, {
         caps: name === "filter" ? "repeaterFilter" : "repeaterSort",
         extraSignals: null,
         label,
         literalDefault: literalDefaultOf(node[name]),
-        onChange: commit(name),
+        onChange: commit(name, label),
+        commitOnly: true,
         onClear: () =>
           transactDoc(activeTab.value, (t) => mutateUpdateProperty(t, selection, name)),
-        refuse: (text) => {
-          if (text.trim() && !functionNames.includes(text.trim())) {
-            notify(
-              "warn",
-              `${label} takes the name of a function in this document. “${text.trim()}” is not one.`,
-            );
-          }
-        },
-        stateDefs: functionNames,
-        value: node[name],
+        stateDefs: held && !functionNames.includes(held) ? [...functionNames, held] : functionNames,
+        value: raw,
       });
+    };
     view.repeaterFields = [
       addField(fields, `prop|${key}|items`, "items", {
         caps: "repeaterItems",
@@ -972,7 +976,7 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
       },
       editField: (key, value) => {
         const plan = plans.fields.get(key);
-        if (plan) {
+        if (plan && !plan.commitOnly) {
           typedInto();
           typing.edit(`field:${key}`, value, (v) => writeField(plan, v));
         }
@@ -988,8 +992,8 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         const plan = plans.fields.get(key);
         if (plan) {
           typing.commit(`field:${key}`, value, (v) => writeField(plan, v));
-          if (plan.mode === "literal") {
-            plan.refuse?.(value);
+          if (plan.commitOnly && plan.mode === "literal") {
+            restoreText(el, key);
           }
         }
       },
@@ -1152,6 +1156,23 @@ function writeCode(selection: JxPath, plan: BindingPlan, key: string, value: str
       parameters: plan.fn?.parameters || [],
     }),
   );
+}
+
+/**
+ * Put a text field back to what the document holds. The view's value did not change when an entry
+ * was refused, so the binding has nothing to write over the typed text.
+ */
+function restoreText(host: HTMLElement, key: string): void {
+  const prop = key.slice(key.lastIndexOf("|") + 1);
+  const input = host.querySelector<HTMLInputElement>(
+    `[data-prop="${prop}"] [part="text"] [part="input"]`,
+  );
+  const node = plans.selection
+    ? getNodeAtPath(activeTab.value!.doc.document, plans.selection)
+    : null;
+  if (input && node) {
+    input.value = isString(node[prop]) ? node[prop] : "";
+  }
 }
 
 /** Write a text field's value through its plan, as a reference when the field holds one. */
