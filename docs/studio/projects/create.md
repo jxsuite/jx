@@ -82,7 +82,7 @@ Because the new project is a git repository from its first minute, every later c
 :::
 
 :::doc-note
-The first commit, named **Initial commit**, leaves out whatever `.gitignore` excludes, env files such as `.env` included. Studio skips it if git is not installed, if git has no name and email configured, or if the folder is inside a repository you already have. The project is still created.
+The first commit, named **Initial commit**, leaves out whatever `.gitignore` excludes, env files such as `.env` included. Studio skips it if git is not installed, if git has no name and email configured, or if the folder is inside a repository you already have. The project is still created. An imported site gets no first commit.
 :::
 
 :::doc-warning
