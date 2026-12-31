@@ -89,6 +89,13 @@ describe("requestLivePreview", () => {
     expect(evalCalls).toHaveLength(0);
   });
 
+  test("drops the live error of a formula whose target is not picked yet", async () => {
+    const tab = freshTab();
+    evalAnswer = [{ error: "Cannot read properties of null", id: "0", values: [] }];
+    const preview = await requestLivePreview(tab, { operator: "=", target: null });
+    expect(preview!.error).toBeNull();
+  });
+
   test("carries a live evaluation error through", async () => {
     const tab = freshTab();
     evalAnswer = [{ error: "boom", id: "0", values: [] }];

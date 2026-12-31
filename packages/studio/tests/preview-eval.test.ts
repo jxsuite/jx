@@ -56,6 +56,26 @@ describe("previewExpression", () => {
     expect(preview!.error).toContain("unknown operator");
   });
 
+  test("a formula whose target is not picked yet is unfinished, not an error", () => {
+    const scope = { count: 0 };
+    for (const node of [
+      { operator: "=", target: null },
+      { operator: "push", target: ref(""), value: null },
+      { operator: "call", target: ref(""), value: [] },
+      { operator: "+", target: 1, value: { operator: "map", target: ref(""), value: null } },
+    ]) {
+      expect(previewExpression(node, scope)!.error).toBeNull();
+    }
+  });
+
+  test("a picked target that does not fit the operator is still reported", () => {
+    const preview = previewExpression(
+      { operator: "push", target: ref("#/state/count"), value: 1 },
+      { count: 0 },
+    );
+    expect(preview!.error).toContain("push");
+  });
+
   test("switch previews every branch", () => {
     const preview = previewExpression(
       {

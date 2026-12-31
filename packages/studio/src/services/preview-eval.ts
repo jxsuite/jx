@@ -10,7 +10,7 @@
  */
 
 import { evaluateExpression, isMutating } from "@jxsuite/runtime/expression";
-import { isNonNullObject } from "@jxsuite/schema/guards";
+import { isNonNullObject, isRef } from "@jxsuite/schema/guards";
 import { toRaw } from "../reactivity";
 // Imported for local use AND re-exported below so existing consumers keep their import site.
 // oxlint-disable-next-line unicorn/prefer-export-from
@@ -33,6 +33,50 @@ export interface ExpressionPreview {
 // (dependency-light, safe for the iframe bundle) and is re-exported here so existing consumers
 // Keep their import site.
 export { formatPreviewValue };
+
+/** The operators besides the mutating ones whose `target` must name what they work on. */
+const POINTER_OPS = new Set(["call", "filter", "map", "reduce"]);
+
+/**
+ * Whether any node of the tree still waits for its target to be picked. Choosing Formula writes
+ * exactly such a node, so what evaluating it throws says nothing its author can act on.
+ */
+function awaitsTarget(operand: JxExpressionOperand | undefined): boolean {
+  if (Array.isArray(operand)) {
+    return operand.some((item) => awaitsTarget(item));
+  }
+  if (!isNonNullObject(operand) || !("operator" in operand)) {
+    return false;
+  }
+  /* SAFETY: an operand object carrying `operator` is the expression-node member of the union. */
+  const node = operand as JxExpressionNode;
+  const { operator, target } = node;
+  if (
+    (isMutating(operator) || POINTER_OPS.has(operator)) &&
+    (target === null || (isRef(target) && !target.$ref))
+  ) {
+    return true;
+  }
+  return [target, node.value, node.initial, node.default, ...Object.values(node.cases ?? {})].some(
+    (part) => awaitsTarget(part),
+  );
+}
+
+/**
+ * What the editor shows of one evaluation, whichever realm ran it (`spec.md` §19.9). A formula
+ * whose target is not picked yet is unfinished rather than broken, so it carries no error.
+ */
+export function toPreview(
+  node: JxExpressionNode,
+  values: Map<string, string>,
+  error: string | null,
+): ExpressionPreview {
+  return {
+    error: awaitsTarget(node) ? null : error,
+    mutating: isMutating(node.operator),
+    values,
+  };
+}
 
 /**
  * Evaluate `node` against a scope snapshot for display. Returns null when no snapshot is available
@@ -76,5 +120,5 @@ export function previewExpression(
     errorMessage = error instanceof Error ? error.message : String(error);
   }
 
-  return { error: errorMessage, mutating: isMutating(expr.operator), values };
+  return toPreview(expr, values, errorMessage);
 }
