@@ -804,7 +804,7 @@ interface SavedViewRef {
 }
 
 /**
- * Saved views, as commands.
+ * The grid's commands: its saved views, and filling down.
  *
  * A view is named, so it is addressable, so it belongs in the palette, on the `__jxAutomation`
  * surface and in front of the assistant — not only behind a panel the author has to find. The
@@ -897,6 +897,24 @@ export function gridViewCommands(): AnyCommand[] {
         panel.applyLayout(null);
       },
       title: "Reset Grid View",
+    },
+    {
+      category: "View",
+      id: "grid.fillDown",
+      level: "document",
+      keyScope: "grid",
+      keybinding: "mod+d",
+      menus: ["palette"],
+      group: "5_data",
+      requires: "a grid on screen",
+      when: (ctx) => ctx.project.open,
+      enablement: () => activeGridSurface() !== null,
+      /* No `aiTool`, by studio-ui-guidelines.md §12.4's first deletion rule: it acts on the range
+         the author has dragged out. */
+      run: () => {
+        requireSurface("grid.fillDown").panel.view?.fillDown();
+      },
+      title: "Fill Down",
     },
   ];
 }

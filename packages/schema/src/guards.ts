@@ -438,6 +438,15 @@ function closeByBraceDepth(template: string, start: number): number {
 /** The characters after which a `/` starts a regular expression literal, not a division. */
 const BEFORE_OPERAND = new Set("(,=:[!&|?{;+-*%<>~^");
 
+/** A keyword an operand follows, so that a `/` after it starts a regular expression. */
+const KEYWORD_BEFORE_OPERAND =
+  /(?<![\w$.])(?:return|typeof|case|delete|void|throw|new|else|do|yield|await|of|in)$/;
+
+/** Whether the word ending at `at` is one of those keywords. */
+function endsKeyword(body: string, at: number): boolean {
+  return at >= 0 && KEYWORD_BEFORE_OPERAND.test(body.slice(Math.max(0, at - 6), at + 1));
+}
+
 /**
  * Whether `before`, the operator character read at `at`, is the second half of `++` or `--`. A `/`
  * after one of those divides (`a++ / 2`): read as a regular expression it ran to the next `/` on
@@ -473,12 +482,23 @@ function regexLiteralEnd(body: string, at: number): number {
 }
 
 /**
- * The scan {@link maskCode} caches. With `spans` it reads `body` as a template string instead of
+ * {@link maskCode} with the insides of regular expression literals blanked as well, for a reader
+ * that would lose its place at the quote in `/'/g`. Not cached.
+ *
+ * @param body - Code, such as a function body or one `${…}` expression.
+ */
+export function maskExpressions(body: string): string {
+  return scanCode(body, undefined, true);
+}
+
+/**
+ * The scan {@link maskCode} caches. With `regexes` it recognises a regular expression literal in
+ * code too ({@link maskExpressions}). With `spans` it reads `body` as a template string instead of
  * code (it starts inside the template), recognises regular expression literals, and records each
  * top-level substitution for {@link templateExpressions} as a pair of offsets: its `$`, then one
  * past its `}`, which is -1 while it is still open.
  */
-function scanCode(body: string, spans?: number[]): string {
+function scanCode(body: string, spans?: number[], regexes = spans !== undefined): string {
   /* UTF-16 units, as `at` counts them. Code points (`[...body]`) made an astral character in a
      string one element for two offsets, so the result came back short and every offset after it,
      which is what a caller splices the body at, was off by one. */
@@ -547,9 +567,9 @@ function scanCode(body: string, spans?: number[]): string {
       inTemplate = true;
       at += 1;
     } else if (
-      spans &&
+      regexes &&
       char === "/" &&
-      BEFORE_OPERAND.has(before) &&
+      (BEFORE_OPERAND.has(before) || endsKeyword(body, beforeAt)) &&
       !endsUpdateOperator(body, before, beforeAt) &&
       regexLiteralEnd(body, at) > 0
     ) {

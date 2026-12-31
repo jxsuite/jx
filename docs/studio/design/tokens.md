@@ -66,7 +66,7 @@ Contexts are declared in one place, **Project settings › Advanced › Contexts
 Tokens surface right inside the [Style inspector](/docs/studio/design/style-inspector)'s controls:
 
 - The **color picker** lists your color tokens under its sliders, each by the name you gave it. Pick one and the field holds the reference, `var(--color-primary-blue)`, with that swatch marked as the chosen one and the swatch beside the value showing the token's color.
-- The **font family** box lists your font tokens first, each previewed in its own face. Picking one of the ready-made presets creates a matching font token automatically, so even your first font choice becomes reusable.
+- The **font family** box lists your font tokens first, each previewed in its own face. Picking one of the ready-made presets creates a matching font token in your project's site-wide style and saves it, so every page can use it, even from your first font choice.
 - Any field accepts a token typed directly as `var(--color-primary-blue)`, useful for the occasional property without a picker.
 
 A field holding a token reference is _following_ the token: edit the token in the Variables view and every element using it updates. The edit lands in place on every live canvas, the page you had open and the **[Project Styles](/docs/studio/design/stylebook)** catalog alike, so tuning a token shows the design changing rather than describing it.
