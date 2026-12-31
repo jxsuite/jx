@@ -13,7 +13,7 @@
  * used to do would now assert against an empty container.
  */
 import { flush, installMockPlatform, pointer, resetStudioState, topDialog } from "./harness";
-import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test, spyOn } from "bun:test";
 import { renderImportsPanel } from "../src/panels/imports-panel";
 import { problems, resetNotifications } from "../src/services/notify";
 import { componentRegistry, loadComponentRegistry } from "../src/files/components";
@@ -384,6 +384,31 @@ describe("site-level imports (project.json)", () => {
     expect(problems.map((problem) => problem.message)).toEqual([
       "Could not remove @acme/kit: nope",
     ]);
+  });
+
+  test("a removed package is not reported as failed when tidying up after it throws", async () => {
+    resetNotifications();
+    const said = spyOn(console, "error").mockImplementation(() => {});
+    const host = await draw({
+      ...siteCtx(),
+      renderLeftPanel: () => {
+        throw new Error("no panel");
+      },
+    });
+    pointer(
+      host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
+      "click",
+    );
+    await flush();
+    topDialog()!.dispatchEvent(new Event("confirm"));
+    await flush(4);
+    expect(calls.some((c) => c[0] === "removePackage" && c[1] === "@acme/kit")).toBe(true);
+    expect(problems).toHaveLength(0);
+    expect(said).toHaveBeenCalledWith(
+      "Failed to tidy up after removing a package:",
+      expect.any(Error),
+    );
+    said.mockRestore();
   });
 
   test("package removal failure is caught and does not re-render", async () => {
