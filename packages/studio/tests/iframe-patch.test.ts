@@ -1583,6 +1583,17 @@ describe("content drawn or moved into a closed component instance", () => {
     expect(elAt(container, ["children", 0, "children", 0]).contentEditable).toBe("true");
   });
 
+  test("a text run inserted into one is drawn as it stands", () => {
+    const { container, shadow } = closedInstance();
+    applyIframePatch(
+      shadow,
+      [{ index: 0, node: "Hello", op: "insert-child", parentPath: ["children", 0] }],
+      container,
+      CTX,
+    );
+    expect(elAt(container, ["children", 0]).textContent).toBe("Hello");
+  });
+
   test("a block outside one is left alone", () => {
     const { container, shadow } = closedInstance();
     applyIframePatch(
