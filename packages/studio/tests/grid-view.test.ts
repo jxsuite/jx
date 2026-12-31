@@ -486,6 +486,29 @@ describe("view actions", () => {
     expect(controller.buffer.isDirty()).toBeFalse();
   });
 
+  test("Ctrl+D and Cmd+D fill down, but not while a cell is being typed in", async () => {
+    const { controller, host, table } = await setupView();
+    const rowA = fakeRow({ [ROW_KEY_FIELD]: "a", title: "One" });
+    const rowB = fakeRow({ [ROW_KEY_FIELD]: "b", title: "Two" });
+    table.ranges = [
+      fakeRange([[fakeCell(rowA, "title", table)], [fakeCell(rowB, "title", table)]]),
+    ];
+    const press = (target: Element, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const input = document.createElement("input");
+    host.append(input);
+    expect(press(input, { ctrlKey: true, key: "d" })).toBe(false);
+    expect(controller.buffer.isDirty()).toBe(false);
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+      expect(press(host, { key: "d", ...modifier })).toBe(true);
+      expect(controller.buffer.effectiveValue("b", "title")).toBe("One");
+      controller.buffer.undo();
+    }
+  });
+
   test("fillDown without a multi-row range is a no-op", async () => {
     const { controller, table, view } = await setupView();
     view.fillDown();
