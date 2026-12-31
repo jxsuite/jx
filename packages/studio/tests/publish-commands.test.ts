@@ -350,7 +350,23 @@ describe("runDeploy", () => {
     );
   });
 
-  test("a Cloudflare that stalls after the push ends the Deploy", async () => {
+  test("a read that stalls after the push is asked again", async () => {
+    connect();
+    let reads = 0;
+    installMockPlatform({
+      cfApi: () => {
+        reads += 1;
+        if (reads === 2) {
+          return new Promise(() => {});
+        }
+        return Promise.resolve(reads === 1 ? [] : [DEPLOYMENT_WIRE]);
+      },
+    });
+    expect(await runDeploy({ attempts: 2, delayMs: 0, readMs: 1 })).toBe(true);
+    expect(observedDeployment()?.id).toBe(DEPLOYMENT_WIRE.id);
+  });
+
+  test("a Cloudflare that only stalls after the push ends the Deploy as pushed", async () => {
     connect();
     let reads = 0;
     installMockPlatform({
@@ -359,8 +375,9 @@ describe("runDeploy", () => {
         return reads === 1 ? Promise.resolve([]) : new Promise(() => {});
       },
     });
-    expect(await runDeploy({ attempts: 2, readMs: 1, delayMs: 0 })).toBe(false);
-    expect(problems.map((problem) => problem.message)).toEqual(["Cloudflare did not answer."]);
+    expect(await runDeploy({ attempts: 2, delayMs: 0, readMs: 1 })).toBe(true);
+    expect(activities[0]!.status).toBe("Pushed. Cloudflare has not reported a deployment yet.");
+    expect(problems).toHaveLength(0);
   });
 
   test("another branch's deployment is not this push's", async () => {

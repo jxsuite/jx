@@ -70,6 +70,10 @@ async function sleep(ms: number): Promise<void> {
   }
 }
 
+class StalledError extends Error {
+  override name = "StalledError";
+}
+
 /** `work`, or a rejection once `ms` have passed without it. */
 async function within<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +82,7 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
       work,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
-          reject(new Error("Cloudflare did not answer in time."));
+          reject(new StalledError("Cloudflare did not answer in time."));
         }, ms);
       }),
     ]);
@@ -180,8 +184,11 @@ export async function runDeploy(
       );
     } catch (error) {
       activity.log(errorMessage(error));
-      activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
-      return false;
+      // A slow answer is asked for again; the push has already succeeded.
+      if (!(error instanceof StalledError)) {
+        activity.fail("Cloudflare did not answer.", { action: "publish.deploy" });
+        return false;
+      }
     }
     if (info) {
       noteDeployment(info);
