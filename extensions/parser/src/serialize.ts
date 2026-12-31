@@ -711,10 +711,10 @@ function guardTextDirectives(nodes: MdastNode[]): MdastNode[] {
       if (colon) {
         out.push({ type: "jxRaw", value: String.raw`\:` });
       }
-    } else if (node.type === "textDirective" && node.attributes) {
+    } else if (node.type === "textDirective") {
       // A line ending inside the braces would break the block the directive sits in.
       const attributes = Object.fromEntries(
-        Object.entries(node.attributes).map(([key, held]) => [
+        Object.entries(node.attributes ?? {}).map(([key, held]) => [
           key,
           /[\r\n]/.test(held) ? labelText(held) : held,
         ]),
@@ -725,8 +725,6 @@ function guardTextDirectives(nodes: MdastNode[]): MdastNode[] {
       } else {
         out.push({ ...node, attributes, children });
       }
-    } else if (bareBefore && (node.children?.length ?? 0) === 0) {
-      out.push({ type: "jxRaw", value: `:${node.name}[]` });
     } else {
       out.push(node.children ? { ...node, children: guardTextDirectives(node.children) } : node);
     }

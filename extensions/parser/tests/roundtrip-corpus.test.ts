@@ -117,6 +117,17 @@ const EXACT: [string, JxElement][] = [
       "::after": { content: "b" },
     }),
   ],
+  ["a hard break opening a second-level heading", kids("h2", [tag("br"), "a"])],
+  ["a mark inside itself", kids("p", ["x ", kids("del", [text("del", "a")]), " y"])],
+  ["two deletions side by side", kids("p", [text("del", "a"), text("del", "b")])],
+  ["two code spans side by side", kids("p", [text("code", "a"), text("code", "b")])],
+  ["braces after an inline element", kids("p", [text("span", "s"), "{x}"])],
+  ["a colon before an inline element", kids("p", ["a:", text("span", "s")])],
+  ["two empty inline elements side by side", kids("p", ["a", tag("span"), tag("span"), "b"])],
+  [
+    "a line ending in an inline element's attribute",
+    kids("p", ["a ", text("span", "s", { attributes: { "data-x": "1\n2" } })]),
+  ],
   ["inline elements with no text", kids("div", [text("strong", "a"), text("em", "b")])],
   ["text, a space and an element", kids("div", [text("em", "a"), " ", text("strong", "b")])],
   ["a button", kids("button", ["Go ", text("strong", "now")])],
@@ -225,6 +236,11 @@ const NORMALIZED: [string, Slot[], JxElement[]][] = [
     [kids("section", [text("p", "a"), text("h2", "b")])],
   ],
   [
+    "an empty paragraph between two blocks in a list item is dropped",
+    [kids("ul", [kids("li", [text("h2", "a"), tag("p"), text("h3", "b")])])],
+    [kids("ul", [kids("li", [text("h2", "a"), text("h3", "b")])])],
+  ],
+  [
     "tight list text stays in its item",
     [kids("ul", [text("li", "a")])],
     [kids("ul", [text("li", "a")])],
@@ -315,6 +331,7 @@ const REFUSED: [string, JxElement, string][] = [
   ["a false prop", tag("my-card", { $props: { open: false } }), "open"],
   ["a false attribute", tag("div", { attributes: { disabled: false } }), "disabled"],
   ["a namespaced tag", tag("svg:rect"), "svg:rect"],
+  ["text beside a break", kids("p", [tag("br")], { textContent: "a" }), "textContent"],
   ["text beside children", kids("div", [text("p", "a")], { textContent: "b" }), "textContent"],
 ];
 
