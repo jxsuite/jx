@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createFirstCommit } from "@jxsuite/create/first-commit";
 import {
   addPackage,
   installDependencies,
@@ -79,6 +80,30 @@ describe("operations that succeed", () => {
     expect(result).toMatchObject({ ok: true });
     expect(readJson("package-lock.json").lockfileVersion).toBe(3);
     expect(existsSync(join(root, "node_modules/alpha/package.json"))).toBe(true);
+  });
+
+  test("the first install of a new project commits the lockfile", async () => {
+    const saved = { ...process.env };
+    Object.assign(process.env, {
+      GIT_AUTHOR_EMAIL: "tester@example.com",
+      GIT_AUTHOR_NAME: "Tester",
+      GIT_COMMITTER_EMAIL: "tester@example.com",
+      GIT_COMMITTER_NAME: "Tester",
+    });
+    try {
+      manifest({ dependencies: { alpha: "^1.0.0" } });
+      writeFileSync(join(root, ".gitignore"), "node_modules\n");
+      expect(await createFirstCommit(root)).toBe(true);
+      expect(await installDependencies(root, options)).toMatchObject({ ok: true });
+      const status = Bun.spawnSync(["git", "status", "--porcelain"], { cwd: root });
+      expect(status.stdout.toString()).toBe("");
+    } finally {
+      for (const name of Object.keys(process.env)) {
+        if (!(name in saved)) {
+          delete process.env[name];
+        }
+      }
+    }
   });
 
   test("add saves ^<resolved> to dependencies, and to devDependencies with dev", async () => {
