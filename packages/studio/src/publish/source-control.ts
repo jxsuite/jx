@@ -50,7 +50,11 @@ import { notify } from "../services/notify";
 import { authenticateGithub } from "../github/github-auth";
 import { createGithubRepository } from "../github/github-publish";
 import { pullWithPackageSync } from "../packages/pull-package-sync";
-import { offerBranchForRefusedPush } from "./protected-branch";
+import {
+  clearRefusedPush,
+  offerBranchForRefusedPush,
+  restateRefusedPush,
+} from "./protected-branch";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import {
   argsSchema,
@@ -532,12 +536,24 @@ export async function pushCurrentBranch(): Promise<void> {
   await withGitVerb(async () => {
     try {
       await plat.gitPush();
+      clearRefusedPush();
       await refreshGitStatus();
     } catch (error) {
       shell.git.loading = false;
       const message = errorMessage(error);
-      if ((await offerBranchForRefusedPush(message, { refresh: refreshGitStatus })) === null) {
+      // What stopped the commit last: the new branch's push error, where one was tried.
+      let stopped = message;
+      const moved = await offerBranchForRefusedPush(message, {
+        failed: (reason) => {
+          stopped = reason;
+        },
+        refresh: refreshGitStatus,
+      });
+      if (moved === null) {
         shell.git.error = message;
+        restateRefusedPush(message, "git.push");
+      } else if (!moved) {
+        restateRefusedPush(stopped);
       }
     }
   });

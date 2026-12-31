@@ -37,7 +37,12 @@ void mock.module("../src/publish/publish-commands.js", () => ({
 }));
 
 const notes: NotifyCall[] = [];
-void mock.module("../src/services/notify.js", () => notifyModule((call) => notes.push(call)));
+const cleared: string[] = [];
+void mock.module("../src/services/notify.js", () => ({
+  ...notifyModule((call) => notes.push(call)),
+  clearProblems: (match: (record: { key: string }) => boolean) =>
+    cleared.push(...["publish.push:/p", "publish.push:/other"].filter((key) => match({ key }))),
+}));
 
 const { installMockPlatform, resetStudioState } = await import("./harness");
 const { resetProjectShell, shell } = await import("../src/shell.js");
@@ -94,6 +99,7 @@ beforeEach(() => {
   deploys = 0;
   deployResult = true;
   notes.length = 0;
+  cleared.length = 0;
   promptAnswer = null;
   prompts.length = 0;
 });
@@ -419,6 +425,67 @@ describe("publishChanges", () => {
     shell.git.commitMessage = "Fix the header";
     expect(await pc.publishChanges("live")).toBe(true);
     expect(asked()).toContain("gitCreateBranch");
+  });
+
+  test("…a refused push stays in Problems after the status is read again", async () => {
+    let refuse = true;
+    install({
+      gitPush: () => (refuse ? Promise.reject(new Error("non-fast-forward")) : Promise.resolve()),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      message: "Committed, but the push was refused.",
+      options: { action: "git.push", detail: "non-fast-forward", key: "publish.push:/p" },
+      severity: "error",
+    });
+    // A later publish that reaches the remote takes the Problem down.
+    refuse = false;
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Again";
+    expect(await pc.publishChanges("live")).toBe(true);
+    expect(cleared).toEqual(["publish.push:/p"]);
+  });
+
+  test("…and when the new branch's push fails too, Problems says why that one did", async () => {
+    install({
+      gitPush: (opts) =>
+        Promise.reject(
+          new Error(
+            opts?.setUpstream ? "could not reach origin" : "protected branch hook declined",
+          ),
+        ),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    promptAnswer = "studio/fix";
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.options.detail).toBe("could not reach origin");
+  });
+
+  test("a refused push on the way to review stays in Problems", async () => {
+    install({
+      createPullRequest: async () => ({ number: 1, url: "u" }),
+      gitPush: () => Promise.reject(new Error("could not reach origin")),
+    });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("review")).toBe(false);
+    expect(notes).toMatchObject([{ options: { detail: "could not reach origin" } }]);
+  });
+
+  test("…a protected branch left unmoved stays in Problems, with no Push button", async () => {
+    install({ gitPush: () => Promise.reject(new Error("(protected branch hook declined)")) });
+    status([{ path: "a.json", staged: true, status: "M" }]);
+    shell.git.commitMessage = "Fix";
+    expect(await pc.publishChanges("live")).toBe(false);
+    expect(notes).toMatchObject([{ message: "Committed, but the push was refused." }]);
+    expect(notes[0]!.options.action).toBeUndefined();
+    // The offer was declined, so the host's own output is what the Problem carries.
+    expect(notes[0]!.options.detail).toBe("(protected branch hook declined)");
   });
 
   test("…any other refused push is relayed as it stands", async () => {
