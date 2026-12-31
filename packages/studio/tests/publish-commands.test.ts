@@ -413,6 +413,53 @@ describe("runDeploy", () => {
     expect(observedDeployment()?.id).toBe("ours");
   });
 
+  /** Cloudflare holds nothing before the push, then `branches`' deployments, one each, in order. */
+  function deploysBranchesAfterPush(...branches: string[]) {
+    const row = (branch: string) => ({
+      ...DEPLOYMENT_WIRE,
+      id: branch,
+      deployment_trigger: { metadata: { branch } },
+    });
+    let reads = 0;
+    return async () => {
+      reads += 1;
+      return reads === 1 ? [] : branches.map((branch) => row(branch));
+    };
+  }
+
+  test("the branch is read from git when the Git panel has not loaded it", async () => {
+    connect();
+    resetProjectShell();
+    expect(shell.git.status).toBeNull();
+    installMockPlatform({
+      cfApi: deploysBranchesAfterPush("feature", "main"),
+      gitStatus: async () => ({
+        ahead: 1,
+        behind: 0,
+        branch: "main",
+        files: [],
+        isRepo: true,
+        remotes: [],
+      }),
+    });
+    expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()?.id).toBe("main");
+  });
+
+  test("a deployment naming a branch is not claimed when git cannot name the pushed one", async () => {
+    connect();
+    resetProjectShell();
+    installMockPlatform({
+      cfApi: deploysBranchesAfterPush("feature"),
+      gitStatus: async () => {
+        throw new Error("not a git repository");
+      },
+    });
+    expect(await runDeploy({ attempts: 1, delayMs: 0 })).toBe(true);
+    expect(observedDeployment()).toBeNull();
+    expect(activities[0]!.status).toBe("Pushed. Cloudflare has not reported a deployment yet.");
+  });
+
   test.each([
     { ahead: 0, branch: "main", gitHosted: false, reads: 3, when: "nothing to push" },
     { ahead: 1, branch: "main", gitHosted: false, reads: 5, when: "a commit to push" },

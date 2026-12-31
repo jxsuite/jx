@@ -45,6 +45,7 @@ import { activeRegistry } from "../commands/active-registry";
 import { argsSchema, enumArg, enumProperty } from "../commands/command-args";
 import { PUBLISH_TABS } from "./publish-ids";
 import type { PagesDeploymentInfo } from "./pages-service";
+import type { GitStatusResult } from "../types";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { CommandArgValues } from "../commands/command-args";
 
@@ -101,23 +102,34 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
+ * What git says is about to be pushed, or undefined when it cannot say.
+ *
+ * Read now, not off `shell.git.status`: the cached status is empty until something has asked for
+ * it, and can be older than the commit being deployed. Bounded, so it cannot hold the push up.
+ */
+async function statusBeforePush(ms: number): Promise<GitStatusResult | undefined> {
+  try {
+    return await within(getPlatform().gitStatus(), ms);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Whether the push has no commit to send, to a branch Cloudflare has already built.
  *
  * A host that holds the git pushes at commit time, so its count says nothing about what is new. A
  * branch with no upstream counts none ahead too, which is why Cloudflare must know the branch.
  */
-async function pushAddsNothing(rows: readonly PagesDeploymentInfo[]): Promise<boolean> {
-  const platform = getPlatform();
-  if (platform.gitHosted) {
-    return false;
-  }
-  try {
-    // Read now: the cached status can be older than the commit being deployed.
-    const { ahead, branch } = await platform.gitStatus();
-    return ahead === 0 && rows.some((row) => row.branch === branch);
-  } catch {
-    return false;
-  }
+function pushAddsNothing(
+  status: GitStatusResult | undefined,
+  rows: readonly PagesDeploymentInfo[],
+): boolean {
+  return (
+    !getPlatform().gitHosted &&
+    status?.ahead === 0 &&
+    rows.some((row) => row.branch === status.branch)
+  );
 }
 
 /**
@@ -158,7 +170,8 @@ export async function runDeploy(
 
   activity.step("Push to the remote");
   // Asked before the push, which leaves nothing ahead whatever it sent.
-  const unchanged = before ? await pushAddsNothing(before) : false;
+  const status = before ? await statusBeforePush(options.readMs ?? DEPLOY_POLL.readMs) : undefined;
+  const unchanged = before ? pushAddsNothing(status, before) : false;
   try {
     await getPlatform().gitPush({ setUpstream: true });
     activity.log("Pushed the current branch.");
@@ -200,7 +213,8 @@ export async function runDeploy(
     activity.done("Pushed. Publish › Deploys lists what Cloudflare did with it.");
     return true;
   }
-  const branch = shell.git.status?.branch;
+  // With the branch unknown, only a deployment that names none can be claimed.
+  const branch = status?.branch ?? shell.git.status?.branch;
   const seen = new Set(before.map((row) => row.id));
   const fullAttempts = options.attempts ?? DEPLOY_POLL.attempts;
   const attempts = unchanged ? Math.min(fullAttempts, DEPLOY_POLL.unchangedAttempts) : fullAttempts;
@@ -212,9 +226,7 @@ export async function runDeploy(
     let info;
     try {
       const rows = await within(listDeployments(deploy), options.readMs ?? DEPLOY_POLL.readMs);
-      info = rows.find(
-        (row) => !seen.has(row.id) && (!row.branch || !branch || row.branch === branch),
-      );
+      info = rows.find((row) => !seen.has(row.id) && (!row.branch || row.branch === branch));
     } catch (error) {
       activity.log(errorMessage(error));
       // A slow answer is asked for again; the push has already succeeded.
