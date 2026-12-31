@@ -319,4 +319,15 @@ describe("gitPush from a branch with no upstream", () => {
     const upstream = sh(["rev-parse", "--abbrev-ref", "studio/new@{upstream}"]);
     expect(upstream.stdout.toString().trim()).toBe("origin/studio/new");
   });
+
+  test("goes to the remote the branch already names, not origin", async () => {
+    sh(["remote", "add", "fork", remote]);
+    sh(["checkout", "-b", "studio/forked"]);
+    sh(["config", "branch.studio/forked.remote", "fork"]);
+    setProjectRoot(work);
+    await gitPush();
+    setProjectRoot(FIXTURES);
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/forked@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("fork/studio/forked");
+  });
 });

@@ -543,4 +543,17 @@ describe("push from a branch with no upstream", () => {
     expect(res.status).toBe(200);
     expect(run("rev-parse --abbrev-ref studio/new@{upstream}").trim()).toBe("origin/studio/new");
   });
+
+  test("goes to the remote the branch already names, not origin", async () => {
+    run(`remote add fork ${remote}`);
+    run("checkout -b studio/forked");
+    run("config branch.studio/forked.remote fork");
+    const url = "http://localhost/__studio/git/push";
+    const request = new Request(url, { body: "{}", method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/forked@{upstream}").trim()).toBe(
+      "fork/studio/forked",
+    );
+  });
 });
