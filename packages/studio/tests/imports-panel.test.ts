@@ -319,6 +319,25 @@ describe("site-level imports (project.json)", () => {
     expect(problems[0]?.detail).toContain("conflicting peer y");
   });
 
+  test("a retry that works takes its failure off the list", async () => {
+    resetNotifications();
+    const working = platform.addPackage;
+    platform.addPackage = async () => {
+      throw new Error("offline");
+    };
+    const host = await draw(siteCtx());
+    const input = field(host, "package");
+    type(input, "new-pkg");
+    await flush(2);
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush(4);
+    expect(problems).toHaveLength(1);
+    platform.addPackage = working;
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush(4);
+    expect(problems).toHaveLength(0);
+  });
+
   test("a failed removal says why", async () => {
     resetNotifications();
     platform.removePackage = async () => {

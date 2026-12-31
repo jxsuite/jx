@@ -251,6 +251,21 @@ interface DataRowWrite {
   row: JsonObject;
 }
 
+/** What a refused request says: the problem body's detail, else the body as it came. */
+async function failureText(res: Response): Promise<string> {
+  const text = await res.text();
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return problemMessage(text, res.status);
+  }
+  /* SAFETY: `problemDetail` checks the shape of what it is handed. */
+  return (
+    problemDetail(body as Parameters<typeof problemDetail>[0]) ?? problemMessage(text, res.status)
+  );
+}
+
 /**
  * Create a DevServerPlatform instance.
  *
@@ -265,17 +280,6 @@ interface DataRowWrite {
  * untouched. Stripping one of those is not a harmless no-op: it would eat the first segment of any
  * path that begins with the project root's own name.
  */
-/** What a refused request says: the problem body's detail, else the body as plain text. */
-async function failureText(res: Response): Promise<string> {
-  const text = await res.text();
-  try {
-    /* SAFETY: `problemMessage` checks the shape of what it is handed. */
-    return problemMessage(JSON.parse(text) as Parameters<typeof problemMessage>[0], res.status);
-  } catch {
-    return problemMessage(text, res.status);
-  }
-}
-
 export function createDevServerPlatform() {
   let _projectRoot = "";
   /**

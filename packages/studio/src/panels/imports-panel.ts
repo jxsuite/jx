@@ -22,7 +22,7 @@
  */
 
 import { errorMessage } from "@jxsuite/schema/parse";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { nothing } from "lit-html";
 import { componentRegistry } from "../files/components";
@@ -244,12 +244,19 @@ async function onRemoveModule(name: string): Promise<void> {
   context()?.renderLeftPanel();
 }
 
+const failureKey = (pkg: string): string => `packages:${pkg}`;
+
+/** A change that now worked takes its earlier failure off the list. */
+function clearPackageFailure(pkg: string): void {
+  clearProblems((record) => record.key === failureKey(pkg));
+}
+
 /** One Problem per package: the first line says what happened, the rest is the installer's log. */
 function reportPackageFailure(headline: string, pkg: string, reason: string): void {
   const text = reason.trim();
   const [first = "", ...rest] = text.split("\n");
   notify("error", `${headline}: ${first}`, {
-    key: `packages:${pkg}`,
+    key: failureKey(pkg),
     source: "Packages",
     ...(rest.length > 0 && { detail: text }),
   });
@@ -264,6 +271,7 @@ async function onAddPackage(): Promise<void> {
   sync();
   try {
     await getPlatform().addPackage(name);
+    clearPackageFailure(name);
     const { loadComponentRegistry } = await import("../files/components.js");
     await loadComponentRegistry();
     context()?.renderLeftPanel();
@@ -289,6 +297,7 @@ async function onRemovePackage(pkg: string): Promise<void> {
     reportPackageFailure(`Could not remove ${pkg}`, pkg, errorMessage(error));
     return;
   }
+  clearPackageFailure(pkg);
   try {
     /* …including the legacy whole-package entry. The hand-rolled filter this replaced kept it, so
        removing a package left `@acme/ui` importing a package that was gone. */
