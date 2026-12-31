@@ -271,9 +271,20 @@ export interface PublishCheck {
   command: string;
 }
 
+/** No change set signs as this, not even an empty one. */
+const STALE_CHECK = "stale";
+
 /** The change set a build check is about: the changed paths and their letters. */
 function changeSignature(): string {
   return (shell.git.status?.files ?? []).map((file) => `${file.status}:${file.path}`).join("|");
+}
+
+/**
+ * A file was written, so no build check speaks for the tree any more: the status reads the same
+ * after a second save of a changed file. A check still running is forgotten too.
+ */
+export function forgetBuildCheck(): void {
+  shell.publish.build.for = STALE_CHECK;
 }
 
 /** Whether this host can build the site at all (`StudioPlatform.buildSite`). */

@@ -1671,6 +1671,16 @@ describe("filesystem events drop the derived caches", () => {
   });
 });
 
+describe("a file written after a build check", () => {
+  test("forgets the check", async () => {
+    expect(fsWatcher, "the boot must subscribe to the backend watcher").not.toBeNull();
+    shell.publish.build.for = "M:pages/a.json";
+    fsWatcher!([{ isDir: false, path: "pages/a.json", type: "change" }]);
+    await waitFor(() => shell.publish.build.for !== "M:pages/a.json");
+    expect(shell.publish.build.for).toBe("stale");
+  });
+});
+
 describe("a component rewritten on disk", () => {
   test("a watcher change alone redefines nothing without a served subscription", async () => {
     /* The live component lane (`services/live-components.ts`) follows the project state

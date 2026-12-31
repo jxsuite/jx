@@ -300,6 +300,19 @@ describe("checks", () => {
     expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
   });
 
+  test("a passed check is forgotten once a file is written again", async () => {
+    status([{ path: "a.json", staged: false, status: "M" }]);
+    install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
+    await pc.runBuildCheck();
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "done" });
+    // The same file saved again: the status reads exactly as it did.
+    pc.forgetBuildCheck();
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+    // Even with nothing changed, which is what an empty status signs as.
+    status([]);
+    expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
+  });
+
   test("a build with errors fails the check; a live preview says it is not a build", async () => {
     status([]);
     install({ buildSite: async () => ({ errors: ["pages/a.json: bad"], files: 0, routes: 0 }) });
