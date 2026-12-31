@@ -59,7 +59,7 @@ import {
   saveGridLayout,
   saveViewAs,
 } from "./grid-layout";
-import { argsSchema, stringArg, stringProperty } from "../commands/command-args";
+import { argsSchema, stringArg, derivedEnumProperty } from "../commands/command-args";
 import type { CommandArgValues } from "../commands/command-args";
 import type { EffectScope } from "@vue/reactivity";
 import type { GridController } from "./grid-controller";
@@ -797,6 +797,16 @@ function requireSurface(commandId: string) {
   return surface;
 }
 
+/** The views saved for the grid on screen: a list, so the palette can ask which. */
+function savedViewProperty() {
+  return derivedEnumProperty(savedViewNames, "The saved view's name.");
+}
+
+function savedViewNames(): string[] {
+  const surface = activeGridSurface();
+  return surface ? listSavedViews(surface.controller.source.id).map((view) => view.name) : [];
+}
+
 /** A saved view, addressed by the grid it was saved for. */
 interface SavedViewRef {
   gridId: string;
@@ -847,15 +857,15 @@ export function gridViewCommands(): AnyCommand[] {
       title: "Save Grid View…",
     },
     {
-      args: argsSchema({ name: stringProperty("The saved view's name.") }),
+      args: argsSchema({ name: savedViewProperty() }),
       category: "View",
       id: "grid.applyView",
       level: "document",
       menus: ["palette"],
       group: "5_data",
-      requires: "a grid on screen",
+      requires: "a saved view of the grid on screen",
       when: (ctx) => ctx.project.open,
-      enablement: () => activeGridSurface() !== null,
+      enablement: () => savedViewNames().length > 0,
       /* No `aiTool`, by studio-ui-guidelines.md §12.4's first deletion rule: chrome. */
       run: (_ctx, args) => {
         const { gridId, name } = viewNameArg("grid.applyView", args);
@@ -865,16 +875,16 @@ export function gridViewCommands(): AnyCommand[] {
       title: "Apply Grid View",
     },
     {
-      args: argsSchema({ name: stringProperty("The saved view's name.") }),
+      args: argsSchema({ name: savedViewProperty() }),
       category: "View",
       id: "grid.deleteView",
       level: "document",
       menus: ["palette"],
       group: "5_data",
-      requires: "a grid on screen",
+      requires: "a saved view of the grid on screen",
       destructive: true,
       when: (ctx) => ctx.project.open,
-      enablement: () => activeGridSurface() !== null,
+      enablement: () => savedViewNames().length > 0,
       run: (_ctx, args) => {
         const { gridId, name } = viewNameArg("grid.deleteView", args);
         deleteSavedView(gridId, name);
