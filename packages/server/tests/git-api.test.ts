@@ -417,6 +417,23 @@ describe("git endpoints", () => {
     expect(await Bun.file(join(GIT_FIXTURE, "swapped/new.txt")).text()).toBe("new work");
   });
 
+  test("POST discard refuses an absolute path, and a swap that is only staged", async () => {
+    mkdirSync(join(GIT_FIXTURE, "swap2"));
+    writeFileSync(join(GIT_FIXTURE, "swap2/old.txt"), "old");
+    git("add -A");
+    git("commit -m swap2");
+    rmSync(join(GIT_FIXTURE, "swap2"), { recursive: true });
+    writeFileSync(join(GIT_FIXTURE, "swap2"), "new work");
+    git("add -A");
+    const absolute = join(GIT_FIXTURE, "swap2/old.txt");
+    const first = await studioGitReq("/__studio/git/discard", "POST", { files: [absolute] });
+    expect(first.status).not.toBe(200);
+    rmSync(join(GIT_FIXTURE, "swap2"));
+    const res = await studioGitReq("/__studio/git/discard", "POST", { files: ["swap2/old.txt"] });
+    expect(res.status).not.toBe(200);
+    expect(git("show :swap2")).toBe("new work");
+  });
+
   test("POST push fails without remote (500)", async () => {
     const res = await studioGitReq("/__studio/git/push", "POST");
     expect(res.status).toBe(500);

@@ -368,7 +368,8 @@ export function createGitOps(
     if (params.files.length === 0) {
       return;
     }
-    assertRestoreKeepsOtherFiles(session.projectRoot ?? "", params.files);
+    const staged = await repoGit("ls-files", "-z");
+    assertRestoreKeepsOtherFiles(session.projectRoot ?? "", params.files, staged);
     // From the last commit, not the index: Review changes stages every change it shows.
     // Literal: a route file such as `[slug].json` is a name, not a pattern.
     await repoGit("--literal-pathspecs", "checkout", "HEAD", "--", ...params.files);

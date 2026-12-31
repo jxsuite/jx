@@ -244,6 +244,20 @@ describe("gitDiscard", () => {
     expect(await Bun.file(join(FIXTURES, "swap")).text()).toBe("new work");
   });
 
+  test("refuses an absolute path, and a swap that is only staged", async () => {
+    mkdirSync(join(FIXTURES, "swap2"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap2/old.txt"), "old");
+    run(["git", "add", "-A"]);
+    run(["git", "commit", "-m", "swap2"]);
+    rmSync(join(FIXTURES, "swap2"), { recursive: true });
+    writeFileSync(join(FIXTURES, "swap2"), "new work");
+    run(["git", "add", "-A"]);
+    await expect(gitDiscard({ files: [join(FIXTURES, "swap2/old.txt")] })).rejects.toThrow();
+    rmSync(join(FIXTURES, "swap2"));
+    await expect(gitDiscard({ files: ["swap2/old.txt"] })).rejects.toThrow("taken its place");
+    expect(run(["git", "show", ":swap2"])).toBe("new work");
+  });
+
   test("throws a staged change away, back to the last commit", async () => {
     writeFileSync(join(FIXTURES, "committed.txt"), "staged edit");
     await gitStage({ files: ["committed.txt"] });

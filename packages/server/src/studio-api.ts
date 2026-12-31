@@ -2083,7 +2083,7 @@ export async function handleStudioApi(
             return problem("invalidRequest", "Invalid path");
           }
         }
-        assertRestoreKeepsOtherFiles(cwd, files);
+        assertRestoreKeepsOtherFiles(cwd, files, await runGit(["ls-files", "-z"]));
         // From the last commit, not the index: Review changes stages every change it shows.
         // Literal: a route file such as `[slug].json` is a name, not a pattern.
         await runGit(["--literal-pathspecs", "checkout", "HEAD", "--", ...files]);
