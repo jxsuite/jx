@@ -1,6 +1,11 @@
 import { installMockPlatform, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { mockFormatAction, seedMarkdownFormat } from "./format-fixture";
+import {
+  mockFormatAction,
+  seedMarkdownFormat,
+  CSV_FORMAT,
+  MARKDOWN_FORMAT,
+} from "./format-fixture";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
 import {
   collectionDirs,
@@ -12,6 +17,7 @@ import {
   listCollectionEntryLocales,
   PATH_FIELD,
 } from "../src/grid/sources/content-source";
+import { setFormats } from "../src/format/format-host";
 import { setIncludeHeld } from "../src/content/hold-state";
 import { problems, resetNotifications } from "../src/services/notify";
 import type { StudioPlatform } from "../src/types";
@@ -699,6 +705,55 @@ describe("JSON collections", () => {
     expect(JSON.parse(state.files.get("content/authors/sam.json")!)).toEqual({ name: "Sam" });
     const { rows } = await source.rows();
     expect(rows.map((row) => row.key)).toContain("content/authors/sam.json");
+  });
+});
+
+describe("a folder collection that names no format", () => {
+  test("lists every entry whatever its extension, as the build loads it", async () => {
+    installMockPlatform(
+      { formatAction: mockFormatAction },
+      {
+        "content/mixed/jane.json": '{ "name": "Jane" }',
+        "content/mixed/hello.md": HELLO_MD,
+        "content/mixed/photo.png": "png-bytes",
+      },
+    );
+    resetStudioState({
+      projectConfig: { content: { mixed: { schema: {}, source: "./content/mixed/" } } },
+    });
+    const source = createCollectionSource("mixed");
+    const { rows } = await source.rows();
+    expect(rows.map((row) => row.key)).toEqual([
+      "content/mixed/hello.md",
+      "content/mixed/jane.json",
+    ]);
+    expect(await listCollectionEntryIds("mixed")).toEqual(["hello", "jane"]);
+    const result = await source.commit({
+      cells: [],
+      deletes: [],
+      inserts: [{ cells: { [PATH_FIELD]: "sam.json", name: "Sam" }, tempKey: "t" }],
+    });
+    expect(result.inserts[0]).toMatchObject({ newKey: "content/mixed/sam.json", ok: true });
+  });
+});
+
+describe("a CSV in a folder that names no format", () => {
+  test("is not a row, which deleting would remove with every record in it", async () => {
+    setFormats([MARKDOWN_FORMAT, CSV_FORMAT]);
+    installMockPlatform(
+      { formatAction: mockFormatAction },
+      {
+        "content/mixed/hello.md": HELLO_MD,
+        "content/mixed/prices.csv": "id,name\na,Apple\nb,Pear\n",
+      },
+    );
+    resetStudioState({
+      projectConfig: { content: { mixed: { schema: {}, source: "./content/mixed/" } } },
+    });
+    const source = createCollectionSource("mixed");
+    const { rows } = await source.rows();
+    expect(rows.map((row) => row.key)).toEqual(["content/mixed/hello.md"]);
+    expect(source.unreadable()).toEqual([]);
   });
 });
 

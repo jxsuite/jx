@@ -25,7 +25,7 @@ import { readFileSync } from "node:fs";
 import { printedOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as storeActual from "../src/store";
-import { activeTab, closeAllTabs } from "../src/workspace/workspace";
+import { activateTab, activeTab, closeAllTabs, openTab } from "../src/workspace/workspace";
 import { getNestedStyle, isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import { shell } from "../src/shell";
@@ -62,6 +62,7 @@ const { openSelectorMenu } = await import("../src/surfaces/target-line");
 const { initCssData } = await import("../src/panels/style-utils");
 const { initLayers } = await import("../src/ui/layers");
 const { getNodeAtPath } = await import("../src/store");
+const { resetProjectConfigDocument } = await import("../src/tabs/project-config");
 const { resetSlotModeMemory } = await import("../src/ui/dynamic-slot");
 
 beforeAll(() => {
@@ -1505,6 +1506,110 @@ describe("keyword and font lists", () => {
     await keywordRows(row(c, "fontFamily"));
     const minted_row = row(c, "fontFamily")!.querySelector(`jx-option[value="${varName}"]`)!;
     expect(minted_row.getAttribute("description")).toBe(varName);
+  });
+
+  test("choosing a preset in a project saves the token to the project's style, not the page's", async () => {
+    const projectConfig = { name: "Site", style: { "--color-ink": "#111111" } };
+    const { state } = installMockPlatform({}, { "project.json": JSON.stringify(projectConfig) });
+    resetStudioState({ projectConfig: structuredClone(projectConfig) });
+    resetProjectConfigDocument();
+    const tab = resetWorkspaceWithTab({
+      children: [{ style: {}, tagName: "section" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    tab.session.ui.styleSections = { typography: true };
+    const c = await renderPanel();
+    await keywordRows(row(c, "fontFamily"));
+    row(c, "fontFamily")!
+      .querySelector<HTMLElement>('jx-option[value="--font-geometric-humanist"]')!
+      .click();
+    await flush(6);
+
+    /* SAFETY: the file is the JSON the commit just serialised from a config with a `style` object. */
+    const saved = JSON.parse(state.files.get("project.json")!) as { style: JsonObject };
+    expect(saved.style["--font-geometric-humanist"]).toContain("Avenir");
+    expect(saved.style["--color-ink"]).toBe("#111111");
+    expect(selectedNode().style?.fontFamily).toBe("var(--font-geometric-humanist)");
+    expect(tab.doc.document.style).toBeUndefined();
+    closeAllTabs();
+    resetProjectConfigDocument();
+  });
+
+  /** A page with one selected section, inside a project whose `project.json` is on disk. */
+  async function projectPanel() {
+    const projectConfig = { name: "Site", style: { "--color-ink": "#111111" } };
+    const { platform, state } = installMockPlatform(
+      {},
+      { "project.json": JSON.stringify(projectConfig) },
+    );
+    resetStudioState({ projectConfig: structuredClone(projectConfig) });
+    resetProjectConfigDocument();
+    const tab = resetWorkspaceWithTab({
+      children: [{ style: {}, tagName: "section" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    tab.session.ui.styleSections = { typography: true };
+    const c = await renderPanel();
+    await keywordRows(row(c, "fontFamily"));
+    return { c, platform, state, tab };
+  }
+
+  test("a preset picked while project.json has unsaved edits joins that unsaved buffer", async () => {
+    const { c, state, tab } = await projectPanel();
+    const config = openTab({
+      document: { description: "typed in the source editor", name: "Site" },
+      documentPath: "project.json",
+      id: "project.json",
+    });
+    config.doc.dirty = true;
+    activateTab(tab.id);
+    await settle();
+
+    fire(input(row(c, "fontFamily")), "change", "--font-geometric-humanist");
+    await flush(6);
+
+    expect(selectedNode().style?.fontFamily).toBe("var(--font-geometric-humanist)");
+    expect(config.doc.document.style?.["--font-geometric-humanist"]).toContain("Avenir");
+    expect(config.doc.document.description).toBe("typed in the source editor");
+    expect(config.doc.dirty).toBe(true);
+    expect(JSON.parse(state.files.get("project.json")!)).not.toHaveProperty("description");
+    closeAllTabs();
+    resetProjectConfigDocument();
+  });
+
+  test("two presets picked in quick succession both reach the project", async () => {
+    const { c, state } = await projectPanel();
+    fire(input(row(c, "fontFamily")), "change", "--font-geometric-humanist");
+    fire(input(row(c, "fontFamily")), "change", "--font-classical-humanist");
+    await flush(10);
+
+    /* SAFETY: the file is the JSON the commit just serialised from a config with a `style` object. */
+    const saved = JSON.parse(state.files.get("project.json")!) as { style: JsonObject };
+    const keys = Object.keys(saved.style);
+    expect(keys).toContain("--font-geometric-humanist");
+    expect(keys).toContain("--font-classical-humanist");
+    closeAllTabs();
+    resetProjectConfigDocument();
+  });
+
+  test("a preset whose save fails does not stop the next pick from reaching the project", async () => {
+    const { c, platform, state } = await projectPanel();
+    const write = platform.writeFile;
+    platform.writeFile = async () => {
+      platform.writeFile = write;
+      throw new Error("disk full");
+    };
+    fire(input(row(c, "fontFamily")), "change", "--font-geometric-humanist");
+    fire(input(row(c, "fontFamily")), "change", "--font-classical-humanist");
+    await flush(10);
+
+    /* SAFETY: the file is the JSON the commit just serialised from a config with a `style` object. */
+    const saved = JSON.parse(state.files.get("project.json")!) as { style: JsonObject };
+    expect(Object.keys(saved.style)).toContain("--font-classical-humanist");
+    closeAllTabs();
+    resetProjectConfigDocument();
   });
 
   test("a typed stack is the value itself, a typed token name is a reference, and typing mints nothing", async () => {

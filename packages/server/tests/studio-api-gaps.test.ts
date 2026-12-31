@@ -1159,3 +1159,30 @@ describe("packages — install/needs/outdated/set-versions", () => {
     expect(pkg.dependencies["local-dep"]).toBe("file:../local-dep");
   });
 });
+
+describe("create-project's first commit", () => {
+  test("a new project outside any repository starts with one commit", async () => {
+    const parent = mkdtempSync(join(tmpdir(), "jx-create-commit-"));
+    const saved = { ...process.env };
+    Object.assign(process.env, {
+      GIT_AUTHOR_EMAIL: "tester@example.com",
+      GIT_AUTHOR_NAME: "Tester",
+      GIT_COMMITTER_EMAIL: "tester@example.com",
+      GIT_COMMITTER_NAME: "Tester",
+    });
+    try {
+      const { req, url } = createReq({ directory: "site", name: "Site" }, parent);
+      const res = await callApi(req, url, ROOT, null, { allowedRoots: [parent] });
+      expect(res.status).toBe(200);
+      const log = Bun.spawnSync(["git", "log", "--format=%s"], { cwd: join(parent, "site") });
+      expect(log.stdout.toString()).toBe("Initial commit\n");
+    } finally {
+      for (const name of Object.keys(process.env)) {
+        if (!(name in saved)) {
+          delete process.env[name];
+        }
+      }
+      rmSync(parent, { force: true, recursive: true });
+    }
+  });
+});
