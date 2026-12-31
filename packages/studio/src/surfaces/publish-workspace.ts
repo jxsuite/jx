@@ -122,7 +122,7 @@ export interface DeploymentRow {
   openLabel: string;
 }
 
-/** One local branch. */
+/** One branch: a local one, or one only a remote holds. */
 export interface BranchRow {
   key: string;
   name: string;

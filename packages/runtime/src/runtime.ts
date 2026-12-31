@@ -4976,10 +4976,12 @@ function classFromSchema(classDef: JxClassDef) {
         /* SAFETY: `new Function` returns an ordinary function of the one named parameter; `call`
            runs it with the instance under construction as `this`, which is the constructor
            body's contract. */
-        const init = compileBody(["config"], bodyStr, `the constructor of ${className}`) as (
-          this: DynClass,
-          config: JxScope,
-        ) => void;
+        const init = compileBody(
+          ["config"],
+          bodyStr,
+          `the constructor of ${className}`,
+          "sync",
+        ) as (this: DynClass, config: JxScope) => void;
         init.call(this, config);
       }
     }
@@ -5008,6 +5010,7 @@ function classFromSchema(classDef: JxClassDef) {
           [],
           typedMethod.getter.body ?? "",
           `the getter ${name} of ${className}`,
+          "sync",
         ) as () => JxScopeValue;
       }
       if (typedMethod.setter) {
@@ -5020,6 +5023,7 @@ function classFromSchema(classDef: JxClassDef) {
           sp,
           typedMethod.setter.body ?? "",
           `the setter ${name} of ${className}`,
+          "sync",
         ) as (v: JxScopeValue) => void;
       }
       Object.defineProperty(DynClass.prototype, name, {

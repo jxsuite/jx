@@ -36,6 +36,7 @@
     "./live-preview": "./src/live-preview.ts",
     "./preview-bundles": "./src/preview-bundles.ts",
     "./site-preview": "./src/site-preview.ts",
+    "./git-restore": "./src/git-restore.ts",
     "./refactor": "./src/refactor/index.ts",
     "./refactor/refs": "./src/refactor/refs.ts",
     "./project-state/collections": "./src/project-state/collections.ts",

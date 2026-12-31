@@ -1,6 +1,8 @@
 /**
  * Which branches **Switch** offers, and what switching to one does — shared by every backend that
  * runs git itself, so the desktop and the dev server say the same thing.
+ *
+ * @docs studio/publish/source-control
  */
 
 import type { GitRunner } from "./git-scope.ts";
