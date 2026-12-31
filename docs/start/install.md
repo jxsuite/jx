@@ -21,7 +21,7 @@ Grab an installer for your platform from the [latest release](https://github.com
 | Linux (x64)           | [`JxStudio.AppImage`](https://github.com/jxsuite/jx/releases/latest/download/linux-x86_64-JxStudio.AppImage) |
 | Linux (ARM64)         | [`JxStudio.AppImage`](https://github.com/jxsuite/jx/releases/latest/download/linux-arm64-JxStudio.AppImage)  |
 
-The macOS build is notarized, so it opens without a Gatekeeper prompt. The Windows installer is not yet code-signed, so SmartScreen warns on first run. Choose **More info → Run anyway**. The [Download page](/download) has the same links plus checksums and release notes.
+The macOS build is notarized, so it opens without a Gatekeeper prompt. The Windows installer is not yet code-signed, so SmartScreen warns on first run. Choose **More info → Run anyway**. The [Download page](/download) has the same links, and links to the checksums and release notes on GitHub.
 
 :::doc-note
 Jx Studio is Apple Silicon only. There is no macOS x64 build, so Intel Macs can still run the last release that had one, which no longer receives automatic updates.

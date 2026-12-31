@@ -13,7 +13,7 @@ Jx Studio is a full visual builder: click any text and type right on the page, d
 
 ![Jx Studio with a real-estate site open on the canvas, showing the layers tree and properties panel](https://jxsuite.com/content/docs/images/hero.png)
 
-One difference you'll notice immediately: Studio is an app you [download](/docs/start/install), not a website you sign into. There's no account, because there's nothing to have an account _on_; it opens your files directly.
+One difference you'll notice immediately: Studio is an app you [download](/docs/start/install), not a website you sign into. It needs no account, because it opens your files directly. If you want the browser instead, [Jx Cloud](/cloud) is the hosted, paid version.
 
 ## Where your site lives
 
