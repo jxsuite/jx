@@ -389,26 +389,29 @@ describe("site-level imports (project.json)", () => {
   test("a removed package is not reported as failed when tidying up after it throws", async () => {
     resetNotifications();
     const said = spyOn(console, "error").mockImplementation(() => {});
-    const host = await draw({
-      ...siteCtx(),
-      renderLeftPanel: () => {
-        throw new Error("no panel");
-      },
-    });
-    pointer(
-      host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
-      "click",
-    );
-    await flush();
-    topDialog()!.dispatchEvent(new Event("confirm"));
-    await flush(4);
-    expect(calls.some((c) => c[0] === "removePackage" && c[1] === "@acme/kit")).toBe(true);
-    expect(problems).toHaveLength(0);
-    expect(said).toHaveBeenCalledWith(
-      "Failed to tidy up after removing a package:",
-      expect.any(Error),
-    );
-    said.mockRestore();
+    try {
+      const host = await draw({
+        ...siteCtx(),
+        renderLeftPanel: () => {
+          throw new Error("no panel");
+        },
+      });
+      pointer(
+        host.querySelector('[part="section"][data-package="@acme/kit"] [part="remove-package"]')!,
+        "click",
+      );
+      await flush();
+      topDialog()!.dispatchEvent(new Event("confirm"));
+      await flush(4);
+      expect(calls.some((c) => c[0] === "removePackage" && c[1] === "@acme/kit")).toBe(true);
+      expect(problems).toHaveLength(0);
+      expect(said).toHaveBeenCalledWith(
+        "Failed to tidy up after removing a package:",
+        expect.any(Error),
+      );
+    } finally {
+      said.mockRestore();
+    }
   });
 
   test("package removal failure is caught and does not re-render", async () => {
