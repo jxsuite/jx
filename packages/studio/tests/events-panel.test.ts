@@ -845,6 +845,7 @@ describe("Logic tab — repeating list", () => {
     commit(row(c, "filter")!.querySelector('[part="text"]'), "posts");
     await settle();
     expect(repeaterNow().filter).toBeUndefined();
+    expect(controlAt(row(c, "filter"), '[part="text"] [part="input"]').value).toBe("");
     expect([...toasts, ...problems].map((n) => n.message)).toEqual([
       "Filter takes the name of a function in this document. “posts” is not one.",
     ]);
@@ -889,18 +890,15 @@ describe("Logic tab — repeating list", () => {
     expect([...toasts, ...problems]).toHaveLength(0);
   });
 
-  test("a computed is not a function a Filter can name, and the field goes back", async () => {
-    resetNotifications();
+  test.each([
+    ["a $src entry without parameters", { $prototype: "Function", $src: "./f.js" }],
+    ["a body that returns, without parameters", { $prototype: "Function", body: "return 1;" }],
+  ])("%s is callable once a Filter names it", async (_name, entry) => {
     const doc = named();
-    const c = await logic({
-      ...doc,
-      state: { ...doc.state, total: { $prototype: "Function", body: "return 1;" } },
-    });
-    commit(row(c, "filter")!.querySelector('[part="text"]'), "total");
+    const c = await logic({ ...doc, state: { ...doc.state, later: entry } });
+    commit(row(c, "filter")!.querySelector('[part="text"]'), "later");
     await settle();
-    expect(repeaterNow().filter).toBeUndefined();
-    expect(controlAt(row(c, "filter"), '[part="text"] [part="input"]').value).toBe("");
-    expect([...toasts, ...problems]).toHaveLength(1);
+    expect(repeaterNow().filter).toEqual({ $ref: "#/state/later" });
   });
 
   test("From data… with no function to pick writes nothing, and says so", async () => {

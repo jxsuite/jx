@@ -47,7 +47,6 @@ import { parseStateRef, stateRef } from "../ui/state-pointer";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
-import { classifyFunctionEntries } from "@jxsuite/schema/function-role";
 import { projectState } from "../store";
 import { activeTab } from "../workspace/workspace";
 import { primarySelection, unifyValues } from "../tabs/selection";
@@ -476,12 +475,10 @@ export function projectLogicPanel(): LogicView {
     view.hasRepeater = true;
     view.repeaterOpen = isInspectorSectionOpen("__repeater", true);
     /* Filter and Sort are each a `$ref` to a function (spec.md §10.3), so typed text is the name of
-       one: a named formula, or a Function entry that is not a computed. */
-    const roles = classifyFunctionEntries(doc);
+       one: a named formula, or any Function entry, since being named here is what makes one callable
+       (`classifyFunctionEntries`). */
     const functionNames = Object.entries(defs).flatMap(([defName, d]) =>
-      isNamedFormulaDef(d) || (isFunctionDef(d) && roles.get(defName) === "callable")
-        ? [defName]
-        : [],
+      isNamedFormulaDef(d) || isFunctionDef(d) ? [defName] : [],
     );
     const commit = (name: string, label: string) => (v?: JsonValue) => {
       let next = v || undefined;
