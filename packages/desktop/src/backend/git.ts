@@ -245,7 +245,8 @@ export function createGitOps(
   async function gitBranches(): Promise<GitBranchesResult> {
     const currentRaw = await repoGit("branch", "--show-current");
     const current = currentRaw.trim();
-    const output = await repoGit("branch", "-a", "--format=%(refname:short)");
+    // Local branches only: checking a remote-tracking ref out detaches HEAD.
+    const output = await repoGit("branch", "--format=%(refname:short)");
     const branches = output.trim().split("\n").filter(Boolean);
     try {
       const behind = await repoGit("branch", "--no-merged", "HEAD", "--format=%(refname:short)");

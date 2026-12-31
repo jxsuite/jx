@@ -106,6 +106,13 @@ describe("gitBranches", () => {
     expect(result.current).toBe(defaultBranch);
     expect(result.branches).toContain(defaultBranch);
   });
+
+  test("lists no remote-tracking ref, which Switch would detach HEAD on", async () => {
+    run(["git", "update-ref", "refs/remotes/origin/elsewhere", "HEAD"]);
+    const result = await gitBranches();
+    run(["git", "update-ref", "-d", "refs/remotes/origin/elsewhere"]);
+    expect(result.branches).toEqual([defaultBranch]);
+  });
 });
 
 // ─── gitLog ─────────────────────────────────────────────────────────────────
