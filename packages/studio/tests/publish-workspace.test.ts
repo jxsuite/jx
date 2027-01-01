@@ -1497,3 +1497,21 @@ describe("Review changes keeps its centre on a change", () => {
     expect(modes.at(-1)).toBe("git-diff");
   });
 });
+
+describe("the Publish tabs from the keyboard", () => {
+  test("leaving Review changes, whose header goes with it, leaves the keyboard on the new tab", async () => {
+    shell.publish.tab = "review";
+    await drawReview();
+    const review = host.querySelector<HTMLElement>('[part="tab"][data-tab="review"]')!;
+    review.focus();
+    const strip = review.closest("jx-tabs")!;
+    strip.dispatchEvent(new CustomEvent("change", { bubbles: true, detail: "deploys" }));
+    // The canvas swaps the stage regions for the pane's own stage.
+    host.remove();
+    await draw();
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="deploys"]'));
+  });
+});
