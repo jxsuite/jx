@@ -3074,7 +3074,7 @@
                           "data-path": "${$map.item.path}"
                         },
                         "$props": {
-                          "icon": "arrow-counter-clockwise",
+                          "icon": "arrow-u-up-left",
                           "size": "sm",
                           "quiet": true,
                           "label": {

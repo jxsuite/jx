@@ -93,7 +93,8 @@ describe("generateProject — wrangler.jsonc", () => {
     for (const bag of [pkg.dependencies, pkg.devDependencies]) {
       for (const [name, range] of Object.entries(bag ?? {})) {
         if (name.startsWith("@jxsuite/")) {
-          expect(mapped.some((known) => known === range)).toBe(true);
+          const ranges: readonly unknown[] = mapped;
+          expect(ranges.includes(range)).toBe(true);
         }
       }
     }

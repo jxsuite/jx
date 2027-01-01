@@ -7,8 +7,8 @@
  * four with it when it closed — so a failed install could be read exactly once, and a hung one
  * could not be escaped at all. §16.4 splits those apart:
  *
- * - The **record** moves to `panels/activity-panel.ts`, which keeps the entry, its steps and its log
- *   after the modal is gone;
+ * - The **record** moves to `panels/activity-panel.ts`, which keeps the entry, its steps and its
+ *   log after the modal is gone;
  * - The **error view** is promoted into Problems — {@link ProgressModalHandle.fail} raises a
  *   `notify.error` carrying the captured log as its `detail`, so the failure persists, is grouped
  *   by source, and carries a Retry built from a command record;
@@ -36,8 +36,11 @@ export interface ProgressModalHandle {
   setStatus: (text: string) => void;
   /** Append captured output. It is the Activity entry's log and a failure's `detail`. */
   log: (chunk: string) => void;
-  /** Record the failure as a Problem (message + captured log) and close the modal. */
-  fail: (message: string) => void;
+  /**
+   * Record the failure as a Problem (message + captured log) and close the modal. A `key` names
+   * what failed, so a later success can take the Problem off the list.
+   */
+  fail: (message: string, key?: string) => void;
   /** Close the modal and mark the operation done (success path). */
   done: () => void;
   /** The Activity entry this operation is recorded in, which outlives the modal. */
@@ -117,18 +120,19 @@ export function showProgressModal(opts: ProgressModalOptions): ProgressModalHand
       activity.done();
       close();
     },
-    fail(message: string) {
+    fail(message: string, key?: string) {
       // The error view is not rendered here any more: it is the Problems row, with the log as its
       // `detail`, and it is still on screen tomorrow. Three of the four call sites hand over a
       // CAPTURED LOG as their message — `result.log ?? "Install failed"` — so a multi-line one
       // Is split the way the old view split it: "<title> failed" as the headline, the whole text
       // As the detail. A Problems list whose first row is 400 lines of `bun` output is not a list.
       const text = message.trim();
+      const keyed = key === undefined ? {} : { key };
       if (text === "" || text.includes("\n")) {
         activity.log(text);
-        activity.fail(`${opts.title} failed`);
+        activity.fail(`${opts.title} failed`, keyed);
       } else {
-        activity.fail(text);
+        activity.fail(text, keyed);
       }
       close();
     },

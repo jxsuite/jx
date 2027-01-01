@@ -331,6 +331,12 @@ describe("Review changes", () => {
       ["pages/index.json"],
     ]);
   });
+  test("Discard draws a glyph, not a blank square", async () => {
+    await drawReview();
+    const glyph = host.querySelector('[part="discard"] jx-icon path');
+    expect(glyph?.getAttribute("d")).toBeTruthy();
+  });
+
   test("the sync verbs run from the bar, Push as its record", async () => {
     await drawReview();
     expect(part("incoming-text")?.textContent).toBe("2 new updates are ready to pull");
