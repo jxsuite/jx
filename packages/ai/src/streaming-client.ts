@@ -861,7 +861,7 @@ export function createProxyStreamingClient({
         }
       }
     } catch (error) {
-      void reader.cancel();
+      void reader.cancel().catch(() => {});
       yield streamFailureFrame(error);
     }
   }
