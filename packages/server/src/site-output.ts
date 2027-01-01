@@ -27,6 +27,7 @@
  * reader is visiting, not the thing being edited.
  */
 
+import { directoryRedirect } from "@jxsuite/compiler/preview-server";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
@@ -81,13 +82,15 @@ export function siteOutDir(projectRoot: string): string | null {
  * Serve `decodedPath` from the project's built output, or `null` when it names nothing there.
  *
  * The mapping is the compiler's own, read backwards: a request for a route gets that route's
- * `index.html` whether or not the reader typed the trailing slash, because a built site is browsed
- * by its routes and a reader does not know which spelling the `trailingSlash` setting produced.
- * `<route>.html` is tried too, which is what `trailingSlash: "never"` writes.
+ * `index.html`, and a reader who left off the trailing slash is redirected to it, because a built
+ * site is browsed by its routes and a reader does not know which spelling the `trailingSlash`
+ * setting produced. `<route>.html` is tried too, which is what `trailingSlash: "never"` writes.
  */
 export async function serveSiteOutput(
   decodedPath: string,
   projectRoot: string,
+  /** The request's URL, when a directory route without its slash is to be redirected. */
+  url?: URL,
 ): Promise<Response | null> {
   const outDir = siteOutDir(projectRoot);
   if (!outDir || !existsSync(outDir)) {
@@ -101,14 +104,18 @@ export async function serveSiteOutput(
     const res = await serveContained(direct, outDir);
     return res && withProjectMediaType(res, projectRoot, direct);
   }
-  // A route: its directory's index.html, with or without the trailing slash the reader typed.
+  // A route: its directory's index.html, which one asked for without the slash is sent to first.
   const asIndex = join(direct, "index.html");
   if (existsSync(asIndex)) {
-    return serveContained(asIndex, outDir);
+    const res = await serveContained(asIndex, outDir);
+    const location = url && directoryRedirect(url, asIndex);
+    return res && location
+      ? new Response(null, { headers: { Location: location }, status: 307 })
+      : res;
   }
   // `trailingSlash: "never"` writes `<route>.html` beside its siblings.
-  const asHtml = `${direct.replace(/\/+$/, "")}.html`;
-  if (rel !== "" && existsSync(asHtml)) {
+  const asHtml = `${direct}.html`;
+  if (rel !== "" && !rel.endsWith("/") && !rel.endsWith("/index") && existsSync(asHtml)) {
     return serveContained(asHtml, outDir);
   }
   return null;
