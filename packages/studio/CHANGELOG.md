@@ -1,5 +1,21 @@
 # Changelog
 
+## [15.4.1](https://github.com/jxsuite/jx/compare/studio-v15.4.0...studio-v15.4.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **studio:** fix what the design and logic docs walk found ([#1204](https://github.com/jxsuite/jx/issues/1204)) ([3059c19](https://github.com/jxsuite/jx/commit/3059c19085c02739ae66fb9b6ca8d625d4263093))
+* **studio:** fix what the editing docs walk found ([#1201](https://github.com/jxsuite/jx/issues/1201)) ([e94f5d7](https://github.com/jxsuite/jx/commit/e94f5d7f59e2066d36f6d4b00fa9ed4183a2f99e))
+* **studio:** match the interface, projects and data docs ([#1209](https://github.com/jxsuite/jx/issues/1209)) ([91ddad1](https://github.com/jxsuite/jx/commit/91ddad1f7ccbfb7e18bcab408122a10add4bc428))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ui bumped to 0.25.1
+
 ## [15.4.0](https://github.com/jxsuite/jx/compare/studio-v15.3.0...studio-v15.4.0) (2027-01-01)
 
 
