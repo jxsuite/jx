@@ -204,6 +204,16 @@ describe("i18n.openTranslation", () => {
     });
   });
 
+  test("does not offer to create a translation of an entry that serves every language", async () => {
+    resetStudioState({
+      projectConfig: { content: { menu: { source: "./content/menu" } }, i18n: EN_FR },
+    });
+    resetWorkspaceWithTab(undefined, { documentPath: "content/menu/soup.md" });
+    await liveRegistry().run("i18n.openTranslation", { locale: "fr" });
+    expect(said()).toContain("content/menu/soup.md cannot have a translation");
+    expect(toasts.find((t) => t.action === "i18n.createTranslation")).toBeUndefined();
+  });
+
   test("a locale the project does not declare is refused, not silently defaulted", () => {
     // The schema's refusal, before `run`: `locale` is a derived enum over the declared locales and
     // `registry.run` coerces against it, so the sentence names what the project DOES declare — the

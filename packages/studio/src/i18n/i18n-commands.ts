@@ -116,6 +116,15 @@ function addressedDocument(commandId: string, args: CommandArgValues): string {
   return tab.documentPath;
 }
 
+/** An entry that serves every language has no copy of its own to create or open. */
+function sayUntranslatable(source: string): void {
+  notify.error(`${source} cannot have a translation.`, {
+    detail: "Its collection's source has no {locale} folder, so it serves every language.",
+    path: source,
+    source: "Languages",
+  });
+}
+
 /**
  * Where this document's copy in `locale` belongs, or null with the reason already notified.
  *
@@ -225,6 +234,10 @@ export function i18nCommands(): AnyCommand[] {
           return;
         }
         if (!(await fileExists(path))) {
+          if (!isTranslatablePath(source)) {
+            sayUntranslatable(source);
+            return;
+          }
           /* `actionArgs` carries the whole address, not just the locale: the toast's button runs
              `registry.run(action, actionArgs)` whenever the author clicks it, and by then the
              focused document may be another file. `locale` is required, so without it the action
@@ -275,11 +288,7 @@ export function i18nCommands(): AnyCommand[] {
         const source = addressedDocument("i18n.createTranslation", args);
         const locale = stringArg("i18n.createTranslation", args, "locale");
         if (!isTranslatablePath(source)) {
-          notify.error(`${source} cannot have a translation.`, {
-            detail: "Its collection's source has no {locale} folder, so it serves every language.",
-            path: source,
-            source: "Languages",
-          });
+          sayUntranslatable(source);
           return;
         }
         const path = siblingPath(source, locale);
