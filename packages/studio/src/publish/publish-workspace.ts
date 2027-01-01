@@ -1038,7 +1038,8 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       void loadDeployments();
     },
     run: (commandId) => {
-      void runActiveReported(commandId, undefined, "Publish");
+      // A source-control row goes once its step is done, as the buttons above do.
+      start(commandId, runActiveReported(commandId, undefined, "Publish"));
     },
     runCheck,
     selectTab: (tab) => {
