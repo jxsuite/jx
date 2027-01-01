@@ -426,7 +426,11 @@ describe("rows", () => {
     expect(id?.pk).toBe(true);
     expect(page.columns.map((c) => c.name)).toContain("created_at");
 
-    const desc = await queryDataRows(TMP, { dir: "desc", orderBy: "title", table: "posts" });
+    const desc = await json<DataRowsResult>(
+      await call("GET", "/__studio/data/rows", {
+        params: { dir: ".", orderBy: "title", orderDir: "desc", table: "posts" },
+      }),
+    );
     expect(desc.rows[0]!.title).toBe("Zebra");
     const last = await queryDataRows(TMP, {
       limit: 0,

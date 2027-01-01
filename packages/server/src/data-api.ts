@@ -960,7 +960,8 @@ export async function handleDataApi(
         if (orderBy) {
           query.orderBy = orderBy;
         }
-        if (url.searchParams.get("dir") === "desc") {
+        // `dir` on this route is the project root, so the sort direction travels as `orderDir`.
+        if (url.searchParams.get("orderDir") === "desc") {
           query.dir = "desc";
         }
         return Response.json(await queryDataRows(projectRoot, query));
