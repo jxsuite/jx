@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/jxsuite/jx/compare/ui-v0.25.0...ui-v0.25.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **studio:** fix what the editing docs walk found ([#1201](https://github.com/jxsuite/jx/issues/1201)) ([e94f5d7](https://github.com/jxsuite/jx/commit/e94f5d7f59e2066d36f6d4b00fa9ed4183a2f99e))
+
 ## [0.25.0](https://github.com/jxsuite/jx/compare/ui-v0.24.0...ui-v0.25.0) (2027-01-01)
 
 
