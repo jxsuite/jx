@@ -48,9 +48,9 @@ Studio creates the Pages project (or reuses one with that name if it already exi
 
 A Cloudflare account that has never been connected to GitHub has to be connected once, in Cloudflare's dashboard. Until then, **Create & Connect** fails and says there is no GitHub installation for your owner name. Start with these steps rather than the error's install link.
 
-1. In the Cloudflare dashboard, go to **Workers & Pages** and choose **Create application**.
-2. Choose the Pages option (the link at the bottom reads **Get started** or **Continue to Pages**), then **Import an existing Git repository**.
-3. Connect **GitHub**. When GitHub asks which repositories the **Cloudflare Workers and Pages** app may use, **Only select repositories** is enough: pick your site's repository.
+1. In the Cloudflare dashboard, go to **Workers & Pages**, choose **Create application**, then **From Git repository** › **Connect GitHub**.
+2. Choose **Connect GitHub account** and approve the request on GitHub. GitHub may ask you to confirm it's you.
+3. On GitHub's install page for the **Cloudflare Workers and Pages** app, **Only select repositories** is enough: pick your site's repository, then **Install & Authorize**. If Cloudflare lists an organization's repositories instead of opening that page, choose **Add GitHub account** in the account picker above the list.
 4. Go back to Studio and click **Create & Connect** again. Studio creates the project, so you don't need to finish the dashboard's setup.
 
 Cloudflare advises connecting a GitHub account to only one Cloudflare account. If yours is already connected to a different one, publish with that account. **[Cloudflare's GitHub integration guide](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)** covers changing or removing the app.
