@@ -489,6 +489,7 @@ describe("buffer → table sync", () => {
     table.emit("tableBuilt");
     // SAFETY: rows "a" and "b" are in the data this view was set up with.
     const shown = table.getRow("a") as FakeRow;
+    // SAFETY: as above.
     const hidden = table.getRow("b") as FakeRow;
     table.addRange(hidden.cells[0]!, hidden.cells.at(-1)!);
     table.rowsOverride = [shown];
