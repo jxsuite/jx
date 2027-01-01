@@ -876,6 +876,14 @@ describe("operand rung switching", () => {
     ]);
   });
 
+  test("each operand's value-source picker is named with its operand", async () => {
+    const m = await mount({ operator: "+", target: 4, value: 1 });
+    const names = ["target", "value"].map((prop) =>
+      selectIn(row(m.host, prop).querySelector('[part="source"]')).getAttribute("aria-label"),
+    );
+    expect(names).toEqual(["Value source for Target", "Value source for Value"]);
+  });
+
   test("a formula-mode operand shows the rung it holds and the nested rows commit through it", async () => {
     const m = await mount({
       operator: "+",
@@ -938,6 +946,17 @@ describe("literal editor", () => {
     await mount({ operator: "+", target: "x", value: null });
     await pause(INPUT_DEBOUNCE + 60);
     expect(gone.changes).toEqual([]);
+  });
+
+  test("the literal type picker spells each type out", async () => {
+    const m = await mount({ operator: "+", target: 5, value: null });
+    const picker = selectIn(part(row(m.host, "target"), "literal-type"));
+    expect([...picker.options].map((o) => o.textContent.trim())).toEqual([
+      "Text",
+      "Number",
+      "Boolean",
+      "Null",
+    ]);
   });
 
   test("number literal renders a number field and commits a number", async () => {

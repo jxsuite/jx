@@ -594,7 +594,7 @@ export const STUDIO_ROUTES = {
   dataRows: route(
     "GET",
     "/__studio/data/rows",
-    "Page a table (DataRowsQuery params) → DataRowsResult {rows, total, columns} (backs dataRows)",
+    "Page a table (DataRowsQuery params, its sort `dir` sent as `orderDir`) → DataRowsResult {rows, total, columns} (backs dataRows)",
     "The data grid is unavailable.",
   ),
   dataInsertRow: route(

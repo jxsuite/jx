@@ -796,6 +796,23 @@ describe("normalizeAnthropicStream", () => {
     }
   });
 
+  it("leaves no unhandled rejection behind an aborted body", async () => {
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls === 1) {
+          controller.enqueue(new TextEncoder().encode(": open\n\n"));
+        } else {
+          controller.error(new DOMException("The connection was closed.", "AbortError"));
+        }
+      },
+    });
+    const frames = await collect(normalizeAnthropicStream(new Response(body, { status: 200 })));
+    await Bun.sleep(0);
+    expect(frames).toEqual([{ stopReason: "cancelled", type: "done" }]);
+  });
+
   it("a consumer that stops reading cancels the upstream; one that finished does not", async () => {
     const text = sse(MESSAGE_START, {
       delta: { text: "Hi", type: "text_delta" },

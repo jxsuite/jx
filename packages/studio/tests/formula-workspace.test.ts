@@ -351,6 +351,18 @@ describe("def-type target", () => {
     expect(text("result")).not.toBe("");
   });
 
+  test("shows no error and no value for a formula whose target is not picked yet", async () => {
+    const tab = await openWorkspace();
+    expressionDef("total").$expression = { operator: "=", target: null };
+    tab.session.ui.editingFormula = { defName: "total", type: "def" };
+    await paint();
+    expect(part("result")?.dataset["tone"]).toBe("value");
+    const result = text("result");
+    expect(result).toContain("(mutates target)");
+    expect(result).not.toContain("undefined");
+    expect(result).not.toContain("=");
+  });
+
   test("shows the empty state — and keeps the header and its Close — when the target holds no expression", async () => {
     await openWorkspace({ defName: "missing", type: "def" });
     expect(text("empty-message")).toContain("That expression is no longer in this document");

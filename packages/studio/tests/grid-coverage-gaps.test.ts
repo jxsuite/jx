@@ -1,9 +1,9 @@
 /**
  * Coverage-gap tests for the grid stack:
  *
- * - Content-source: unreadable source dirs, nested-object cells, long-text column inference, commits
- *   against unloaded rows, vanished files, clean-open-tab reloads, format-less inserts, serializer
- *   failures, and delete failures.
+ * - Content-source: unreadable source dirs, nested-object cells, long-text column inference,
+ *   commits against unloaded rows, vanished files, clean-open-tab reloads, format-less inserts,
+ *   serializer failures, and delete failures.
  * - Grid-layout: storage-denied degradation.
  * - Cell-editors: checkbox Enter/blur commits and select Escape cancel.
  * - Edit-buffer: multi-field row errors, error clearing, drop-insert/delete redo, unbalanced
@@ -300,18 +300,47 @@ describe("cell-editor gaps", () => {
     const column: GridColumn = { editable: true, field: "f", kind: "boolean", title: "F" };
     const { host, outcome } = openEditor(column, true);
     const input = host.querySelector("input")!;
+    input.checked = false;
     keydown(input, "Enter");
     input.dispatchEvent(new Event("blur")); // Late blur after commit is ignored.
-    expect(outcome.success).toEqual([true]);
+    expect(outcome.success).toEqual([false]);
     expect(outcome.cancel).toBe(0);
+  });
+
+  test("checkbox editor leaves a NULL cell alone when nothing was ticked", () => {
+    const column: GridColumn = { editable: true, field: "f", kind: "boolean", title: "F" };
+    const { host, outcome } = openEditor(column, null);
+    host.querySelector("input")!.dispatchEvent(new Event("blur"));
+    expect(outcome.success).toEqual([]);
+    expect(outcome.cancel).toBe(1);
   });
 
   test("checkbox editor commits on blur when nothing else settled it", () => {
     const column: GridColumn = { editable: true, field: "f", kind: "boolean", title: "F" };
     const { host, outcome } = openEditor(column, false);
     const input = host.querySelector("input")!;
+    input.checked = true;
     input.dispatchEvent(new Event("blur"));
-    expect(outcome.success).toEqual([false]);
+    expect(outcome.success).toEqual([true]);
+  });
+
+  test("date editor uses a date field for a date and a text field for other text", () => {
+    const column: GridColumn = { editable: true, field: "f", kind: "date", title: "F" };
+    expect(openEditor(column, "2026-03-04").host.querySelector("input")!.type).toBe("date");
+    expect(openEditor(column, null).host.querySelector("input")!.type).toBe("date");
+    const prose = openEditor(column, "March 4, 2026").host.querySelector("input")!;
+    expect(prose.type).toBe("text");
+    expect(prose.value).toBe("March 4, 2026");
+    expect(openEditor(column, "2026-02-30").host.querySelector("input")!.type).toBe("text");
+    const spaced = openEditor(column, "2026-03-04 10:00:00");
+    const input = spaced.host.querySelector("input")!;
+    input.value = "2026-03-04";
+    input.dispatchEvent(new Event("blur"));
+    expect(spaced.outcome.success).toEqual(["2026-03-04"]);
+    const timed = openEditor(column, "2026-03-04T10:00:00Z");
+    timed.host.querySelector("input")!.dispatchEvent(new Event("blur"));
+    expect(timed.outcome.success).toEqual([]);
+    expect(timed.outcome.cancel).toBe(1);
   });
 
   test("select editor cancels on Escape, once", () => {
