@@ -632,11 +632,11 @@ function moveTargetOut(): void {
  * when nothing did. There are two ways to remove nothing, and each is checked on its own side of
  * the transaction:
  *
- * - `mutateRemoveNodes` removes exactly {@link structuralBatch}, which drops every path that names no
- *   splice coordinate — the document element, a repeater's map template, a `$switch` case. A target
- *   made only of those filters out entirely, and calling `transactDoc` anyway would ALSO mark the
- *   tab dirty and push an undo step that reverses nothing. So an empty batch returns before the
- *   transaction rather than after it.
+ * - `mutateRemoveNodes` removes exactly {@link structuralBatch}, which drops every path that names
+ *   no splice coordinate — the document element, a repeater's map template, a `$switch` case. A
+ *   target made only of those filters out entirely, and calling `transactDoc` anyway would ALSO
+ *   mark the tab dirty and push an undo step that reverses nothing. So an empty batch returns
+ *   before the transaction rather than after it.
  * - `transactDoc` itself declines while a peer holds source-canonical, and says so by leaving the
  *   document root reference — which it otherwise always replaces — exactly as it found it.
  */
@@ -1254,8 +1254,42 @@ export async function focusBlockBar(): Promise<boolean> {
  * palette-only stack already refuses it. `when` follows the selection verbs; `enablement` asks
  * whether the bar can draw at all.
  */
+/**
+ * Give the keyboard to a canvas frame, with a caret in the selected block when it can hold one.
+ * `origin` is the frame the keyboard came from; without one it is the focused pane's.
+ */
+function resumeInCanvas(origin: HTMLElement | null): void {
+  const stage = stageOf(activeCanvasSurface());
+  const frame = origin?.isConnected ? origin : stage?.querySelector<HTMLElement>(CANVAS_FRAME);
+  if (frame && resumeCanvasCaret(frame, primarySelection(activeTab.value?.session.selection))) {
+    return;
+  }
+  (frame ?? stage)?.focus();
+}
+
 export function blockBarCommands(): AnyCommand[] {
   return [
+    {
+      category: "Selection",
+      enablement: () => {
+        // Not `projectBar()`: a caret needs no bar on screen, only a canvas that holds the block.
+        const mode = _ctx?.getCanvasMode();
+        return mode === "design" || mode === "edit";
+      },
+      group: "2_structure",
+      id: "selection.editText",
+      keybinding: "f2",
+      keyScope: "canvas",
+      level: "selection",
+      menus: ["palette"],
+      requires: "a block selected in the design or edit canvas",
+      run: () => {
+        // The frame puts the caret back where it was in this block, or at its start (§8.2.8).
+        resumeInCanvas(null);
+      },
+      title: "Edit Text",
+      when: hasSelection,
+    },
     {
       category: "View",
       enablement: () => projectBar() !== null,
@@ -1287,13 +1321,7 @@ export function leaveBlockBar(): void {
     origin.focus();
     return;
   }
-  // The FOCUSED pane's stage when there is no origin: the keyboard goes back to the pane in use.
-  const stage = stageOf(activeCanvasSurface());
-  const frame = origin?.isConnected ? origin : stage?.querySelector<HTMLElement>(CANVAS_FRAME);
-  if (frame && resumeCanvasCaret(frame, primarySelection(activeTab.value?.session.selection))) {
-    return;
-  }
-  (frame ?? stage)?.focus();
+  resumeInCanvas(origin);
 }
 
 // ─── The badge's convert list and the merge-tag list ─────────────────────────
