@@ -2507,8 +2507,8 @@ function decodeHtmlEntities(str: string) {
  * Serialize a Jx document to markdown source.
  *
  * - `mode: "roundtrip"` (default) — frontmatter + directives; inverse of `transpileJxMarkdown()`.
- * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements inlined
- *   via `componentDefs`, templates evaluated via injected hooks.
+ * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements
+ *   inlined via `componentDefs`, templates evaluated via injected hooks.
  */
 export function serializeJxMarkdown<ScopeValue>(
   doc: JxDocument,
@@ -2584,7 +2584,9 @@ function serializeRoundtrip<ScopeValue>(
     lines.push(releaseHeld(processor.stringify(mdast)));
   }
 
-  return `${lines.join("\n").trim()}\n`;
+  const text = `${lines.join("\n").trim()}\n`;
+  // A file written with CRLF stays one: the writer emits LF, and soft breaks carry the source's CR.
+  return opts.source?.includes("\r\n") ? text.replaceAll(/\r?\n/g, "\r\n") : text;
 }
 
 /**

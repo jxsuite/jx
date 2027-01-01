@@ -214,3 +214,11 @@ describe("frontmatter", () => {
     expect(reread.excerpt).toBe(`${long}\n\n\n\nAfter three blank lines.`);
   });
 });
+
+describe("line endings", () => {
+  test("a CRLF file is written back with CRLF", () => {
+    const source = "---\r\ntitle: A\r\n---\r\n\r\nOne\r\ntwo\r\n\r\n- x\r\n";
+    const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
+    expect(saved).toBe(source);
+  });
+});
