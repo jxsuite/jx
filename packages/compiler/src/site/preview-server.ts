@@ -12,7 +12,7 @@
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join, normalize, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import type { DeclaredMediaTypes } from "@jxsuite/schema/media-type";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
@@ -83,7 +83,11 @@ export function resolvePreviewFile(distDir: string, pathname: string): string | 
  */
 export function directoryRedirect(url: URL, filePath: string): string | null {
   const last = url.pathname.slice(url.pathname.lastIndexOf("/") + 1);
-  if (last === "" || last === "index.html" || basename(filePath) !== "index.html") {
+  // Only a directory's own index: `/index` also resolves to an `index.html`, by the flat fallback.
+  if (
+    basename(filePath) !== "index.html" ||
+    basename(dirname(filePath)) !== decodeURIComponent(last)
+  ) {
     return null;
   }
   return `./${last}/${url.search}`;

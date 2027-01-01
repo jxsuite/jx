@@ -13,7 +13,7 @@
  */
 
 import { directoryRedirect, resolvePreviewFile } from "@jxsuite/compiler/preview-server";
-import { join, normalize, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { projectDevEnv } from "./dev-vars.ts";
@@ -73,12 +73,7 @@ export function createDistMiddleware(
     if (req.method !== "GET") {
       return null;
     }
-    const safe = normalize(decodeURIComponent(url.pathname)).replaceAll("\\", "/");
-    const candidate = resolve(distDir, `.${safe.startsWith("/") ? safe : `/${safe}`}`);
-    if (candidate !== distDir && !candidate.startsWith(distDir + sep)) {
-      return null;
-    }
-    const filePath = resolvePreviewFile(distDir, safe);
+    const filePath = resolvePreviewFile(distDir, decodeURIComponent(url.pathname));
     if (!filePath) {
       return null;
     }

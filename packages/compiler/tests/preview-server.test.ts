@@ -79,6 +79,12 @@ describe("startPreviewServer", () => {
     expect(await res.text()).toBe("<h1>About</h1>");
   });
 
+  test("does not redirect /index, which is a file and not a directory", async () => {
+    const res = await fetch(`${base}/index`, { redirect: "manual" });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("<h1>Home</h1>");
+  });
+
   test("serves <route>.html, which a trailingSlash never build writes", async () => {
     const res = await fetch(`${base}/flat`, { redirect: "manual" });
     expect(res.status).toBe(200);
