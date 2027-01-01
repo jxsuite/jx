@@ -306,7 +306,10 @@ for (const [tier, fill] of [
 
 const TMP = resolve(import.meta.dir, "__test-builtin-prototypes__");
 
-/** `tags`, `seats` and `query` cover a built-in with a default, one without, and a computed. */
+/**
+ * `tags`, `seats` and `query` cover a built-in with a default, one without, and a computed. The
+ * empty key is a member like any other, and must not stand for the whole state.
+ */
 const ENTRIES: JxDocument = {
   children: [
     { id: "tags", tagName: "p", textContent: "${state.tags.size}" },
@@ -315,6 +318,7 @@ const ENTRIES: JxDocument = {
     { id: "add", onclick: { $ref: "#/state/add" }, tagName: "button" },
   ],
   state: {
+    "": { $prototype: "Set" },
     add: { $prototype: "Function", body: "state.tags.add('b'); state.q = 'next'" },
     downloads: { $prototype: "IndexedDB", database: "d", store: "downloads" },
     q: "first",

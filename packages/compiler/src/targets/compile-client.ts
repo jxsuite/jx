@@ -112,9 +112,8 @@ import { lowerBuiltInPrototype } from "./builtin-prototypes.ts";
 import type { ClientClasses, CompileContext, MappedArrayFeatures, SrcImports } from "../shared.ts";
 import {
   canonicalMapRef,
-  escapeToken,
+  memberAccessor,
   objectKey,
-  refAccessor,
   refBindingKey,
   refReader,
   refSegments,
@@ -1450,7 +1449,7 @@ function emitClientModule(
   for (const [key, def] of onEntries) {
     if (stateCallables.has(key)) {
       lines.push(
-        `${refAccessor("state", escapeToken(key))} = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body}\n};`,
+        `${memberAccessor("state", key)} = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body}\n};`,
       );
     }
   }
@@ -1466,7 +1465,7 @@ function emitClientModule(
   // Computed signals on state
   if (computedEntries.length > 0) {
     for (const [key, expr] of computedEntries) {
-      lines.push(`${refAccessor("state", escapeToken(key))} = computed(${expr});`);
+      lines.push(`${memberAccessor("state", key)} = computed(${expr});`);
     }
     lines.push("");
   }
@@ -1497,9 +1496,7 @@ function emitClientModule(
     lines.push("const on = {");
     for (const [key, def] of onEntries) {
       if (stateCallables.has(key)) {
-        lines.push(
-          `  ${objectKey(key)}: (e) => ${refAccessor("state", escapeToken(key))}(state, e),`,
-        );
+        lines.push(`  ${objectKey(key)}: (e) => ${memberAccessor("state", key)}(state, e),`);
         continue;
       }
       // Every entry's list starts with `state`, and the event is the one argument after it.

@@ -102,9 +102,21 @@ const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 export function refAccessor(base: string, path: string): string {
   let expr = base;
   for (const key of refSegments(path)) {
-    expr += IDENTIFIER.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`;
+    expr = memberAccessor(expr, key);
   }
   return expr;
+}
+
+/**
+ * Emit one member of an object by its name. An entry's own key goes through this and not
+ * {@link refAccessor}: an empty path names the object itself, and an empty key names a member.
+ *
+ * @param {string} base - Receiver expression, e.g. `state`
+ * @param {string} key - The member's name, unescaped
+ * @returns {string}
+ */
+export function memberAccessor(base: string, key: string): string {
+  return IDENTIFIER.test(key) ? `${base}.${key}` : `${base}[${JSON.stringify(key)}]`;
 }
 
 /**
