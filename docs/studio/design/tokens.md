@@ -37,7 +37,7 @@ A change in the Variables view is saved to the project file as you make it, so t
 
 Tokens are grouped by what they name:
 
-- **Colors**: a grid of swatches, each with the token's name as CSS spells it (`--color-accent`) and its value. Click a swatch to choose it, and its details appear beside the grid: a color field to change it, how it reads against your page (its contrast with the page's background, such as "6.9:1 on --color-paper, passes AA", or with the page's text color when you chose the background), the rules in your project styles that use it, and its values in other contexts. Edits appear on the canvas immediately.
+- **Colors**: a grid of swatches, each with the token's name as CSS spells it (`--color-accent`) and its value. Click a swatch to choose it, and its details appear beside the grid: a color field to change it, how it reads against your page (its contrast with the page's background, such as "6.9:1 on --color-paper, passes AA", or with the page's text color when you chose the background; a see-through color gets no rating), the rules in your project styles that use it, and its values in other contexts. Edits appear on the canvas immediately.
 - **Fonts**: each font renders a preview sentence in its own face below the row.
 - **Sizes & Spacing**: widths, gaps, and radii.
 - **Other**: anything that doesn't fit the groups above. It appears only once something lands in it.

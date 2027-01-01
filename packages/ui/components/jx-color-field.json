@@ -39,7 +39,7 @@
       "type": "string",
       "default": "",
       "attribute": "value",
-      "description": "The colour, spelled as format says. This is what the element HOLDS; the four channels behind the picker are a working copy of it, and the sidecar rewrites that copy only when the two genuinely disagree. The empty string means no colour has been chosen and draws the slashed chip rather than black."
+      "description": "The colour: typed, any CSS colour in the reader's own spelling; picked, spelled as format says. This is what the element HOLDS; the four channels behind the picker are a working copy of it, and the sidecar rewrites that copy only when the two genuinely disagree. The empty string means no colour has been chosen and draws the slashed chip rather than black."
     },
     "resolved": {
       "type": "string",
@@ -51,7 +51,7 @@
       "type": "string",
       "default": "hex",
       "attribute": "format",
-      "description": "hex or oklch: which spelling the element writes when the reader moves anything. It changes what is WRITTEN, never what is read — a reader may type any of hex, rgb() or oklch() into the text field whatever this says, because refusing a colour the element itself could have produced would be a trap."
+      "description": "hex or oklch: which spelling the element writes when the reader moves anything. It changes what the picker, the system well and the screen picker WRITE, never what is read or how typed text is spelled: a reader may type any CSS colour into the text field whatever this says, and it is kept as written."
     },
     "alpha": {
       "type": "boolean",
@@ -143,7 +143,7 @@
     "solid": {
       "type": "string",
       "default": "",
-      "description": "The current colour at full opacity, as hex. Two things need it and neither can compute it: the alpha track fades from it, and a native input type=color accepts the six-digit form and nothing else."
+      "description": "The current colour at full opacity, as hex, and empty while nothing here can read it (a var() with no resolved colour). Two things need it and neither can compute it: the alpha track fades from it, and a native input type=color accepts the six-digit form and nothing else."
     },
     "uid": {
       "type": "string",
@@ -452,15 +452,13 @@
                 "data-jx-channel": "system",
                 "type": "color",
                 "aria-label": "Choose ${state.label} in the system picker",
-                "value": "${state.solid}",
+                "value": "${state.solid || '#000000'}",
                 "tabindex": "${state.tabindex ? '-1' : null}",
                 "disabled": {
                   "$ref": "#/state/disabled"
                 }
               },
-              "value": {
-                "$ref": "#/state/solid"
-              }
+              "value": "${state.solid || '#000000'}"
             }
           }
         }

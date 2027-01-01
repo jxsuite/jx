@@ -887,9 +887,9 @@ Every `input` and `change` carries the modifier keys that step was made with as 
 
 `label` says what the colour is for. Every control inside takes its name from it, so the text box is "Background", the swatch button is "Pick Background", and the screen picker is "Pick Background from the screen".
 
-The element writes hex by default. Set `format` to `"oklch"` and it writes `oklch()` instead. That decides what it writes, never what it reads: a reader may type hex, `rgb()` or `oklch()` into the text box either way, and a half-typed value is only refused once they commit it.
+The picker writes hex by default. Set `format` to `"oklch"` and it writes `oklch()` instead. The text box takes any colour CSS can read, a named colour, `hsl()`, `color-mix()` or `var()` included, and keeps it as typed. A hex typed without its `#` is the exception: it is written out in `format`. Text that leaves a bracket, quote or comment open, or holds `;`, `{` or `}`, is refused, because in a stylesheet it would swallow the next rule. A half-typed value is only refused once it is committed.
 
-A value the field cannot take apart is kept rather than refused. Hand it `var(--brand-accent)` or a named colour and it holds the string, shows it in the text box, and still draws it in the swatch, because the browser resolves it. Only the picker's sliders are stale, and the first thing the reader moves replaces the token with a literal.
+A named colour, `hsl()` or `color-mix()` moves the picker's sliders too, so the next drag starts from that colour. A value the field cannot take apart, such as `var(--brand-accent)` with no `resolved` colour, is kept rather than refused: it shows in the text box and still draws in the swatch, because the browser resolves it. Only the picker's sliders are stale there. The opacity slider writes nothing over such a value, and the first colour the reader picks replaces the token with a literal.
 
 When the browser cannot resolve it either, because the token is defined in a page other than the one drawing the field, set `resolved` to the colour the reference stands for. The swatch draws that, the picker opens on it, and the value stays the reference. Clear it when the value stops being a reference; empty, the swatch draws the value itself.
 
