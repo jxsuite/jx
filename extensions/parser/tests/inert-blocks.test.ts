@@ -81,3 +81,11 @@ describe("a comment whose neighbours are all rewritten", () => {
     expect(edited).toBe("e\n\n<!-- x -->\n\nd\n");
   });
 });
+
+describe("a comment whose neighbours are both written differently", () => {
+  test("stays between them", () => {
+    expect(resave("see \\:this\n\n<!-- x -->\n\nand \\:that\n\nz\n")).toBe(
+      "see :this\n\n<!-- x -->\n\nand :that\n\nz\n",
+    );
+  });
+});

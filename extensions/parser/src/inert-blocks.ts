@@ -44,7 +44,30 @@ function align(source: string[], written: string[]): (number | undefined)[] {
       j += 1;
     }
   }
+  pairRewritten(pairs, source.length, written.length);
   return pairs;
+}
+
+/**
+ * Pairs, in order, the blocks between two matches that the writer only spelled differently. Only a
+ * run holding as many blocks on each side is paired: otherwise which became which is unknown.
+ */
+function pairRewritten(pairs: (number | undefined)[], sources: number, blocks: number) {
+  let from = 0;
+  let next = 0;
+  for (let i = 0; i <= sources; i++) {
+    const pair = i === sources ? blocks : pairs[i];
+    if (pair === undefined) {
+      continue;
+    }
+    if (i - from === pair - next) {
+      for (let k = 0; k < i - from; k++) {
+        pairs[from + k] = next + k;
+      }
+    }
+    from = i + 1;
+    next = pair + 1;
+  }
 }
 
 /**
