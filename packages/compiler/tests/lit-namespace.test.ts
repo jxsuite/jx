@@ -77,7 +77,7 @@ describe("the element target", () => {
         },
       ]),
     );
-    expect(text).toContain("import { render, html, svg, nothing } from 'lit-html';");
+    expect(text).toContain("import { render, html, svg, nothing, noChange } from 'lit-html';");
     // The component's own template is the one `html` left.
     expect(text.match(/\bhtml`/g)).toHaveLength(1);
     expect(text.match(/\bsvg`/g)).toHaveLength(7);
@@ -93,13 +93,13 @@ describe("the element target", () => {
         { children: [rows({ tagName: "mi" })], tagName: "math" },
       ]),
     );
-    expect(text).toContain("import { render, html, mathml, nothing } from 'lit-html';");
+    expect(text).toContain("import { render, html, mathml, nothing, noChange } from 'lit-html';");
     expect(text).not.toContain("svg`");
   });
 
   test("a module with no foreign content imports only html", async () => {
     const text = await moduleOf(chart("ns-plain", [rows({ tagName: "p" })]));
-    expect(text).toContain("import { render, html, nothing } from 'lit-html';");
+    expect(text).toContain("import { render, html, nothing, noChange } from 'lit-html';");
   });
 
   test("candidates in different namespaces do not share their content", async () => {
@@ -168,7 +168,7 @@ describe("the page target", () => {
         tagName: "svg",
       },
     ]);
-    expect(text).toContain("import { html, svg, nothing, render } from 'lit-html';");
+    expect(text).toContain("import { html, svg, noChange, nothing, render } from 'lit-html';");
     expect(text).not.toContain("html`");
     expect(text.match(/\bsvg`/g)?.length).toBeGreaterThanOrEqual(6);
   });

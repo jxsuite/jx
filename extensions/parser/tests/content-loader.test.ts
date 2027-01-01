@@ -459,6 +459,36 @@ describe("loadContentSection", () => {
     expect(warnings.some((w) => w.includes('field "skip"'))).toBe(false);
   });
 
+  it("reports a relationship value that is not an entry id", async () => {
+    const warnings = captureWarnings();
+    const { entry } = makeFakeEntry("FakeFmt", {
+      loadImpl: () => [
+        { body: null, data: { author: 5, editor: "", reviewers: 5, tags: ["a", 7] }, id: "post" },
+      ],
+    });
+    const section = {
+      docs: {
+        format: "FakeFmt",
+        schema: {
+          properties: {
+            author: { $ref: "#/content/authors" },
+            editor: { $ref: "#/content/authors" },
+            reviewers: { items: { $ref: "#/content/authors" } },
+            tags: { items: { $ref: "#/content/tags" }, type: "array" },
+          },
+        },
+        source: "./content/single.fake",
+      },
+    };
+    await loadContentSection(section, TMP, makeRegistry(entry));
+    expect(warnings.filter((w) => w.startsWith("Content validation"))).toEqual([
+      'Content validation: "docs/post" field "author" expected an entry id string, got number',
+      'Content validation: "docs/post" field "editor" expected an entry id string, got an empty string',
+      'Content validation: "docs/post" field "reviewers" expected array, got number',
+      'Content validation: "docs/post" field "tags" element 1 expected an entry id string, got number',
+    ]);
+  });
+
   it("loads native JSON entries via the explicit json format name", async () => {
     const section = { things: { format: "json", source: "./content/things/" } };
     const result = await loadContentSection(section, TMP, makeRegistry());
@@ -686,6 +716,27 @@ describe("resolveContentTypeRefs", () => {
     });
     expect(contentTypes.get("posts")?.[0]?.data.author).toBe("ghost");
     expect(contentTypes.get("posts")?.[1]?.data.author).toBe(7);
+  });
+
+  it("does not report an empty string as a missing entry", () => {
+    const warnings = captureWarnings();
+    const contentTypes = new Map<string, ContentLoaderEntry[]>([
+      ["posts", [{ body: null, data: { author: "", tags: ["", "jane"] }, id: "p1" }]],
+      ["authors", [{ body: null, data: { name: "Jane" }, id: "jane" }]],
+    ]);
+    resolveContentTypeRefs(contentTypes, {
+      posts: {
+        schema: {
+          properties: {
+            author: { $ref: "#/content/authors" },
+            tags: { items: { $ref: "#/content/authors" }, type: "array" },
+          },
+        },
+        source: "./posts/",
+      },
+    });
+    expect(contentTypes.get("posts")?.[0]?.data.author).toBe("");
+    expect(warnings).toEqual([]);
   });
 
   it("skips refs to content types that are not loaded", () => {

@@ -38,6 +38,7 @@
     "./dialogs": "./src/dialogs.ts",
     "./tag-expressions": "./src/tag-expressions.ts",
     "./a11y": "./src/a11y.ts",
+    "./list-line": "./src/list-line.ts",
     "./ijson": "./src/ijson.ts",
     "./parse": "./src/parse.ts",
     "./jxn": "./src/jxn/index.ts",

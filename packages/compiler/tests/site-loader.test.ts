@@ -121,6 +121,21 @@ describe("loadProjectConfig", () => {
     }
   });
 
+  test("drops the trailing slash from url, so a template can put a path straight after it", () => {
+    setup();
+    try {
+      writeFileSync(
+        join(FIXTURES, "project.json"),
+        JSON.stringify({ url: "https://example.com/docs/" }),
+        "utf8",
+      );
+      const { config } = loadProjectConfig(FIXTURES);
+      expect(config.url).toBe("https://example.com/docs");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("defaults images.service to build", () => {
     setup();
     try {

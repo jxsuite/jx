@@ -96,6 +96,7 @@ const {
   BUILD_FALLBACK_TITLE,
   applyContentMutation,
   COMPONENT_TAB_MESSAGE,
+  GRID_TAB_MESSAGE,
   buildSeoPreview,
   invalidateLayoutHeadCache,
   invalidateLayoutPickerCache,
@@ -1052,6 +1053,19 @@ describe("frontmatter section", () => {
     expect(section(drawn.host, "frontmatter")).toBeNull();
   });
 
+  test("a key with no schema shows a number or a list it holds, and keeps its type", async () => {
+    const tab = setupContentTab({ rank: 7, cities: ["York", "Ephrata"] }, false);
+    const drawn = await draw({ tagName: "div" });
+    const fm = section(drawn.host, "frontmatter")!;
+    expect(widget(fm, "rank").tagName.toLowerCase()).toBe("jx-number-field");
+    expect(control(fm, "rank").value).toBe("7");
+    expect(control(fm, "cities").value).toBe("York, Ephrata");
+    setAndFire(fm, "rank", "8");
+    expect(tab.doc.content.frontmatter.rank).toBe(8);
+    setAndFire(fm, "cities", "York, Lititz");
+    expect(tab.doc.content.frontmatter.cities).toEqual(["York", "Lititz"]);
+  });
+
   test("schema-driven fields draw type-specific controls and the required marker", async () => {
     setupContentTab({ draft: true, extra: "loose", tags: ["a", "b"], title: "skip me" });
     const drawn = await draw({ tagName: "div" });
@@ -1104,6 +1118,15 @@ describe("frontmatter section", () => {
     expect("tags" in tab.doc.content.frontmatter).toBe(false);
   });
 
+  test("an array item holding a comma stays one item when another is edited", async () => {
+    const tab = setupContentTab({ tags: ["Smith, John", "news"] });
+    const drawn = await draw({ tagName: "div" });
+    const fm = section(drawn.host, "frontmatter")!;
+    expect(control(fm, "tags").value).toBe('"Smith, John", news');
+    setAndFire(fm, "tags", '"Smith, John", guides');
+    expect(tab.doc.content.frontmatter.tags).toEqual(["Smith, John", "guides"]);
+  });
+
   test("an enum picker sets and clears the field", async () => {
     const tab = setupContentTab({ category: "news" });
     const drawn = await draw({ tagName: "div" });
@@ -1124,6 +1147,16 @@ describe("frontmatter section", () => {
     expect("weight" in tab.doc.content.frontmatter).toBe(false);
     setAndFire(fm, "weight", "abc");
     expect("weight" in tab.doc.content.frontmatter).toBe(false);
+  });
+
+  test("a number field that cannot read its text keeps the held value", async () => {
+    const tab = setupContentTab({ weight: 7 });
+    const drawn = await draw({ tagName: "div" });
+    const fm = section(drawn.host, "frontmatter")!;
+    const input = fm.querySelector('jx-number-field [part="input"]')!;
+    Object.defineProperty(input, "validity", { configurable: true, value: { badInput: true } });
+    setAndFire(fm, "weight", "");
+    expect(tab.doc.content.frontmatter.weight).toBe(7);
   });
 
   test("a string field commits text; the clear dot deletes the value", async () => {
@@ -1326,6 +1359,16 @@ describe("the Inspector's Page tab", () => {
     await flush(4);
     expect(body.querySelector('[data-section="page"]')).not.toBeNull();
     expect(body.textContent).not.toContain(COMPONENT_TAB_MESSAGE);
+  });
+
+  test("a grid's tab offers no title to type into", async () => {
+    resetStudioState();
+    const tab = resetWorkspaceWithTab(undefined, { documentPath: "stock.csv" });
+    // A record opened from a CSV adds its entry view in front of the grid.
+    tab.capabilities.modes = ["entry", "grid", "source"];
+    const body = await paint();
+    expect(body.textContent).toContain(GRID_TAB_MESSAGE);
+    expect(body.querySelector('[data-section="page"]')).toBeNull();
   });
 
   test("letting the host go takes the surface out of it", async () => {

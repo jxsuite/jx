@@ -11,21 +11,14 @@
  * @license MIT
  */
 
+import { remarkJxDirective } from "./prose-colon.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParseFrontmatter from "remark-parse-frontmatter";
 import remarkGfm from "remark-gfm";
-import remarkDirective from "remark-directive";
 import { htmlToJx } from "@jxsuite/markup/html-to-jx";
-import {
-  isBoolean,
-  isJsonObject,
-  isNonNullObject,
-  isNumber,
-  isRef,
-  isString,
-} from "@jxsuite/schema/guards";
+import { isBoolean, isJsonObject, isNonNullObject, isRef, isString } from "@jxsuite/schema/guards";
 import { ALERT_NODE, DEFAULT_ALERT_TITLES, inlineText } from "./alerts.ts";
 import type { AlertNode } from "./alerts.ts";
 import type { MdastNode, UnifiedFile, UnifiedPlugin, UnifiedProcessor } from "./types.ts";
@@ -684,6 +677,81 @@ function alertToJx(node: AlertNode): JxElement {
   };
 }
 
+/** The void elements: the only ones without a hyphen that a bare `:name` can mean. */
+const BARE_VOID_ELEMENTS: ReadonlySet<string> = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "source",
+  "track",
+  "wbr",
+]);
+
+/**
+ * HTML's custom element name: a lowercase letter first, a hyphen, no uppercase (`30am-5pm` is a
+ * time).
+ */
+const CUSTOM_ELEMENT_NAME = /^[a-z][^A-Z]*-/;
+
+/**
+ * Whether a text directive written with no label and no attributes names an element: a void element
+ * or a custom element. Anything else is a colon in prose (`note:this`, `10:30am`, `:D`), which read
+ * as an element would drop the words from the page (jx-markdown.md §4.3).
+ */
+export function isBareDirectiveElement(name: string): boolean {
+  return CUSTOM_ELEMENT_NAME.test(name) || BARE_VOID_ELEMENTS.has(name);
+}
+
+/** Whether `node` is a text directive that is really a colon and the word after it. */
+function isProseColon(node: MdastNode): boolean {
+  if (node.type !== "textDirective") {
+    return false;
+  }
+  const name = node.name ?? "";
+  /* SAFETY: remark-parse gives every node a unist position; `MdastNode` types it `unknown`. */
+  const position = node.position as
+    | { start: { offset?: number }; end: { offset?: number } }
+    | undefined;
+  const start = position?.start.offset;
+  const end = position?.end.offset;
+  // Only the source tells `:name` from `:name[]`; a node built in code has no position.
+  return (
+    start !== undefined &&
+    end !== undefined &&
+    end - start === name.length + 1 &&
+    !isBareDirectiveElement(name)
+  );
+}
+
+/** Put every prose colon under `node` back into its text, joined to the text around it. */
+export function restoreProseColons(node: MdastNode) {
+  if (!node.children) {
+    return;
+  }
+  const out: MdastNode[] = [];
+  let restored = false;
+  for (const child of node.children) {
+    restoreProseColons(child);
+    const colon = isProseColon(child);
+    const next: MdastNode = colon ? { type: "text", value: `:${child.name}` } : child;
+    const last = out.at(-1);
+    if ((colon || restored) && next.type === "text" && last?.type === "text") {
+      out[out.length - 1] = { type: "text", value: `${last.value ?? ""}${next.value ?? ""}` };
+    } else {
+      out.push(next);
+    }
+    restored = colon;
+  }
+  node.children = out;
+}
+
 /**
  * Convert a directive mdast node to a Jx element. A text or leaf directive's bracketed label is its
  * inline content (jx-markdown.md §4.2): one text run becomes `textContent`, anything else
@@ -1126,6 +1194,7 @@ function alignCells(rows: (JxElement | string)[], align: (string | null)[] | nul
  * @returns {(JxElement | string)[]}
  */
 export function mdastRootToJx(tree: MdastNode): (JxElement | string)[] {
+  restoreProseColons(tree);
   const notes = resolveReferences(tree);
   const body = (tree.children ?? []).filter((n) => n.type !== "yaml" && n.type !== "toml");
   const children = convertChildren(body);
@@ -1155,7 +1224,7 @@ export function transpileJxMarkdown(source: string) {
     .use(remarkFrontmatter as UnifiedPlugin, ["yaml"])
     .use(remarkParseFrontmatter as UnifiedPlugin)
     .use(remarkGfm)
-    .use(remarkDirective);
+    .use(remarkJxDirective);
 
   const tree = processor.parse(source);
   const vfile: UnifiedFile = { data: {} };
@@ -1165,9 +1234,9 @@ export function transpileJxMarkdown(source: string) {
 
   const doc: JxDocument = {};
 
-  // A scalar or sequence front matter spreads exactly as `Object.entries` spreads it; numbers and
-  // Booleans have no entries.
-  if (!isNumber(frontmatter) && !isBoolean(frontmatter)) {
+  // Only a mapping names document keys. A list or a line of text would spread into index keys, and a
+  // Save writes the block back as it stood (`serialize.ts`).
+  if (isJsonObject(frontmatter)) {
     for (const [key, value] of Object.entries<JsonValue>(frontmatter)) {
       doc[key] = value;
     }

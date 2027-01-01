@@ -93,6 +93,10 @@ import {
   tagNameToClassName,
   scriptCode,
   templateValueSource,
+  bindRow,
+  bindingGuardSource,
+  guardRowHoles,
+  rowGuardSource,
 } from "../shared.ts";
 import {
   childLitTag,
@@ -535,7 +539,7 @@ export function emitElementModule(
         caseHost,
       );
       const lit = ["render", ...litTagImports(), "nothing"].join(", ");
-      return emitted.replace(LIT_IMPORT_MARKER, `import { ${lit} } from 'lit-html';`);
+      return emitted.replace(LIT_IMPORT_MARKER, `import { ${lit}`);
     });
     return text.replace(CASE_LOADER_MARKER, caseState.needsLoader ? `\n${caseLoaderSource()}` : "");
   } finally {
@@ -546,7 +550,7 @@ export function emitElementModule(
 /** Where a module that holds a lowered `$switch` case gets `_jxSwitch`, before any class uses it. */
 const CASE_LOADER_MARKER = "\n// @jx-case-loader";
 
-/** Where a module imports lit's tags: which ones it needs is known once its template is written. */
+/** The start of the lit import: which tags it names is known once the template is written. */
 const LIT_IMPORT_MARKER = "// @jx-lit-import";
 
 /**
@@ -635,11 +639,14 @@ function emitElementModuleText(
     /* `nothing` is what REMOVES an attribute in a lit template, and it is the only way to express a
        false presence attribute: writing `open="false"` produces an OPEN <details>. See
        `attrHelperSource`. */
-    LIT_IMPORT_MARKER,
+    `${LIT_IMPORT_MARKER}${lists.mapped ? ", noChange" : ""} } from 'lit-html';`,
     ...(lists.keyed ? KEYED_LIST_IMPORTS : []),
     attrHelperSource(),
     CASE_LOADER_MARKER.slice(1),
   );
+  if (lists.mapped) {
+    lines.push(bindingGuardSource(), rowGuardSource());
+  }
   // Like the import above, the URL helper is emitted only when a Request needs it.
   if (requestEntries.some(([, d]) => requestNeedsUrlHelper(d))) {
     lines.push(requestUrlHelperSource());
@@ -825,7 +832,7 @@ function emitElementModuleText(
         statePrefix: "s",
       });
       lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => { ${compiled}; };`,
+        `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => { ${bindRow(compiled, "s")}; };`,
       );
     } else if (hasStructuredBody(def)) {
       // Structured body (spec §20) — statements compiled against this.state; dispatch target is
@@ -847,7 +854,7 @@ function emitElementModuleText(
         lines.push(
           `    ${refAccessor("this.state", escapeToken(key))} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
           ...(lifecycle ? ["      const e = null;"] : []),
-          compiled,
+          bindRow(compiled, "this.state"),
           "    };",
         );
       }
@@ -1169,6 +1176,7 @@ function emitElementModuleText(
         collect: "this.#effects",
         indent: "    ",
         statePrefix: "this.state",
+        track: lists.mapped,
       }),
     );
   }
@@ -1181,6 +1189,7 @@ function emitElementModuleText(
         indent: "    ",
         serverBaseUrl,
         statePrefix: "this.state",
+        track: lists.mapped,
       }),
     );
   }
@@ -1363,6 +1372,11 @@ interface HoistScope {
   byText: Map<string, string>;
 }
 
+/** A nested template of a list row guards its own holes, so one throw does not take all of it. */
+function guardInRow(markup: string, inMap: boolean): string {
+  return inMap ? guardRowHoles(markup) : markup;
+}
+
 function createHoistScope(): HoistScope {
   return { byText: new Map(), decls: [] };
 }
@@ -1514,7 +1528,9 @@ function emitLitNode(
           scope,
           candidateTags.some((t) => t.includes("-")),
         );
-        return sharedInner.trim() === "" ? null : hoistSubtree(scope, sharedInner);
+        return sharedInner.trim() === ""
+          ? null
+          : hoistSubtree(scope, guardInRow(sharedInner, inMap));
       });
     }
     const rendered: [string | boolean, string][] = branches.map(([key, candidate]) => {
@@ -1522,8 +1538,8 @@ function emitLitNode(
       return [key, emitLitNode(asLiteral, `${indent}  `, preformatted, inMap, scope, innerRef)];
     });
     if (expression.operator === "?:") {
-      const [, yes] = rendered[0]!;
-      const [, no] = rendered[1]!;
+      const yes = guardInRow(rendered[0]![1], inMap);
+      const no = guardInRow(rendered[1]![1], inMap);
       return `${indent}\${${discriminant}
   ? ${litTag()}\`
 ${yes}
@@ -1533,12 +1549,14 @@ ${no}
   \`}`;
     }
     const entries = rendered.flatMap(([key, text]) =>
-      key === "__default__" ? [] : [`  ${JSON.stringify(key)}: ${litTag()}\`\n${text}\n  \``],
+      key === "__default__"
+        ? []
+        : [`  ${JSON.stringify(key)}: ${litTag()}\`\n${guardInRow(text, inMap)}\n  \``],
     );
     const [, fallback] = rendered.at(-1)!;
     return (
       `${indent}${"$"}{{\n${entries.join(",\n")}\n}` +
-      `[String(${discriminant})] ?? ${litTag()}\`\n${fallback}\n\`}`
+      `[String(${discriminant})] ?? ${litTag()}\`\n${guardInRow(fallback, inMap)}\n\`}`
     );
   }
 
@@ -1716,7 +1734,8 @@ function emitNodeInner(
       texts.filter((text, i) => texts.indexOf(text) !== i && text.trim() !== ""),
     );
     const caseEntries = rendered.map(([key, text]) => {
-      const body = scope && repeated.has(text) ? hoistSubtree(scope, text) : text;
+      const markup = guardInRow(text, inMap);
+      const body = scope && repeated.has(text) ? hoistSubtree(scope, markup) : markup;
       return `  ${JSON.stringify(key)}: ${litTag()}\`\n${body}\n  \``;
     });
     if (modules.length > 0 && caseState) {
@@ -1875,7 +1894,8 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
     );
   }
 
-  const body = `${litTag()}\`\n${indent}  <${tag}${attrsStr}\n${indent}  >${inner}</${tag}>\n${indent}\``;
+  const markup = `\n${indent}  <${tag}${attrsStr}\n${indent}  >${inner}</${tag}>\n${indent}`;
+  const body = `${litTag()}\`${guardRowHoles(markup)}\``;
 
   // `${$map.item…}` and `${$map.index}` are spec-sanctioned template forms: spec.md §6.6 names
   // `$map` alongside `item`/`index` as an iteration binding, and the interpreter passes it into the
@@ -2093,10 +2113,12 @@ function handlerSource(val: JxDocumentValue | undefined, mapCtx: string): string
       eventParam: "e",
       statePrefix: "s",
     });
-    return `(e) => { ${mapCtx}${compiled}; }`;
+    return `(e) => { ${mapCtx}${mapCtx ? bindRow(compiled, "s") : compiled}; }`;
   }
   if (isFunctionDef(val)) {
-    return `${inlineHandlerPrefix(val)}(e) => { ${mapCtx}${inlineHandlerBody(val)} }`;
+    const body = inlineHandlerBody(val);
+    const inRow = mapCtx && hasStructuredBody(val) ? bindRow(body, "s") : body;
+    return `${inlineHandlerPrefix(val)}(e) => { ${mapCtx}${inRow} }`;
   }
   return null;
 }

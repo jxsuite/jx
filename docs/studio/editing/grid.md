@@ -25,6 +25,8 @@ Grid turns tabular content into a spreadsheet on the canvas: rows and columns, r
 
 ## Open a grid
 
+A grid's tab has no page settings, so the Inspector's Page tab stays empty there. A page's title and description are edited on the page, or as columns in the Pages grid.
+
 - **A CSV file**: open it from **Files** (or Quick Access); spreadsheet files open straight into Grid.
 - **A content collection**: right-click the collection's folder in **Files** and choose **Edit Collection in Grid**.
 - **All pages**: right-click the `pages` folder and choose **Edit Pages in Grid**.
@@ -37,7 +39,7 @@ Double-click a cell to edit it. Columns are typed, so each kind gets the right c
 
 - Text and number cells: type into them, and number cells clean up currency symbols and commas for you. Text that is not a number is refused, and the cell keeps its value.
 - On/off cells show a checkbox in every row, ticked or not, and double-clicking one lets you change it. Choice cells get a dropdown, date cells a date field. A value a date field cannot show, such as `March 4, 2026`, is edited as text.
-- List cells hold chips: :kbd[Enter] or a comma adds one, :kbd[Backspace] removes the last, and each chip has its own remove button.
+- List cells hold chips: :kbd[Enter] or a comma adds one, :kbd[Backspace] removes the last, and each chip has its own remove button. To put a comma inside one item, type it in double quotes. Copied as text, a list is one line with commas, and an item that has a comma of its own is in double quotes; paste it back the same way.
 - Image cells open the media picker, and relationship cells (a field that points at another collection) open a picker of that collection's entries, with a box beneath it for an id that isn't in the list.
 
 Edited cells are highlighted, and nothing touches your files yet. Everything waits for **Save**. Undo and redo (:kbd[⌘Z] / :kbd[Ctrl+Z]) work on grid edits like anywhere else.

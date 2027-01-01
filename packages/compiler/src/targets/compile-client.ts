@@ -86,6 +86,10 @@ import {
   collectFunctionImports,
   emitSrcImports,
   templateValueSource,
+  bindRow,
+  bindingGuardSource,
+  guardRowHoles,
+  rowGuardSource,
   authorClassValue,
   styleHandleOf,
   writesMergedClass,
@@ -185,6 +189,8 @@ export interface CompileClientOptions {
   /** The build's whole import map, written in place of the two sources above (compiler.md §12). */
   runtimeImports?: Record<string, string> | undefined;
   modulePath?: string;
+  /** The URL the page loads the module from, when it is not `./<modulePath>`. */
+  moduleSrc?: string;
   projectStyle?: JxStyle | null;
   prePaintScheme?: boolean;
   rewriteSrc?: (specifier: string) => string;
@@ -248,6 +254,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     reactivitySrc = DEFAULT_REACTIVITY_SRC,
     litHtmlSrc = DEFAULT_LIT_HTML_SRC,
     modulePath = "app.js",
+    moduleSrc = `./${modulePath}`,
     serverBaseUrl = "/_jx/server",
   } = opts;
 
@@ -311,7 +318,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
         // Call sites stay positional, matching the interpreter.
         initBlocks.push(`state[${JSON.stringify(key)}] = ${emitFormulaFn(def, compiled)};`);
       } else if (isMutating(node.operator)) {
-        onEntries.push([key, { args: ["state", "e"], body: compiled }]);
+        onEntries.push([key, { args: ["state", "e"], body: bindRow(compiled) }]);
       } else {
         computedEntries.push([key, `() => ${compiled}`]);
       }
@@ -331,10 +338,12 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
             eventParam: "e",
             statePrefix: "state",
           });
-          initBlocks.push(`state[${JSON.stringify(key)}] = ${emitStatementsFn(def, compiled)};`);
+          initBlocks.push(
+            `state[${JSON.stringify(key)}] = ${emitStatementsFn(def, bindRow(compiled))};`,
+          );
         } else {
           const compiled = compileStatements(body, { eventParam: "e", statePrefix: "state" });
-          onEntries.push([key, { args: ["state", "e"], async: true, body: compiled }]);
+          onEntries.push([key, { args: ["state", "e"], async: true, body: bindRow(compiled) }]);
         }
       } else if (def.$src) {
         if (roles.get(key) === "computed") {
@@ -375,7 +384,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     // A server `Request` (spec.md §11.3): null until the site worker's route answers, as below
     if (isServerRequestDef(def)) {
       stateEntries.push([key, null]);
-      serverCalls.push(emitServerCall(key, def, { serverBaseUrl }));
+      serverCalls.push(emitServerCall(key, def, { serverBaseUrl, track: true }));
       continue;
     }
 
@@ -394,7 +403,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
       // $prototype: "Request"
       if (def.$prototype === "Request") {
         stateEntries.push([key, null]);
-        initBlocks.push(emitRequestFetch(key, def));
+        initBlocks.push(emitRequestFetch(key, def, { track: true }));
         needsRequestUrl ||= requestNeedsUrlHelper(def);
         if (!def.manual) {
           autoFetch = true;
@@ -419,7 +428,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     // `timing: "server"`: null until the site worker's route answers (compiler.md §6.1)
     if (isServerFnDef(def)) {
       stateEntries.push([key, null]);
-      serverCalls.push(emitServerCall(key, def, { serverBaseUrl }));
+      serverCalls.push(emitServerCall(key, def, { serverBaseUrl, track: true }));
       continue;
     }
 
@@ -501,7 +510,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   <title>${escapeHtml(title)}</title>
   ${prePaint}${importMap}
   ${styleBlock}
-  <script type="module" src="./${modulePath}"></script>
+  <script type="module" src="${moduleSrc}"></script>
 </head>
 <body>
   ${bodyContent}
@@ -640,7 +649,7 @@ function buildClientElement(
           ? {
               args: ["state", "e"],
               async: true,
-              body: compileStatements(body, { eventParam: "e", statePrefix: "state" }),
+              body: bindRow(compileStatements(body, { eventParam: "e", statePrefix: "state" })),
             }
           : {
               args: declaresParameters(val) ? handlerParamNames(val) : ["state", "event"],
@@ -657,7 +666,7 @@ function buildClientElement(
         eventParam: "e",
         statePrefix: "state",
       });
-      handlers.set(key, { args: ["state", "e"], body: compiled });
+      handlers.set(key, { args: ["state", "e"], body: bindRow(compiled) });
       needsBind = true;
     }
   }
@@ -697,7 +706,8 @@ function buildClientElement(
            shared key is also read by every other element binding the same ref. */
         const key = `_t${counter.t}`;
         counter.t += 1;
-        const source = isRefObject(val) ? stateRead(val.$ref) : `\`${val}\``;
+        // SAFETY: the branch is taken only for a ref or a template string, and a ref is ruled out.
+        const source = isRefObject(val) ? stateRead(val.$ref) : templateValueSource(val as string);
         bindAttrs.push(`:attr.class="${key}"`);
         bindings.set(
           key,
@@ -715,7 +725,8 @@ function buildClientElement(
         const key = `_t${counter.t}`;
         counter.t += 1;
         bindAttrs.push(`:attr.${attr}="${key}"`);
-        bindings.set(key, `() => \`${val}\``);
+        // The value, not its text: `null` removes the attribute and does not write "null" (§8.3).
+        bindings.set(key, `() => ${templateValueSource(val)}`);
         needsBind = true;
       }
     }
@@ -767,7 +778,8 @@ function buildClientElement(
       const key = `_t${counter.t}`;
       counter.t += 1;
       bindAttrs.push(`:${camelToKebab(prop)}="${key}"`);
-      bindings.set(key, `() => \`${val}\``);
+      // One whole expression keeps its type, so `hidden` is written a boolean and not "false".
+      bindings.set(key, `() => ${templateValueSource(val)}`);
       needsBind = true;
     }
   }
@@ -785,7 +797,7 @@ function buildClientElement(
       if (isRefObject(val)) {
         bindings.set(key, `() => ${mapRefToClientExpr(val.$ref)}`);
       } else if (isTemplateString(val)) {
-        bindings.set(key, `() => \`${val}\``);
+        bindings.set(key, `() => ${templateValueSource(val)}`);
       } else {
         bindings.set(key, `() => (${JSON.stringify(val)})`);
       }
@@ -931,6 +943,8 @@ function emitSwitchLookup(
   node: JxMutableNode,
   discriminant: string,
   preformatted: boolean,
+  /** The switch sits in a list row, so each hole of a case is guarded on its own. */
+  inRow = false,
 ): string {
   const templates: string[] = [];
   const modules: string[] = [];
@@ -944,7 +958,10 @@ function emitSwitchLookup(
       warnExternalCase(key, caseDef.$ref);
       continue;
     }
-    templates.push(`${JSON.stringify(key)}: ${litTag()}\`${emitChildLit(caseDef, preformatted)}\``);
+    const markup = emitChildLit(caseDef, preformatted);
+    templates.push(
+      `${JSON.stringify(key)}: ${litTag()}\`${inRow ? guardRowHoles(markup) : markup}\``,
+    );
     const specifier =
       isNonNullObject(caseDef) && isString(caseDef.tagName)
         ? caseState?.modules.get(caseDef.tagName)
@@ -1119,7 +1136,7 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
       attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; on.${key}(e); }}`;
     } else if (hasStructuredBody(val)) {
       const compiled = compileStatements(val.body, { eventParam: "e", statePrefix: "state" });
-      attrs += ` @${eventName}=\${async (e) => { state.$map = { item, index }; ${compiled} }}`;
+      attrs += ` @${eventName}=\${async (e) => { state.$map = { item, index }; ${bindRow(compiled)} }}`;
     } else if (isFunctionDef(val)) {
       /*
        * SAFETY: hasStructuredBody above took every statement-array body, so `body` is source text
@@ -1146,7 +1163,7 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
         eventParam: "e",
         statePrefix: "state",
       });
-      attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; ${compiled}; }}`;
+      attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; ${bindRow(compiled)}; }}`;
     }
   }
 
@@ -1188,7 +1205,7 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
     const discriminant = isRefObject(def.$switch)
       ? mapRefToClientExpr(def.$switch.$ref)
       : `\`${mapRefsToLit(String(def.$switch))}\``;
-    inner = `\${${emitSwitchLookup(def, discriminant, inPre)}}`;
+    inner = `\${${emitSwitchLookup(def, discriminant, inPre, true)}}`;
   } else if (def.textContent !== undefined) {
     const tc = String(def.textContent);
     if (isTemplateString(tc)) {
@@ -1298,7 +1315,7 @@ function emitClientList(arrayDef: RepeaterSlot): string {
   }
   const filterExpr = isRefObject(filter) ? listSourceRead(filter.$ref) : "undefined";
   const sortExpr = isRefObject(sort) ? listSourceRead(sort.$ref) : "undefined";
-  const row = `(item, index) => ${litTag()}\`${emitLitMapTemplate(arrayDef.map)}\``;
+  const row = `(item, index) => ${litTag()}\`${guardRowHoles(emitLitMapTemplate(arrayDef.map))}\``;
   if (keyed) {
     const pointer = key.$ref;
     const args = [
@@ -1394,9 +1411,8 @@ function emitClientModule(
 
   // Lit-html imports (only when arrays are present)
   if (needsLit) {
-    lines.push(
-      `import { ${[...litTagImports(), "nothing", "render"].join(", ")} } from 'lit-html';`,
-    );
+    const names = [...litTagImports(), ...(lists.mapped ? ["noChange"] : []), "nothing", "render"];
+    lines.push(`import { ${names.join(", ")} } from 'lit-html';`);
   }
   if (lists.keyed) {
     lines.push(...KEYED_LIST_IMPORTS);
@@ -1409,7 +1425,15 @@ function emitClientModule(
   // State — reactive state
   /* The boolean-attribute rule, inlined because this module loads with `@vue/reactivity` and
      nothing else — see `attrHelperSource`. The hydration script below and the row templates call it. */
-  lines.push(...src.imports, ...clientClasses.imports, ...src.loaders, "", attrHelperSource());
+  lines.push(
+    ...src.imports,
+    ...clientClasses.imports,
+    ...src.loaders,
+    "",
+    attrHelperSource(),
+    bindingGuardSource(),
+    ...(lists.mapped ? [rowGuardSource()] : []),
+  );
   if (caseState?.needsLoader) {
     lines.push(caseLoaderSource());
   }
@@ -1513,8 +1537,26 @@ function emitClientModule(
   } else {
     lines.push("const on = {};");
   }
-  // Hydration function
-  lines.push("", "function hydrate(root) {");
+  /* A binding that throws writes nothing and keeps listening (spec.md §6.1): the read is caught
+     inside its own effect, so what it read before it threw stays tracked, and the bindings after it
+     still run. */
+  lines.push(
+    "",
+    "function __jxBind(key, write, empty) {",
+    "  effect(() => {",
+    "    let value;",
+    "    try { value = bind[key](); } catch (e) {",
+    "      __jxFail(key, key, e);",
+    "      empty?.();",
+    "      return;",
+    "    }",
+    "    __jxHeld.delete(key);",
+    "    write(value);",
+    "  });",
+    "}",
+    "",
+    "function hydrate(root) {",
+  );
   if (textParts) {
     /* Collected BEFORE the element pass, so a region lit renders during it is never walked. 128 is
        `NodeFilter.SHOW_COMMENT`, written as a literal so the module needs no further global. */
@@ -1537,30 +1579,30 @@ function emitClientModule(
   if (needsLit) {
     lines.push(
       "        if (parts[0] === 'render') {",
-      "          effect(() => { render(bind[key](), el); });",
+      "          __jxBind(key, (v) => { render(v, el); });",
       "        } else if (parts[0] === 'style' && parts.length > 1) {",
     );
   } else {
     lines.push("        if (parts[0] === 'style' && parts.length > 1) {");
   }
   lines.push(
-    "          effect(() => { el.style[parts[1]] = bind[key](); });",
+    "          __jxBind(key, (v) => { el.style[parts[1]] = v; });",
     "        } else if (parts[0] === 'prop' && parts.length > 1) {",
     "          const name = key;",
     "          const k = parts[1];",
-    "          effect(() => { el[name] = bind[k](); });",
+    "          __jxBind(k, (v) => { el[name] = v; });",
     "        } else if (parts[0] === 'attr' && parts.length > 1) {",
     // A binding that flips back has to take the attribute WITH it: the element is being re-used, so
     // Anything left behind is the state the page just said it had left. Same decision as the
     // Runtime's `applyAttributes`, through the same inlined rule — see `attrHelperSource`.
-    "          effect(() => {",
-    `            const _t = ${ATTR_HELPER}(parts[1], bind[key]());`,
+    "          __jxBind(key, (v) => {",
+    `            const _t = ${ATTR_HELPER}(parts[1], v);`,
     "            if (_t === null || _t === undefined) { el.removeAttribute(parts[1]); }",
     "            else { el.setAttribute(parts[1], _t); }",
     "          });",
     "        } else {",
     "          const prop = parts[0].replace(/-([a-z])/g, (_, c) => c.toUpperCase());",
-    "          effect(() => { el[prop] = bind[key](); });",
+    "          __jxBind(key, (v) => { el[prop] = v; });",
     "        }",
     "      } else if (a.name.startsWith('@')) {",
     "        el.addEventListener(a.name.slice(1), on[a.value]);",
@@ -1578,7 +1620,7 @@ function emitClientModule(
       "      text = document.createTextNode('');",
       "      c.after(text);",
       "    }",
-      "    effect(() => { text.data = bind[key](); });",
+      "    __jxBind(key, (v) => { text.data = v; }, () => { text.data = ''; });",
       "  });",
     );
   }

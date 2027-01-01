@@ -12,18 +12,18 @@
  * @license MIT
  */
 
+import { remarkJxDirective } from "./prose-colon.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParseFrontmatter from "remark-parse-frontmatter";
 import remarkGfm from "remark-gfm";
-import remarkDirective from "remark-directive";
 import { readFileSync } from "node:fs";
 import { DEFAULT_FORMAT_LOCALE } from "@jxsuite/schema/intl";
 import { basename, extname, relative, resolve } from "node:path";
 import { globSync } from "glob";
 import { normalizeAlerts, transformAlerts } from "./alerts.ts";
-import { assignHeadingIds, mdastRootToJx } from "./transpile.ts";
+import { assignHeadingIds, mdastRootToJx, restoreProseColons } from "./transpile.ts";
 import { highlightCodeBlocks } from "./highlight.ts";
 import { makeTemplatesInert } from "./inert.ts";
 import type {
@@ -282,7 +282,7 @@ export function processMarkdown(
     .use(remarkGfm);
 
   if (config.directives || config.directiveOptions) {
-    processor = processor.use(remarkDirective);
+    processor = processor.use(remarkJxDirective);
   }
 
   const tree = processor.parse(source);
@@ -300,6 +300,8 @@ export function processMarkdown(
      list is not a mapping; it is relayed as the result's `frontmatter` unchanged, as it always has
      been, so the claimed object type does not hold for that malformed input. */
   const frontmatter = (vfile.data.frontmatter ?? {}) as JsonObject;
+  // Before anything reads the tree's words: `10:30am` is still a directive node here.
+  restoreProseColons(tree);
   const plainText = mdastToString(tree);
   const excerpt = extractExcerpt(tree);
   const slug = deriveSlug(filePath, config.sourceRoot);

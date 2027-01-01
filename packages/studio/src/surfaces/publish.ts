@@ -38,8 +38,9 @@ import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("publish", publishDoc);
 
-/** Where the Cloudflare Pages GitHub App is installed from. */
-const PAGES_APP_INSTALL_URL = "https://github.com/apps/cloudflare-pages/installations/new";
+/** Where the Cloudflare Workers and Pages GitHub App is installed from. */
+const PAGES_APP_INSTALL_URL =
+  "https://github.com/apps/cloudflare-workers-and-pages/installations/new";
 
 /** The create-and-connect form, as the reader has filled it in so far. */
 export interface PublishForm {
@@ -163,7 +164,8 @@ interface PublishFlags {
   failure: string;
   /**
    * The refusal names GitHub AND names a repository source, which is what Cloudflare says when the
-   * Pages GitHub App is not installed. The one refusal on this surface with a remedy of its own.
+   * Cloudflare Workers and Pages GitHub App is not installed. The one refusal on this surface with
+   * a remedy of its own.
    */
   needsPagesApp: boolean;
   pagesAppUrl: string;

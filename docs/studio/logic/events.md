@@ -47,7 +47,7 @@ Click **Add Event**. Studio creates a binding on the first free event name and p
 
 - The **event name**, a button that opens a menu: the names this element already binds, then the ten most common (`onclick`, `oninput`, `onchange`, `onsubmit`, `onkeydown`, `onkeyup`, `onfocus`, `onblur`, `onmouseenter`, `onmouseleave`), then **Other name…**, which asks for any name at all. Those ten are suggestions, not a list you are held to: `ondragover`, `onpointerdown`, `onwheel` and the custom events your own components emit are all bindable here. A name that is not an `on…` handler is refused. Changing the name moves the binding rather than making a second one.
 - The **value source** chip, one of the three ways to respond, below.
-- One button carrying a dot, which removes the binding.
+- A trash-can button, which removes the binding. It carries a dot that shows whether every selected element agrees on it.
 
 ### Three ways to respond
 
