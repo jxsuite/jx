@@ -382,6 +382,14 @@ describe("paletteArgs", () => {
       }).kind,
     ).toBe("unsupported");
   });
+
+  test("a command listed in the palette whose arguments are all optional runs bare", () => {
+    const args = { properties: { a: { type: "string" }, b: { type: "string" } } };
+    expect(paletteArgs({ ...base, args, menus: ["palette"] }).kind).toBe("none");
+    expect(
+      paletteArgs({ ...base, args: { ...args, required: ["a"] }, menus: ["palette"] }).kind,
+    ).toBe("unsupported");
+  });
 });
 
 // ─── Open / close ─────────────────────────────────────────────────────────────

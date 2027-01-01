@@ -260,7 +260,10 @@ export function paletteArgs(command: AnyCommand): PaletteArgs {
   }
   const names = Object.keys(properties);
   if (names.length !== 1) {
-    return { kind: "unsupported" };
+    // A command that asks to be listed and needs none of its arguments runs bare: Open Project
+    // Settings opens on the last section without one.
+    const runsBare = !schema.required?.length && command.menus?.includes("palette");
+    return { kind: runsBare ? "none" : "unsupported" };
   }
   const name = names[0]!;
   const property = properties[name]!;
