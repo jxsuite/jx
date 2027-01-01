@@ -11,17 +11,17 @@
  *
  * Four properties earn that:
  *
- * 1. **Modes are named, prefixed and enumerable.** `>` commands, `@` document nodes, plain text files,
- *    and `?` lists them. The mode is echoed as a REMOVABLE CHIP, so the no-project case is a stated
- *    `Recent Projects` mode rather than a swap you have to infer. `PALETTE_MODES` is the namespace:
- *    a Problems mode or a content search is a new member, not a new widget.
+ * 1. **Modes are named, prefixed and enumerable.** `>` commands, `@` document nodes, plain text
+ *    files, and `?` lists them. The mode is echoed as a REMOVABLE CHIP, so the no-project case is a
+ *    stated `Recent Projects` mode rather than a swap you have to infer. `PALETTE_MODES` is the
+ *    namespace: a Problems mode or a content search is a new member, not a new widget.
  * 2. **Files are matched by fuzzy subsequence over the FULL PATH.** `pgblog` finds
  *    `pages/blog/index.md`. The backend glob (`**\/*q*.{json,md}`) can only do a basename
  *    substring, so the palette asks it once for the document set and ranks locally — which is also
  *    what lets the ranking prefer a basename hit, a word boundary and a consecutive run, in that
  *    order.
- * 3. **Every row prints its binding.** That is how a large surface stays discoverable without adding
- *    chrome, and it is the mechanism by which the palette teaches the keyboard it replaced.
+ * 3. **Every row prints its binding.** That is how a large surface stays discoverable without
+ *    adding chrome, and it is the mechanism by which the palette teaches the keyboard it replaced.
  * 4. **An unavailable command is GREYED, not hidden**, with its `requires` sentence as the subtitle
  *    (`studio-ui-guidelines.md` §12.3). "Why can't I" is the question a palette is uniquely good at
  *    answering, and a row that vanishes answers it with silence.
@@ -144,8 +144,8 @@ export interface ResolvedPaletteMode {
  *   are FOR, and it is why the prefix is stripped out of the query and into the chip.
  * - `picker` with an empty query lists the modes; `picker` with anything typed means files, because
  *   ⌘K then typing a filename is the gesture every omnibox has trained people to expect.
- * - Files with no project open is `Recent Projects`. This is the one substitution the old widget made
- *   silently; here the chip says so, and `Project: Open Recent…` names it from the outside.
+ * - Files with no project open is `Recent Projects`. This is the one substitution the old widget
+ *   made silently; here the chip says so, and `Project: Open Recent…` names it from the outside.
  */
 export function resolvePaletteMode(
   requested: PaletteMode,
@@ -402,6 +402,9 @@ let _loading = false;
 /** The command awaiting its one argument, or `null`. */
 let _pending: { command: AnyCommand; name: string; choices: PaletteArgChoice[] } | null = null;
 
+/** What had the keyboard when the palette opened, which is where closing it puts it back. */
+let _opener: HTMLElement | null = null;
+
 function getContainer() {
   return getLayerSlot("popover", "quick-search");
 }
@@ -420,6 +423,11 @@ export function initQuickSearch(ctx?: QuickCtx) {
  * @param mode - Which mode to open in. `"picker"` (⌘K) lists the modes until something is typed.
  */
 export function openQuickSearch(mode: PaletteMode = "files") {
+  // Asking again while open switches mode, and the first opener still stands.
+  if (!_open) {
+    _opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.addEventListener("keydown", holdKeyboard, true);
+  }
   _open = true;
   _requested = mode;
   _query = "";
@@ -432,9 +440,40 @@ export function openQuickSearch(mode: PaletteMode = "files") {
 }
 
 export function closeQuickSearch() {
+  const container = getContainer();
+  const focused = document.activeElement;
+  // Only a palette that still has the keyboard hands it back: a click elsewhere has already moved it.
+  const held = _open && (focused === document.body || container.contains(focused));
   _open = false;
   _pending = null;
+  document.removeEventListener("keydown", holdKeyboard, true);
   renderOverlay();
+  if (held && _opener?.isConnected) {
+    _opener.focus();
+  }
+  _opener = null;
+}
+
+/**
+ * The palette is over the whole window, so while it is open Escape closes it and Tab stays inside
+ * it, between the field and the mode chip's remove button. On the document, in capture, because a
+ * click on the panel's padding leaves focus on the body and the key still has to arrive here.
+ */
+function holdKeyboard(event: KeyboardEvent) {
+  if (event.key !== "Escape" && event.key !== "Tab") {
+    return;
+  }
+  event.preventDefault();
+  // Closing moves focus, and the shortcut dispatcher would read the key against the new owner.
+  event.stopPropagation();
+  if (event.key === "Escape") {
+    closeQuickSearch();
+    return;
+  }
+  const container = getContainer();
+  const input = container.querySelector<HTMLInputElement>('[part="input"]');
+  const remove = container.querySelector<HTMLElement>('[part="chip-remove"] [part="control"]');
+  (event.target === input && remove ? remove : input)?.focus();
 }
 
 /** Whether the palette is on screen — the fact the Command Bar's ⌘K affordance reflects. */
@@ -688,6 +727,8 @@ function clearMode() {
   _pending = null;
   _selectedIndex = 0;
   renderOverlay();
+  // The button that was pressed has just gone, and took the keyboard with it.
+  focusInput();
 }
 
 function enterMode(mode: PaletteMode) {

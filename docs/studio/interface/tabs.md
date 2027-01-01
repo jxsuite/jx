@@ -70,7 +70,7 @@ On the desktop app, a file you open from your file manager also opens in a tab, 
 
 Jx Studio does **not** auto-save. Edits live in the open document until you save:
 
-- A **●** marks unsaved changes, and the **Save** button in the Command Bar lights up. With nothing to save it stays grayed out, and it lights up with your first keystroke, including typing in the Code view that has not reached the document yet.
+- A **●** marks unsaved changes (a screen reader hears "unsaved changes" after the tab's name), and the **Save** button in the Command Bar lights up. With nothing to save it stays grayed out, and it lights up with your first keystroke, including typing in the Code view that has not reached the document yet.
 - Save with :kbd[⌘S] or the **Save** button, and the **●** clears.
 
 Closing a document with unsaved changes asks first, and the question has three answers: **Save** writes the file and then closes, **Close Without Saving** throws the edits away, and **Cancel** leaves the tab where it was. A save that fails leaves the tab open and still unsaved, with the reason in [Problems](/docs/studio/interface/problems-and-progress). The close never outruns the write. :kbd[⌘W] and the tab's **×** ask the same question. Studio skips it only when a collaborator still has the document open, because the shared session keeps the edits. A collaborator who has left the document, or is only looking at another file, does not count.

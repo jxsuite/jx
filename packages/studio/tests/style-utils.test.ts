@@ -39,6 +39,25 @@ describe("initCssData / getCssInitialMap", () => {
     expect(map.get("unknownProp")).toBeUndefined();
   });
 
+  test("a value the specs give as prose is not a placeholder", () => {
+    initCssData({
+      cssProps: [
+        ["fontFamily", "depends on user agent"],
+        ["textDecoration", "see individual properties"],
+        ["placeItems", "see individual properties"],
+        ["voiceFamily", "implementation-dependent"],
+        ["fontSynthesis", "weight style small-caps position"],
+      ],
+    });
+    const map = getCssInitialMap();
+    expect(map.get("fontFamily")).toBe("");
+    expect(map.get("textDecoration")).toBe("");
+    expect(map.get("placeItems")).toBe("");
+    expect(map.get("voiceFamily")).toBe("");
+    // Keywords that read like a sentence are still the CSS value.
+    expect(map.get("fontSynthesis")).toBe("weight style small-caps position");
+  });
+
   test("re-initialization replaces the previous map", () => {
     initCssData({ cssProps: [["display", "inline"]] });
     initCssData({ cssProps: [["zoom", "1"]] });

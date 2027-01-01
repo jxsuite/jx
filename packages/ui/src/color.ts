@@ -220,6 +220,35 @@ export function parseColor(text: string): Rgb | null {
 }
 
 /**
+ * Whether CSS text ends where it says it does: every bracket, quote and comment it opens it also
+ * closes, and it holds no `;`, `{` or `}`. The platform closes what a value leaves open and reads
+ * it, but the same text written into a stylesheet swallows the rule after it.
+ *
+ * @param text - The value as written.
+ * @returns Whether it is safe to write into a declaration.
+ */
+export function isSelfContained(text: string): boolean {
+  if (/[;{}]/.test(text)) {
+    return false;
+  }
+  const bare = text.replaceAll(/\\.|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\//g, "");
+  if (/["'\\]|\/\*/.test(bare)) {
+    return false;
+  }
+  const awaited: string[] = [];
+  for (const bracket of bare.match(/[()[\]]/g) ?? []) {
+    if (bracket === "(") {
+      awaited.push(")");
+    } else if (bracket === "[") {
+      awaited.push("]");
+    } else if (awaited.pop() !== bracket) {
+      return false;
+    }
+  }
+  return awaited.length === 0;
+}
+
+/**
  * The `#rrggbb` or `#rrggbbaa` spelling of a colour. The alpha pair is written only when the colour
  * is not opaque, so an opaque value round-trips through a native `<input type="color">` — which
  * accepts the six-digit form and nothing else — without growing two digits it cannot read.

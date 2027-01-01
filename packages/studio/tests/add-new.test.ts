@@ -297,6 +297,28 @@ describe("the dialog", () => {
     expect(saved()).toBe("Saved as layouts/recipes.jxn with one slot.");
   });
 
+  test("a kind picked with the pointer puts the caret back in the name", async () => {
+    await open();
+    const radio = (kind: string) =>
+      dialog().querySelector<HTMLElement>(`[part="kind"][data-kind="${kind}"]`)!;
+    const name = () => part("name")!.querySelector("input")!;
+    /* A pointer's click counts its presses in `detail`; a key's, and the arrow walk's, says 0. */
+    const clickKind = async (kind: string, detail: number) => {
+      radio(kind).focus();
+      radio(kind).dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+      await settle(undefined, 10);
+    };
+
+    await clickKind("template", 1);
+    expect(dialog().dataset.kind).toBe("template");
+    expect(document.activeElement === name()).toBe(true);
+
+    // From the keyboard, focus stays in the kinds so the next arrow key has somewhere to go from.
+    await clickKind("component", 0);
+    expect(dialog().dataset.kind).toBe("component");
+    expect(document.activeElement === name()).toBe(false);
+  });
+
   test("a second open while one is showing is the same dialog", async () => {
     const { done: first } = await open();
     const second = flow.openAddNew({ kind: "template" });

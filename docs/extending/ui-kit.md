@@ -625,7 +625,7 @@ Give it a `label`. A tab strip with no name is announced as a bare group, and no
 
 Each `jx-tab` names its panel with `panel`, and each `jx-tab-panel` points back with `labelledby`. Nothing checks that pairing, so mint both ids from one key. A panel takes `active` to say it is the showing one; the others are hidden rather than removed, so the ids their tabs name stay resolvable. A showing panel takes one tab stop, the price of a panel whose whole content may be static text. Arrow keys move along the strip and wrap, Home and End jump to the ends, and Tab enters and leaves in one press. `activation` decides whether moving the caret selects as it goes, which is the usual behaviour, or waits for Enter or Space, which is right when selecting a tab is expensive. `orientation` is `horizontal` or `vertical`; it chooses which arrow pair moves the caret and which edge carries the strip's rule and the selected mark. The strip fires `change` with the new value, and `selected` is already written when it does. The strip is the one writer of every tab's `selected`, so move the selection by writing the strip's, never a tab's.
 
-`closable` adds a close button and Delete closes the focused tab; both dispatch `close` with the tab's value. Enter and Space on the close button close it too, rather than selecting the tab it sits in. `dirty` draws the unsaved dot, which is hidden from assistive technology: a reader is told about unsaved work by the page. Write a tab's `label` as an attribute: a property write does not reflect, and a strip's selectors read the attribute.
+`closable` adds a close button and Delete closes the focused tab; both dispatch `close` with the tab's value. Enter and Space on the close button close it too, rather than selecting the tab it sits in. `dirty` draws the unsaved dot and adds ", unsaved changes" to the tab's accessible name, since the dot alone is only visible. Write a tab's `label` as an attribute: a property write does not reflect, and a strip's selectors read the attribute.
 
 A tab takes three named slots, so you can decorate one without rebuilding the strip. `icon` draws before the label; `status` and `actions` draw after it and before the tab's own dirty dot and close button.
 
@@ -887,11 +887,13 @@ Every `input` and `change` carries the modifier keys that step was made with as 
 
 `label` says what the colour is for. Every control inside takes its name from it, so the text box is "Background", the swatch button is "Pick Background", and the screen picker is "Pick Background from the screen".
 
-The element writes hex by default. Set `format` to `"oklch"` and it writes `oklch()` instead. That decides what it writes, never what it reads: a reader may type hex, `rgb()` or `oklch()` into the text box either way, and a half-typed value is only refused once they commit it.
+The picker writes hex by default. Set `format` to `"oklch"` and it writes `oklch()` instead. The text box takes any colour CSS can read, a named colour, `hsl()`, `color-mix()` or `var()` included, and keeps it as typed. A hex typed without its `#` is the exception: it is written out in `format`. Text that leaves a bracket, quote or comment open, or holds `;`, `{` or `}`, is refused, because in a stylesheet it would swallow the next rule. A half-typed value is only refused once it is committed.
 
-A value the field cannot take apart is kept rather than refused. Hand it `var(--brand-accent)` or a named colour and it holds the string, shows it in the text box, and still draws it in the swatch, because the browser resolves it. Only the picker's sliders are stale, and the first thing the reader moves replaces the token with a literal.
+A named colour, `hsl()` or `color-mix()` moves the picker's sliders too, so the next drag starts from that colour. A value the field cannot take apart, such as `var(--brand-accent)` with no `resolved` colour, is kept rather than refused: it shows in the text box and still draws in the swatch, because the browser resolves it. Only the picker's sliders are stale there. The opacity slider writes nothing over such a value, and the first colour the reader picks replaces the token with a literal.
 
 When the browser cannot resolve it either, because the token is defined in a page other than the one drawing the field, set `resolved` to the colour the reference stands for. The swatch draws that, the picker opens on it, and the value stays the reference. Clear it when the value stops being a reference; empty, the swatch draws the value itself.
+
+`placeholder` shows dimmed in the text box while there is no value, for a colour that comes from somewhere else. It is never the value: the swatch and the picker ignore it.
 
 `alpha` adds the opacity track to the picker and the alpha channel to the value. Leave it off and every value the field writes is opaque, so a field feeding a property with no alpha cannot be handed one by accident.
 

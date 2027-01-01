@@ -12,6 +12,7 @@ import {
   formatOklch,
   hsvToRgb,
   inkOn,
+  isSelfContained,
   oklchToSrgb,
   parseColor,
   parseHex,
@@ -234,6 +235,36 @@ describe("contrast", () => {
     expect(preferredInk(parseHex("#f5d90a")!)).toBe("black");
     expect(preferredInk(parseHex("#1d4ed8")!)).toBe("white");
     expect(preferredInk(white)).toBe("black");
+  });
+});
+
+describe("isSelfContained", () => {
+  test.each([
+    "red",
+    "rgb(1, 2, 3)",
+    "color-mix(in srgb, var(--a, #fff) 50%, blue)",
+    "red /* brand */",
+    "var(--a, [x])",
+    'var(--a, ")")',
+    String.raw`var(--a\.b)`,
+  ])("%s closes everything it opens", (text) => {
+    expect(isSelfContained(text)).toBe(true);
+  });
+
+  test.each([
+    "rgb(1, 2, 3",
+    "color-mix(in srgb, red, blue",
+    "var(--x",
+    "red)",
+    "var(--x]",
+    "red /*",
+    'var(--a, "x)',
+    "red\\",
+    "red;",
+    "red }",
+    "{",
+  ])("%s does not", (text) => {
+    expect(isSelfContained(text)).toBe(false);
   });
 });
 

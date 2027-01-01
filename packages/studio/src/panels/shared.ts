@@ -31,6 +31,8 @@ export const unsafeTags = new Set(["script", "style", "link", "iframe", "object"
  * @param {string} tag
  */
 export function defaultDef(tag: string): JxMutableNode {
+  /* An `img` gets no `alt`: a stock word passes for a description, and an empty one declares the
+     picture decorative. Without it the accessibility check asks. */
   const def: JxMutableNode = { tagName: tag };
   if (/^h[1-6]$/.test(tag)) {
     def.textContent = "Heading";
@@ -78,8 +80,6 @@ export function defaultDef(tag: string): JxMutableNode {
     def.textContent = "Preformatted text";
   } else if (tag === "input") {
     def.attributes = { placeholder: "Enter text...", type: "text" };
-  } else if (tag === "img") {
-    def.attributes = { alt: "Image" };
   } else if (tag === "iframe") {
     def.attributes = { src: "" };
   } else if (tag === "slot") {

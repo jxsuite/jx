@@ -2066,7 +2066,7 @@ describe("attribute dynamic slots", () => {
     const mode = row(c, "href").querySelector('[part="source"]')!;
     expect(sourceLabel(c, "href")).toBe("Fixed value");
     // The chip is enabled, so its hint is the tip it renders rather than a title (ui.md §5.1).
-    expect(hintOf(mode)).toBe("Value source: Fixed value — click to change");
+    expect(hintOf(mode)).toBe("Value source for Href: Fixed value — click to change");
   });
 
   test("switching to ref mode binds the first signal; the picker rebinds", async () => {

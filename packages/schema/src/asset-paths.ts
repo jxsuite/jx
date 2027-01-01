@@ -513,6 +513,17 @@ export function encodeProjectPath(path: string): string {
     .join("/");
 }
 
+/**
+ * A project path written where a document holds a URL: encoded when a name holds `#`, `?` or `%`,
+ * which a URL reads as a fragment, a query and an escape, and as typed otherwise.
+ *
+ * @param {string} path - A path in any authored spelling (`/a.png`, `./images/a.png`)
+ * @returns {string} The reference to write
+ */
+export function encodeRefPath(path: string): string {
+  return /[#?%]/.test(path) ? encodeProjectPath(path) : path;
+}
+
 // ─── srcset ──────────────────────────────────────────────────────────────────
 
 /** One `srcset` candidate: a URL and the descriptor that selects it (`""` when there is none). */

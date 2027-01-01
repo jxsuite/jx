@@ -214,7 +214,8 @@ export function coerceCellInput(raw: JsonValue | undefined, col: GridColumn): Gr
       if (isBoolean(raw)) {
         return raw;
       }
-      return String(raw).trim().toLowerCase() === "true";
+      // A 1 copied from a database or spreadsheet means true too.
+      return ["true", "1"].includes(String(raw).trim().toLowerCase());
     }
     case "array": {
       if (Array.isArray(raw)) {

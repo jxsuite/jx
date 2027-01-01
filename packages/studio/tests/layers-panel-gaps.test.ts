@@ -565,6 +565,33 @@ describe("inline rename", () => {
     expect(node.$title).toBeUndefined();
   });
 
+  for (const key of ["Enter", "Escape"]) {
+    test(`${key} hands the keyboard back to the row that was renamed`, async () => {
+      await draw();
+      startLayerTitleEdit(["children", 1], () => {});
+      await flush(2);
+      titleInput(at(["children", 1])).dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }),
+      );
+      await flush(2);
+      expect(document.activeElement).toBe(at(["children", 1]));
+    });
+  }
+
+  test("leaving the field for another control does not pull the keyboard back", async () => {
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    await draw();
+    startLayerTitleEdit(["children", 1], () => {});
+    await flush(2);
+    const input = titleInput(at(["children", 1]));
+    elsewhere.focus();
+    input.dispatchEvent(new Event("blur"));
+    await flush(2);
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
   test("a rename on a path with no row draws nothing rather than throwing", async () => {
     await draw();
     expect(() => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  refCandidates,
   classifyRef,
   isUnder,
   joinPosix,
@@ -280,5 +281,27 @@ describe("rewriteRef — site URLs through the lanes", () => {
     // Traversal never resolves on any lane, so there is no candidate to compare against.
     const c = ctx({ mounts, newAbs: "/p/public/hero-2.jpg", oldAbs: "/p/public/hero.jpg" });
     expect(rewriteRef(pathRef("/../hero.jpg"), c)).toBeNull();
+  });
+});
+
+describe("refCandidates", () => {
+  const read = (value: string, refType = "attr", rootRelativeBare = false) =>
+    refCandidates({ refType, rootRelativeBare, value }, "/site", "/site/pages", []);
+
+  /* Both readings: the URL it is, and a file whose name is the text as written. */
+  test("a relative URL reference names the file it decodes to, then the text as written", () => {
+    expect(read("./a%20%231.png")).toEqual(["/site/pages/a #1.png", "/site/pages/a%20%231.png"]);
+  });
+
+  test("a rooted reference written raw is also read as written", () => {
+    expect(read("/a #1.png")).toContain("/site/public/a #1.png");
+  });
+
+  test("a value that is a file path, not a URL, is never decoded", () => {
+    expect(read("./a%20b.json", "$layout", true)).toEqual(["/site/a%20b.json"]);
+  });
+
+  test("an external value names nothing", () => {
+    expect(read("https://x.test/a.png")).toEqual([]);
   });
 });

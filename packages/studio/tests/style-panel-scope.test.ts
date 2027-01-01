@@ -4,6 +4,7 @@ import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { shell } from "../src/shell";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import type { UsageState } from "../src/services/references";
+import webdata from "../data/webdata.json";
 
 /**
  * The scope chip's affected count, against a host that CAN answer.
@@ -236,5 +237,53 @@ describe("project.json is the widest scope, not the narrowest", () => {
     const c = await renderPanel();
     expect(c.querySelector('[part="scope"]')!.textContent).toContain("this element");
     expect(c.querySelector('[part="warning"]')).toBeNull();
+  });
+});
+
+describe("an initial value the specs only give as prose", () => {
+  /** The Style tab on a bare element, with the real initial-value table and one section open. */
+  async function renderElement(open: string): Promise<HTMLElement> {
+    initCssData(webdata);
+    resetStudioState();
+    const tab = resetWorkspaceWithTab({ children: [{ tagName: "section" }], tagName: "div" });
+    tab.session.selection = [["children", 0]];
+    tab.session.ui.styleSections = { [open]: true };
+    const host = document.createElement("div");
+    document.body.append(host);
+    painted.push(host);
+    bindStyleHost(host, { getCanvasMode: () => "edit" });
+    await flush(4);
+    return host;
+  }
+
+  function elementStyle() {
+    // SAFETY: the fixture gives the root one element child, so `children` is a node array.
+    const [section] = activeTab.value!.doc.document.children as JxMutableNode[];
+    return section!.style;
+  }
+
+  test("is no placeholder in a field of the property's own", async () => {
+    const host = await renderElement("typography");
+    for (const prop of ["fontFamily", "textDecoration"]) {
+      const row = host.querySelector(`[part="row"][data-prop="${prop}"]:not([data-child])`)!;
+      expect(row.querySelector("input")!.placeholder).toBe("");
+    }
+  });
+
+  test("is written as `initial` when Custom adds the property by name", async () => {
+    const host = await renderElement("other");
+    const add = async (name: string) => {
+      const adder = host.querySelector<HTMLInputElement>('[part="kv-add"] [part="input"]')!;
+      adder.value = name;
+      adder.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+      await settle();
+    };
+
+    await add("border");
+    expect(elementStyle()?.border).toBe("initial");
+
+    // A custom property has no initial value in any table, and is added all the same.
+    await add("--brand");
+    expect(elementStyle()?.["--brand"]).toBe("initial");
   });
 });

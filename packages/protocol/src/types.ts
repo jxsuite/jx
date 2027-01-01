@@ -654,7 +654,7 @@ export interface DataRowsQuery {
   dir?: SortDirection;
 }
 
-/** Column metadata from backend introspection. */
+/** Column metadata from backend introspection; a declared boolean or date column keeps that type. */
 export interface DataColumnMeta {
   name: string;
   type: string;
@@ -1135,8 +1135,8 @@ export type RetryHint = "reload" | "repeat" | "none";
  * Three answers, not two, and a reader tells them apart by SHAPE:
  *
  * - `null` — no credential and no row exists at all; nothing was ever connected here.
- * - `{connected: false}` — a credential exists but the provider rejected it. That is the dev server's
- *   stored-token-invalid case, and the publish panel's "Replace token" branch keys on it.
+ * - `{connected: false}` — a credential exists but the provider rejected it. That is the dev
+ *   server's stored-token-invalid case, and the publish panel's "Replace token" branch keys on it.
  * - `{connected: true, needsReconnect: true}` — a brokered row exists whose OAuth grant has lapsed.
  *   Its access token is gone or unrenewable, so every Cloudflare call will fail until the user goes
  *   back through the hosted flow.

@@ -53,10 +53,12 @@ Reach for a component when the same element shows up more than once, or when a p
 All three, and collections and uploads too, come from one dialog: **Add new**. Open it with :kbd[⌘N], the **+** at the top of the [Site panel](/docs/studio/interface#the-site-panel), **New page** in the [Content workspace](/docs/studio/projects/browse), or **Add New…** in the command palette. In a browser, which keeps :kbd[⌘N] for a new window, press :kbd[⌘⌥N] instead.
 
 1. Pick what to make from the list on the left: **Page**, **Collection**, **Template** (what this page calls a layout), **Component** or **Media**. Once your project has a content collection, **Entry** is there too.
-2. Type a name. It is the only thing the dialog requires, and the cursor is already in the field.
+2. Type a name. It is the only thing the dialog requires, and the cursor is already in the field, also after you click a different kind.
 3. Adjust the options for that kind, if you want to (below), and click the button, which says what it makes: **Create page**, **Create template**, and so on. :kbd[Enter] does the same, and :kbd[Escape] closes the dialog.
 
 The line above the buttons says what will be written before you write it: _Saved as pages/pricing.jxn · opens at /pricing_. You never type a file name or an extension; Studio derives them from the name. A name the folder already holds is refused under the field, so nothing is ever overwritten. That includes an older `.json` file of the same name: a new template `Base` beside `layouts/base.json` would be a second template called Base, so it is refused too.
+
+The file name is the name in lower case. Accents are dropped, `&` becomes `and`, and other punctuation and spaces become hyphens, so a page called `Café & Menu` is `pages/cafe-and-menu.jxn` at `/cafe-and-menu`. Letters from other writing systems are kept as typed. A collection's name and a component's tag take only unaccented Latin letters and digits, so each needs at least one in its name.
 
 | Kind      | Options                                                                                                                                                             | What it writes                                                                                                                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

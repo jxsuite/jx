@@ -44,7 +44,7 @@ beforeAll(() => {
    `surfaces/push-plan.json` inside `ui/layers.ts`'s own confirm dialog for the plan — so nothing
    here names a class. The dialog is addressed as `jx-dialog` and answered with the `confirm` /
    `cancel` events every flow over it dispatches; whether it offers an Apply at all is the
-   `confirm-label` attribute, which is absent when there is nothing to apply. The harness's
+   `confirm-label` button, which is not drawn when there is nothing to apply. The harness's
    `topDialog` is the one that addresses it. */
 
 function part(root: ParentNode | null, name: string): HTMLElement | null {
@@ -460,7 +460,7 @@ describe("push dialog", () => {
     expect(calls.pushes).toEqual([{ connection: "main", dryRun: true }, { connection: "main" }]);
     expect(textOf(topDialog(), "message")).toBe("Schema applied.");
     // Applied: there is nothing left to confirm, and the way out is named Close.
-    expect(topDialog()?.getAttribute("confirm-label")).toBeNull();
+    expect(part(topDialog(), "confirm-label")).toBeNull();
     expect(topDialog()?.getAttribute("cancel-label")).toBe("Close");
 
     await answer("cancel");
@@ -473,7 +473,7 @@ describe("push dialog", () => {
     await startPush(undefined, () => {});
     await flush(4);
     expect(textOf(topDialog(), "message")).toContain("Nothing to push");
-    expect(topDialog()?.getAttribute("confirm-label")).toBeNull();
+    expect(part(topDialog(), "confirm-label")).toBeNull();
     expect(calls.pushes).toEqual([{ dryRun: true }]);
     await answer("cancel");
     expect(topDialog()).toBeNull();
