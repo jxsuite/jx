@@ -173,7 +173,9 @@ function holdsSubpath(packageDir: string, subpath: string): boolean {
   let exports: JsonValue | undefined;
   try {
     const file = join(packageDir, "package.json");
-    const manifest = parseJson(readFileSync(file, "utf8").replace(/^\uFEFF/, ""), file);
+    // JSON.parse, as the resolver is no stricter: a repeated key is no reason to refuse a package.
+    /* SAFETY: JSON.parse only ever yields JSON values; its `any` return type says nothing more. */
+    const manifest = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")) as JsonValue;
     exports = isJsonObject(manifest) ? (manifest.exports ?? undefined) : undefined;
   } catch {
     return false; // Still being written.

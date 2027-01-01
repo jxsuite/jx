@@ -721,6 +721,7 @@ describe("a lookup while an install is writing", () => {
     ["the package exports no manifest", '{"exports":{"./other.json":"./other.json"}}'],
     ["the package has no exports map", "{}"],
     ["the package exports one file only", '{"exports":"./index.js"}'],
+    ["package.json has only its opening brace", "{"],
   ])("does not outlive the install when %s", (_case, early) => {
     const { pkg, root } = halfInstalled("ext", early);
     try {
@@ -765,6 +766,19 @@ function installed(manifest: string, ...under: string[]) {
   }
   return { pkg, project, root };
 }
+
+describe("a package.json that repeats a key", () => {
+  test("is still installed, as the resolver reads it", () => {
+    const { project, root } = installed(
+      '{"name":"@late/ext","name":"@late/ext","exports":{"./jx-extension.json":"./jx-extension.json"}}',
+    );
+    try {
+      expect(probeExtension(project, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
 
 describe("a package with no exports map", () => {
   test.each(["lib/data.json", "lib/format.js"])(
