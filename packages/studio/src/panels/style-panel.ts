@@ -2130,7 +2130,9 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
       if (!prop) {
         return false;
       }
-      ctx.commit(prop, cssInitialMap.get(prop) || "");
+      /* An empty value declares nothing, so a property with no initial value to write (prose in the
+         specs, or a name the table lacks, a custom property included) is added as `initial`. */
+      ctx.commit(prop, cssInitialMap.get(prop) || "initial");
       return true;
     },
   });

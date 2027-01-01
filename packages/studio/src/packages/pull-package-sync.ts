@@ -16,6 +16,8 @@ import { getPlatform } from "../platform";
 import { showConfirmDialog } from "../ui/layers";
 import { showProgressModal } from "../ui/progress-modal";
 import { notify } from "../services/notify";
+import { clearSyncProblemIfLevel, syncProblemKey } from "../publish/sync-problem";
+import { projectState } from "../store";
 import { JXSUITE_PREFIX, applyJxsuiteUpdate, checkJxsuiteUpdate } from "./jxsuite-update";
 import type { GitStatusResult } from "../types";
 
@@ -342,6 +344,10 @@ export async function pullWithPackageSync(): Promise<void> {
  */
 export async function autoSyncProjectOnOpen(): Promise<void> {
   const platform = getPlatform();
+  /* Both named before anything is awaited on them: another project can be opened while this one
+     syncs, and the Problem is about this one. */
+  const root = projectState?.projectRoot ?? "";
+  let key: string;
   try {
     /* The status is host wire data. A host may leave `remotes` out (as `deploy-checklist.ts` and
        `publish-changes.ts` also allow), which reads as "nothing to sync"; a host that sends no status at
@@ -351,18 +357,20 @@ export async function autoSyncProjectOnOpen(): Promise<void> {
     if (!status.isRepo || !Array.isArray(status.remotes) || status.remotes.length === 0) {
       return;
     }
+    key = syncProblemKey(root, status.branch);
   } catch {
     return;
   }
   notify.info("Syncing project…", { key: "project.sync", source: "Source Control" });
   try {
     await pullWithPackageSync();
+    await clearSyncProblemIfLevel(key);
   } catch (error) {
     // A skipped sync leaves the project behind its remote, which is a state to FIX rather than
-    // A moment to read about — it stays listed until a pull succeeds.
+    // A moment to read about — it stays listed until a pull or a push of this branch gets through.
     notify.warn("The project could not be synced with its remote.", {
       detail: errorMessage(error),
-      key: "project.sync",
+      key,
       source: "Source Control",
       tier: "problem",
     });

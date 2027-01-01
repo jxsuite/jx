@@ -443,6 +443,25 @@ describe("Insert panel — element insertion", () => {
     expect(childAt(parent, 1).tagName).toBe("img");
   });
 
+  test("a clicked element that holds no block is selected, under the selected parent", async () => {
+    resetWorkspaceWithTab({ children: [{ children: [], tagName: "section" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="h1"]').click();
+    expect(toRaw(activeTab.value!.session.selection)).toEqual([["children", 0, "children", 0]]);
+    hostElement('[data-block-tag="img"]').click();
+    expect(toRaw(activeTab.value!.session.selection)).toEqual([["children", 0, "children", 1]]);
+  });
+
+  test("a clicked container is left unselected, so the next card lands after it", async () => {
+    await renderElements({ elements: { text: [{ tag: "div" }, { tag: "h1" }] } });
+    hostElement('[data-block-tag="div"]').click();
+    expect(toRaw(activeTab.value!.session.selection)).toEqual([]);
+    hostElement('[data-block-tag="h1"]').click();
+    const root = childrenOf(activeTab.value?.doc.document);
+    expect(root.map((c) => (isString(c) ? "" : c.tagName))).toEqual(["div", "h1"]);
+  });
+
   test("a block clicked in with a paragraph selected lands after it, not inside the sentence", async () => {
     resetWorkspaceWithTab({
       children: [

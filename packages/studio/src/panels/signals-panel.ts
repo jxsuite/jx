@@ -72,7 +72,7 @@ import { NAVIGATOR_STATEMENTS_REGION } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
 import { mountMediaPicker } from "../ui/media-picker";
 import { CODE_DEBOUNCE } from "../ui/timing";
-import { mountSchemaForm } from "../ui/schema-form";
+import { mountSchemaForm, validateFieldValue } from "../ui/schema-form";
 import { resolveContextPointer } from "../services/context-resolver";
 import type { ResolveContextOptions } from "../services/context-resolver";
 import { mountSignalsSurface } from "../surfaces/panel-signals";
@@ -210,6 +210,13 @@ export interface SignalDef {
  * arrived, so the browser fired no `change`, nothing committed, and the refusal never cleared.
  */
 let renameError: { name: string; message: string; typed: string } | null = null;
+
+/**
+ * The numeric Default that was refused, and why. Held against the entry it was typed into, so it
+ * shows on no other, and any write from the entry's fields drops it (a new Type changes what the
+ * text had to be).
+ */
+let defaultRefusal: { def: SignalDef; message: string; typed: string } | null = null;
 
 /** Track which functions have the advanced param editor open. */
 const advancedParamOpen = new Set<string>();
@@ -761,6 +768,7 @@ function coercionType(S: SignalsPanelState, def: SignalDef): string | undefined 
 /** A plain value entry: its type, its default, and the CEM facts a custom element adds. */
 function stateFields(S: SignalsPanelState, name: string, def: SignalDef): SignalFieldView[] {
   const patch = (value: DefPatch): void => {
+    defaultRefusal = null;
     transactDoc(activeTab.value, (t) => mutateUpdateDef(t, name, value));
   };
   const defaultVal = asText(def.default);
@@ -827,25 +835,47 @@ function stateFields(S: SignalsPanelState, name: string, def: SignalDef): Signal
       );
     });
   } else {
-    out.push(
-      textField(name, "default", "Default", defaultVal, (v: string) => {
-        let parsed: JsonValue = v;
-        const coerced = coercionType(S, def);
-        if (coerced === "integer") {
-          parsed = Math.trunc(Number(v)) || 0;
-        } else if (coerced === "number") {
-          parsed = Number(v) || 0;
-        } else if (coerced === "boolean") {
-          parsed = v === "true";
-        } else if (coerced === "array" || coerced === "object") {
-          try {
-            // SAFETY: whatever `JSON.parse` returns without throwing is a JSON value.
-            parsed = JSON.parse(v) as JsonValue;
-          } catch {
-            parsed = v;
-          }
+    const refused = defaultRefusal?.def === def ? defaultRefusal : null;
+    const write = (v: string): void => {
+      const coerced = coercionType(S, def);
+      const numeric = coerced === "integer" || coerced === "number";
+      /* An empty field on an entry with no default has nothing to refuse. */
+      if (numeric && v.trim() === "" && def.default == null) {
+        defaultRefusal = null;
+        repaint();
+        return;
+      }
+      /* Empty text, or text that is not a number, is refused and said so, never written as 0. */
+      const message = numeric ? validateFieldValue({ type: coerced }, v.trim(), true) : "";
+      if (message) {
+        defaultRefusal = { def, message, typed: v };
+        repaint();
+        return;
+      }
+      defaultRefusal = null;
+      let parsed: JsonValue = v;
+      if (numeric) {
+        parsed = Number(v);
+      } else if (coerced === "boolean") {
+        parsed = v === "true";
+      } else if (coerced === "array" || coerced === "object") {
+        try {
+          // SAFETY: whatever `JSON.parse` returns without throwing is a JSON value.
+          parsed = JSON.parse(v) as JsonValue;
+        } catch {
+          parsed = v;
         }
-        patch({ default: parsed });
+      }
+      if (parsed === def.default) {
+        repaint();
+        return;
+      }
+      patch({ default: parsed });
+    };
+    out.push(
+      textField(name, "default", "Default", refused?.typed ?? defaultVal, write, {
+        error: refused?.message ?? "",
+        hasError: refused !== null,
       }),
     );
   }
@@ -2410,6 +2440,7 @@ export function mountSignalsPanel(
     advancedParamOpen.clear();
     schemaRequests.clear();
     renameError = null;
+    defaultRefusal = null;
   }
   const view = signalsView(S, ctx);
   if (standing) {

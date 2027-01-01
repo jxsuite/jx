@@ -152,8 +152,9 @@
       "width": "auto"
     },
     "& [part=\"add\"]": {
+      "$description": "Aligned to the top, so a refusal drawn under the name field leaves the value field and Add where they were.",
       "display": "flex",
-      "alignItems": "center",
+      "alignItems": "flex-start",
       "gap": "8px",
       "padding": "8px 0",
       "marginTop": "8px",
@@ -1360,6 +1361,55 @@
             "attributes": {
               "part": "add"
             },
+            "$description": "Enter anywhere in the row is Add. The handler sits here, where both fields' keys bubble, so there is one. An input method's Enter accepts a candidate and is left alone.",
+            "onkeydown": {
+              "$prototype": "Function",
+              "body": [
+                {
+                  "$switch": {
+                    "$ref": "event#/key"
+                  },
+                  "cases": {
+                    "Enter": [
+                      {
+                        "if": {
+                          "operator": "&&",
+                          "target": {
+                            "operator": "!",
+                            "target": {
+                              "$ref": "event#/isComposing"
+                            }
+                          },
+                          "value": {
+                            "operator": "!==",
+                            "target": {
+                              "$ref": "event#/keyCode"
+                            },
+                            "value": 229
+                          }
+                        },
+                        "then": [
+                          {
+                            "preventDefault": true
+                          },
+                          {
+                            "operator": "call",
+                            "target": {
+                              "$ref": "#/state/addToken"
+                            },
+                            "value": [
+                              {
+                                "$ref": "$map/item/id"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
             "children": [
               {
                 "tagName": "jx-textfield",
@@ -1375,6 +1425,12 @@
                   },
                   "value": {
                     "$ref": "$map/item/addName"
+                  },
+                  "invalid": {
+                    "$ref": "$map/item/addInvalid"
+                  },
+                  "error": {
+                    "$ref": "$map/item/addError"
                   },
                   "size": "sm"
                 },
