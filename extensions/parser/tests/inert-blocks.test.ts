@@ -29,6 +29,13 @@ describe("comments and declarations survive a save", () => {
     expect(resave("- a\n\n<!-- between -->\n\n- b\n")).toBe("- a\n\n<!-- between -->\n\n* b\n");
   });
 
+  test("that was indented is not drawn into a list above it", () => {
+    // Indented, it would become part of the item and be lost by the next save.
+    const saved = resave("- a\n\n<div>d</div>\n\n   <!-- j -->\n");
+    expect(resave(saved)).toContain("<!-- j -->");
+    expect(saved).toContain("\n<!-- j -->");
+  });
+
   test("does not repeat text that a comment line also holds", () => {
     const saved = resave("<!-- a --> text <!-- b -->\n");
     expect(saved.match(/text/g)).toHaveLength(1);

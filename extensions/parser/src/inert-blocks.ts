@@ -85,7 +85,10 @@ export function keepInertBlocks(
   const sourceKeys: string[] = [];
   for (const node of parse(sourceBody).children ?? []) {
     if (isInert(node)) {
-      held.push({ count: sourceKeys.length, text: (node.value ?? "").replaceAll("\r\n", "\n") });
+      held.push({
+        count: sourceKeys.length,
+        text: (node.value ?? "").replaceAll("\r\n", "\n").trimStart(),
+      });
     } else {
       sourceKeys.push(blockKey(node));
     }
