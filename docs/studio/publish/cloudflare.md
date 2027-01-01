@@ -42,11 +42,11 @@ Once connected, the panel offers to create a Pages project tied to your reposito
 4. **Production Branch**: the branch that publishes to your live site, normally `main`.
 5. Click **Create & Connect**.
 
-Studio creates the Pages project (or reuses one with that name if it already exists) and configures it to build and publish your site on every push. If Cloudflare reports it can't see the repository, the error includes a link to install the **Cloudflare Pages** GitHub App. Install it on the repository and try again.
+Studio creates the Pages project (or reuses one with that name if it already exists) and configures it to build and publish your site on every push. If Cloudflare reports it can't see the repository, the error includes a link to install the **Cloudflare Workers and Pages** GitHub App. Install it on the repository and try again.
 
 ### Connect GitHub to Cloudflare the first time
 
-A Cloudflare account that has never been connected to GitHub has to be connected once, in Cloudflare's dashboard. Until then, **Create & Connect** fails and says there is no GitHub installation for your owner name.
+A Cloudflare account that has never been connected to GitHub has to be connected once, in Cloudflare's dashboard. Until then, **Create & Connect** fails and says there is no GitHub installation for your owner name. Start with these steps rather than the error's install link.
 
 1. In the Cloudflare dashboard, go to **Workers & Pages** and choose **Create application**.
 2. Choose the Pages option (the link at the bottom reads **Get started** or **Continue to Pages**), then **Import an existing Git repository**.
