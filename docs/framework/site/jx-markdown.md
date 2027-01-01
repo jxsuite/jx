@@ -82,6 +82,8 @@ Click :a[here]{href="/about"} for details.
 
 The directive name is the element's `tagName`: any HTML tag or any registered custom element.
 
+A colon in ordinary writing stays text: `10:30am`, `note:this` and `:D` need no escaping. A text directive with no brackets and no attributes counts as an element only for a void element such as `:br` or a custom element with a hyphen in its name. Write `:span[]` for any other empty element.
+
 ## Attributes
 
 Attributes use the HTML-like `{key="value"}` syntax. Three characters can't start a directive attribute key (`$`, `:`, and `@`), so Jx defines drop-the-prefix conventions that the transpiler reverses:

@@ -45,6 +45,7 @@ import {
   PHRASING_ELEMENTS,
   PROTOTYPE_DIRECTIVE_NAMES,
   styleAttributeName,
+  isBareDirectiveElement,
 } from "./transpile.ts";
 import { bodyText, frontmatterText, markdownMarkers, spliceFrontmatter } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
@@ -820,6 +821,85 @@ function holdAddresses(node: MdastNode, inLabel = false) {
   for (const child of node.children ?? []) {
     holdAddresses(child, label);
   }
+}
+
+/* Remark escapes every colon that a letter or digit follows, because it could open a directive. The
+   author's `note:this` and `9:30am-5pm` read back as prose (see `isBareDirectiveElement`), so they are
+   written as typed. Only in a plain word: beside anything else remark writes (an escape, an address,
+   a held character) a bare colon can read as something new, and remark's own spelling is safe. A
+   placeholder character would not do: the writer takes one for a letter and encodes it beside an
+   `_`. */
+const PROSE_COLON = /(?<![:\\]):/g;
+
+const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*/;
+
+/* Remark's colon rule is skipped after an escaped character, and its repeat for that case looks for an
+   ASCII letter. So a name starting with a digit or a non-ASCII character, then `[` or `{`, needs
+   the escape written here. */
+const UNESCAPED_DIRECTIVE =
+  /^(?:[0-9]|[\u{80}-\u{10FFFF}])(?:[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]|[-_])*[[{]/u;
+
+/** A word with nothing in it that is escaped, encoded or linked when written. */
+const PLAIN_WORD = /^[A-Za-z0-9:.,;!?'"()-]*$/;
+
+/** `value` cut at every colon that is written here rather than by remark. */
+function splitProseColons(value: string, followed: boolean): MdastNode[] {
+  const out: MdastNode[] = [];
+  let done = 0;
+  for (const { index } of value.matchAll(PROSE_COLON)) {
+    const rest = value.slice(index + 1);
+    const name = PLAIN_NAME.exec(rest)?.[0];
+    const word = value.slice(0, index).split(/\s/).at(-1)! + value.slice(index).split(/\s/)[0]!;
+    let written: string | undefined;
+    if (UNESCAPED_DIRECTIVE.test(rest)) {
+      written = String.raw`\:`;
+    } else if (
+      name !== undefined &&
+      // At the end of the run, whatever follows would be read with the name.
+      (name.length === rest.length ? !followed : rest[name.length] !== ":") &&
+      PLAIN_WORD.test(word) &&
+      !/www\./i.test(word) &&
+      !isBareDirectiveElement(name.replace(/-+$/, ""))
+    ) {
+      written = ":";
+    }
+    if (written !== undefined) {
+      out.push(
+        { type: "text", value: value.slice(done, index) },
+        { type: "jxRaw", value: written },
+      );
+      done = index + 1;
+    }
+  }
+  // Untouched text stays, empty or not: an empty label is what writes `:span[]`.
+  if (done === 0) {
+    return [{ type: "text", value }];
+  }
+  out.push({ type: "text", value: value.slice(done) });
+  return out.filter((node) => node.value !== "");
+}
+
+/** Writes bare the colons of plain words, and escapes those remark would leave open. */
+function holdProseColons(node: MdastNode) {
+  if (!node.children) {
+    return;
+  }
+  node.children = node.children.flatMap((child, index, all) => {
+    if (child.type === "text") {
+      return splitProseColons(child.value ?? "", index < all.length - 1);
+    }
+    // An address that is its own text is written `<…>`, which splitting its colons would undo.
+    const [only, ...rest] = child.children ?? [];
+    const autolink =
+      child.type === "link" &&
+      rest.length === 0 &&
+      only?.type === "text" &&
+      (child.url === only.value || child.url === `mailto:${only.value}`);
+    if (!autolink) {
+      holdProseColons(child);
+    }
+    return [child];
+  });
 }
 
 /** The held characters written back as the character references markdown reads. */
@@ -2582,6 +2662,7 @@ function serializeRoundtrip<ScopeValue>(
       });
     // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
     holdAddresses(mdast);
+    holdProseColons(mdast);
     lines.push(releaseHeld(processor.stringify(mdast)));
   }
 
