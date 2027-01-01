@@ -346,6 +346,11 @@ describe("a formula that takes parameters", () => {
     tab.session.canvas.scope = { count: 3 };
     mounted.repaint();
     await settle();
-    expect(summaryText(mounted.panel, "twice")).not.toBe("pending");
+    expect(summaryText(mounted.panel, "twice")).toBe("n * …");
+    await openEntry(mounted.panel, "twice");
+    expect(mounted.panel.querySelector('[part="editor"][data-signal="twice"]')).not.toBeNull();
+    expect(mounted.panel.textContent).not.toContain("Resolved to");
+    await openEntry(mounted.panel, "count");
+    expect(mounted.panel.textContent).toContain("Resolved to");
   });
 });

@@ -18,7 +18,7 @@ A formula is a value Studio calculates instead of one you type: a price times a 
 
 ## The value source chip: any value can be dynamic
 
-Bindable value rows across the Inspector (**[Content](/docs/studio/design/properties)**, **[Style](/docs/studio/design/style-inspector)** and **[Logic](/docs/studio/logic/events)**) carry a **value source** chip beside their label. It names, in plain language, how that value is produced: gray while the value is fixed, accent-colored once it comes from somewhere else. Click it and a picker opens, listing every source the row accepts (the **[Style](/docs/studio/design/style-inspector)** tab adds a line of explanation to each):
+Bindable value rows across the Inspector (**[Content](/docs/studio/design/properties)**, **[Style](/docs/studio/design/style-inspector)** and **[Logic](/docs/studio/logic/events)**) carry a **value source** chip beside their label. It names, in plain language, how that value is produced: gray while the value is fixed, accent-colored once it comes from somewhere else. Click it and a picker opens, listing every source the row accepts (the **[Style](/docs/studio/design/style-inspector)** view adds a line of explanation to each):
 
 - **Fixed value**: a value you type here, the same every time.
 - **From data…**: the current value of a signal, or of a value inside it, picked from a list.
