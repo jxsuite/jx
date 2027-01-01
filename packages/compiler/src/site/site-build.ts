@@ -1330,6 +1330,7 @@ export async function buildSite(
         pageCaseModules(outPath, siteRoot),
         requestCache,
         storeScope(route.sourcePath),
+        pageModuleNames(outPath, isNotFoundRoute(servedPath)),
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -2184,6 +2185,8 @@ async function compilePage(
   requestCache: BuildRequestCache,
   /** The project's external stores, and this page's name in an error (storage.md §7). */
   stores: StoreScope | null,
+  /** The page module's file name and URL, unless it is the default `app.js`. */
+  pageModule: PageModuleNames,
 ) {
   /* Derived rather than passed as one more parameter: it is a pure function of
      `projectConfig.url`, which is already here, so the two cannot disagree. */
@@ -2594,7 +2597,7 @@ async function compilePage(
     prePaintScheme: false, // Injected via the merged <head> above, not the target template
     projectStyle: projectConfig.style ?? null,
     /*
-     * The page's own module (`app.js`) is JavaScript the page loads, like a component: the page
+     * The page's own module is JavaScript the page loads, like a component: the page
      * rewrite does not read it, so its `/assets/` imports are re-rooted on the site base here.
      */
     /* A `timing: "client"` external class the page still holds after resolution and lowering: its
@@ -2611,6 +2614,7 @@ async function compilePage(
      * the pages that write their own map (site-architecture.md §8.7).
      */
     runtimeImports,
+    ...pageModule,
     // The page's own module calls the worker's routes, under the same base the worker registers.
     serverBaseUrl: serverRoutePrefix(basePath),
     title,
@@ -3954,6 +3958,30 @@ function routeToOutputPath(urlPattern: string, outDir: string, trailingSlash: st
 
   // TrailingSlash: "never" or default
   return join(outDir, `${segments}.html`);
+}
+
+/** Where a page's own module is written and how the page loads it; empty for the default `app.js`. */
+interface PageModuleNames {
+  modulePath?: string;
+  moduleSrc?: string;
+}
+
+/**
+ * An `index.html` page has its directory to itself and keeps `app.js`. A flat `<name>.html` shares
+ * its directory with its siblings, so its module is `<name>.app.js`. The not-found page is served
+ * at whatever URL was mistyped, so it names its module from the site root (re-rooted on the base
+ * path with the rest of the page's URLs).
+ */
+function pageModuleNames(outPath: string, isNotFound: boolean): PageModuleNames {
+  const name = basename(outPath, ".html");
+  if (name === "index") {
+    return {};
+  }
+  const modulePath = `${name}.app.js`;
+  return {
+    modulePath,
+    moduleSrc: isNotFound ? `/${modulePath}` : `./${encodeURIComponent(modulePath)}`,
+  };
 }
 
 /**

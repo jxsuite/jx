@@ -299,7 +299,7 @@ The result is an array of entries, rendered with a [repeater](/docs/framework/co
   "tagName": "ul",
   "children": {
     "$prototype": "Array",
-    "of": { "$ref": "#/state/posts" },
+    "items": { "$ref": "#/state/posts" },
     "map": { "tagName": "li", "textContent": "${item.data.title}" }
   }
 }

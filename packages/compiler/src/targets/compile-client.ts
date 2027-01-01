@@ -184,6 +184,8 @@ export interface CompileClientOptions {
   /** The build's whole import map, written in place of the two sources above (compiler.md §12). */
   runtimeImports?: Record<string, string> | undefined;
   modulePath?: string;
+  /** The URL the page loads the module from, when it is not `./<modulePath>`. */
+  moduleSrc?: string;
   projectStyle?: JxStyle | null;
   prePaintScheme?: boolean;
   rewriteSrc?: (specifier: string) => string;
@@ -247,6 +249,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     reactivitySrc = DEFAULT_REACTIVITY_SRC,
     litHtmlSrc = DEFAULT_LIT_HTML_SRC,
     modulePath = "app.js",
+    moduleSrc = `./${modulePath}`,
     serverBaseUrl = "/_jx/server",
   } = opts;
 
@@ -500,7 +503,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   <title>${escapeHtml(title)}</title>
   ${prePaint}${importMap}
   ${styleBlock}
-  <script type="module" src="./${modulePath}"></script>
+  <script type="module" src="${moduleSrc}"></script>
 </head>
 <body>
   ${bodyContent}

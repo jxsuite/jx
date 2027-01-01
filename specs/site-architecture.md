@@ -736,7 +736,7 @@ Pages access collection data via state entries with `$prototype: "ContentCollect
       "tagName": "ul",
       "children": {
         "$prototype": "Array",
-        "of": { "$ref": "#/state/posts" },
+        "items": { "$ref": "#/state/posts" },
         "map": {
           "tagName": "li",
           "children": [
@@ -1136,7 +1136,8 @@ A page at the route `/404` (`pages/404.json`, `pages/404.md`, or any registered 
 - writes the page to `dist/404.html` under either `build.trailingSlash` setting, and not also to `dist/404/index.html`, since the second is a URL that answers 200 with a page that says the URL is missing;
 - gives it no canonical link and no `og:url`, because the URL it answers at is whatever the visitor mistyped;
 - leaves it out of the sitemap (§8.4.1);
-- writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none.
+- writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none;
+- names its own script module from the site root (the base path included), since a relative URL would resolve against the mistyped address.
 
 A `404.html` in `public/` is copied over it like any other `public/` file, so a project that wants a hand-written one can ship it. Only the route `/404` is special: `/docs/404` and a locale-prefixed `/fr/404` are ordinary pages. The exception is `origin` routing (§13.8), where each locale is its own site and `/fr/404` is published as the French origin's `/404`; the shared `pages/404.*` is then compiled once per locale that has none of its own.
 
@@ -2256,6 +2257,8 @@ dist/
                                  # named _worker.js, paired with _routes.json, and skipped entirely
                                  # when there are no server entries, no active mounts and no root to negotiate)
 ```
+
+A page with client behaviour has a module of its own beside its HTML: `app.js` beside an `index.html`, and `<name>.app.js` beside a flat `<name>.html`, whose directory it shares with its siblings (a custom-element page's is `<tagName>.js` beside an `index.html`).
 
 A page carries its own CSS. Page and layout styles, and the sheet of every light-DOM component the page uses, are inlined into its `<head>` in the order §10.7 gives (compiler.md §8.2). There is no site-wide bundled stylesheet and no hashed `_assets/` directory, and the document never links a component sheet: `dist/components/<tag>.css` is still written for every component that has styles, and is linked only from inside a shadow component's declarative shadow root (`spec.md` §16.6). A component with a non-static instance on the page, or one an island renders, is loaded with `<script type="module" src="/components/<tag>.js">` and hinted with `<link rel="modulepreload">` (§12.4). A component whose every instance is prerendered, and which no island renders, ships no script.
 
