@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { JsonValue } from "@jxsuite/schema/types";
 import { pageDependencies } from "../src/site/page-dependencies";
 import { buildServiceWorker } from "../src/site/service-worker";
@@ -66,6 +66,43 @@ const NEEDED = [
 describe("pageDependencies", () => {
   test("follows scripts, styles and static imports, each once", () => {
     expect(pageDependencies(PAGE, "/", dist).toSorted()).toEqual(NEEDED);
+  });
+
+  test("keeps a query string, which the cache matches on", () => {
+    const page = `<script src="/assets/later.js?a=1&amp;b=2"></script><link rel="stylesheet" href="/theme.css?v=2">`;
+    expect(pageDependencies(page, "/", dist)).toEqual([
+      "/theme.css?v=2",
+      "/assets/later.js?a=1&b=2",
+    ]);
+  });
+
+  test("follows a stylesheet's own imports, each form, from its own folder", () => {
+    put(
+      "css/main.css",
+      '@import "./a.css"; @import url(b.css) print;\n@import url("/theme.css"); @import "main.css"; @import "https://cdn.example/x.css"; p { background: url(bg.css) }',
+    );
+    for (const name of ["a", "b", "bg"]) {
+      put(`css/${name}.css`, "");
+    }
+    const page = `<link rel="stylesheet" href="/css/main.css">`;
+    expect(pageDependencies(page, "/", dist)).toEqual([
+      "/css/main.css",
+      "/css/a.css",
+      "/css/b.css",
+      "/theme.css",
+    ]);
+  });
+
+  test("never reads outside the output directory", () => {
+    const beside = `${dist}-beside`;
+    mkdirSync(beside);
+    try {
+      writeFileSync(join(beside, "secret.js"), 'import "/assets/later.js";', "utf8");
+      const escape = `/..%2F${basename(beside)}%2Fsecret.js`;
+      expect(pageDependencies(`<script src="${escape}"></script>`, "/", dist)).toEqual([]);
+    } finally {
+      rmSync(beside, { force: true, recursive: true });
+    }
   });
 
   test("reads a page served under a base, and answers without it", () => {

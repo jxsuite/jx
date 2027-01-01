@@ -9,7 +9,7 @@
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { resolve, sep } from "node:path";
 import { importMapEntriesInHtml, isPrefixSpecifier } from "./client-runtime.ts";
 
 /** Stands for the site's own origin, whatever host serves it. */
@@ -17,11 +17,13 @@ const ORIGIN = "http://page.invalid";
 
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/giu;
 const LINK = /<link\b([^>]*)>/giu;
+/** `@import "x"`, `@import url(x)` and `@import url("x")`. */
+const CSS_IMPORT = /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/giu;
 /** `import "x"` and `… from "x"`. A dynamic `import()` is not part of opening the page. */
 const STATIC_IMPORT = /(?:\bfrom|\bimport)\s*["']([^"']+)["']/gu;
 
 function attribute(attrs: string, name: string): string | undefined {
-  return new RegExp(`(?:^|\\s)${name}="([^"]*)"`, "iu").exec(attrs)?.[1];
+  return new RegExp(`(?:^|\\s)${name}="([^"]*)"`, "iu").exec(attrs)?.[1]?.replaceAll("&amp;", "&");
 }
 
 function siteUrl(url: string, from: string): URL | null {
@@ -29,21 +31,27 @@ function siteUrl(url: string, from: string): URL | null {
   return resolved?.origin === ORIGIN ? resolved : null;
 }
 
-/** The file a request path is served from, or null for one this build did not write. */
+/**
+ * The file a request path is served from, or null for one this build did not write. An encoded
+ * separator survives URL parsing, so a decoded path can climb out of `outDir`, and one that does is
+ * never read.
+ */
 function writtenFile(path: string, outDir: string): string | null {
+  const root = resolve(outDir);
   let file: string;
   try {
-    file = join(outDir, decodeURIComponent(path));
+    file = resolve(root, `.${decodeURIComponent(path)}`);
   } catch {
     return null;
   }
-  return existsSync(file) && statSync(file).isFile() ? file : null;
+  return file.startsWith(root + sep) && existsSync(file) && statSync(file).isFile() ? file : null;
 }
 
 /**
  * The URLs, without the deployment base, of every script, static import and stylesheet a page
- * loads, each once and in the order found. One that names another origin, or no file this build
- * wrote, is left out.
+ * loads, each once and in the order found. A query string is kept, because the browser asks the
+ * cache for the whole URL. One that names another origin, or no file this build wrote, is left
+ * out.
  *
  * @param {string} html - The finished page
  * @param {string} url - The page's own site-absolute URL, without the base
@@ -97,11 +105,17 @@ export function pageDependencies(html: string, url: string, outDir: string, base
       continue;
     }
     const path = target.pathname.slice(base.length);
-    const file = found.has(path) ? null : writtenFile(path, outDir);
-    if (file !== null) {
-      found.add(path);
-      if (path.endsWith(".js")) {
-        queueImports(readFileSync(file, "utf8"), target.href);
+    const request = `${path}${target.search}`;
+    const file = found.has(request) ? null : writtenFile(path, outDir);
+    if (file === null) {
+      continue;
+    }
+    found.add(request);
+    if (path.endsWith(".js")) {
+      queueImports(readFileSync(file, "utf8"), target.href);
+    } else if (path.endsWith(".css")) {
+      for (const [, sheet = ""] of readFileSync(file, "utf8").matchAll(CSS_IMPORT)) {
+        pending.push(siteUrl(sheet, target.href));
       }
     }
   }
