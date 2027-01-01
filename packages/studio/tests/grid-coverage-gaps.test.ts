@@ -1,9 +1,9 @@
 /**
  * Coverage-gap tests for the grid stack:
  *
- * - Content-source: unreadable source dirs, nested-object cells, long-text column inference, commits
- *   against unloaded rows, vanished files, clean-open-tab reloads, format-less inserts, serializer
- *   failures, and delete failures.
+ * - Content-source: unreadable source dirs, nested-object cells, long-text column inference,
+ *   commits against unloaded rows, vanished files, clean-open-tab reloads, format-less inserts,
+ *   serializer failures, and delete failures.
  * - Grid-layout: storage-denied degradation.
  * - Cell-editors: checkbox Enter/blur commits and select Escape cancel.
  * - Edit-buffer: multi-field row errors, error clearing, drop-insert/delete redo, unbalanced
@@ -300,18 +300,28 @@ describe("cell-editor gaps", () => {
     const column: GridColumn = { editable: true, field: "f", kind: "boolean", title: "F" };
     const { host, outcome } = openEditor(column, true);
     const input = host.querySelector("input")!;
+    input.checked = false;
     keydown(input, "Enter");
     input.dispatchEvent(new Event("blur")); // Late blur after commit is ignored.
-    expect(outcome.success).toEqual([true]);
+    expect(outcome.success).toEqual([false]);
     expect(outcome.cancel).toBe(0);
+  });
+
+  test("checkbox editor leaves a NULL cell alone when nothing was ticked", () => {
+    const column: GridColumn = { editable: true, field: "f", kind: "boolean", title: "F" };
+    const { host, outcome } = openEditor(column, null);
+    host.querySelector("input")!.dispatchEvent(new Event("blur"));
+    expect(outcome.success).toEqual([]);
+    expect(outcome.cancel).toBe(1);
   });
 
   test("checkbox editor commits on blur when nothing else settled it", () => {
     const column: GridColumn = { editable: true, field: "f", kind: "boolean", title: "F" };
     const { host, outcome } = openEditor(column, false);
     const input = host.querySelector("input")!;
+    input.checked = true;
     input.dispatchEvent(new Event("blur"));
-    expect(outcome.success).toEqual([false]);
+    expect(outcome.success).toEqual([true]);
   });
 
   test("select editor cancels on Escape, once", () => {

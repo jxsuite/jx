@@ -7,6 +7,7 @@
  * secrets surface over .dev.vars, and the path-traversal/missing-project error paths.
  */
 
+import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -357,7 +358,7 @@ describe("rows", () => {
     expect(row.id).toBeString();
     expect(row.id).toHaveLength(36);
     expect(row.views).toBe(3);
-    expect(row.published).toBe(1);
+    expect(row.published).toBe(true);
     expect(row.meta).toBe(JSON.stringify({ a: 1 }));
     expect(row.created_at).toBeTruthy();
     expect(row.updated_at).toBeTruthy();
@@ -387,6 +388,35 @@ describe("rows", () => {
     expect(typed.published).toBe(false);
     expect(typed.day).toBe("2026-03-04");
     await deleteDataRow(TMP, { pk: String(typed.id), table: "posts" });
+  });
+
+  test("a date column holding other text stays as it is, so a date field cannot blank it", async () => {
+    const { row } = await insertDataRow(TMP, {
+      table: "posts",
+      values: { day: "March 4, 2026", title: "Prose date" },
+    });
+    const page = await queryDataRows(TMP, { table: "posts" });
+    expect(page.columns.find((c) => c.name === "day")?.type).not.toBe("date");
+    await deleteDataRow(TMP, { pk: String(row.id), table: "posts" });
+  });
+
+  test("a boolean declared over a text column reads back the stored 1", async () => {
+    const db = new Database(resolve(TMP, ".jx/data/main.sqlite"));
+    db.run('CREATE TABLE "user" (id text primary key, "emailVerified" text)');
+    db.run(`INSERT INTO "user" VALUES ('a', '1'), ('b', '0'), ('c', NULL)`);
+    db.close();
+    const page = await queryDataRows(TMP, { orderBy: "id", table: "user" });
+    expect(page.columns.find((c) => c.name === "emailVerified")?.type).toBe("boolean");
+    expect(page.rows.map((r) => r.emailVerified)).toEqual([true, false, null]);
+    const { row } = await updateDataRow(TMP, {
+      pk: "c",
+      set: { emailVerified: true },
+      table: "user",
+    });
+    expect(row.emailVerified).toBe(true);
+    const drop = new Database(resolve(TMP, ".jx/data/main.sqlite"));
+    drop.run('DROP TABLE "user"');
+    drop.close();
   });
 
   test("lists rows with columns metadata, total, ordering, and paging", async () => {
@@ -496,7 +526,6 @@ describe("rows", () => {
     ).toEqual(["posts_id", "tags_id"]);
 
     // A pk-less table (no pragma pk rows) falls back to the id convention: no column flagged.
-    const { Database } = await import("bun:sqlite");
     const db = new Database(resolve(TMP, ".jx/data/main.sqlite"));
     db.run("create table if not exists syslog (msg text)");
     db.close();

@@ -23,9 +23,9 @@
  *    that is the `onRendered` callback below, whose whole job is to focus and select the control.
  *    With nothing in the box there is nothing to focus, so the keystroke that opened the editor
  *    lands on the table and the edit module blur-cancels the session.
- * 2. The statement after that walks `element.children` and adds a click-stopper to each. A child that
- *    arrives later never gets one, so the first click inside the editor bubbles to the cell and the
- *    SelectRange module reads it as a range interaction.
+ * 2. The statement after that walks `element.children` and adds a click-stopper to each. A child
+ *    that arrives later never gets one, so the first click inside the editor bubbles to the cell
+ *    and the SelectRange module reads it as a range interaction.
  * 3. `navigateNext`/`navigatePrev` call `nextCell.getComponent().edit()` SYNCHRONOUSLY inside the
  *    keydown handler, so Tab commits one editor and builds the next in one turn. That is what rules
  *    out the obvious escape — a pool of pre-mounted documents re-seeded per session — because a
@@ -139,6 +139,16 @@ function checkboxEditor(makeHost: HostFactory): CellEditorFn {
   return (cell, onRendered, success, cancel) => {
     const host = makeHost("jx-grid-editor");
     let done = false;
+    /* Leaving the box as it was is no edit: a NULL cell draws unticked, and must not become false
+       just because its editor was opened. */
+    const finish = (input: HTMLInputElement) => {
+      done = true;
+      if (input.checked === (cell.getValue() === true)) {
+        cancel();
+      } else {
+        success(input.checked);
+      }
+    };
     render(
       html`<input
         class="jx-grid-checkbox"
@@ -155,14 +165,12 @@ function checkboxEditor(makeHost: HostFactory): CellEditorFn {
             done = true;
             cancel();
           } else if (e.key === "Enter" && !done) {
-            done = true;
-            success(inputOf(e).checked);
+            finish(inputOf(e));
           }
         }}
         @blur=${(e: Event) => {
           if (!done) {
-            done = true;
-            success(inputOf(e).checked);
+            finish(inputOf(e));
           }
         }}
       />`,
