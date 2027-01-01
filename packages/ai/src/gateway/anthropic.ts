@@ -19,6 +19,7 @@
  * @docs extending/embedding/backend-protocol
  */
 
+import { cancelReader } from "../cancel-reader.ts";
 import { problemDetails } from "@jxsuite/protocol/problems";
 import type { AiModelInfo } from "@jxsuite/protocol/types";
 import type { JsonObject } from "../core-types.ts";
@@ -851,7 +852,7 @@ export async function* normalizeAnthropicStream(
         if (event.type === "error") {
           yield errorEventFrame(event.error);
           settled = true;
-          void reader.cancel().catch(() => {});
+          cancelReader(reader);
           return;
         }
         yield* framesOf(event);
@@ -862,11 +863,11 @@ export async function* normalizeAnthropicStream(
     settled = true;
   } catch (error) {
     settled = true;
-    void reader.cancel().catch(() => {});
+    cancelReader(reader);
     yield streamFailureFrame(error);
   } finally {
     if (!settled) {
-      void reader.cancel().catch(() => {});
+      cancelReader(reader);
     }
   }
 }

@@ -10,6 +10,7 @@
  * @module @jxsuite/ai/gateway
  */
 
+import { cancelReader } from "../cancel-reader.ts";
 import { problemDetails } from "@jxsuite/protocol/problems";
 import type { JsonObject, JsonValue } from "../core-types.ts";
 import type {
@@ -431,11 +432,11 @@ export async function* normalizeOpenAIStream(
     settled = true;
   } catch (error) {
     settled = true;
-    void reader.cancel().catch(() => {});
+    cancelReader(reader);
     yield streamFailureFrame(error);
   } finally {
     if (!settled) {
-      void reader.cancel().catch(() => {});
+      cancelReader(reader);
     }
   }
 }
