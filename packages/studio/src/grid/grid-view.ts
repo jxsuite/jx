@@ -303,10 +303,11 @@ export function createGridView(host: HTMLElement, controller: GridController): G
     const order = table.getRows("active").map((row) => rowKeyOf(row));
     const marks = [cells[0]?.[0], cells.at(-1)?.at(-1)].map((cell) => {
       const key = cell ? rowKeyOf(cell.getRow()) : "";
-      return { at: Math.max(order.indexOf(key), 0), field: cell?.getField() ?? "", key };
+      return { at: order.indexOf(key), field: cell?.getField() ?? "", key };
     });
     return () => {
-      if (cells.length === 0) {
+      // A row the filter already hid has no place to go back to: the table's default stands.
+      if (cells.length === 0 || marks.some(({ at }) => at === -1)) {
         return;
       }
       const rows = table.getRows("active");

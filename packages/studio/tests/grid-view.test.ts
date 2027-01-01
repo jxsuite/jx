@@ -484,6 +484,22 @@ describe("buffer → table sync", () => {
     expect(view.getSelectedRowKeys()).toEqual(["b"]);
   });
 
+  test("a selected row that is filtered out leaves the selection to the table", async () => {
+    const { controller, table } = await setupView();
+    table.emit("tableBuilt");
+    // SAFETY: rows "a" and "b" are in the data this view was set up with.
+    const shown = table.getRow("a") as FakeRow;
+    const hidden = table.getRow("b") as FakeRow;
+    table.addRange(hidden.cells[0]!, hidden.cells.at(-1)!);
+    table.rowsOverride = [shown];
+
+    controller.addRow({ title: "Born" });
+    table.ranges = [];
+    await flush();
+
+    expect(table.ranges).toHaveLength(0);
+  });
+
   test("controller.addRow refreshes the table with the pending insert appended", async () => {
     const { controller, table } = await setupView();
     table.emit("tableBuilt");
