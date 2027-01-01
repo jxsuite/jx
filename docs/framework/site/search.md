@@ -60,9 +60,11 @@ The `Search` prototype gives any page reactive results with zero client wiring:
 ```json
 "state": {
   "q": "",
-  "results": { "$prototype": "Search", "query": { "$ref": "#/state/q" }, "limit": 8 }
+  "results": { "$prototype": "Search", "timing": "client", "query": { "$ref": "#/state/q" }, "limit": 8 }
 }
 ```
+
+The `timing` line matters: without it the entry resolves during the build, where there is no search index yet, and the page ships an empty result list.
 
 Bind an input to `state.q` and map over `state.results`. Each result group is a page with its matching sections:
 
@@ -93,7 +95,7 @@ Without that default, a reader searching a French page would be handed the Engli
 A site often holds parts a reader wants to search on their own: several projects' documentation behind one domain, say, each under its own prefix. Set `scope` to the URL prefix that part lives under, and only results inside it come back:
 
 ```json
-"results": { "$prototype": "Search", "query": { "$ref": "#/state/q" }, "scope": "/example/docs/" }
+"results": { "$prototype": "Search", "timing": "client", "query": { "$ref": "#/state/q" }, "scope": "/example/docs/" }
 ```
 
 The site still builds one index. `scope` is applied before `limit`, so a scoped search fills its rows from that part rather than keeping whichever of the site's top results happened to fall inside it. It takes a `$ref` into page state too, so a layout can give each page its own part.
