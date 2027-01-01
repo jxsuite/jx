@@ -2,8 +2,9 @@
  * Preview server — `jx preview` serves an already-built dist/ directory.
  *
  * Dependency-free node:http static server, so the Node-run `jx` bin needs neither Bun nor the
- * dev-server package. Maps directory URLs to index.html (the build's trailingSlash output) and
- * falls back to <dist>/404.html when present.
+ * dev-server package. Maps directory URLs to index.html (the build's trailingSlash output),
+ * redirecting to the trailing-slash spelling so a page's relative URLs resolve beside it, serves
+ * `<route>.html` for a flat build, and falls back to <dist>/404.html when present.
  *
  * @module preview-server
  */
@@ -11,7 +12,7 @@
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { mediaTypeForPath } from "@jxsuite/schema/media-type";
 import type { DeclaredMediaTypes } from "@jxsuite/schema/media-type";
 import { parseProjectSource } from "@jxsuite/schema/project-file";
@@ -47,7 +48,8 @@ const MIME_TYPES = new Map(
 
 /**
  * Resolve a request pathname to a file inside distDir, or null. Directory URLs (with or without a
- * trailing slash) map to their index.html; traversal outside distDir is rejected.
+ * trailing slash) map to their index.html and an extensionless route to `<route>.html`; traversal
+ * outside distDir is rejected.
  *
  * @param {string} distDir - Absolute dist directory
  * @param {string} pathname - Decoded URL pathname
@@ -59,16 +61,32 @@ export function resolvePreviewFile(distDir: string, pathname: string): string | 
   if (candidate !== distDir && !candidate.startsWith(distDir + sep)) {
     return null;
   }
-  if (existsSync(candidate)) {
-    if (statSync(candidate).isDirectory()) {
-      const index = join(candidate, "index.html");
-      return existsSync(index) ? index : null;
-    }
+  if (existsSync(candidate) && !statSync(candidate).isDirectory()) {
     return candidate;
   }
-  // Extensionless route without trailing slash → its directory index
   const index = join(candidate, "index.html");
-  return existsSync(index) ? index : null;
+  if (existsSync(index)) {
+    return index;
+  }
+  // `trailingSlash: "never"` writes `<route>.html` beside its siblings.
+  const flat = `${candidate}.html`;
+  return candidate !== distDir && !pathname.endsWith("/") && existsSync(flat) ? flat : null;
+}
+
+/**
+ * Where to send a directory index asked for without its trailing slash, or null. A page's relative
+ * URLs (its `./app.js`) resolve beside it only under the slash. The answer is relative, so a base
+ * path a proxy or the dev server stripped is kept.
+ *
+ * @param {URL} url - The request URL
+ * @param {string} filePath - The file it resolved to
+ */
+export function directoryRedirect(url: URL, filePath: string): string | null {
+  const last = url.pathname.slice(url.pathname.lastIndexOf("/") + 1);
+  if (last === "" || last === "index.html" || basename(filePath) !== "index.html") {
+    return null;
+  }
+  return `./${last}/${url.search}`;
 }
 
 /**
@@ -107,6 +125,13 @@ export function startPreviewServer(distDir: string, port: number, projectRoot?: 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const filePath = resolvePreviewFile(dist, decodeURIComponent(url.pathname));
+
+    const location = filePath && directoryRedirect(url, filePath);
+    if (location) {
+      res.writeHead(307, { Location: location });
+      res.end();
+      return;
+    }
 
     if (filePath) {
       res.writeHead(200, {

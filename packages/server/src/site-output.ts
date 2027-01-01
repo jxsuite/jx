@@ -81,13 +81,14 @@ export function siteOutDir(projectRoot: string): string | null {
  * Serve `decodedPath` from the project's built output, or `null` when it names nothing there.
  *
  * The mapping is the compiler's own, read backwards: a request for a route gets that route's
- * `index.html` whether or not the reader typed the trailing slash, because a built site is browsed
- * by its routes and a reader does not know which spelling the `trailingSlash` setting produced.
- * `<route>.html` is tried too, which is what `trailingSlash: "never"` writes.
+ * `index.html`, and a reader who left off the trailing slash is redirected to it, because a built
+ * site is browsed by its routes and a reader does not know which spelling the `trailingSlash`
+ * setting produced. `<route>.html` is tried too, which is what `trailingSlash: "never"` writes.
  */
 export async function serveSiteOutput(
   decodedPath: string,
   projectRoot: string,
+  search = "",
 ): Promise<Response | null> {
   const outDir = siteOutDir(projectRoot);
   if (!outDir || !existsSync(outDir)) {
@@ -101,9 +102,21 @@ export async function serveSiteOutput(
     const res = await serveContained(direct, outDir);
     return res && withProjectMediaType(res, projectRoot, direct);
   }
-  // A route: its directory's index.html, with or without the trailing slash the reader typed.
+  // A route: its directory's index.html. Asked for without the slash, it is sent there first, so
+  // The page's relative URLs resolve beside it.
   const asIndex = join(direct, "index.html");
   if (existsSync(asIndex)) {
+    const last = decodedPath.slice(decodedPath.lastIndexOf("/") + 1);
+    if (rel !== "" && last !== "") {
+      const contained = await serveContained(asIndex, outDir);
+      return (
+        contained &&
+        new Response(null, {
+          headers: { Location: `./${encodeURIComponent(last)}/${search}` },
+          status: 307,
+        })
+      );
+    }
     return serveContained(asIndex, outDir);
   }
   // `trailingSlash: "never"` writes `<route>.html` beside its siblings.

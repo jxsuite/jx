@@ -25,6 +25,7 @@ beforeAll(() => {
   mkdirSync(join(TMP, "about"), { recursive: true });
   writeFileSync(join(TMP, "index.html"), "<h1>Home</h1>", "utf8");
   writeFileSync(join(TMP, "about/index.html"), "<h1>About</h1>", "utf8");
+  writeFileSync(join(TMP, "flat.html"), "<h1>Flat</h1>", "utf8");
   writeFileSync(join(TMP, "style.css"), "body{}", "utf8");
   writeFileSync(join(TMP, "404.html"), "<h1>Missing</h1>", "utf8");
   writeFileSync(join(TMP, "readme.md"), "# Hi", "utf8");
@@ -69,10 +70,19 @@ describe("startPreviewServer", () => {
     expect(await res.text()).toBe("<h1>About</h1>");
   });
 
-  test("serves extensionless routes without a trailing slash", async () => {
-    const res = await fetch(`${base}/about`);
-    expect(res.status).toBe(200);
+  test("redirects a directory route to its trailing slash, keeping the query", async () => {
+    const first = await fetch(`${base}/about?x=1`, { redirect: "manual" });
+    expect(first.status).toBe(307);
+    expect(first.headers.get("location")).toBe("./about/?x=1");
+    const res = await fetch(`${base}/about?x=1`);
+    expect(res.url).toBe(`${base}/about/?x=1`);
     expect(await res.text()).toBe("<h1>About</h1>");
+  });
+
+  test("serves <route>.html, which a trailingSlash never build writes", async () => {
+    const res = await fetch(`${base}/flat`, { redirect: "manual" });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("<h1>Flat</h1>");
   });
 
   test("serves assets with their mime type", async () => {

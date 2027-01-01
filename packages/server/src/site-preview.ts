@@ -78,7 +78,7 @@ async function listen(projectRoot: string): Promise<Running> {
       } catch {
         return problem("invalidRequest", "Bad request");
       }
-      const res = await serveSiteOutput(decoded, projectRoot);
+      const res = await serveSiteOutput(decoded, projectRoot, url.search);
       if (res) {
         return res;
       }

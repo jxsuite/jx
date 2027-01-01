@@ -108,12 +108,12 @@ describe("siteOutDir", () => {
 });
 
 describe("serveSiteOutput", () => {
-  test("a route serves its index.html — with or without the trailing slash", async () => {
-    for (const path of ["/basics/counter", "/basics/counter/"]) {
-      const res = await serveSiteOutput(path, SITE);
-      expect(res, path).not.toBeNull();
-      expect(await res!.text()).toBe("<html>counter</html>");
-    }
+  test("a route serves its index.html at the trailing slash, and sends the other spelling there", async () => {
+    const res = await serveSiteOutput("/basics/counter/", SITE);
+    expect(await res!.text()).toBe("<html>counter</html>");
+    const bare = await serveSiteOutput("/basics/counter", SITE, "?q=1");
+    expect(bare!.status).toBe(307);
+    expect(bare!.headers.get("location")).toBe("./counter/?q=1");
   });
 
   test("the site root is the home page", async () => {
