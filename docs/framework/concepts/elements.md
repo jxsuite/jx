@@ -28,15 +28,17 @@ An element definition is a JSON object describing one DOM element. Its keys are 
 
 ## DOM properties
 
-Property names follow the DOM, not HTML source: `className` (not `class`), `textContent` (not inner text), `tabIndex` (not `tabindex`). Any string-valued property may contain a `${}` template for a reactive value (see [Reactivity](/docs/framework/concepts/reactivity)), or be an object with `$ref` bound to state (see [References](/docs/framework/concepts/references)):
+Property names follow the DOM, not HTML source: `className` (not `class`), `textContent` (not inner text), `tabIndex` (not `tabindex`). Any string-valued property may contain a `${}` template for a reactive value (see [Reactivity](/docs/framework/concepts/reactivity)), and most properties may be an object with `$ref` bound to state, but not `id`, `tagName`, `dir` or `children` (see [References](/docs/framework/concepts/references)):
 
 ```json
 {
   "tagName": "div",
   "textContent": "${state.count} items remaining",
-  "hidden": "${state.items.length === 0}"
+  "hidden": { "$ref": "#/state/isEmpty" }
 }
 ```
+
+A boolean property such as `hidden` or `disabled` takes `true`, `false` or a `$ref`, never a template: a template yields text, and the text `"false"` counts as true. See [boolean properties](/docs/framework/concepts/reactivity#boolean-properties).
 
 Two properties are **protected**: `id` and `tagName` identify the element and may not be set via `$ref` bindings.
 
