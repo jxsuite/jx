@@ -1106,3 +1106,15 @@ describe("the corpus", () => {
     expect(checked).toBeGreaterThan(400);
   }, 60_000);
 });
+
+describe("a document the notation cannot spell", () => {
+  test.each([
+    { tagName: "ul", map: [] },
+    { tagName: "p", map: [11] },
+    { tagName: "p", map: 1e21 },
+    { tagName: "div", onclick: [] },
+  ])("is refused rather than written: %p", (document) => {
+    // SAFETY: deliberately schema-invalid, which is the input under test.
+    expect(() => serializeJxn(document as JxDocument)).toThrow(JxnError);
+  });
+});
