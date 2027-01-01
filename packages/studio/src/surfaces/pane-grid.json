@@ -138,6 +138,7 @@
                 "$props": {
                   "label": "Pane split",
                   "value": { "$ref": "#/state/paneSplit" },
+                  "valuetext": "${Math.round(state.paneSplit * 100) + '%'}",
                   "min": { "$ref": "#/state/splitMin" },
                   "max": { "$ref": "#/state/splitMax" },
                   "gap": { "$ref": "#/state/splitGap" },

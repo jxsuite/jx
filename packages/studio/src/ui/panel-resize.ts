@@ -251,6 +251,8 @@ export function bindSplit(handle: SplitElement, target: ResizeTarget): () => voi
   handle.addEventListener("change", onChange);
   handle.addEventListener("pointerdown", sync, true);
   handle.addEventListener("keydown", sync, true);
+  // A size can move with no gesture here (a breakpoint, the pane split): read it on arrival.
+  handle.addEventListener("focus", sync);
   globalThis.addEventListener("resize", sync);
   sync();
   bound.set(handle, sync);
@@ -259,6 +261,7 @@ export function bindSplit(handle: SplitElement, target: ResizeTarget): () => voi
     handle.removeEventListener("change", onChange);
     handle.removeEventListener("pointerdown", sync, true);
     handle.removeEventListener("keydown", sync, true);
+    handle.removeEventListener("focus", sync);
     globalThis.removeEventListener("resize", sync);
     bound.delete(handle);
   };

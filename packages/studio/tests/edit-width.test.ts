@@ -495,7 +495,13 @@ describe("mountEditWidthHandle", () => {
       old.parentElement!.remove();
       const fresh = handleBeside(column);
       mountEditWidthHandle(surface, fresh, column, 1);
-      expect(removedTypes().toSorted()).toEqual(["change", "input", "keydown", "pointerdown"]);
+      expect(removedTypes().toSorted()).toEqual([
+        "change",
+        "focus",
+        "input",
+        "keydown",
+        "pointerdown",
+      ]);
       /* At least the old handle's — the sweep also releases what earlier tests left detached,
          which is the same policy doing the same job. */
       expect(
