@@ -520,7 +520,11 @@ export function mountAiChatSurface(
   function maintain(): void {
     if (messagesEl && following) {
       messagesEl.scrollTop = messagesEl.scrollHeight;
-      lastTop = messagesEl.scrollTop;
+      /* A hidden dock reads as position 0, which would make the reader's next scroll up look
+         like a scroll down. */
+      if (messagesEl.clientHeight > 0) {
+        lastTop = messagesEl.scrollTop;
+      }
     }
     for (const [key, node] of logs) {
       if (!node.isConnected) {

@@ -662,6 +662,29 @@ describe("ai-panel", () => {
     expect(scroller.scrollTop).toBe(470);
   });
 
+  test("follows a card that grows after its row was pinned", async () => {
+    const scroller = q('[part="messages"]')!;
+    let height = 400;
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 100 });
+    const frames: FrameRequestCallback[] = [];
+    const real = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = (frame) => frames.push(frame);
+    try {
+      scroller.scrollTop = 400;
+      scroller.dispatchEvent(new Event("scroll"));
+      pushMessage("assistant", "a card");
+      await flush(3);
+      height = 520;
+      for (const frame of frames.splice(0)) {
+        frame(0);
+      }
+      expect(scroller.scrollTop).toBe(520);
+    } finally {
+      globalThis.requestAnimationFrame = real;
+    }
+  });
+
   test("renderAiPanel re-projects into the standing document rather than repainting it", async () => {
     /* The frame loop is gone: `chat-panel.ts` and the pending-prompt hand-off both call this, and
        what it does is recompute the projection. The document is the same one — its root node
