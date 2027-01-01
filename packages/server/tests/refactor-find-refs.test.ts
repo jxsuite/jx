@@ -130,6 +130,27 @@ describe("findReferences", () => {
     expect(result.refsTotal).toBe(4);
   });
 
+  /* A name holding `#`, `?` or `%` is written encoded, and a document saved before that holds it
+     raw. Either way the page uses the file, and a delete confirmation has to say so. */
+  test.each([
+    ["public/my hero #1.png", "/my%20hero%20%231.png"],
+    ["public/my hero #1.png", "/my hero #1.png"],
+    ["public/really?.png", "/really%3F.png"],
+    ["public/100%.png", "/100%25.png"],
+    ["public/100%.png", "/100%.png"],
+    ["content/blog/images/a #1.png", "./images/a%20%231.png"],
+    ["content/blog/images/a #1.png", "./images/a #1.png"],
+  ])("%s is used by a page that writes %s", async (file, ref) => {
+    write("content/blog/post.json", { children: [{ src: ref, tagName: "img" }] });
+    write(
+      "pages/index.json",
+      ref.startsWith("./") ? { children: [] } : { children: [{ src: ref, tagName: "img" }] },
+    );
+    const result = await findReferences({ path: file, registry: await registry(), root });
+    expect(result.files.map((f) => f.path)).toContain("content/blog/post.json");
+    expect(result.refsTotal).toBe(ref.startsWith("./") ? 1 : 2);
+  });
+
   test("a directory target matches every reference resolving underneath it", async () => {
     seedProject();
     const result = await findReferences({

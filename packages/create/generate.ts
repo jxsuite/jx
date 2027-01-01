@@ -18,6 +18,7 @@ import {
   serializeProjectFile,
 } from "@jxsuite/schema/project-file";
 import { projectFilePath } from "@jxsuite/schema/project-file/node";
+import { projectSlug } from "@jxsuite/schema/slug";
 import type { AdapterId } from "@jxsuite/schema/types";
 
 // Beside this module as source, and one level up from the published CLI's `dist/`.
@@ -569,10 +570,7 @@ function buildPackageJson({
   description?: string;
   adapter?: string;
 }) {
-  const slug = name
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-|-$/g, "");
+  const slug = projectSlug(name);
 
   // Projects own their extension dependencies (specs/extensions.md §3) — the parser extension is
   // A runtime dependency, resolved project-first by every host.

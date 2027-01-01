@@ -2337,6 +2337,7 @@ describe("iframe canvas patch bridge", () => {
     const seen: KeyboardEvent[] = [];
     const onKey = (e: KeyboardEvent) => seen.push(e);
     document.addEventListener("keydown", onKey);
+    shell.lastUsedRegion = "inspector";
     channels[0]!.deliver({
       event: {
         altKey: false,
@@ -2354,6 +2355,9 @@ describe("iframe canvas patch bridge", () => {
     expect(seen[0]!.key).toBe("z");
     expect(seen[0]!.ctrlKey).toBe(true);
     expect(seen[0]!.code).toBe("KeyZ");
+    // A key pressed in the frame is a use of the pane, which is where F6 then steps from.
+    // SAFETY: widens the value narrowed by the assignment above; the message has since set it.
+    expect(shell.lastUsedRegion as string).toBe("pane");
   });
 });
 

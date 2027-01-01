@@ -642,6 +642,7 @@ setToolbarRefresh(renderBlockActionBar);
 // Already-selected element changes nothing the render path can compare.
 setCanvasPointerDownHandler(() => {
   shell.focusRegion = "pane";
+  shell.lastUsedRegion = "pane";
   releaseBlockActionBar();
   /* A press in the canvas is a press outside the tag popover, which the platform's own light
      dismiss cannot see across the frame. A press on a chip opens its own popover with the click

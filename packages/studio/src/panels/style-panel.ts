@@ -413,8 +413,8 @@ function partScopeLabel(path: string): string {
  *
  * - **element** — an element is selected; the rule is scoped to it and to nothing else.
  * - **document** — Stylebook on an ordinary document: every `<tag>` on this page.
- * - **project** — the same keystroke restyles files that are not open. Two documents reach this far:
- *   a LAYOUT, whose root style is inherited by every page declaring it, and
+ * - **project** — the same keystroke restyles files that are not open. Two documents reach this
+ *   far: a LAYOUT, whose root style is inherited by every page declaring it, and
  *   {@link isProjectStylesheet}, which is inherited by all of them.
  *
  * The project stylesheet reaches it with NO tag as well, which no other document does: deselecting
@@ -1162,7 +1162,7 @@ function fieldRow(
     row.hasSource = true;
     row.sourceState = mode;
     row.sourceLabel = VALUE_SOURCE_LABELS[mode];
-    row.sourceHint = `Value source: ${VALUE_SOURCE_LABELS[mode]} — click to change`;
+    row.sourceHint = `Value source for ${row.label}: ${VALUE_SOURCE_LABELS[mode]} — click to change`;
     actions.source = {
       caps,
       fieldKey,
@@ -2130,7 +2130,9 @@ function customSection(ctx: EditorCtx): StyleSectionView[] {
       if (!prop) {
         return false;
       }
-      ctx.commit(prop, cssInitialMap.get(prop) || "");
+      /* An empty value declares nothing, so a property with no initial value to write (prose in the
+         specs, or a name the table lacks, a custom property included) is added as `initial`. */
+      ctx.commit(prop, cssInitialMap.get(prop) || "initial");
       return true;
     },
   });

@@ -322,6 +322,23 @@ describe("color section", () => {
     ).toBe("#ff0000");
   });
 
+  test("text the colour field refuses is not saved", async () => {
+    const { container, state } = await setup(baseStyle());
+    await choose(container, "--color-primary");
+    await commit(colorText(detail(container)), "not a colour");
+    expect(style()["--color-primary"]).toBe("#007acc");
+    expect(writeCount(state)).toBe(0);
+    expect(colorText(detail(container)).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("one committed colour is one write of the project file", async () => {
+    const { container, state } = await setup(baseStyle());
+    await choose(container, "--color-primary");
+    await commit(colorText(detail(container)), "#ff0000");
+    expect(writeCount(state)).toBe(1);
+    expect(writtenStyle(state)["--color-primary"]).toBe("#ff0000");
+  });
+
   test("delete removes the chosen colour and re-renders without its tile", async () => {
     const { container, state } = await setup(baseStyle());
     const chosen = await choose(container, "--color-accent");
@@ -488,6 +505,59 @@ describe("contrastLine and usedBy", () => {
     ] as const) {
       expect(contrastLine(value, against, "").contrastState).toBe("none");
     }
+  });
+
+  test("a named colour is read by the platform, so it has a ratio too", () => {
+    const painted = new Map([
+      ["#000000", "#000000"],
+      ["#ffffff", "#ffffff"],
+      ["navy", "#000080"],
+    ]);
+    const context = () => {
+      let current = "#000000";
+      return {
+        get fillStyle() {
+          return current;
+        },
+        set fillStyle(next: string) {
+          current = painted.get(next) ?? current;
+        },
+      };
+    };
+    Object.assign(globalThis, {
+      /* A function rather than a class: `new` on one that returns an object hands that back. */
+      OffscreenCanvas: function OffscreenCanvas() {
+        return { getContext: context };
+      },
+    });
+    try {
+      expect(contrastLine("navy", "#ffffff", "--bg")).toEqual({
+        contrast: "16.0:1 on --bg, passes AA",
+        contrastIcon: "check",
+        contrastState: "pass",
+      });
+    } finally {
+      Reflect.deleteProperty(globalThis, "OffscreenCanvas");
+    }
+  });
+
+  test.each([
+    ["a transparent colour", "#00000000", "#ffffff"],
+    ["a half-opaque colour", "rgb(0 0 0 / 50%)", "#ffffff"],
+    ["a translucent background", "#000000", "#ffffff80"],
+  ])("%s gets no verdict, as what shows through it is not known", (_case, value, against) => {
+    expect(contrastLine(value, against, "--bg")).toEqual({
+      contrast: "",
+      contrastIcon: "check",
+      contrastState: "none",
+    });
+  });
+
+  test("a colour left unclosed never reaches the stylesheet", async () => {
+    const { container } = await setup(baseStyle());
+    const chosen = await choose(container, "--color-accent");
+    await commit(colorText(chosen), "rgb(1, 2, 3");
+    expect(style()["--color-accent"]).toBe("tomato");
   });
 
   test("a variable declared by the root block is not a use of another", () => {
@@ -833,21 +903,21 @@ describe("token reference chips", () => {
 describe("a refused write", () => {
   test("is reported under the title rather than dropped on the floor", async () => {
     const { container } = await setup(baseStyle(), undefined, failing);
-    await commit(colorText(await choose(container, "--color-accent")), "rebeccapurple");
+    await commit(colorText(await choose(container, "--color-accent")), "#663399");
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("Could not save project.json");
     /* The predecessor `void`ed the rejection, so a read-only project.json took every edit and kept
        none of them in silence. The edit is still true of the model the canvas is drawn from — what
        failed is the file, and that is what the sentence says. */
-    expect(style()["--color-accent"]).toBe("rebeccapurple");
+    expect(style()["--color-accent"]).toBe("#663399");
   });
 
   test("and the message clears once a write lands", async () => {
     const { container } = await setup(baseStyle(), undefined, failing);
-    await commit(colorText(await choose(container, "--color-accent")), "rebeccapurple");
+    await commit(colorText(await choose(container, "--color-accent")), "#663399");
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     installMockPlatform();
-    await commit(colorText(detail(container)), "teal");
+    await commit(colorText(detail(container)), "#008080");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });
@@ -1021,5 +1091,212 @@ describe("the section's style rules reach only its own nodes", () => {
     );
     expect(ruled).toContain("well");
     expect(ruled.filter((part) => kitParts.has(part))).toEqual([]);
+  });
+});
+
+// ─── Adding a variable ───────────────────────────────────────────────────────
+
+/** The sentence under a group's add-row name field, or `""` while nothing is refused. */
+function addRefusal(group: HTMLElement): string {
+  return group.querySelector('[part="add-name"] [part="error"]')?.textContent ?? "";
+}
+
+/** Press a key in a field, and report whether the field's handler claimed it. */
+async function press(input: HTMLInputElement, key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...init });
+  input.dispatchEvent(event);
+  await flush(4);
+  return event.defaultPrevented;
+}
+
+/** How many times the project file has been written. */
+function writeCount(state: MockPlatformState): number {
+  return state.calls.filter(([n]) => n === "writeFile").length;
+}
+
+describe("adding a name that is already taken", () => {
+  const cases = [
+    {
+      existing: "--color-primary",
+      group: "Colors",
+      name: "Primary",
+      sentence: "--color-primary already exists in Colors. Edit it there, or use another name.",
+      value: "#007acc",
+    },
+    {
+      existing: "--font-body",
+      group: "Fonts",
+      name: "Body",
+      sentence: "--font-body already exists in Fonts. Edit it there, or use another name.",
+      value: "'Georgia', serif",
+    },
+    {
+      existing: "--size-gap",
+      group: "Sizes & Spacing",
+      name: "Gap",
+      sentence: "--size-gap already exists in Sizes & Spacing. Edit it there, or use another name.",
+      value: "16px",
+    },
+    {
+      existing: "--shadow-soft",
+      group: "Other",
+      name: "Shadow Soft",
+      sentence: "--shadow-soft already exists in Other. Edit it there, or use another name.",
+      value: "0 1px 2px rgba(0,0,0,.2)",
+    },
+    // Other's bare prefix can name another group's variable, so the sentence says where it lives.
+    {
+      existing: "--color-accent",
+      group: "Other",
+      name: "Color Accent",
+      sentence: "--color-accent already exists in Colors. Edit it there, or use another name.",
+      value: "tomato",
+    },
+  ];
+
+  for (const { existing, group, name, sentence, value } of cases) {
+    test(`${group}: "${name}" is refused and ${existing} keeps its value`, async () => {
+      const { container, state } = await setup(baseStyle());
+      const section = groupByTitle(container, group);
+      expect(addRefusal(section)).toBe("");
+      await addVar(section, name, "#00ff00");
+      expect(style()[existing]).toBe(value);
+      expect(writeCount(state)).toBe(0);
+      expect(addRefusal(section)).toBe(sentence);
+      expect(field(section, "add-name").getAttribute("aria-invalid")).toBe("true");
+      // What was typed stays, so it can be corrected.
+      expect(field(section, "add-name").value).toBe(name);
+      expect(field(section, "add-value").value).toBe("#00ff00");
+    });
+  }
+
+  test("deleting the variable that held the name withdraws the sentence", async () => {
+    const { container } = await setup(baseStyle());
+    await addVar(groupByTitle(container, "Colors"), "Accent", "#00ff00");
+    const chosen = await choose(container, "--color-accent");
+    pointer(chosen.querySelector('[part="detail-remove"] [part="control"]')!, "click");
+    await flush(4);
+    expect(addRefusal(groupByTitle(container, "Colors"))).toBe("");
+  });
+
+  test("typing another name clears the sentence, and that name is added", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await addVar(colors, "Primary", "#00ff00");
+    await type(field(colors, "add-name"), "Primary Two");
+    await flush(4);
+    expect(addRefusal(colors)).toBe("");
+    expect(field(colors, "add-name").getAttribute("aria-invalid")).not.toBe("true");
+    pointer(colors.querySelector('[part="add-button"] [part="control"]')!, "click");
+    await flush(4);
+    expect(writtenStyle(state)["--color-primary-two"]).toBe("#00ff00");
+    expect(writtenStyle(state)["--color-primary"]).toBe("#007acc");
+  });
+});
+
+describe("a name with accents", () => {
+  test("Café and Caf are two variables, and Café typed either way is one", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await addVar(colors, "Café", "#111111");
+    await addVar(colors, "Caf", "#222222");
+    expect(writtenStyle(state)["--color-caf\u00E9"]).toBe("#111111");
+    expect(writtenStyle(state)["--color-caf"]).toBe("#222222");
+
+    await addVar(colors, "Cafe\u0301", "#333333");
+    expect(style()["--color-caf\u00E9"]).toBe("#111111");
+    expect(addRefusal(colors)).toBe(
+      "--color-caf\u00E9 already exists in Colors. Edit it there, or use another name.",
+    );
+  });
+});
+
+describe("a name with no letter or digit", () => {
+  const sentence = "Use at least one letter or number in the name.";
+
+  for (const value of ["#00ff00", ""]) {
+    test(`Add says why, with the value ${value === "" ? "empty" : "filled"}`, async () => {
+      const { container, state } = await setup(baseStyle());
+      const colors = groupByTitle(container, "Colors");
+      await addVar(colors, "!!!", value);
+      expect(addRefusal(colors)).toBe(sentence);
+      expect(field(colors, "add-name").getAttribute("aria-invalid")).toBe("true");
+      expect(field(colors, "add-name").value).toBe("!!!");
+      expect(writeCount(state)).toBe(0);
+    });
+  }
+
+  test("Enter says it too, and typing a letter takes it down", async () => {
+    const { container, state } = await setup(baseStyle());
+    const fonts = groupByTitle(container, "Fonts");
+    await type(field(fonts, "add-name"), "!!!");
+    await press(field(fonts, "add-name"), "Enter");
+    expect(addRefusal(fonts)).toBe(sentence);
+    expect(writeCount(state)).toBe(0);
+    await type(field(fonts, "add-name"), "!!!a");
+    await flush(4);
+    expect(addRefusal(fonts)).toBe("");
+  });
+
+  test("an empty name is left alone", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await addVar(colors, "  ", "#00ff00");
+    expect(addRefusal(colors)).toBe("");
+    expect(writeCount(state)).toBe(0);
+  });
+});
+
+describe("Enter in the add row", () => {
+  for (const part of ["add-value", "add-name"]) {
+    test(`Enter in ${part} adds the variable`, async () => {
+      const { container, state } = await setup(baseStyle());
+      const fonts = groupByTitle(container, "Fonts");
+      await type(field(fonts, "add-name"), "Heading Sans");
+      await type(field(fonts, "add-value"), "system-ui");
+      expect(await press(field(fonts, part), "Enter")).toBe(true);
+      expect(writtenStyle(state)["--font-heading-sans"]).toBe("system-ui");
+      expect(field(fonts, "add-name").value).toBe("");
+      expect(field(fonts, "add-value").value).toBe("");
+    });
+  }
+
+  test("Enter on the Add button adds once", async () => {
+    const { container, state } = await setup(baseStyle());
+    const fonts = groupByTitle(container, "Fonts");
+    await type(field(fonts, "add-name"), "Heading Sans");
+    await type(field(fonts, "add-value"), "system-ui");
+    const button = fonts.querySelector<HTMLElement>('[part="add-button"] [part="control"]')!;
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" });
+    button.dispatchEvent(event);
+    await flush(4);
+    // Claimed, so the browser makes no click of it on top of the add.
+    expect(event.defaultPrevented).toBe(true);
+    expect(writeCount(state)).toBe(1);
+  });
+
+  test("Enter refuses a taken name the way Add does", async () => {
+    const { container, state } = await setup(baseStyle());
+    const colors = groupByTitle(container, "Colors");
+    await type(field(colors, "add-name"), "Primary");
+    await type(field(colors, "add-value"), "#00ff00");
+    await press(field(colors, "add-value"), "Enter");
+    expect(writeCount(state)).toBe(0);
+    expect(style()["--color-primary"]).toBe("#007acc");
+    expect(addRefusal(colors)).toBe(
+      "--color-primary already exists in Colors. Edit it there, or use another name.",
+    );
+  });
+
+  test("an input method's Enter and other keys add nothing", async () => {
+    const { container, state } = await setup(baseStyle());
+    const fonts = groupByTitle(container, "Fonts");
+    await type(field(fonts, "add-name"), "Heading Sans");
+    await type(field(fonts, "add-value"), "system-ui");
+    expect(await press(field(fonts, "add-value"), "Enter", { isComposing: true })).toBe(false);
+    // oxlint-disable-next-line typescript/no-deprecated -- the deprecated field is the one the guard reads.
+    expect(await press(field(fonts, "add-value"), "Enter", { keyCode: 229 })).toBe(false);
+    expect(await press(field(fonts, "add-value"), "a")).toBe(false);
+    expect(writeCount(state)).toBe(0);
   });
 });

@@ -600,6 +600,15 @@ interface Step {
   select: boolean;
 }
 
+/** Whether this is Enter or Space on a button or link a row holds, which is that control's press. */
+function pressesRowControl(event: KeyboardEvent): boolean {
+  return (
+    (event.key === "Enter" || event.key === " ") &&
+    event.target instanceof Element &&
+    event.target.closest("button, a[href]") !== null
+  );
+}
+
 /**
  * The ARIA tree keyboard contract, on the tree whose row holds the caret.
  *
@@ -625,6 +634,9 @@ interface Step {
 export function onTreeKeydown(scope: TreeState, event: KeyboardEvent): void {
   const host = hostOf(event);
   if (!host || !ownsNode(host, event.target)) {
+    return;
+  }
+  if (pressesRowControl(event)) {
     return;
   }
   const items = itemsOf(host);

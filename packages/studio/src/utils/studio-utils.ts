@@ -127,18 +127,28 @@ export function findContentTypeSchema(
 }
 
 /**
- * Convert a human-readable name to a CSS variable name. E.g. "Geometric Humanist" →
- * "--font-geometric-humanist"
+ * A display name as a CSS custom property: "Geometric Humanist" with prefix "--font-" →
+ * "--font-geometric-humanist".
+ *
+ * Letters and digits of every script are kept, accents included, since CSS takes them in a custom
+ * property and folding them would make "Café" and "Caf" one variable. The result is NFC, the form
+ * every Jx reader puts names into. A mark stays only on the character it is written on. The marks
+ * that dress a character as an emoji (the variation selectors U+FE0E and U+FE0F, and the keycap)
+ * always go, since a keycap emoji is written on a digit. A name with no letter or digit gives
+ * `""`.
  *
  * @param {string} name
- * @param {string} prefix - E.g. "--font-"
+ * @param {string} prefix
  * @returns {string}
  */
 export function friendlyNameToVar(name: string, prefix: string) {
   const slug = name
     .trim()
     .toLowerCase()
-    .replaceAll(/[^a-z0-9\s-]/g, "")
+    .normalize("NFC")
+    .replaceAll(/\uFE0E|\uFE0F|\p{Me}/gu, "")
+    .replaceAll(/(?<![\p{L}\p{M}\p{N}])\p{M}+/gu, "")
+    .replaceAll(/[^\p{L}\p{M}\p{N}\s-]/gu, "")
     .replaceAll(/\s+/g, "-")
     .replaceAll(/-+/g, "-")
     .replaceAll(/^-|-$/g, "");
@@ -162,7 +172,8 @@ export function varDisplayName(varName: string, prefix: string) {
       .replace(new RegExp(`^${prefix.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`), "")
       .replace(/^--/, "")
       .replaceAll("-", " ")
-      .replaceAll(/\b\w/g, (c: string) => c.toUpperCase()) || varName
+      // Not `\b`: it sees an accented letter as a gap, and would capitalize the letter after it.
+      .replaceAll(/(?<![\p{L}\p{M}\p{N}_])\p{L}/gu, (c: string) => c.toUpperCase()) || varName
   );
 }
 

@@ -7,6 +7,7 @@ import {
   DEV_SERVER_LANES,
   dirOfPath,
   encodeProjectPath,
+  encodeRefPath,
   formatSrcset,
   isNonRelativeRef,
   isNpmSpecifier,
@@ -670,5 +671,17 @@ describe("siteAbsoluteUrl", () => {
   test("an origin-root site is unaffected", () => {
     expect(siteAbsoluteUrl("/about", "https://x.dev")).toBe("https://x.dev/about");
     expect(siteAbsoluteUrl("/", "https://x.dev/m/site/")).toBe("https://x.dev/m/site/");
+  });
+});
+
+describe("encodeRefPath", () => {
+  test("encodes a path holding a character a URL reads as something else", () => {
+    expect(encodeRefPath("/media/my hero #1.png")).toBe("/media/my%20hero%20%231.png");
+    expect(encodeRefPath("./images/really?.png")).toBe("./images/really%3F.png");
+    expect(encodeRefPath("/100%.png")).toBe("/100%25.png");
+  });
+
+  test("leaves any other path as typed", () => {
+    expect(encodeRefPath("/media/two words.png")).toBe("/media/two words.png");
   });
 });

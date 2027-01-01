@@ -138,6 +138,12 @@ describe("assetRef", () => {
     expect(assetRef("content/blog/images/hero.jpg")).toBe("./images/hero.jpg");
   });
 
+  test("a name a URL would cut short is percent-encoded", () => {
+    expect(assetRef("public/my hero #1.png")).toBe("/my%20hero%20%231.png");
+    expect(assetRef("content/blog/images/100%?.jpg")).toBe("./images/100%25%3F.jpg");
+    expect(assetRef("assets/a#b.png")).toBe("./assets/a%23b.png");
+  });
+
   test("anything else is project-root relative", () => {
     expect(assetRef("assets/hero.jpg")).toBe("./assets/hero.jpg");
     expect(assetRef("hero.jpg")).toBe("./hero.jpg");
