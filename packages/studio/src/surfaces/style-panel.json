@@ -1544,6 +1544,9 @@
                                             "resolved": {
                                               "$ref": "$map/item/resolved"
                                             },
+                                            "placeholder": {
+                                              "$ref": "$map/item/placeholder"
+                                            },
                                             "alpha": true
                                           },
                                           "children": [

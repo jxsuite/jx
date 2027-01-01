@@ -765,6 +765,27 @@ export function tearDownPaneGrids(): void {
 
 // ─── happy-dom gap stubs ──────────────────────────────────────────────────────
 
+/*
+ * Happy-dom's `CSS.supports` says yes to everything, which makes any word a colour to a
+ * `jx-color-field`. A colour is asked of its style declaration instead, which ignores what it cannot
+ * parse; it does not know `color-mix()`, so a test of one answers for itself. The global is redefined
+ * because the shim's accessor answers a new `CSS` every time.
+ */
+Object.defineProperty(globalThis, "CSS", {
+  configurable: true,
+  value: {
+    escape: CSS.escape.bind(CSS),
+    supports: (property: string, value: string) => {
+      if (property !== "color") {
+        return true;
+      }
+      const probe = document.createElement("span").style;
+      probe.color = value;
+      return probe.color !== "";
+    },
+  },
+});
+
 /**
  * Happy-dom performs no layout, so getBoundingClientRect() returns zeros. Stub a fixed rect on an
  * element for code that branches on geometry.

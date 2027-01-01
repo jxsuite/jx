@@ -51,7 +51,7 @@ The second screen (**Name your project**) shows which source you picked, then as
 
 1. **Project Name** (required): the human-readable name, e.g. "My Site".
 2. **Location** (required): the existing folder to create the project folder inside, e.g. `/home/you/Sites`. **Browse…** opens your system's folder picker. Cancelling it leaves the field as it was. If Studio can't use the folder you picked, the reason appears under **Location**, and you can type the path instead. When Studio runs in a browser against the dev server, there is no **Browse…** button, and you type the path.
-3. **Directory**: the folder name for the project. Studio derives it from the name as you type (`My Site` becomes `my-site`); edit it to take over.
+3. **Directory**: the folder name for the project. Studio derives it from the name as you type (`My Site` becomes `my-site`); edit it to take over. A folder name uses unaccented Latin letters, digits and hyphens, so `Café & Menu` suggests `cafe-and-menu`, and a name with no Latin letter or digit suggests `my-site`.
 
 Under **Location** and **Directory**, Studio shows exactly where the project will land (`/home/you/Sites/my-site`) before you commit to it.
 

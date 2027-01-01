@@ -36,7 +36,12 @@
  * @docs studio/projects/media
  */
 
-import { encodeProjectPath, normalizeProjectPath, PUBLIC_DIR } from "@jxsuite/schema/asset-paths";
+import {
+  encodeProjectPath,
+  encodeRefPath,
+  normalizeProjectPath,
+  PUBLIC_DIR,
+} from "@jxsuite/schema/asset-paths";
 import { contentMountFor, hostAssetDeclarations, projectLocales } from "../canvas/asset-refs";
 import { withRevision, withVersion } from "../canvas/asset-resolve";
 import { localRevisionOf, versionOf } from "./asset-versions";
@@ -130,12 +135,18 @@ function mountedPath(path: string, mount: AssetMount): string {
 }
 
 /**
- * The site URL a media file is published at — what a preview `<img>` in panel chrome should load.
+ * The site URL a media file is published at — the reference a document is given for it.
  *
  * `public/` contents are served from the root, a content asset from its collection's mount, and
- * anything else from its own project-relative path (which is what the dev server serves).
+ * anything else from its own project-relative path (which is what the dev server serves). A name a
+ * URL would read differently is encoded ({@link encodeRefPath}).
  */
 export function mediaSiteUrl(path: string): string {
+  return encodeRefPath(publishedPath(path));
+}
+
+/** {@link mediaSiteUrl} before any encoding: the file's name in the site's URL space. */
+function publishedPath(path: string): string {
   const normalized = normalizeProjectPath(path);
   if (normalized.startsWith(`${PUBLIC_DIR}/`)) {
     return `/${normalized.slice(PUBLIC_DIR.length + 1)}`;
@@ -177,8 +188,7 @@ export function previewFileSrc(path: string): string {
       revision,
     );
   }
-  /* Encoded per segment for the `src` only. `mediaSiteUrl` is also what an author's document is
-     given, and stays as typed; a `#` or `?` in a filename would cut this URL short. */
-  const encoded = encodeProjectPath(mediaSiteUrl(normalized).slice(1));
+  // Encoded whole, spaces included: nothing round-trips this one to disk.
+  const encoded = encodeProjectPath(publishedPath(normalized).slice(1));
   return withRevision(loopbackAssetSrc(`/${encoded}`), revision);
 }
