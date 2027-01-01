@@ -64,7 +64,7 @@ The `Search` prototype gives any page reactive results with zero client wiring:
 }
 ```
 
-The `timing` line matters: without it the entry resolves during the build, where there is no search index yet, and the page ships an empty result list.
+The `timing` line matters: without it the entry resolves during the build, which is not a browser, and the page ships an empty result list.
 
 Bind an input to `state.q` and map over `state.results`. Each result group is a page with its matching sections:
 
