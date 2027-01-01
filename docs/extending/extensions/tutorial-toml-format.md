@@ -25,7 +25,11 @@ Create a package with a `jx` field pointing at the manifest, and export the mani
   "name": "@acme/jx-toml",
   "type": "module",
   "jx": "./jx-extension.json",
-  "files": ["src/", "jx-extension.json"],
+  "files": ["src/", "dist/", "jx-extension.json"],
+  "scripts": {
+    "build": "bun build src/toml.ts --outdir=dist --format=esm --target=node",
+    "prepublishOnly": "bun run build"
+  },
   "exports": {
     ".": "./src/toml.ts",
     "./jx-extension.json": "./jx-extension.json",
@@ -34,7 +38,7 @@ Create a package with a `jx` field pointing at the manifest, and export the mani
 }
 ```
 
-The `"jx"` field is how hosts find the manifest; the `exports` entries make the JSON files importable by path, which matters once the package is consumed from `node_modules`.
+The `"jx"` field is how hosts find the manifest; the `exports` entries make the JSON files importable by path, which matters once the package is consumed from `node_modules`. The `build` script compiles the TypeScript to `dist/`, which matters there too: `bunx jx build` runs under Node, and Node does not run TypeScript files inside `node_modules`.
 
 ## 2. Write the manifest
 
@@ -72,7 +76,7 @@ The manifest is pure data: it names things, and behavior lives in the class desc
 `documentKinds: ["content"]` admits `.toml` as a content-collection source only. It does not enter pages/components discovery the way the parser's Markdown format does.
 
 :::doc-note
-`$implementation` says `./toml.js` while the source file is `toml.ts`, the TypeScript convention of importing by emitted name. The first-party classes do the same (`Markdown.class.json` points at `./markdown.js`); Bun resolves it to the `.ts` source.
+`$implementation` says `./toml.js` while the source file is `toml.ts`, the TypeScript convention of importing by emitted name. The first-party classes do the same (`Markdown.class.json` points at `./markdown.js`). Bun resolves it to the `.ts` source, and under Node the host loads the built `dist/toml.js` instead.
 :::
 
 ## 4. Declare the constructor and runtime access
@@ -150,13 +154,55 @@ This is what makes `{ "$prototype": "Toml", "src": "./x.toml" }` work as a state
 
 ## 7. Implement the statics
 
-The spec leaves `src/toml.ts` to you, and so does this tutorial, because the contract is the interesting part. Per the [host introspection contract](/docs/extending/extensions/anatomy), hosts import `$implementation` and take the export named by the class `title`. So `toml.ts` must export a `Toml` object (or class) whose static methods carry the declared identifiers: `parse` turning TOML source into an object with any TOML library, `discover` globbing `.toml` files under the source directory, `load` reading one file into content entries, and instance `resolve()` for runtime state access.
+Per the [host introspection contract](/docs/extending/extensions/anatomy), hosts import `$implementation` and take the export named by the class `title`, so `src/toml.ts` must export `Toml`, with static methods carrying the declared identifiers and an instance `resolve()`. Add a TOML library that runs on Node as well as Bun (`bun add smol-toml` here; Bun's built-in `Bun.TOML` does not exist under Node):
+
+```ts
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, extname, resolve } from "node:path";
+import { parse } from "smol-toml";
+
+export class Toml {
+  config: { src: string; basePath?: string };
+
+  constructor(config: { src: string; basePath?: string }) {
+    this.config = config;
+  }
+
+  static parse(source: string) {
+    return parse(source);
+  }
+
+  static async discover(source: string, options: { baseDir?: string } = {}) {
+    const path = resolve(options.baseDir ?? ".", source);
+    if (extname(path)) {
+      return existsSync(path) ? [path] : [];
+    }
+    return readdirSync(path, { recursive: true })
+      .filter((file) => String(file).endsWith(".toml"))
+      .map((file) => resolve(path, String(file)));
+  }
+
+  static async load(path: string) {
+    const data = Toml.parse(readFileSync(path, "utf8"));
+    return [{ id: basename(path, ".toml"), data, body: null }];
+  }
+
+  async resolve() {
+    const { src, basePath } = this.config;
+    return Toml.parse(readFileSync(resolve(basePath ?? ".", src), "utf8"));
+  }
+}
+```
+
+Two shapes here are the host's, not yours to choose. `load` returns an array of content entries, each `{ id, data, body }`. In `resolve()`, `config.basePath` is the folder of the page that declares the state entry, so read `src` against it and not against the working directory.
+
+Run `bun run build` before you use the package.
 
 If you later want Studio saves or export sidecars for your format, add a `serialize` capability the same way. The parser's `Markdown.class.json` declares one; this example, like the spec's, elides it.
 
 ## 8. Use it in a project
 
-A project enables the extension with one line, then names the format on a content type:
+Add the package to your test project (`bun add ../jx-toml`, with the path to your package folder; run it again after each rebuild). A project then enables the extension with one line and names the format on a content type:
 
 ```json
 {
@@ -169,9 +215,32 @@ A project enables the extension with one line, then names the format on a conten
 
 (`@jxsuite/parser` stays in the list because the `content` section itself belongs to it; your package contributes only the format.)
 
-Run `jx schema` to regenerate the project's entry schema documents. This extension ships no [schema fragment](/docs/extending/extensions/schema-composition) (it contributes no project file section), but the generator still picks up the class, so `"format": "Toml"` validates in the regenerated format-name enum.
+Give the content type a file to load, `content/settings/site.toml`:
 
-You should now see the whole surface light up: the content loader discovers and loads `.toml` entries through your class, `ContentCollection`/`ContentEntry` queries work unchanged, pages can declare `{ "$prototype": "Toml", "src": "./x.toml" }` state for runtime access, and Studio lists `.toml` files (add a `$studio` block to the descriptor to give its files a glyph from the Jx UI kit and choose its editing modes).
+```toml
+title = "Acme Site"
+tagline = "Settings from TOML"
+```
+
+Then read it from a page. This one, `pages/index.json`, lists the content type and also reads the same file directly through your class:
+
+```json
+{
+  "tagName": "main",
+  "state": {
+    "settings": { "$prototype": "ContentCollection", "contentType": "settings" },
+    "file": { "$prototype": "Toml", "src": "../content/settings/site.toml" }
+  },
+  "children": [
+    { "tagName": "h1", "textContent": "${state.settings[0].data.title}" },
+    { "tagName": "p", "textContent": "${state.file.tagline}" }
+  ]
+}
+```
+
+Run `bunx jx schema` to regenerate the project's entry schema documents, then `bunx jx build`. This extension ships no [schema fragment](/docs/extending/extensions/schema-composition) (it contributes no project file section), and `format` is a plain string in the schema, so a misspelled format name passes `jx validate` and fails the build with `format "Tomll" is not a registered format class`.
+
+You should now see `Acme Site` and `Settings from TOML` in `dist/index.html`: the content loader discovers and loads `.toml` entries through your class, `ContentCollection`/`ContentEntry` queries work unchanged, and a `Toml` state entry is resolved at build time, with `src` relative to the page's own folder. Studio also lists `.toml` files (add a `$studio` block to the descriptor to give its files a glyph from the Jx UI kit and choose its editing modes).
 
 ## What you built
 

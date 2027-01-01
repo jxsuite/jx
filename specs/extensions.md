@@ -186,7 +186,7 @@ Standalone validation registers the shipped defaults (`@jxsuite/schema/schemas/p
 
 > **Why not `$dynamicRef`?** The 2020-12 dynamic-anchor keywords are the textbook fit on paper, but ajv (8.x) supports `$dynamicAnchor` only at schema-resource roots — and our recursion unit (a field schema) is not the document root, so the entry document cannot legally host the override anchor. `$id` shadowing achieves the identical outermost-wins override with plain `$ref`s and first-class validator support (verified against ajv 8.20; see `packages/schema/tests/project-schemas.test.ts`).
 
-**Everything else is plain composition.** Top-level section keys combine via `allOf` + `unevaluatedProperties: false` at the entry document (2020-12 `unevaluatedProperties` sees annotations from adjacent `allOf` branches — its designed use). Cross-extension unions and enums (format names, connection names) are emitted by the generator, which is the single aggregation party.
+**Everything else is plain composition.** Top-level section keys combine via `allOf` + `unevaluatedProperties: false` at the entry document (2020-12 `unevaluatedProperties` sees annotations from adjacent `allOf` branches — its designed use). Cross-extension unions and enums (such as the provider names a `connections` entry accepts) are emitted by the generator, which is the single aggregation party.
 
 ### 5.4 Validation
 
