@@ -2708,15 +2708,18 @@ function serializeRoundtrip<ScopeValue>(
   if (hasChildren && !(ownsChildren && opts.frontmatter !== false)) {
     const markers =
       opts.source === undefined
-        ? { bullet: "-", emphasis: "*", strong: "*" }
+        ? ({ bullet: "-", emphasis: "*", strong: "*" } satisfies MarkdownMarkers)
         : sourceMarkers(opts.source);
     body = writeBody(doc, opts, markers);
     /* A block on its own is written as this file writes it. The one thing the writer reads from the
        source is handed over short, or every block would parse the whole file again. */
-    const chunkOpts = {
-      allowlist: opts.allowlist,
-      source: opts.source && writesEmptyParagraph(bodyText(opts.source)) ? "<p></p>" : undefined,
-    };
+    const chunkOpts: Pick<SerializeOptions, "allowlist" | "source"> = {};
+    if (opts.allowlist) {
+      chunkOpts.allowlist = opts.allowlist;
+    }
+    if (opts.source && writesEmptyParagraph(bodyText(opts.source))) {
+      chunkOpts.source = "<p></p>";
+    }
     if (opts.source !== undefined) {
       const source = bodyText(opts.source);
       body = keepSourceBlocks(keepInertBlocks(body, source, parseMarkdown), source, {
