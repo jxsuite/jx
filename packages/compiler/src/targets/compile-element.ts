@@ -93,6 +93,10 @@ import {
   tagNameToClassName,
   scriptCode,
   templateValueSource,
+  bindRow,
+  bindingGuardSource,
+  guardRowHoles,
+  rowGuardSource,
 } from "../shared.ts";
 import {
   hasStructuredBody,
@@ -626,6 +630,9 @@ function emitElementModuleText(
     attrHelperSource(),
     CASE_LOADER_MARKER.slice(1),
   );
+  if (lists.mapped) {
+    lines.push(bindingGuardSource(), rowGuardSource());
+  }
   // Like the import above, the URL helper is emitted only when a Request needs it.
   if (requestEntries.some(([, d]) => requestNeedsUrlHelper(d))) {
     lines.push(requestUrlHelperSource());
@@ -1155,6 +1162,7 @@ function emitElementModuleText(
         collect: "this.#effects",
         indent: "    ",
         statePrefix: "this.state",
+        track: lists.mapped,
       }),
     );
   }
@@ -1167,6 +1175,7 @@ function emitElementModuleText(
         indent: "    ",
         serverBaseUrl,
         statePrefix: "this.state",
+        track: lists.mapped,
       }),
     );
   }
@@ -1851,7 +1860,8 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
     );
   }
 
-  const body = `html\`\n${indent}  <${tag}${attrsStr}\n${indent}  >${inner}</${tag}>\n${indent}\``;
+  const markup = `\n${indent}  <${tag}${attrsStr}\n${indent}  >${inner}</${tag}>\n${indent}`;
+  const body = `html\`${guardRowHoles(markup)}\``;
 
   // `${$map.item…}` and `${$map.index}` are spec-sanctioned template forms: spec.md §6.6 names
   // `$map` alongside `item`/`index` as an iteration binding, and the interpreter passes it into the
@@ -2069,10 +2079,12 @@ function handlerSource(val: JxDocumentValue | undefined, mapCtx: string): string
       eventParam: "e",
       statePrefix: "s",
     });
-    return `(e) => { ${mapCtx}${compiled}; }`;
+    return `(e) => { ${mapCtx}${mapCtx ? bindRow(compiled, "s") : compiled}; }`;
   }
   if (isFunctionDef(val)) {
-    return `${inlineHandlerPrefix(val)}(e) => { ${mapCtx}${inlineHandlerBody(val)} }`;
+    const body = inlineHandlerBody(val);
+    const inRow = mapCtx && hasStructuredBody(val) ? bindRow(body, "s") : body;
+    return `${inlineHandlerPrefix(val)}(e) => { ${mapCtx}${inRow} }`;
   }
   return null;
 }

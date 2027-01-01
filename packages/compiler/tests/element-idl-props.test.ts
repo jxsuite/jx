@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { unguarded } from "./unguarded";
 import { emitElementModule } from "../src/targets/compile-element";
 import type { JxDocument } from "@jxsuite/schema/types";
 
@@ -68,7 +69,7 @@ describe("emitMappedArray — IDL properties inside a map", () => {
   test("emits a $map-interpolating property on the map body", () => {
     // Authored per the IDL rule, this reached the output as no `value` at all, so each <option>
     // Fell back to its own label and a change handler received a display string, not the key.
-    expect(emit(mapDoc)).toContain('.value="${$map.item.v}"');
+    expect(unguarded(emit(mapDoc))).toContain('.value="${$map.item.v}"');
   });
 
   test("emits a $ref property on the map body", () => {
@@ -84,7 +85,7 @@ describe("emitMappedArray — IDL properties inside a map", () => {
 
     // `$map/item` resolves to the callback's own `item` parameter.
     // It reflects, so the attribute is bound: a missing value removes it (spec.md §8.1).
-    expect(out).toContain('value="${item ?? nothing}"');
+    expect(unguarded(out)).toContain('value="${item ?? nothing}"');
   });
 
   test("emits a literal property on the map body", () => {
@@ -93,6 +94,6 @@ describe("emitMappedArray — IDL properties inside a map", () => {
       children: [{ ...mapDoc.children[0], map: { disabled: true, tagName: "option" } }],
     });
 
-    expect(out).toContain('.disabled="${true}"');
+    expect(unguarded(out)).toContain('.disabled="${true}"');
   });
 });

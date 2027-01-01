@@ -1,5 +1,6 @@
 import { enumeratedAttrNames } from "@jxsuite/runtime";
 import { describe, expect, test } from "bun:test";
+import { unguarded } from "./unguarded";
 import { compileElement, compileElementPage } from "../src/compiler";
 import {
   DEFAULT_LIT_HTML_SRC,
@@ -501,7 +502,7 @@ describe("compileElement — templates", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain('style="color: ${$map.item}"');
+    expect(unguarded(content)).toContain('style="color: ${$map.item}"');
   });
 
   test("mapped array as a member among sibling children (wrapper-less)", async () => {
@@ -993,7 +994,7 @@ describe("compileElement — emitMappedArray edge cases", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain('.title="${"Static"}"');
+    expect(unguarded(content)).toContain('.title="${"Static"}"');
     expect(content).toContain(".map((item, index)");
   });
 
@@ -1070,15 +1071,16 @@ describe("compileElement — emitMappedArray edge cases", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain("href=\"${__jxAttrText('href', item.url) ?? nothing}\"");
+    const plain = unguarded(content);
+    expect(plain).toContain("href=\"${__jxAttrText('href', item.url) ?? nothing}\"");
     expect(content).toContain('role="option"');
-    expect(content).toContain(
+    expect(plain).toContain(
       "aria-selected=\"${__jxAttrText('aria-selected', index === s.active ? 'true' : 'false') ?? nothing}\"",
     );
-    expect(content).toContain("target=\"${__jxAttrText('target', item?.target) ?? nothing}\"");
-    expect(content).toContain('id="row-${index}"');
+    expect(plain).toContain("target=\"${__jxAttrText('target', item?.target) ?? nothing}\"");
+    expect(plain).toContain('id="row-${index}"');
     // `state.` is rewritten to the component's `s` alias, as everywhere else in the template.
-    expect(content).toContain("class=\"row ${index === s.active ? 'is-active' : ''}\"");
+    expect(plain).toContain("class=\"row ${index === s.active ? 'is-active' : ''}\"");
   });
 
   test("children in mapped array", async () => {
@@ -1465,7 +1467,7 @@ describe("compileElement — $map template bindings", () => {
 
     const { content } = result.files[0]!;
     expect(content).toContain("const $map = { item, index };");
-    expect(content).toContain("${$map.item.name}");
+    expect(unguarded(content)).toContain("${$map.item.name}");
   });
 
   test("resolves $map on map descendants, id and className included", async () => {
@@ -1491,12 +1493,13 @@ describe("compileElement — $map template bindings", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain('id="s-${$map.index}"');
+    const plain = unguarded(content);
+    expect(plain).toContain('id="s-${$map.index}"');
     // `state.` still rewrites to the `s` alias alongside the untouched $map read.
-    expect(content).toContain('class="row ${s.active} ${$map.item.kind}"');
+    expect(plain).toContain('class="row ${s.active} ${$map.item.kind}"');
     // Descendants of the map root took no template rewriting at all before, so a `state.` read in a
     // Nested id/class reached the module unresolved.
-    expect(content).toContain('class="cell ${s.active}"');
+    expect(plain).toContain('class="cell ${s.active}"');
     expect(content).not.toContain('class="cell ${state.active}"');
   });
 
@@ -1512,8 +1515,9 @@ describe("compileElement — $map template bindings", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain("${$map?.item?.name}");
-    expect(content).toContain('${$map["index"]}');
+    const plain = unguarded(content);
+    expect(plain).toContain("${$map?.item?.name}");
+    expect(plain).toContain('${$map["index"]}');
   });
 
   test("omits the $map binding when the template never references it", async () => {
@@ -2036,7 +2040,7 @@ describe("compileElement — $props delivery", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain('.label="${$map.item.name}"');
+    expect(unguarded(content)).toContain('.label="${$map.item.name}"');
   });
 
   test("$ref and static $props are unchanged", async () => {
@@ -2051,8 +2055,9 @@ describe("compileElement — $props delivery", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain('.n="${index}"');
-    expect(content).toContain('.k="${"static"}"');
+    const plain = unguarded(content);
+    expect(plain).toContain('.n="${index}"');
+    expect(plain).toContain('.k="${"static"}"');
   });
 
   test("connectedCallback reads literal props.* attributes", async () => {
