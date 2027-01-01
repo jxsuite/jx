@@ -403,8 +403,9 @@ export function mountAiChatSurface(
   let composerEl: HTMLElement | null = null;
   /** Whether the reader is still at the newest message. */
   let following = true;
-  /** Where the transcript was last pinned or scrolled, to tell the reader's scroll from growth. */
-  let lastTop = 0;
+  /** Where the transcript was last pinned or scrolled, to tell the reader's scroll from growth.
+      `null` until it has been pinned or scrolled while visible. */
+  let lastTop: number | null = null;
   /** The markdown islands, by row key, with the markup each was last given. */
   const islands = new Map<string, { node: HTMLElement; html: string }>();
   /** The import logs, by chip key. */
@@ -419,7 +420,7 @@ export function mountAiChatSurface(
         const atEnd = messagesEl.scrollHeight - top - messagesEl.clientHeight < STICK_THRESHOLD;
         /* A card can grow after the transcript was pinned and before its scroll event lands, so
            only an upward move means the reader has left the end. */
-        following = atEnd || (following && top >= lastTop);
+        following = atEnd || (following && lastTop !== null && top >= lastTop);
         lastTop = top;
       }
     },
@@ -520,11 +521,9 @@ export function mountAiChatSurface(
   function maintain(): void {
     if (messagesEl && following) {
       messagesEl.scrollTop = messagesEl.scrollHeight;
-      /* A hidden dock reads as position 0, which would make the reader's next scroll up look
-         like a scroll down. */
-      if (messagesEl.clientHeight > 0) {
-        lastTop = messagesEl.scrollTop;
-      }
+      /* A hidden dock takes no pin and reads as position 0, which is nothing to measure the
+         reader's next scroll against. */
+      lastTop = messagesEl.clientHeight > 0 ? messagesEl.scrollTop : null;
     }
     for (const [key, node] of logs) {
       if (!node.isConnected) {

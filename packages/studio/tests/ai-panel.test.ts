@@ -662,6 +662,31 @@ describe("ai-panel", () => {
     expect(scroller.scrollTop).toBe(470);
   });
 
+  test("stops following on a downward scroll when not pinned since it was shown", async () => {
+    const scroller = q('[part="messages"]')!;
+    let height = 400;
+    let shown = 100;
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => shown });
+    scroller.scrollTop = 300;
+    scroller.dispatchEvent(new Event("scroll"));
+    pushMessage("assistant", "pinned");
+    await flush(3);
+
+    shown = 0;
+    height = 900;
+    pushMessage("assistant", "while hidden");
+    await flush(3);
+
+    // Shown again, the reader scrolls down from the top and stops short of the end.
+    shown = 100;
+    scroller.scrollTop = 500;
+    scroller.dispatchEvent(new Event("scroll"));
+    pushMessage("assistant", "while you were reading");
+    await flush(3);
+    expect(scroller.scrollTop).toBe(500);
+  });
+
   test("follows a card that grows after its row was pinned", async () => {
     const scroller = q('[part="messages"]')!;
     let height = 400;
