@@ -214,3 +214,29 @@ describe("frontmatter", () => {
     expect(reread.excerpt).toBe(`${long}\n\n\n\nAfter three blank lines.`);
   });
 });
+
+describe("frontmatter a document has no key for", () => {
+  const resave = (source: string) => serializeJxMarkdown(transpileJxMarkdown(source), { source });
+
+  test.each([
+    "---\n# only a comment\n---\n\na\n",
+    "---\n- one\n- two\n---\n\na\n",
+    "---\njust a line\n---\n\na\n",
+    "---\n\na\n\n---\n",
+    "---\nchildren: x\ntitle: t\n---\n\na\n",
+    "---\nchildren:\n  - one\n---\n\na\n",
+  ])("%j survives a save", (source) => {
+    expect(resave(source)).toBe(source);
+  });
+
+  test("a list sets no document key", () => {
+    expect(Object.keys(transpileJxMarkdown("---\n- one\n---\n\na\n"))).toEqual(["children"]);
+  });
+
+  test("keys the author deleted stay deleted", () => {
+    const source = "---\ntitle: t\n---\n\na\n";
+    const doc = transpileJxMarkdown(source);
+    delete doc.title;
+    expect(serializeJxMarkdown(doc, { source })).toBe("a\n");
+  });
+});

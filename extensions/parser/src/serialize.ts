@@ -46,7 +46,13 @@ import {
   PROTOTYPE_DIRECTIVE_NAMES,
   styleAttributeName,
 } from "./transpile.ts";
-import { bodyText, frontmatterText, markdownMarkers, spliceFrontmatter } from "./source-style.ts";
+import {
+  bodyText,
+  frontmatterText,
+  markdownMarkers,
+  spliceFrontmatter,
+  unreadFrontmatter,
+} from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
 import type {
   JsonObject,
@@ -2507,8 +2513,8 @@ function decodeHtmlEntities(str: string) {
  * Serialize a Jx document to markdown source.
  *
  * - `mode: "roundtrip"` (default) — frontmatter + directives; inverse of `transpileJxMarkdown()`.
- * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements inlined
- *   via `componentDefs`, templates evaluated via injected hooks.
+ * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements
+ *   inlined via `componentDefs`, templates evaluated via injected hooks.
  */
 export function serializeJxMarkdown<ScopeValue>(
   doc: JxDocument,
@@ -2555,6 +2561,13 @@ function serializeRoundtrip<ScopeValue>(
       frontmatter[key] = value;
     }
 
+    const unread = opts.source === undefined ? null : unreadFrontmatter(opts.source);
+    if (unread?.children !== undefined) {
+      frontmatter.children = unread.children;
+    }
+    if (Object.keys(frontmatter).length === 0 && unread?.block) {
+      lines.push(unread.block, "");
+    }
     if (Object.keys(frontmatter).length > 0) {
       const sourceYaml = opts.source === undefined ? null : frontmatterText(opts.source);
       const spliced =

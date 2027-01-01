@@ -8,9 +8,9 @@
  * of the whole file. The serializer's `source` option hands that text back, and this module is what
  * reads it:
  *
- * - {@link spliceFrontmatter} keeps every top-level frontmatter key whose value did not change as the
- *   exact bytes it was read as, re-stringifies only the keys that changed, drops the removed ones
- *   and appends the new ones.
+ * - {@link spliceFrontmatter} keeps every top-level frontmatter key whose value did not change as
+ *   the exact bytes it was read as, re-stringifies only the keys that changed, drops the removed
+ *   ones and appends the new ones.
  * - {@link markdownMarkers} reports the emphasis, strong and bullet markers the body was written
  *   with, so the stringifier writes them the same way.
  *
@@ -42,6 +42,35 @@ export function frontmatterText(source: string): string | null {
 /** The source with its leading frontmatter block (fences included) taken off. */
 export function bodyText(source: string): string {
   return source.replace(FRONTMATTER_RE, "");
+}
+
+/** What {@link unreadFrontmatter} finds. */
+interface UnreadFrontmatter {
+  block: string | null;
+  children: JxDocumentValue | undefined;
+}
+
+/**
+ * The parts of a source's frontmatter that no document key carries, which a save would delete: the
+ * whole block when it is not a mapping (a comment alone, a list, a line of text), and a `children`
+ * entry the Markdown body takes the place of.
+ */
+export function unreadFrontmatter(source: string): UnreadFrontmatter {
+  const match = FRONTMATTER_RE.exec(source);
+  const text = match?.[1]?.trim();
+  if (!match || !text) {
+    return { block: null, children: undefined };
+  }
+  const doc = parseDocument(text);
+  if (doc.errors.length > 0) {
+    return { block: null, children: undefined };
+  }
+  if (!isMap(doc.contents)) {
+    return { block: match[0].trimEnd(), children: undefined };
+  }
+  const values: unknown = doc.toJS();
+  const shadowed = bodyText(source).trim() !== "" && isJsonObject(values);
+  return { block: null, children: shadowed ? values.children : undefined };
 }
 
 /** A frontmatter value as `yaml.parse` and a Jx document both hold it. */
