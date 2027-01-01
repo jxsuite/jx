@@ -18,6 +18,7 @@
  */
 
 import type { FormatDocumentKind } from "@jxsuite/schema/format-registry";
+import { slugifyFileName } from "@jxsuite/schema/slug";
 
 /**
  * The picker row meaning "I will type the whole name myself".
@@ -42,15 +43,6 @@ export type FormatChoice =
   /** No picker. The field is a DISPLAY NAME, slugified, and `ext` is appended. */
   | { kind: "fixed"; ext: string };
 
-/** A display name, reduced to a file stem. Lowercase by design: this is a slug. */
-export function slugify(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replaceAll(/\s+/g, "-")
-    .replaceAll(/[^a-z\d-]/g, "");
-}
-
 /** The extension of a file name, including the dot, or `""`. */
 export function extensionOfName(name: string): string {
   const dot = name.lastIndexOf(".");
@@ -60,8 +52,8 @@ export function extensionOfName(name: string): string {
 /**
  * The file name a field value and a pick compose to — three modes, not two.
  *
- * The verbatim STEM mode is not a convenience. The slugifier lowercases and strips everything
- * outside `[a-z0-9-]`, which turns `[slug]` into `slug` — and eight shipped starters carry
+ * The verbatim STEM mode is not a convenience. The slugifier lowercases and strips everything but
+ * letters, digits and hyphens, which turns `[slug]` into `slug` — and eight shipped starters carry
  * `pages/[slug].json`, `[sku].json`, `[...slug].json`. A picker that slugified would make a dynamic
  * route uncreatable and would say nothing about it.
  *
@@ -75,7 +67,7 @@ export function composeNewFileName(input: string, picked: string, choice?: Forma
     return trimmed;
   }
   if (choice.kind === "fixed") {
-    const slug = slugify(trimmed);
+    const slug = slugifyFileName(trimmed);
     return slug === "" ? "" : `${slug}${choice.ext}`;
   }
   return trimmed.toLowerCase().endsWith(picked.toLowerCase()) ? trimmed : `${trimmed}${picked}`;
@@ -116,7 +108,7 @@ export function validateNewFileName(
   if (!trimmed) {
     return choice?.kind === "fixed" ? "Enter a name." : "Enter a file name.";
   }
-  if (choice?.kind === "fixed" && slugify(trimmed) === "") {
+  if (choice?.kind === "fixed" && slugifyFileName(trimmed) === "") {
     return "Enter at least one letter or number.";
   }
   const normalized = trimmed.replaceAll("\\", "/");

@@ -27,7 +27,8 @@ import type { LocaleRouting } from "@jxsuite/schema/locale";
 import { LOCALE_PLACEHOLDER } from "@jxsuite/schema/asset-paths";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import { seedEntry } from "../content/entry-model";
-import { slugify, validateNewFileName } from "../files/new-file-name";
+import { validateNewFileName } from "../files/new-file-name";
+import { slugifyAscii, slugifyFileName } from "@jxsuite/schema/slug";
 import { customElementNameProblem, deriveTagName } from "./element-name";
 import { uploadDestination, uploadPlace } from "../files/media-upload";
 import { itemNoun } from "../content/content-collections";
@@ -387,7 +388,7 @@ export function urlSegments(url: string): string[] {
     .trim()
     .replaceAll("\\", "/")
     .split("/")
-    .map((segment) => slugify(segment))
+    .map((segment) => slugifyFileName(segment))
     .filter((segment) => segment !== "");
 }
 
@@ -562,7 +563,9 @@ function derivePage(name: string, options: CreationOptions, ctx: CreationContext
   const article = startFrom === START_ARTICLE && ctx.article !== null ? ctx.article : null;
   const ext = article?.ext ?? defaultNativeExt();
   const segments =
-    options.url === undefined ? [slugify(name)].filter((s) => s !== "") : urlSegments(options.url);
+    options.url === undefined
+      ? [slugifyFileName(name)].filter((s) => s !== "")
+      : urlSegments(options.url);
   const stem =
     segments.length === 0 ? (options.url === undefined ? "" : "index") : segments.at(-1)!;
   const plainDir = ["pages", ...segments.slice(0, -1)].join("/");
@@ -609,7 +612,8 @@ function derivePage(name: string, options: CreationOptions, ctx: CreationContext
 
 /** A collection: its `project.json` entry, its folder's first entry, and optionally its page. */
 function deriveCollection(name: string, options: CreationOptions, ctx: CreationContext): Creation {
-  const slug = slugify(name);
+  // ASCII: the name is the segment of the collection's `/content/<name>` asset mount (parser.md §9.1).
+  const slug = slugifyAscii(name);
   const fields = options.fields ?? DEFAULT_FIELD_PRESETS;
   const i18n = ctx.i18n ?? null;
   // One folder per language, the first entry written in the default one (§13.3).
@@ -690,7 +694,7 @@ function deriveCollection(name: string, options: CreationOptions, ctx: CreationC
 
 /** A template: native, because both readers of a layout read `.jxn` and `.json` and nothing else. */
 function deriveTemplate(name: string, options: CreationOptions): Creation {
-  const slug = slugify(name);
+  const slug = slugifyFileName(name);
   const fileName = slug === "" ? "" : `${slug}${defaultNativeExt()}`;
   const path = join("layouts", fileName);
   const doc: JsonObject = {};
@@ -733,7 +737,7 @@ function deriveComponent(name: string, options: CreationOptions, ctx: CreationCo
 /** An entry: a seeded file in the collection's source root, in its fixed format. */
 function deriveEntry(name: string, options: CreationOptions, ctx: CreationContext): Creation {
   const collection = ctx.collections.find((c) => c.name === options.collection) ?? null;
-  const slug = slugify(name);
+  const slug = slugifyFileName(name);
   const ext = collection?.ext ?? ".json";
   /* A localized collection's `dir` names no directory anybody has: the entry goes in the folder of
      the language it is written in, and with no language there is nowhere to put it. */
@@ -952,6 +956,9 @@ export function creationProblem(
     }
     case "component": {
       const tag = creation.tag ?? "";
+      if (tag === "") {
+        return "A tag name is written in Latin letters: use at least one, or a number.";
+      }
       const problem = customElementNameProblem(tag);
       if (problem !== "") {
         return problem;
@@ -972,6 +979,9 @@ export function creationProblem(
     }
     case "collection": {
       const slug = creation.config?.name ?? "";
+      if (slug === "") {
+        return "A collection name is written in Latin letters: use at least one, or a number.";
+      }
       if (ctx.declaredContent.includes(slug)) {
         return `A collection named “${slug}” already exists.`;
       }
