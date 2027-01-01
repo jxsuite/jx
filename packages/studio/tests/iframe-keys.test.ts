@@ -51,6 +51,12 @@ describe("shouldForwardKey", () => {
     expect(shouldForwardKey(key({ ctrlKey: true, key: "s" }), t)).toBe(true);
   });
 
+  test("forwards a rebinding saved as `mod+shift+;` when the comma key types `;`", () => {
+    const t = table({ chord: "mod+shift+;", scope: "global" });
+    const press = key({ code: "Comma", ctrlKey: true, key: ";", shiftKey: true });
+    expect(shouldForwardKey(press, t)).toBe(true);
+  });
+
   test("does not forward a chord nothing binds", () => {
     const t = table({ chord: "mod+s", scope: "global" });
     expect(shouldForwardKey(key({ ctrlKey: true, key: "j" }), t)).toBe(false);
