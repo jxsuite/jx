@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { JsonValue } from "@jxsuite/schema/types";
+import { compile } from "../src/compiler";
 import { buildSite } from "../src/site/site-build";
 
 const TMP = resolve(import.meta.dir, "__test-site-form-component__");
@@ -43,5 +44,12 @@ describe("a form-associated component with nothing else live", () => {
     const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
     expect(html).toContain('src="/components/my-rate.js"');
     expect(html).not.toContain("data-jx-static");
+  });
+});
+
+describe("compiling a form-associated component on its own", () => {
+  it("emits its module", async () => {
+    const { files } = await compile({ formAssociated: true, formValue: "3", tagName: "my-rate" });
+    expect(files.map((file) => file.path)).toContain("my-rate.js");
   });
 });

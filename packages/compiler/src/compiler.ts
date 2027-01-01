@@ -163,8 +163,9 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
 
   assertExpressionRules(raw);
 
-  // Route 1: Fully static → plain HTML/CSS
-  if (!isDynamic(raw)) {
+  /* Route 1: Fully static → plain HTML/CSS. A form-associated element is never one: only its
+     class joins it to a form (spec.md §16.11). */
+  if (!isDynamic(raw) && raw.formAssociated !== true) {
     // The static target emits no module, so it takes no runtime source and no `$src` rewriter.
     const staticOptions: Parameters<typeof compileStaticPage>[1] = { projectStyle, title };
     if (opts.prePaintScheme === false) {
