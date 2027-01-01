@@ -34,6 +34,7 @@ describe("a row template that finds nothing", () => {
               attributes: {
                 "aria-current": "${$map.item.current ? 'page' : null}",
                 "data-note": "${$map.item.missing}",
+                "data-picked": "${state.picked}",
               },
               style: { color: "${$map.item.current ? 'red' : null}" },
               tagName: "a",
@@ -54,6 +55,8 @@ describe("a row template that finds nothing", () => {
       ],
       state: {
         flag: false,
+        pick: { $prototype: "Function", body: "state.picked = 'x';" },
+        picked: null,
         pages: [{ current: true, label: "1" }, { current: false }],
       },
     });
@@ -67,13 +70,18 @@ describe("a row template that finds nothing", () => {
   it("writes the values a row has and nothing for the ones it does not", () => {
     const html = read("index.html");
     expect(html).toMatch(/<a [^>]*title="Here"[^>]*aria-current="page"[^>]*>1<\/a>/);
-    expect(html).toMatch(/<a class="jx-\d"><\/a>/);
+    // Only the state binding is left on the row that has no `current` and no label.
+    expect(html).toMatch(/<a class="jx-\d" data-bind :attr\.data-picked="_t\d"><\/a>/);
     expect(html).toContain("<ul><li></li>");
     expect(html).not.toContain("data-note");
   });
 
   it("leaves the module no row to read", () => {
     expect(read("app.js")).not.toContain("$map.item");
+  });
+
+  it("keeps a row template that reads only state bound, so a later value arrives", () => {
+    expect(read("app.js")).toContain("() => (state.picked)");
   });
 
   it("binds a plain attribute to the value, so null removes it", () => {
