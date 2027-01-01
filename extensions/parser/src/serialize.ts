@@ -1027,7 +1027,8 @@ function footnoteDefinitions(
     const kids = withoutBacklinks(childList(li));
     const lastIndex = kids.length - 1;
     const last = asElement(kids[lastIndex]);
-    if (last?.tagName === "p") {
+    // A note nothing cites has no backlinks, and its paragraph may hold `textContent` only.
+    if (last?.tagName === "p" && Array.isArray(last.children)) {
       kids[lastIndex] = withContent(last, withoutBacklinks(childList(last)));
     }
     return { children: convert(kids), identifier: id, label: id, type: "footnoteDefinition" };
@@ -2507,8 +2508,8 @@ function decodeHtmlEntities(str: string) {
  * Serialize a Jx document to markdown source.
  *
  * - `mode: "roundtrip"` (default) — frontmatter + directives; inverse of `transpileJxMarkdown()`.
- * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements inlined
- *   via `componentDefs`, templates evaluated via injected hooks.
+ * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements
+ *   inlined via `componentDefs`, templates evaluated via injected hooks.
  */
 export function serializeJxMarkdown<ScopeValue>(
   doc: JxDocument,

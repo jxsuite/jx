@@ -214,3 +214,10 @@ describe("frontmatter", () => {
     expect(reread.excerpt).toBe(`${long}\n\n\n\nAfter three blank lines.`);
   });
 });
+
+describe("a footnote nothing cites", () => {
+  test("keeps its text", () => {
+    const source = "Text.\n\n[^draft]: A note written before its mark.\n";
+    expect(roundtrip(source)).toBe(source);
+  });
+});
