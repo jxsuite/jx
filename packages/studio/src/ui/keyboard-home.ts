@@ -4,7 +4,8 @@
  *
  * Opening a project takes the start screen (and the wizard over it) off the page, and the browser
  * answers a removed control with `<body>`: nothing is announced and Tab starts the window over. The
- * tab of the document that opened is where the reader now is (studio.md §22.6).
+ * tab of the document that opened is where the reader now is (studio.md §22.6). A workspace switch
+ * takes away what the keyboard was on in the same way.
  */
 
 import { workspace } from "../workspace/workspace";
