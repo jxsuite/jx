@@ -54,7 +54,7 @@ describe("the checks on what is put back", () => {
     expect(resave(source)).toBe(source);
   });
 
-  test("drops only the block that would read differently beside its neighbours", () => {
+  test("reads the same after a save that keeps a comment beside adjacent lists", () => {
     // Two adjacent lists are one list unless their bullets differ, which the writer sees to.
     const source = "- a <!-- x -->\n\n+ b\n\nKeep <!-- y --> this.\n";
     const saved = resave(source);
@@ -63,5 +63,57 @@ describe("the checks on what is put back", () => {
     expect(serializeJxMarkdown(transpileJxMarkdown(saved))).toBe(
       serializeJxMarkdown(transpileJxMarkdown(source)),
     );
+  });
+});
+
+interface Blocks {
+  children: unknown[];
+}
+
+describe("a block that was removed or moved", () => {
+  const edited = (source: string, change: (children: unknown[]) => void) => {
+    const doc = transpileJxMarkdown(source);
+    // SAFETY: a transpiled Markdown body always has a child list.
+    change((doc as Blocks).children);
+    return serializeJxMarkdown(doc, { source });
+  };
+
+  test("does not bring its text back onto a block that reads the same", () => {
+    const source = "a <!-- gone --> b\n\nMid\n\na  b\n";
+    expect(edited(source, (children) => children.shift())).toBe("Mid\n\na  b\n");
+  });
+
+  test("never leaves a rule opening the file as frontmatter", () => {
+    const source = "A\n\n--- <!-- r -->\n\nB\n\n---\n\nC <!-- c -->\n";
+    const saved = edited(source, (children) => children.shift());
+    expect(saved.startsWith("---")).toBe(false);
+    expect(resave(saved)).toBe(saved);
+  });
+
+  test("keeps each block's comment when the order changes", () => {
+    const source = "A <!-- 1 --> a\n\nB <!-- 2 --> b\n";
+    expect(edited(source, (children) => children.splice(0, 2, children[1], children[0]))).toBe(
+      "B <!-- 2 --> b\n\nA <!-- 1 --> a\n",
+    );
+  });
+
+  test("is not joined to the rest of the file by a stray $$", () => {
+    const source = "Costs $$\n\nOld\n\nHello <!-- n --> w.\n";
+    const saved = edited(source, (children) => {
+      children[1] = { tagName: "p", textContent: "New" };
+    });
+    expect(saved).toBe(source.replace("Old", "New"));
+  });
+
+  test("leaves indented code as code", () => {
+    const source = "    cost $5\n\nx\n";
+    expect(transpileJxMarkdown(resave(source))).toEqual(transpileJxMarkdown(source));
+  });
+});
+
+describe("indented code further down", () => {
+  test("keeps its indentation", () => {
+    const source = "x\n\n    cost $5\n";
+    expect(resave(source)).toBe(source);
   });
 });

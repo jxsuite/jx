@@ -2711,11 +2711,17 @@ function serializeRoundtrip<ScopeValue>(
         ? { bullet: "-", emphasis: "*", strong: "*" }
         : sourceMarkers(opts.source);
     body = writeBody(doc, opts, markers);
+    /* A block on its own is written as this file writes it. The one thing the writer reads from the
+       source is handed over short, or every block would parse the whole file again. */
+    const chunkOpts = {
+      allowlist: opts.allowlist,
+      source: opts.source && writesEmptyParagraph(bodyText(opts.source)) ? "<p></p>" : undefined,
+    };
     if (opts.source !== undefined) {
       const source = bodyText(opts.source);
       body = keepSourceBlocks(keepInertBlocks(body, source, parseMarkdown), source, {
         parse: parseMarkdown,
-        rewrite: (markdown) => writeBody(readBody(markdown), opts, markers).trim(),
+        rewrite: (markdown) => writeBody(readBody(markdown), chunkOpts, markers).trim(),
       });
     }
   } else if (opts.source !== undefined) {
@@ -2739,7 +2745,7 @@ function readBody(markdown: string): JxDocument {
 function writeBody(
   doc: JxElement,
   opts: Pick<SerializeOptions, "allowlist" | "source">,
-  markers: MarkdownMarkers | { bullet: string; emphasis: string; strong: string },
+  markers: MarkdownMarkers,
 ): string {
   if (!Array.isArray(doc.children) || doc.children.length === 0) {
     return "";

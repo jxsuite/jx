@@ -15,27 +15,63 @@ const TAG = /<(\/?)([A-Za-z][A-Za-z0-9-]*)(?:[^<>"']|"[^"]*"|'[^']*')*?(\/?)>/g;
 /** Elements HTML never closes. */
 const VOID = new Set("area base br col embed hr img input link meta source track wbr".split(" "));
 
-/** What a top-level node leaves open: HTML elements by name, and a `$$` math block. */
-function track(node: MdastNode, text: string, open: string[], math: boolean): boolean {
+/** Text the writer cannot say back: a comment or tag, or TeX between dollar signs. */
+const HELD = /<[!?/A-Za-z]|\$/;
+
+/** A line that opens or closes a math block. */
+const MATH_LINE = /^[ \t]*\$\$[ \t]*$/gm;
+
+/**
+ * What a top-level node leaves open: HTML elements by name, and a `$$` math block. Only what is
+ * closed further down counts, so a stray tag or `$$` does not run the rest of the file together.
+ */
+function track(
+  node: MdastNode,
+  text: string,
+  rest: string,
+  open: string[],
+  math: boolean,
+): boolean {
+  if (node.type === "code") {
+    return math;
+  }
   if (node.type === "html") {
-    for (const [, slash, name = "", self] of (node.value ?? "")
-      .replaceAll(COMMENT, "")
-      .matchAll(TAG)) {
+    const markup = (node.value ?? "").replaceAll(COMMENT, "");
+    for (const [, slash, name = "", self] of markup.matchAll(TAG)) {
       const tag = name.toLowerCase();
       if (slash) {
         const at = open.lastIndexOf(tag);
         if (at !== -1) {
           open.length = at;
         }
-      } else if (!self && !VOID.has(tag) && tag !== "p" && tag !== "li") {
+      } else if (!self && !VOID.has(tag) && rest.toLowerCase().includes(`</${tag}`)) {
         open.push(tag);
       }
     }
   }
-  if (node.type === "code") {
+  if ((text.match(MATH_LINE)?.length ?? 0) % 2 === 0) {
     return math;
   }
-  return (text.match(/^[ \t]*\$\$|\$\$[ \t]*$/gm)?.length ?? 0) % 2 === 1 ? !math : math;
+  return !math && rest.search(MATH_LINE) !== -1;
+}
+
+/** Where the line holding `offset` starts, when only indentation stands before it. */
+function lineStart(source: string, offset: number): number {
+  const start = source.lastIndexOf("\n", offset - 1) + 1;
+  return source.slice(start, offset).trim() === "" ? start : offset;
+}
+
+/** The first and last offset of each top-level block of `source`. */
+function spans(source: string, nodes: readonly MdastNode[]) {
+  const starts = nodes.flatMap((node) => {
+    const start = startOffset(node);
+    return start === null ? [] : [{ node, from: lineStart(source, start) }];
+  });
+  return starts.map(({ node, from }, index) => ({
+    from,
+    node,
+    to: from + source.slice(from, starts[index + 1]?.from ?? source.length).trimEnd().length,
+  }));
 }
 
 /**
@@ -46,40 +82,66 @@ function chunks(source: string, nodes: readonly MdastNode[]): string[] {
   const out: string[] = [];
   const open: string[] = [];
   let math = false;
-  let from: number | null = null;
-  for (const [index, node] of nodes.entries()) {
-    const start = startOffset(node);
-    const next = nodes[index + 1];
-    const end = (next && startOffset(next)) ?? source.length;
-    if (start === null) {
-      continue;
-    }
-    from ??= start;
-    math = track(node, source.slice(start, end).trimEnd(), open, math);
-    if ((open.length === 0 && !math) || index === nodes.length - 1) {
-      out.push(source.slice(from, end).trimEnd());
-      from = null;
+  let begun: number | null = null;
+  const all = spans(source, nodes);
+  for (const [index, { node, from, to }] of all.entries()) {
+    begun ??= from;
+    math = track(node, source.slice(from, to), source.slice(to), open, math);
+    if ((open.length === 0 && !math) || index === all.length - 1) {
+      out.push(source.slice(begun, to));
+      begun = null;
     }
   }
   return out;
-}
-
-/** `text` as whole lines of `body`, at or after `from`. */
-function find(body: string, text: string, from: number): number {
-  for (let at = body.indexOf(text, from); at !== -1; at = body.indexOf(text, at + 1)) {
-    const end = at + text.length;
-    const opens = at === 0 || body.slice(at - 2, at) === "\n\n";
-    if (opens && (end === body.length || body[end] === "\n")) {
-      return at;
-    }
-  }
-  return -1;
 }
 
 export interface SourceBlockTools {
   parse: (markdown: string) => MdastNode;
   /** What the writer makes of this Markdown on its own. */
   rewrite: (markdown: string) => string;
+}
+
+interface Swap {
+  at: number;
+  length: number;
+  text: string;
+}
+
+/**
+ * Where each source chunk now stands in `body`. Chunks the writer spells alike are told apart only
+ * by their order, so when the body holds more or fewer of them than the source did, and their texts
+ * differ, none is put back: one of them was deleted or added, and which is unknown.
+ */
+function placements(body: string, source: string, { parse, rewrite }: SourceBlockTools): Swap[] {
+  const alike = new Map<string, string[]>();
+  for (const text of chunks(source, parse(source).children ?? [])) {
+    const written = rewrite(text);
+    if (written !== "") {
+      alike.set(written, [...(alike.get(written) ?? []), text]);
+    }
+  }
+  const blocks = spans(body, parse(body).children ?? []);
+  const ends = new Set(blocks.map(({ to }) => to));
+  const swaps: Swap[] = [];
+  for (const [written, texts] of alike) {
+    if (texts.every((text) => text === written || !HELD.test(text))) {
+      continue;
+    }
+    const at = blocks
+      .filter(({ from }) => body.startsWith(written, from) && ends.has(from + written.length))
+      .map(({ from }) => from);
+    if (at.length !== texts.length && new Set(texts).size > 1) {
+      continue;
+    }
+    for (const [index, start] of at.entries()) {
+      const text = texts[index] ?? texts[0]!;
+      // A `---` opening the file would be read as frontmatter, and its indentation is trimmed.
+      if (text !== written && !(start === 0 && /^(?:---|\s)/.test(text))) {
+        swaps.push({ at: start, length: written.length, text });
+      }
+    }
+  }
+  return swaps.toSorted((a, b) => a.at - b.at);
 }
 
 /**
@@ -91,44 +153,35 @@ export interface SourceBlockTools {
 export function keepSourceBlocks(
   body: string,
   sourceBody: string,
-  { parse, rewrite }: SourceBlockTools,
+  tools: SourceBlockTools,
 ): string {
   const source = sourceBody.replaceAll("\r\n", "\n");
-  const swaps: { at: number; length: number; text: string }[] = [];
-  let cursor = 0;
-  for (const text of chunks(source, parse(source).children ?? [])) {
-    const written = rewrite(text);
-    const at = written === "" ? -1 : find(body, written, cursor);
-    if (at === -1) {
-      continue;
-    }
-    cursor = at + written.length;
-    // Text already in the body (a comment put back just before) is not written twice.
-    if (written !== text && find(body, text, 0) === -1) {
-      swaps.push({ at, length: written.length, text });
-    }
+  if (!HELD.test(source)) {
+    return body;
   }
+  const swaps = placements(body, source, tools);
   if (swaps.length === 0) {
     return body;
   }
+  const { rewrite } = tools;
   const meaning = rewrite(body);
-  const same = (markdown: string) => {
-    const written = rewrite(markdown);
-    return written === meaning || written === body.trim();
-  };
-  const apply = (chosen: typeof swaps) => {
+  const apply = (chosen: readonly Swap[]) => {
     let out = body;
     for (const { at, length, text } of chosen.toReversed()) {
       out = out.slice(0, at) + text + out.slice(at + length);
     }
     return out;
   };
+  const same = (markdown: string) => {
+    const written = rewrite(markdown);
+    return written === meaning || written === body.trim();
+  };
   const all = apply(swaps);
   if (same(all)) {
     return all;
   }
   // One of them reads differently beside its neighbours: keep those that do not.
-  const safe: typeof swaps = [];
+  const safe: Swap[] = [];
   for (const swap of swaps) {
     if (same(apply([...safe, swap]))) {
       safe.push(swap);
