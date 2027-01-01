@@ -19,6 +19,7 @@
  * @license MIT
  */
 
+import { remarkProseColon } from "./prose-colon.ts";
 import { unified } from "unified";
 import {
   isJsonObject,
@@ -833,11 +834,9 @@ const PROSE_COLON = /(?<![:\\]):/g;
 
 const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*/;
 
-/* Remark's colon rule is skipped after an escaped character, and its repeat for that case looks for an
-   ASCII letter. So a name starting with a digit or a non-ASCII character, then `[` or `{`, needs
-   the escape written here. */
-const UNESCAPED_DIRECTIVE =
-  /^(?:[0-9]|[\u{80}-\u{10FFFF}])(?:[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]|[-_])*[[{]/u;
+/* No element name starts with a digit or a non-ASCII character, so the reader takes such a colon as
+   text (`prose-colon.ts`) and it needs no escape. */
+const NEVER_A_NAME = /^(?:[0-9]|[\u{80}-\u{10FFFF}])/u;
 
 /** A word with nothing in it that is escaped, encoded or linked when written. */
 const PLAIN_WORD = /^[A-Za-z0-9:.,;!?'"()-]*$/;
@@ -851,8 +850,8 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
     const name = PLAIN_NAME.exec(rest)?.[0];
     const word = value.slice(0, index).split(/\s/).at(-1)! + value.slice(index).split(/\s/)[0]!;
     let written: string | undefined;
-    if (UNESCAPED_DIRECTIVE.test(rest)) {
-      written = String.raw`\:`;
+    if (NEVER_A_NAME.test(rest)) {
+      written = ":";
     } else if (
       name !== undefined &&
       // At the end of the run, whatever follows would be read with the name.
@@ -879,7 +878,7 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
   return out.filter((node) => node.value !== "");
 }
 
-/** Writes bare the colons of plain words, and escapes those remark would leave open. */
+/** Writes bare the colons of plain words, and those no name can follow. */
 function holdProseColons(node: MdastNode) {
   if (!node.children) {
     return;
@@ -2654,6 +2653,7 @@ function serializeRoundtrip<ScopeValue>(
     const processor = createProcessor()
       .use(remarkGfm)
       .use(remarkDirective)
+      .use(remarkProseColon)
       .use(remarkStringifyPlugin, {
         ...markers,
         handlers: { jxRaw: (node: MdastNode) => node.value ?? "" },
@@ -2686,6 +2686,7 @@ function sourceMarkers(source: string): MarkdownMarkers {
     .use(remarkParsePlugin)
     .use(remarkGfm)
     .use(remarkDirective)
+    .use(remarkProseColon)
     .parse(body);
   return markdownMarkers(tree, body);
 }

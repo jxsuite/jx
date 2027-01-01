@@ -12,6 +12,7 @@
  * @license MIT
  */
 
+import { remarkProseColon } from "./prose-colon.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkFrontmatter from "remark-frontmatter";
@@ -282,7 +283,7 @@ export function processMarkdown(
     .use(remarkGfm);
 
   if (config.directives || config.directiveOptions) {
-    processor = processor.use(remarkDirective);
+    processor = processor.use(remarkDirective).use(remarkProseColon);
   }
 
   const tree = processor.parse(source);

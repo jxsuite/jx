@@ -11,6 +11,7 @@
  * @license MIT
  */
 
+import { remarkProseColon } from "./prose-colon.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkFrontmatter from "remark-frontmatter";
@@ -1231,7 +1232,8 @@ export function transpileJxMarkdown(source: string) {
     .use(remarkFrontmatter as UnifiedPlugin, ["yaml"])
     .use(remarkParseFrontmatter as UnifiedPlugin)
     .use(remarkGfm)
-    .use(remarkDirective);
+    .use(remarkDirective)
+    .use(remarkProseColon);
 
   const tree = processor.parse(source);
   const vfile: UnifiedFile = { data: {} };
