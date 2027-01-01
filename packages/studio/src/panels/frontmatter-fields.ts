@@ -27,6 +27,7 @@ import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
 import { referenceEntryState } from "../ui/form-controls";
 import { findContentTypeSchema, isMediaFormat } from "../utils/studio-utils";
 import { referenceTarget } from "../ui/schema-form";
+import { formatListLine, parseListLine } from "../utils/list-line";
 
 import type { JsonValue } from "../types";
 import type { Tab } from "../tabs/tab";
@@ -268,17 +269,12 @@ export function projectFmField(
   }
 
   if (entry.type === "array") {
-    row.value = Array.isArray(value) ? value.join(", ") : text(value);
+    row.value = Array.isArray(value) ? formatListLine(value.map(String)) : text(value);
     row.placeholder = "comma, separated";
     return {
       parse: (raw) => {
-        const list = String(raw);
-        return list
-          ? list
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : undefined;
+        const line = String(raw);
+        return line ? parseListLine(line) : undefined;
       },
       row,
     };

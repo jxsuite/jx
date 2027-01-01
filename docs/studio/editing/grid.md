@@ -39,7 +39,7 @@ Double-click a cell to edit it. Columns are typed, so each kind gets the right c
 
 - Text and number cells: type into them, and number cells clean up currency symbols and commas for you. Text that is not a number is refused, and the cell keeps its value.
 - On/off cells show a checkbox in every row, ticked or not, and double-clicking one lets you change it. Choice cells get a dropdown, date cells a date field. A value a date field cannot show, such as `March 4, 2026`, is edited as text.
-- List cells hold chips: :kbd[Enter] or a comma adds one, :kbd[Backspace] removes the last, and each chip has its own remove button.
+- List cells hold chips: :kbd[Enter] or a comma adds one, :kbd[Backspace] removes the last, and each chip has its own remove button. Copied as text, a list is one line with commas, and an item that has a comma of its own is in double quotes; paste it back the same way.
 - Image cells open the media picker, and relationship cells (a field that points at another collection) open a picker of that collection's entries, with a box beneath it for an id that isn't in the list.
 
 Edited cells are highlighted, and nothing touches your files yet. Everything waits for **Save**. Undo and redo (:kbd[⌘Z] / :kbd[Ctrl+Z]) work on grid edits like anywhere else.
