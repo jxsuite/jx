@@ -554,6 +554,12 @@ describe("a workspace with no tab strip keeps its home within reach", () => {
 });
 
 describe("switching and the keyboard", () => {
+  test("a workspace with no tab strip hands the keyboard to its home", () => {
+    const focusHome = mock((_pane: string, _id: string) => {});
+    switchWorkspace("media", { ...deps, focusHome });
+    expect(focusHome.mock.calls).toEqual([[workspace.activePaneId, "media"]]);
+  });
+
   test("a switch takes the keyboard off what the workspace being left was showing", async () => {
     tab("pages/home.json", { mode: "design" });
     document.body.innerHTML = `<div data-jx-region="pane.${workspace.activePaneId}/stage">
