@@ -159,7 +159,7 @@ describe("rows of a built list", () => {
     expect(html).not.toContain("width:");
     expect(html).not.toContain("title=");
     expect(html).not.toContain("data-none");
-    expect(html).toContain("${");
+    expect(html).toContain("&#36;{6*7}");
   });
 
   it("renders a list in the browser when a handler writes into it", () => {
