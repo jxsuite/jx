@@ -285,6 +285,28 @@ describe("collections", () => {
     );
   });
 
+  test("binds an existing collection's own heading and picture fields", () => {
+    const schema = {
+      properties: { name: { type: "string" }, "menu-photo": { format: "image", type: "string" } },
+      type: "object" as const,
+    };
+    const fields = schemaPresets(schema, false);
+    expect(fields).toEqual(["title", "image"]);
+    const page = collectionPageBody("menu", fields, undefined, { contentFormat: null }, schema);
+    expect(page.title).toBe("${state.entry.data.name}");
+    expect(page.children).toEqual([
+      { tagName: "h1", textContent: "${state.entry.data.name}" },
+      {
+        attributes: {
+          alt: "${state.entry.data.name}",
+          loading: "lazy",
+          src: '${state.entry.data["menu-photo"]}',
+        },
+        tagName: "img",
+      },
+    ]);
+  });
+
   test("the own page is the blog starter's shape: $paths, a ContentEntry, the template, a bound body", () => {
     const page = collectionPageBody(
       "recipes",
@@ -324,6 +346,16 @@ describe("collections", () => {
         tagName: "img",
       },
     ]);
+  });
+
+  test("a picture is bound through an image object, and a list of pictures is passed over", () => {
+    const page = collectionPageBody("menu", ["image"], undefined, CTX, {
+      properties: {
+        gallery: { items: { format: "image", type: "string" }, type: "array" },
+        photo: { properties: { src: { type: "string" } }, type: "object" },
+      },
+    });
+    expect(JSON.stringify(page.children)).toContain("${state.entry.data.photo.src}");
   });
 
   test("own page off writes no page; a JSON project writes JSON entries", () => {

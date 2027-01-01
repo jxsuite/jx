@@ -43,26 +43,25 @@ The `@jxsuite/auth` extension gives your site user accounts: sign-up and sign-in
 Auth is an extension package, and it keeps its accounts in a database, so it builds on what **[Databases](/docs/studio/data)** already set up:
 
 1. **Have a connection.** Add one in **[Connections](/docs/studio/data/connections)** if the project has none, because the account tables live on one of them.
-2. **Install the package.** Type `@jxsuite/auth` into _Settings > Dependencies_ and click **Add** (see **[Dependencies and imports](/docs/studio/projects/dependencies)**).
-3. **List it as an extension.** Open the project file and add `"@jxsuite/auth"` to its `extensions` array, since that list is what switches the section on. Studio has no field for it yet, so this one edit happens in the **[Code editor](/docs/studio/logic/code)**; the array is described in **[the project file](/docs/framework/site/project-json)**.
-4. **Pick a server-capable adapter.** Set the build adapter to **Cloudflare Pages**, **Cloudflare Workers**, **Node** or **Bun** under **How it is built** in **[Publish](/docs/studio/publish) › Hosting**; it is `build.adapter` in the project file. A site with accounts is no longer purely static, and the build says so if you leave it on Static.
+2. **Turn on Authentication.** In _Settings > Integrations > Extensions_, flip the **Authentication** switch. Studio installs `@jxsuite/auth` if the project does not have it yet, and adds it to the project file's `extensions` array (see **[Project settings](/docs/studio/projects/settings#extensions)**).
+3. **Pick a server-capable adapter.** Set the build adapter to **Cloudflare Pages**, **Cloudflare Workers**, **Node** or **Bun** under **How it is built** in **[Publish](/docs/studio/publish) › Hosting**; it is `build.adapter` in the project file. A site with accounts is no longer purely static, and the build says so if you leave it on Static.
 
 Reopen Settings and an **Authentication** section is waiting. Filling it in writes an `auth` section into the project file.
 
 ### The Authentication settings section
 
-The section is a single form, and every field is optional. Auth is on once at least one field is set, and storing the signing secret is enough. With every field blank the section turns nothing on, in `jx dev` and in the build alike. The defaults below are what applies when you leave one blank:
+The section is a single form, and every field is optional. **Methods**, **Providers** and **Redirects** are boxes you write JSON into, such as `{ "emailPassword": false }` or `{ "afterSignIn": "/account" }`. Auth is on once at least one field is set, and storing the signing secret is enough. With every field blank the section turns nothing on, in `jx dev` and in the build alike. The defaults below are what applies when you leave one blank:
 
 - **Connection** (`connection`): which of your **[connections](/docs/studio/data/connections)** stores the account tables. Defaults to the first one you declared.
 - **Secret Env** (`secretEnv`): the _name_ of the environment variable holding the signing secret that protects sessions. Defaults to `BETTER_AUTH_SECRET`. It renders as a secret field: paste any long random string and it's stored as described above. Auth refuses to start without a value for it.
-- **Methods** (`methods`): first-party sign-in methods; **Email Password** (`emailPassword`, on by default) enables classic email + password accounts. Jx sends no verification email, so the address on an account is whatever the person typed. See the warning below.
-- **Providers** (`providers`): social sign-in, keyed by provider (`github`, `google`, …), each with a **Client ID Env** (`clientIdEnv`) and **Client Secret Env** (`clientSecretEnv`). As everywhere, these are env-var _names_; leave them blank and the provider's own defaults apply (`GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`). Setting one up takes a couple more steps; see **Social sign-in** below.
-- **Redirects** (`redirects`): **After Sign In** and **After Sign Out**, the paths a visitor lands on after each. Leave them empty and the page stays where it is.
+- **Methods** (`methods`): first-party sign-in methods; `emailPassword` (on by default) enables classic email + password accounts. Jx sends no verification email, so the address on an account is whatever the person typed. See the warning below.
+- **Providers** (`providers`): social sign-in, keyed by provider (`github`, `google`, …), each with a `clientIdEnv` and a `clientSecretEnv`. As everywhere, these are env-var _names_; leave them blank and the provider's own defaults apply (`GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`). Setting one up takes a couple more steps; see **Social sign-in** below.
+- **Redirects** (`redirects`): `afterSignIn` and `afterSignOut`, the paths a visitor lands on after each. Leave them empty and the page stays where it is.
 - **Roles** (`roles`): role names you want to grant (say `admin`, `editor`), usable in table rules as `role:admin`. Declaring any role is also what adds the `role` column to the `user` table.
 - **Trusted Origins** (`trustedOrigins`): extra origins allowed to call the sign-in routes; most sites leave this empty, since a site's own pages are always allowed.
 
 :::doc-warning
-An email + password account is created without checking that the person owns the address. Do not grant a role or open a table because of what an email address says (a company domain, for example). Assign roles yourself in the data grid, or turn **Email Password** off and use a social provider, which hands you an address the provider has already verified.
+An email + password account is created without checking that the person owns the address. Do not grant a role or open a table because of what an email address says (a company domain, for example). Assign roles yourself in the data grid, or set `emailPassword` to `false` and use a social provider, which hands you an address the provider has already verified.
 :::
 
 ### Account tables and roles

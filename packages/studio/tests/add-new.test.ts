@@ -1047,6 +1047,22 @@ describe("a page for a collection that has none", () => {
     ]);
   });
 
+  test("binds the heading and picture to the fields the collection has", async () => {
+    const menu = {
+      menu: {
+        schema: {
+          properties: { name: { type: "string" }, image: { format: "image", type: "string" } },
+        },
+        source: "./content/menu",
+      },
+    };
+    setup({}, { content: menu });
+    await flow.addCollectionPage("menu");
+    const page = fileJson("pages/menu/[slug].jxn");
+    expect(page.title).toBe("${state.entry.data.name}");
+    expect(JSON.stringify(page.children)).toContain("state.entry.data.image");
+  });
+
   test("refuses a collection the project does not declare, and one that already has the page", async () => {
     setup({ "pages/recipes/[slug].jxn": "{}" }, { content: RECIPES });
     expect(await flow.addCollectionPage("gone")).toBeNull();

@@ -134,13 +134,13 @@ The new one carries a small **↳** marker, and hovering it names the document y
 
 :kbd[⌘\\] puts the open document in a **second pane** beside the first. Both are real: each has its own strip of documents, its own context bar and its own editing surface, and either can be a live canvas. Watch the JSON while you edit visually, keep a layout on screen while you edit the page it wraps, or put the same page at two breakpoints side by side.
 
-**Any document can be split.** The tab moves across as it is, so a page you were designing arrives still in Design rather than reopening as Code, and the side pane offers every editor and every view the document supports.
+**Any document can be split.** If it is the only one open, the first pane stays empty until you open something there. The tab moves across as it is, so a page you were designing arrives still in Design rather than reopening as Code, and the side pane offers every editor and every view the document supports.
 
 - **Drag the divider** to change the split. Double-click it to go back to even; the ratio is remembered with the rest of your layout.
 - **Click into a pane to work in it.** The Inspector, the Outline, the block action bar and every keyboard shortcut follow the pane you last clicked in: its canvas, its bars, its editor, anywhere. :kbd[⌘⌥0] focuses the side pane without the mouse, and **Focus Primary Pane** in the palette goes back.
 - **Drag a document across**, onto the other pane's strip, or onto the right edge of the canvas to create the second pane. :kbd[⌘\\] is the keyboard form of the same move.
 - **Open to the Side**, from a file's right-click menu, is the Files tree's own route to a second pane: it opens the file beside whatever you are already looking at, and puts you in it.
-- **Close Side Pane** collapses the split. Closing a pane never closes documents. They move back into the pane that remains, and a pane you empty collapses on its own instead of standing there empty.
+- **Close Side Pane** collapses the split. Closing a pane never closes documents. They move back into the pane that remains, and a side pane you empty collapses on its own instead of standing there empty.
 
 The two panes are independent in everything a document owns: each keeps its own view, breakpoint, color scheme, zoom and selection, and editing in one leaves the other exactly as it was.
 

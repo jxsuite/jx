@@ -23,22 +23,22 @@
  *
  * Six things the strip owes the author:
  *
- * - **A label that identifies the document.** A realistic Jx session has four tabs whose basename is
- *   `index.md`, so the label is the shortest unique path suffix — and for a page, its ROUTE, which
- *   is the name the author actually thinks in (`/blog/[slug]`, not a fourth `index.md`).
- * - **A way to reach a tab that is off-screen.** The horizontal scrollbar is hidden by design and the
- *   wheel handler below is a mouse affordance, so a trackpad user with fifteen files open had no
- *   way at all. The overflow chevron lists every tab currently out of view.
+ * - **A label that identifies the document.** A realistic Jx session has four tabs whose basename
+ *   is `index.md`, so the label is the shortest unique path suffix — and for a page, its ROUTE,
+ *   which is the name the author actually thinks in (`/blog/[slug]`, not a fourth `index.md`).
+ * - **A way to reach a tab that is off-screen.** The horizontal scrollbar is hidden by design and
+ *   the wheel handler below is a mouse affordance, so a trackpad user with fifteen files open had
+ *   no way at all. The overflow chevron lists every tab currently out of view.
  * - **A pin**, so the four documents you keep coming back to hold the head of the strip and no
  *   preview open can take their slot.
  * - **Drag reorder**, clamped so a drag can never interleave a pinned tab with an unpinned one.
- * - **Preview tabs.** A single click from the tree or the palette opens ITALIC and replaceable. This
- *   is worth more in Jx than in VS Code, because the palette's `@`/`#` modes make browsing cheap
- *   and browsing must not litter. Committing — an edit, a pin, a double-click — makes the tab
+ * - **Preview tabs.** A single click from the tree or the palette opens ITALIC and replaceable.
+ *   This is worth more in Jx than in VS Code, because the palette's `@`/`#` modes make browsing
+ *   cheap and browsing must not litter. Committing — an edit, a pin, a double-click — makes the tab
  *   permanent.
- * - **A context menu**, which is `registry.forPlacement("context/tab")` and nothing else. Six records
- *   declare that placement; until this menu existed, right-click — the gesture the placement is FOR
- *   — reached none of them. See {@link placedTabItems}.
+ * - **A context menu**, which is `registry.forPlacement("context/tab")` and nothing else. Six
+ *   records declare that placement; until this menu existed, right-click — the gesture the
+ *   placement is FOR — reached none of them. See {@link placedTabItems}.
  */
 
 import { effect, effectScope } from "../reactivity";
@@ -361,6 +361,17 @@ function render() {
       _strips.delete(host);
       _drawing.delete(host);
     }
+  }
+}
+
+/**
+ * Draw the strips again because a host has appeared. A split publishes the new pane before the grid
+ * has built its cell, so the render that the split causes finds no host of its own for that pane
+ * and borrows the primary's. The grid calls this once the cell's strip host exists.
+ */
+export function repaint(): void {
+  if (_scope) {
+    render();
   }
 }
 

@@ -481,6 +481,24 @@ describe("the grid", () => {
     expect(keys).toEqual(["content/blog/hello.md", "pages/about.json", "pages/index.json"]);
   });
 
+  test("leaves out a collection that keeps one set of entries for every language", async () => {
+    resetStudioState({
+      projectConfig: {
+        content: {
+          blog: { source: "./content/blog/{locale}" },
+          menu: { source: "./content/menu" },
+        },
+        i18n: { defaultLocale: "en", locales: ["en", "fr"] },
+        name: "Demo",
+      },
+      projectRoot: "/demo",
+    });
+    installMockPlatform({}, { ...SEED, "content/menu/soup.md": "# soup" });
+    const host = await paintSettled();
+    const keys = parts(host, "key").map((el) => el.textContent.trim());
+    expect(keys).toEqual(["content/blog/hello.md", "pages/about.json", "pages/index.json"]);
+  });
+
   test("names the source column, so `stale` has a referent on screen", async () => {
     const host = await paintSettled();
     expect(part(host, "default-mark")?.textContent).toBe("source");

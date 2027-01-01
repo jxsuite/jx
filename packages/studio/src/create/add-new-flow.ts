@@ -592,6 +592,7 @@ export async function addCollectionPage(name: string, locale?: string): Promise<
     // The language's own template when it has one; the project's default otherwise, and without one.
     layoutValueFor(templateForLocale(ctx, language), ctx),
     ctx,
+    collection.schema,
   );
   try {
     await writeOne(path, { doc, format: null }, false);

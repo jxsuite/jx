@@ -259,6 +259,16 @@ describe("i18n.createTranslation", () => {
     expect(opened).toEqual(["pages/fr/about.json"]);
   });
 
+  test("refuses an entry of a collection that has no {locale} folder", async () => {
+    resetStudioState({
+      projectConfig: { content: { menu: { source: "./content/menu" } }, i18n: EN_FR },
+    });
+    resetWorkspaceWithTab(undefined, { documentPath: "content/menu/soup.md" });
+    await liveRegistry().run("i18n.createTranslation", { locale: "fr" });
+    expect(created).toEqual([]);
+    expect(said()).toContain("content/menu/soup.md cannot have a translation");
+  });
+
   test("a cancelled name field opens nothing", async () => {
     createResult = null;
     await liveRegistry().run("i18n.createTranslation", { locale: "fr" });

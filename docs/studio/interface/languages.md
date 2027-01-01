@@ -13,7 +13,7 @@ code:
 
 # Languages
 
-A [multilingual Jx site](/docs/framework/site/i18n) keeps each language in its own directory (`pages/fr-ca/about.json` beside `pages/about.json`), and that is the whole mapping. There is no message catalog and no `t()`: a translation is a **different file**, so Studio's job is to show you which files exist, which do not, and which have fallen behind.
+A [multilingual Jx site](/docs/framework/site/i18n) keeps each language in its own directory (`pages/fr-ca/about.jxn` beside `pages/about.jxn`), and that is the whole mapping. There is no message catalog and no `t()`: a translation is a **different file**, so Studio's job is to show you which files exist, which do not, and which have fallen behind.
 
 Every surface here appears only once the project file declares more than one locale.
 
@@ -42,7 +42,7 @@ When each language has its own team, its own pages and its own entries, you rare
 
 Choose **All languages** to see everything again. The choice is yours and this project's: it is remembered the next time you open the project, and it doesn't change what anyone else sees.
 
-What counts as a language's page is the language it is published in. With the default language unprefixed (`/about` is English), working in English lists `pages/about.json` and working in French lists `pages/fr-ca/…`. A page or entry that belongs to no language, such as an entry of a collection you don't keep per language, is listed in every language. An empty list says which language emptied it: _No pages in বাংলা yet_, or _No videos in বাংলা yet. 12 in other languages._ A collection whose entries are published by a template page in each language names the working language's page, or says that language has none, with **Add one** to write it.
+What counts as a language's page is the language it is published in. With the default language unprefixed (`/about` is English), working in English lists `pages/about.jxn` and working in French lists `pages/fr-ca/…`. A page or entry that belongs to no language, such as an entry of a collection you don't keep per language, is listed in every language. An empty list says which language emptied it: _No pages in বাংলা yet_, or _No videos in বাংলা yet. 12 in other languages._ A collection whose entries are published by a template page in each language names the working language's page, or says that language has none, with **Add one** to write it.
 
 It also decides which language's content the canvas draws where a document has no language of its own. A layout or a component that lists the latest videos draws the working language's videos. A page that has a language keeps it: a French page shows its French entries whatever you are working in. The entry picker on a collection's page offers the entries that page can show: a page in a language offers that language's entries, and a page in none offers the working language's. Change the working language and the canvas draws again in the new one, and if the entry you were previewing isn't in the new language, the picker moves to that language's first entry. Content cards still show every language's entries. Under **All languages** nothing is narrowed, so such a list holds every language's entries.
 
@@ -54,7 +54,7 @@ The **Language** picker in the Content workspace's toolbar is the same choice, s
 
 ## Languages panel: what exists, what doesn't
 
-:kbd[⌘K] → **Show Translation Parity** opens **Languages** in the Navigator. It is a grid: one row per page, one column per language, and one of three answers in every cell.
+:kbd[⌘K] → **Show Translation Parity** opens **Languages** in the Navigator. It is a grid: one row per page or entry, one column per language, and one of three answers in every cell. A collection whose source has no `{locale}` folder serves the same entries to every language, so its entries are not listed and **Create Translation** declines them.
 
 | Cell        | Means                                                       | Clicking it              |
 | ----------- | ----------------------------------------------------------- | ------------------------ |
@@ -62,7 +62,7 @@ The **Language** picker in the Content workspace's toolbar is the same choice, s
 | **stale**   | it is there, and older than the page it was translated from | opens it                 |
 | **missing** | it is not there, and this is where it would go              | creates it, and opens it |
 
-A page whose URL is translated still counts as one page: the panel reads the same `$translationKey` the build does, so `pages/fr-ca/a-propos.json` sits in the French column of `pages/about.json`'s row instead of starting a row of its own.
+A page whose URL is translated still counts as one page: the panel reads the same `$translationKey` the build does, so `pages/fr-ca/a-propos.jxn` sits in the French column of `pages/about.jxn`'s row instead of starting a row of its own.
 
 This is the one thing the rest of the toolchain cannot tell you. A build is perfectly happy to ship a French page that went wrong six months ago, and the `hreflang` links will dutifully advertise it. The Files panel draws `fr-ca/` the way it draws any folder, and a page nobody has translated is invisible precisely because the file that would prove it doesn't exist.
 

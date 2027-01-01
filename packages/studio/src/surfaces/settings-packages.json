@@ -88,7 +88,7 @@
       "attributes": {
         "part": "intro"
       },
-      "textContent": "This project's npm dependencies. Adding, updating, removing and reinstalling each run bun in the project root."
+      "textContent": "This project's npm dependencies. Studio installs them with npm's own installer and records exact versions in package-lock.json."
     },
     {
       "tagName": "div",
