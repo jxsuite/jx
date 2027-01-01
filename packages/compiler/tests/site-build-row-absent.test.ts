@@ -35,6 +35,7 @@ describe("a row template that finds nothing", () => {
                 "aria-current": "${$map.item.current ? 'page' : null}",
                 "data-note": "${$map.item.missing}",
                 "data-branch": "${state.flag ? item.label : null}",
+                "data-bracket": '${state["$map"].item.missing}',
                 "data-picked": "${state.picked}",
                 "data-word": "${state.flag ? 'item' : null}",
                 "data-found": "${state.pages.find((item) => item.nope) ?? null}",
@@ -89,6 +90,7 @@ describe("a row template that finds nothing", () => {
     expect(html).not.toContain("data-note");
     // A row read in a branch the build did not take is still a row read.
     expect(html).not.toContain("data-branch");
+    expect(html).not.toContain("data-bracket");
   });
 
   it("leaves the module no row to read", () => {

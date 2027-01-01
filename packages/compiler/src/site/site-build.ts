@@ -23,8 +23,9 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { transformSync } from "esbuild";
+import type * as Esbuild from "esbuild";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
@@ -3176,6 +3177,9 @@ function namesRow(body: string): boolean {
   if (known !== undefined) {
     return known;
   }
+  /* SAFETY: the module `require` returns is the package the type import names. It is loaded here,
+     not at the top, so a build with no row template never loads esbuild's native binary. */
+  const { transformSync } = createRequire(import.meta.url)("esbuild") as typeof Esbuild;
   const { code } = transformSync(`function row() { ${body} }`, {
     define: { $map: ROW_MARK, index: ROW_MARK, item: ROW_MARK, "state.$map": ROW_MARK },
   });
