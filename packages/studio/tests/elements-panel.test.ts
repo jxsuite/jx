@@ -964,4 +964,19 @@ describe("Insert panel — arrow keys", () => {
     expect(await press(first, "End")).toBe(shown.at(-1)!);
     expect(await press(shown.at(-1)!, "Home")).toBe(first);
   });
+
+  test("leave a chord on a card alone", async () => {
+    const panel = await renderElements();
+    const card = panel.querySelector<HTMLElement>('[part="element-card"]')!;
+    card.focus();
+    const chord = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      key: "End",
+    });
+    card.dispatchEvent(chord);
+    expect(chord.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(card);
+  });
 });
