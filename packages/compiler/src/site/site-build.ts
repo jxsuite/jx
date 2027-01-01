@@ -3162,6 +3162,9 @@ interface RowRead {
 /** Stands for a row name in {@link namesRow}; the spelling is one no document would write. */
 const ROW_MARK = "__jxRowRead";
 
+/** Every row of a list runs the same bodies, and one transform costs about half a millisecond. */
+const rowNaming = new Map<string, boolean>();
+
 /**
  * Whether an expression names the row anywhere, in a branch taken or not. esbuild's `define`
  * replaces only unbound references, so a string's words and a callback's own `item` are left out.
@@ -3169,10 +3172,16 @@ const ROW_MARK = "__jxRowRead";
  * @param body - A `return` statement, as the evaluator compiles it
  */
 function namesRow(body: string): boolean {
+  const known = rowNaming.get(body);
+  if (known !== undefined) {
+    return known;
+  }
   const { code } = transformSync(`function row() { ${body} }`, {
     define: { $map: ROW_MARK, index: ROW_MARK, item: ROW_MARK, "state.$map": ROW_MARK },
   });
-  return code.includes(ROW_MARK);
+  const named = code.includes(ROW_MARK);
+  rowNaming.set(body, named);
+  return named;
 }
 
 /**
