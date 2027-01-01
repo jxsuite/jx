@@ -1,0 +1,76 @@
+import { describe, expect, test } from "bun:test";
+
+import { serializeJxMarkdown } from "../src/serialize.ts";
+import { transpileJxMarkdown } from "../src/transpile.ts";
+
+const resave = (source: string, edit: (children: unknown[]) => void = () => {}) => {
+  const doc = transpileJxMarkdown(source);
+  // SAFETY: every source these tests transpile has a list of children, or none.
+  edit((doc.children ?? []) as unknown[]);
+  return serializeJxMarkdown(doc, { source });
+};
+
+describe("comments and declarations survive a save", () => {
+  test.each([
+    "Intro.\n\n<!-- more -->\n\nThe rest.\n",
+    "<!-- top -->\n\n# Title\n\n<!-- end -->\n",
+    "<!-- only -->\n",
+    "<!DOCTYPE html>\n\na\n",
+    "<![CDATA[a b]]>\n\na\n",
+    "<?php echo 1 ?>\n\na\n",
+    "<!-- one\n\ntwo -->\n<!-- three -->\n\na\n",
+    "- a\n\n<!-- between -->\n\n- b\n",
+    "---\ntitle: t\n---\n\n<!-- more -->\n\na\n",
+  ])("%j is unchanged", (source) => {
+    const saved = resave(source);
+    expect(resave(saved)).toBe(saved);
+    for (const comment of source.match(/<[!?][\s\S]*?>(?=\n)/g) ?? []) {
+      expect(saved).toContain(comment);
+    }
+  });
+
+  test("does not repeat text that a comment line also holds", () => {
+    const saved = resave("<!-- a --> text <!-- b -->\n");
+    expect(saved.match(/text/g)).toHaveLength(1);
+  });
+
+  test("stays beside its neighbour when the text around it is edited", () => {
+    const source = "Intro.\n\n<!-- more -->\n\nThe rest.\n";
+    const edited = resave(source, (children) => {
+      children.unshift({ tagName: "h1", textContent: "New" });
+      children[2] = { tagName: "p", textContent: "Changed." };
+    });
+    expect(edited).toBe("# New\n\nIntro.\n\n<!-- more -->\n\nChanged.\n");
+  });
+
+  test("follows the block below when the one above is rewritten", () => {
+    const source = "Intro.\n\n<!-- more -->\n\nThe rest.\n";
+    const edited = resave(source, (children) => {
+      children[0] = { tagName: "p", textContent: "Other." };
+    });
+    expect(edited).toBe("Other.\n\n<!-- more -->\n\nThe rest.\n");
+  });
+
+  test("is kept when every block around it changes", () => {
+    const edited = resave("a\n\n<!-- x -->\n\nb\n", (children) => {
+      children.splice(0, 2, { tagName: "p", textContent: "c" });
+    });
+    expect(edited).toBe("c\n\n<!-- x -->\n");
+  });
+
+  test("is kept when the neighbour above is deleted", () => {
+    const edited = resave("a\n\nb\n\n<!-- x -->\n\nc\n", (children) => {
+      children.splice(1, 2);
+    });
+    expect(edited).toBe("a\n\n<!-- x -->\n");
+  });
+});
+
+describe("a comment whose neighbours are all rewritten", () => {
+  test("follows the nearest block that survived below", () => {
+    const edited = resave("a\n\nb\n\n<!-- x -->\n\nc\n\nd\n", (children) => {
+      children.splice(0, 3, { tagName: "p", textContent: "e" });
+    });
+    expect(edited).toBe("e\n\n<!-- x -->\n\nd\n");
+  });
+});

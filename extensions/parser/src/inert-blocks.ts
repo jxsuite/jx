@@ -1,0 +1,115 @@
+/**
+ * Raw HTML that builds no element (a comment, declaration, CDATA section or processing instruction)
+ * has no Jx node, so a save would delete it. Where it stands on its own lines in the text a
+ * document was read from, it is put back beside the same neighbouring block.
+ */
+import type { JsonValue } from "@jxsuite/schema/types";
+import { startOffset } from "./source-style.ts";
+import type { MdastNode } from "./types.ts";
+
+/** A whole HTML block made only of constructs the HTML parser builds nothing from. */
+const INERT =
+  /^(?:\s*(?:<!--(?:(?!-->)[\s\S])*-->|<!\[CDATA\[[^>]*\]\]>|<![A-Za-z][^>]*>|<\?[^>]*\?>))+\s*$/;
+
+const isInert = (node: MdastNode) => node.type === "html" && INERT.test(node.value ?? "");
+
+/** A block's meaning without where it sat, so the same block matches in two texts. */
+const blockKey = (node: MdastNode) =>
+  JSON.stringify(node, (key, value: JsonValue) => (key === "position" ? undefined : value));
+
+/** For each source block, the written block it is, along the longest run both keep in order. */
+function align(source: string[], written: string[]): (number | undefined)[] {
+  const width = written.length + 1;
+  const longest = new Uint32Array((source.length + 1) * width);
+  const at = (i: number, j: number) => longest[i * width + j] ?? 0;
+  for (let i = source.length - 1; i >= 0; i--) {
+    for (let j = written.length - 1; j >= 0; j--) {
+      longest[i * width + j] =
+        source[i] === written[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+    }
+  }
+  const pairs: (number | undefined)[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < source.length && j < written.length) {
+    if (source[i] === written[j]) {
+      pairs[i] = j;
+      i += 1;
+      j += 1;
+    } else if (at(i + 1, j) >= at(i, j + 1)) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return pairs;
+}
+
+/**
+ * The written block a source block's predecessor count points at: the gap before `count` blocks.
+ * The block just above is preferred, then the one just below, then any that survived.
+ */
+function gapFor(count: number, pairs: (number | undefined)[], blocks: number): number {
+  const above = pairs[count - 1];
+  if (above !== undefined) {
+    return above + 1;
+  }
+  const below = pairs[count];
+  if (below !== undefined) {
+    return below;
+  }
+  for (let i = count - 2; i >= 0; i--) {
+    const pair = pairs[i];
+    if (pair !== undefined) {
+      return pair + 1;
+    }
+  }
+  return pairs.slice(count + 1).find((pair) => pair !== undefined) ?? Math.min(count, blocks);
+}
+
+/**
+ * `body` with the inert blocks of `sourceBody` put back.
+ *
+ * @param body - The Markdown about to be saved, without frontmatter
+ * @param sourceBody - The Markdown the document was read from, without frontmatter
+ * @param parse - Parses Markdown to its mdast tree
+ */
+export function keepInertBlocks(
+  body: string,
+  sourceBody: string,
+  parse: (markdown: string) => MdastNode,
+): string {
+  const held: { text: string; count: number }[] = [];
+  const sourceKeys: string[] = [];
+  for (const node of parse(sourceBody).children ?? []) {
+    if (isInert(node)) {
+      held.push({ count: sourceKeys.length, text: (node.value ?? "").replaceAll("\r\n", "\n") });
+    } else {
+      sourceKeys.push(blockKey(node));
+    }
+  }
+  if (held.length === 0) {
+    return body;
+  }
+  const blocks = parse(body).children ?? [];
+  const writtenKeys = blocks.map((block) => blockKey(block));
+  const pairs = align(sourceKeys, writtenKeys);
+  const gaps: string[][] = Array.from({ length: blocks.length + 1 }, () => []);
+  for (const { count, text } of held) {
+    gaps[gapFor(count, pairs, blocks.length)]?.push(text);
+  }
+  let out = "";
+  let done = 0;
+  for (const [index, block] of blocks.entries()) {
+    const start = startOffset(block) ?? done;
+    out += body.slice(done, start);
+    out += (gaps[index] ?? []).map((text) => `${text}\n\n`).join("");
+    done = start;
+  }
+  out += body.slice(done);
+  const tail = gaps[blocks.length] ?? [];
+  if (tail.length > 0) {
+    out = [out.trimEnd(), ...tail].filter(Boolean).join("\n\n");
+  }
+  return out;
+}

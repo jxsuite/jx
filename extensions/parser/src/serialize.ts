@@ -46,6 +46,7 @@ import {
   PROTOTYPE_DIRECTIVE_NAMES,
   styleAttributeName,
 } from "./transpile.ts";
+import { keepInertBlocks } from "./inert-blocks.ts";
 import { bodyText, frontmatterText, markdownMarkers, spliceFrontmatter } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
 import type {
@@ -268,7 +269,8 @@ export interface SerializeOptions<ScopeValue = JxDocumentValue> {
   /**
    * Roundtrip mode: the text the document was read from. Every frontmatter key whose value is
    * unchanged keeps its own spelling (quotes, wrapping, block style, comments), and the body is
-   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`).
+   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`). An
+   * HTML comment or declaration standing on its own lines is put back (`inert-blocks.ts`).
    */
   source?: string;
 }
@@ -2507,8 +2509,8 @@ function decodeHtmlEntities(str: string) {
  * Serialize a Jx document to markdown source.
  *
  * - `mode: "roundtrip"` (default) — frontmatter + directives; inverse of `transpileJxMarkdown()`.
- * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements inlined
- *   via `componentDefs`, templates evaluated via injected hooks.
+ * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements
+ *   inlined via `componentDefs`, templates evaluated via injected hooks.
  */
 export function serializeJxMarkdown<ScopeValue>(
   doc: JxDocument,
@@ -2565,6 +2567,7 @@ function serializeRoundtrip<ScopeValue>(
     }
   }
 
+  let body = "";
   if (Array.isArray(doc.children) && doc.children.length > 0) {
     const mdast = jxToMdast(doc, opts);
     const markers =
@@ -2581,8 +2584,12 @@ function serializeRoundtrip<ScopeValue>(
       });
     // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
     holdAddresses(mdast);
-    lines.push(releaseHeld(processor.stringify(mdast)));
+    body = releaseHeld(processor.stringify(mdast));
   }
+  if (opts.source !== undefined) {
+    body = keepInertBlocks(body, bodyText(opts.source), parseMarkdown);
+  }
+  lines.push(body);
 
   return `${lines.join("\n").trim()}\n`;
 }
@@ -2601,12 +2608,12 @@ function serializeRoundtrip<ScopeValue>(
 /** The markers the body of `source` was written with (`source-style.ts`). */
 function sourceMarkers(source: string): MarkdownMarkers {
   const body = bodyText(source);
-  const tree = createProcessor()
-    .use(remarkParsePlugin)
-    .use(remarkGfm)
-    .use(remarkDirective)
-    .parse(body);
-  return markdownMarkers(tree, body);
+  return markdownMarkers(parseMarkdown(body), body);
+}
+
+/** The mdast tree of a Markdown body, with the syntax this module writes. */
+function parseMarkdown(body: string): MdastNode {
+  return createProcessor().use(remarkParsePlugin).use(remarkGfm).use(remarkDirective).parse(body);
 }
 
 function stringifyFrontmatter(frontmatter: DirectiveProps): string {
