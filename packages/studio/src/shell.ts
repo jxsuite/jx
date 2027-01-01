@@ -4,9 +4,9 @@
  *
  * Companion to `view.ts`, and the other half of the split that `view.ts` used to straddle:
  *
- * - `view` holds render **outputs** — Monaco instances, the panzoom wrap, observers, DOM refs and the
- *   per-render cleanup arrays. It stays a plain object, because wrapping a live editor instance and
- *   detached DOM nodes in a reactive proxy is an active hazard.
+ * - `view` holds render **outputs** — Monaco instances, the panzoom wrap, observers, DOM refs and
+ *   the per-render cleanup arrays. It stays a plain object, because wrapping a live editor instance
+ *   and detached DOM nodes in a reactive proxy is an active hazard.
  * - `shell` (here) holds UI **inputs** — which panel each dock shows, whether each dock is open and
  *   how wide, the focused region, the workspace, and the project-level state (source control, the
  *   stylebook selection, the settings tab) that a _document_ must not own.
@@ -438,16 +438,16 @@ export interface WorkspacePreset {
  * The six presets.
  *
  * - **Design** draws the rail and both side docks: the canvas, its outline and its inspector.
- * - **Content** opens the Navigator on the Collections panel and collapses the Inspector, drawing it
- *   while an entry is being written on the canvas.
- * - **Media** and **Publish** collapse both side docks: each one's home is a surface that lays itself
- *   out (the media grid, the change list).
+ * - **Content** opens the Navigator on the Collections panel and collapses the Inspector, drawing
+ *   it while an entry is being written on the canvas.
+ * - **Media** and **Publish** collapse both side docks: each one's home is a surface that lays
+ *   itself out (the media grid, the change list).
  * - **Styles** opens the Navigator on the Styles panel (variables, element defaults and color
  *   schemes), and the Inspector on its Style tab only while the Elements view is on screen: that
  *   view selects an element default on a canvas, and the Inspector is where it is styled. Variables
  *   is edited in the view itself, and Code has no canvas, so both leave the pane its width.
- * - **Settings** collapses both side docks, as Media and Publish do: its home is the settings editor,
- *   whose section list is its own navigator.
+ * - **Settings** collapses both side docks, as Media and Publish do: its home is the settings
+ *   editor, whose section list is its own navigator.
  *
  * Only Design and Content draw a tab strip; the other four draw their home surface alone.
  */

@@ -154,6 +154,9 @@ export interface GroupView {
   /** The friendly name being typed into the add row, kept so an outside redraw does not take it. */
   addName: string;
   addValue: string;
+  /** Why the name was refused, drawn under its field, or `""`. */
+  addError: string;
+  addInvalid: boolean;
   nameHint: string;
   valueHint: string;
   nameLabel: string;
