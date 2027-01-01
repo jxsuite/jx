@@ -38,7 +38,7 @@ export const DATA_PAGE_SIZE = 50;
 /** SQL type → column kind (best-effort across sqlite/postgres type names). */
 export function kindForSqlType(type: string): GridColumnKind {
   const t = type.toLowerCase();
-  if (/(int|real|floa|doub|num|dec)/.test(t)) {
+  if (/(int|real|floa|doub|num|dec)/.test(t) && !/^(interval|point)/.test(t)) {
     return "number";
   }
   if (t.includes("bool")) {

@@ -55,7 +55,13 @@ import { html, render } from "lit-html";
    either. A plain property binding is dirty-checked against what lit last committed, so the write
    would be skipped exactly when the reader had changed it. `check-lit-conventions.ts` rule 1. */
 import { live } from "lit-html/directives/live.js";
-import { cellToText, coerceCellInput } from "./schema-columns";
+import { notify } from "../services/notify";
+import {
+  cellToText,
+  coerceCellInput,
+  isRefusedNumber,
+  refusedNumberMessage,
+} from "./schema-columns";
 import type { GridCellValue, GridColumn } from "./grid-source";
 
 /**
@@ -117,6 +123,9 @@ function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: strin
       /* Leaving a date editor as it opened is no edit: committing it would drop a value's time. */
       if (column.kind === "date" && raw === initial) {
         cancel();
+      } else if (isRefusedNumber(raw, column)) {
+        cancel();
+        notify.warn(refusedNumberMessage(raw), { key: "grid.number" });
       } else {
         success(coerceCellInput(raw, column));
       }

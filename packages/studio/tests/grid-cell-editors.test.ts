@@ -116,6 +116,31 @@ describe("editorForColumn", () => {
     expect(outcome.cancel).toBe(0);
   });
 
+  test("text that is not a number is not committed, and an emptied cell still clears", async () => {
+    const typo = openEditor(col("number"), 10);
+    await flush();
+    const input = typo.host.querySelector("input")!;
+    input.value = "abc";
+    keydown(input, "Enter");
+    expect(typo.outcome.success).toEqual([]);
+    expect(typo.outcome.cancel).toBe(1);
+
+    // JSON writes an infinity as null, so saving one would empty the field.
+    const huge = openEditor(col("number"), 10);
+    await flush();
+    const big = huge.host.querySelector("input")!;
+    big.value = "1e999";
+    keydown(big, "Enter");
+    expect(huge.outcome.success).toEqual([]);
+
+    const emptied = openEditor(col("number"), 10);
+    await flush();
+    const blank = emptied.host.querySelector("input")!;
+    blank.value = "";
+    keydown(blank, "Enter");
+    expect(emptied.outcome.success).toEqual([null]);
+  });
+
   test("text editor cancels on Escape and commits on blur", async () => {
     const escape = openEditor(col("string"), "hello");
     await flush();

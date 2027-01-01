@@ -69,6 +69,10 @@ describe("kindForSqlType", () => {
     expect(kindForSqlType("boolean")).toBe("boolean");
     expect(kindForSqlType("timestamp with time zone")).toBe("date");
     expect(kindForSqlType("text")).toBe("string");
+    // "int" inside a word does not make a number column, which would refuse what is typed there.
+    expect(kindForSqlType("interval")).toBe("string");
+    expect(kindForSqlType("point")).toBe("string");
+    expect(kindForSqlType("bigint")).toBe("number");
     expect(kindForSqlType("varchar(80)")).toBe("string");
   });
 });
