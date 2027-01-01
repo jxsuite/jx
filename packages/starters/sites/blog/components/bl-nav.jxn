@@ -17,6 +17,7 @@ bl-nav {
             display flex
             alignItems center
             justifyContent space-between
+            flexWrap wrap
             gap "1rem"
         }
         a href="/" "The Long Field" {

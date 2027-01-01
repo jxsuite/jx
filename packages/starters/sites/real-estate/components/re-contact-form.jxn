@@ -8,6 +8,7 @@ re-contact-form {
         input type=text name=name placeholder="Your name" required="true" aria-label="Your name" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.8rem 0.95rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"
@@ -25,6 +26,7 @@ re-contact-form {
         input type=email name=email placeholder="Email address" required="true" aria-label="Email address" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.8rem 0.95rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"
@@ -46,6 +48,7 @@ re-contact-form {
             input type=text name=intent placeholder="Buying or selling?" aria-label="Buying or selling" {
                 style {
                     width "100%"
+                    boxSizing border-box
                     padding "0.8rem 0.95rem"
                     border "1px solid var(--color-border-strong)"
                     borderRadius "var(--radius-sm)"
@@ -63,6 +66,7 @@ re-contact-form {
             input type=text name=area placeholder="Preferred area" aria-label="Preferred area" {
                 style {
                     width "100%"
+                    boxSizing border-box
                     padding "0.8rem 0.95rem"
                     border "1px solid var(--color-border-strong)"
                     borderRadius "var(--radius-sm)"
@@ -81,6 +85,7 @@ re-contact-form {
         textarea name=notes rows="4" placeholder="What are you looking for? Budget, bedrooms, timing…" aria-label=Notes {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.8rem 0.95rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"

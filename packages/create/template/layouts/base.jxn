@@ -19,7 +19,7 @@ div {
         }
     }
     main {
-        style flex="1" maxWidth="800px" margin="0 auto" padding="2rem" width="100%"
+        style flex="1" maxWidth="800px" margin="0 auto" padding="2rem" width="100%" boxSizing=border-box
         slot
     }
     footer {
