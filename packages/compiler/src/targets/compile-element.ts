@@ -112,10 +112,6 @@ import {
   isTagExpression,
 } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
-import { resolveShadowMode } from "../shadow.ts";
-import type { ToggleState } from "../shadow.ts";
-import type { FormatRegistry } from "@jxsuite/schema/format-registry";
-import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
 import {
   childLitTag,
   emitLitModule,
@@ -123,6 +119,10 @@ import {
   litTag,
   litTagImports,
 } from "./lit-namespace.ts";
+import { resolveShadowMode } from "../shadow.ts";
+import type { ToggleState } from "../shadow.ts";
+import type { FormatRegistry } from "@jxsuite/schema/format-registry";
+import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
 import type {
   JsonPrimitive,
   JxDocument,
