@@ -1301,6 +1301,16 @@ The cookie **name is data, never pattern syntax**: the reader splits the cookie 
 
 The binding writes the cookie when the entry is created and again on every change, so a declared `default` reaches the server from the first load, in the interpreter and in compiled output alike. **Consent consequence:** a page with a `Cookie` entry sets that cookie on the visitor's first visit, before any interaction, in a built site as in the interpreter. A site that gates cookies on consent must not declare the entry until consent is given, or must treat it as a cookie it sets on load.
 
+#### 11.2b The `IndexedDB` prototype's database
+
+> **Status: Implemented.** The runtime opens an entry through `openIndexedStore` (`packages/runtime/src/indexed-db.ts`), and a built module through an inlined copy (`idbHelperSource()` in `packages/compiler/src/targets/builtin-prototypes.ts`). One set of tests runs over both.
+
+An entry is `null` until its database opens. It then holds `{ database, store, version, isReady: true, getStore }`, or `{ error }` with the reason when the browser refuses. `getStore(mode = "readwrite", options)` opens a transaction on the entry's store alone, with the [IndexedDB](https://w3c.github.io/IndexedDB/) transaction options, and resolves to the `IDBObjectStore`.
+
+**Entries may share a `database`.** An entry whose store the open database lacks opens it again one version up and creates the store, whatever the entry's order and whenever it was added, so every entry has its store and nothing stored is lost. The declared `version` is therefore the lowest version the database opens at, not the one it stays at: a database already past it opens as it is. `keyPath`, `autoIncrement` and `indexes` apply when the store is created, and changing them does not change a store that exists.
+
+**A connection never blocks an upgrade.** It closes when another entry, tab or script asks to upgrade or delete the database, and the next `getStore` opens it again.
+
 ### 11.3 Timing Values
 
 > **Status: Implemented.** A site build resolves a `"compiler"` external class during the build, with or without an `$implementation` (§12.4, compiler.md §5.4), fetches a `"compiler"` `Request` (`resolvePrototypes` in `packages/compiler/src/site/prototype-resolver.ts`, `fetchAtBuildTime` in `packages/compiler/src/site/build-time-request.ts`), bakes both into the page, and fails on an entry it cannot resolve. A compiled page or element constructs a `"client"` external class (compiler.md §3) and calls a `"server"` entry's route (§11.4); each built-in's compiled support is §11.2's.

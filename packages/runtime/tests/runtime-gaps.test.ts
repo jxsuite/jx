@@ -1,6 +1,6 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { describe, test, expect, beforeEach, mock, spyOn } from "bun:test";
-import { isRef, reactive } from "@vue/reactivity";
+import { reactive } from "@vue/reactivity";
 import {
   applyStyle,
   buildScope,
@@ -844,77 +844,6 @@ describe("IndexedDB gaps", () => {
     await expect(
       resolvePrototype({ $prototype: "IndexedDB" }, reactive({}), "idb"),
     ).rejects.toThrow("requires database and store");
-  });
-
-  test("upgradeneeded creates store + indexes, success exposes getStore", async () => {
-    const indexCalls: [string, string, IDBIndexParameters][] = [];
-    const objectStore = {
-      createIndex: (name: string, keyPath: string, options: IDBIndexParameters) =>
-        indexCalls.push([name, keyPath, options]),
-    };
-    const storeNames = new Set<string>();
-    const db = {
-      createObjectStore: (name: string) => {
-        storeNames.add(name);
-        return objectStore;
-      },
-      objectStoreNames: { contains: (n: string) => storeNames.has(n) },
-      transaction: () => ({ objectStore: () => "the-store" }),
-    };
-    /* The runtime reads only `event.target.result` from an open-request event, and its `error`
-       listener takes no argument at all. */
-    const listeners: Record<string, (event?: { target: { result: typeof db } }) => void> = {};
-    const fakeReq = {
-      addEventListener: (n: string, cb: (event?: { target: { result: typeof db } }) => void) => {
-        listeners[n] = cb;
-      },
-      error: { message: "idb fail" },
-    };
-    Object.defineProperty(globalThis, "indexedDB", {
-      configurable: true,
-      value: { open: mock(() => fakeReq) },
-      writable: true,
-    });
-
-    const result = await resolvePrototype(
-      {
-        $prototype: "IndexedDB",
-        database: "gapsDb",
-        indexes: [{ keyPath: "name", name: "byName", unique: true }],
-        store: "gapsStore",
-      },
-      reactive({}),
-      "idb",
-    );
-    if (!isRef(result)) {
-      throw new Error("an IndexedDB entry must resolve to a ref");
-    }
-    expect(result.value).toBe(null);
-
-    listeners.upgradeneeded!({ target: { result: db } });
-    expect(storeNames.has("gapsStore")).toBe(true);
-    expect(indexCalls).toEqual([["byName", "name", { unique: true }]]);
-
-    listeners.success!({ target: { result: db } });
-    /* SAFETY: the `success` listener just ran synchronously and assigned the runtime's store API
-       object to the ref; `getStore` resolves to whatever the fake db's
-       `transaction().objectStore()` returns, which is the string "the-store". */
-    const api = result.value as {
-      database: string;
-      getStore: () => Promise<string>;
-      isReady: boolean;
-      store: string;
-      version: number;
-    };
-    expect(api.isReady).toBe(true);
-    expect(api.database).toBe("gapsDb");
-    expect(api.store).toBe("gapsStore");
-    expect(api.version).toBe(1);
-    expect(await api.getStore()).toBe("the-store");
-
-    listeners.error!();
-    expect(result.value).toEqual({ error: "idb fail" });
-    Reflect.deleteProperty(globalThis, "indexedDB");
   });
 });
 

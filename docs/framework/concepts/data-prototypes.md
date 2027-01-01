@@ -6,6 +6,7 @@ spec:
   - spec.md#12
 code:
   - packages/compiler/src/targets/builtin-prototypes.ts
+  - packages/runtime/src/indexed-db.ts
   - packages/runtime/src/request-url.ts
 ---
 
@@ -40,7 +41,7 @@ These resolve automatically, with no imports or `$src`, and each maps to a genui
 - `LocalStorage`: a persistent key-value entry that survives closing the browser.
 - `SessionStorage`: the same, scoped to the visit.
 - `Cookie`: a cookie with `maxAge`, `path`, `domain`, `secure`, and `sameSite`. Name it with the `__Host-` prefix and the rest is filled in for you: `Secure`, `Path=/`, and no `Domain`, which is what the browser requires of that name and refuses the cookie without. `SameSite: "none"` likewise implies `Secure`. There is no `expires`, because `maxAge` wins wherever both appear, and no `HttpOnly`, which a cookie written by the page could never read back. The cookie is written when the page loads, with the `default` if none is stored yet, and again on every change, in built pages as in the interpreter. A site that gates cookies on consent should not declare a `Cookie` entry before consent is given, because a visitor receives it on their first visit.
-- `IndexedDB`: a browser database store with indexes and CRUD helpers.
+- `IndexedDB`: a browser database store with indexes. Once the database opens, `getStore(mode, options)` gives you the object store in a transaction of its own. Entries may name the same `database`: each gets its own `store`, including one you add after the site has visitors.
 - `FormData`: form fields assembled for submission.
 - `URLSearchParams`: a computed query string.
 - `Set` / `Map`: reactive wrappers over the corresponding collections.

@@ -18,6 +18,7 @@
     "./css": "./src/css.ts",
     "./dom-properties": "./src/dom-properties.ts",
     "./expression": "./src/expression.ts",
+    "./indexed-db": "./src/indexed-db.ts",
     "./pointer": "./src/pointer.ts",
     "./request-url": "./src/request-url.ts",
     "./statements": "./src/statements.ts",
@@ -43,6 +44,7 @@
     "@jxsuite/erase": "workspace:^",
     "@jxsuite/test-support": "workspace:^",
     "@webref/elements": "^2.9.2",
-    "@webref/idl": "^3.88.3"
+    "@webref/idl": "^3.88.3",
+    "fake-indexeddb": "^6.2.9"
   }
 }

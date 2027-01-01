@@ -38,6 +38,7 @@ import {
   transposeCanvasOverlaySelector,
 } from "./css.ts";
 import type { CssBuildOptions, HostTree, ShadowSetting } from "./css.ts";
+import { openIndexedStore } from "./indexed-db.ts";
 import { requestUrl } from "./request-url.ts";
 import type { RequestUrlValue } from "./request-url.ts";
 import { associateForm } from "./form-association.ts";
@@ -4614,32 +4615,14 @@ export async function resolvePrototype(
       if (!database || !store) {
         throw new Error(`Jx: IndexedDB entry '${key}' requires database and store`);
       }
-      const req = indexedDB.open(database, version);
-      req.addEventListener("upgradeneeded", (e) => {
-        // SAFETY: an open request's events are dispatched at the request itself.
-        const db: IDBDatabase = (e.target as IDBOpenDBRequest).result;
-        if (!db.objectStoreNames.contains(store)) {
-          const os = db.createObjectStore(store, { autoIncrement, keyPath });
-          for (const i of indexes) {
-            os.createIndex(i.name, i.keyPath, { unique: i.unique ?? false });
-          }
-        }
-      });
-      req.addEventListener("success", (e) => {
-        // SAFETY: an open request's events are dispatched at the request itself.
-        const db: IDBDatabase = (e.target as IDBOpenDBRequest).result;
-        idbState.value = {
-          database,
-          getStore: (mode: IDBTransactionMode = "readwrite") =>
-            Promise.resolve(db.transaction(store, mode).objectStore(store)),
-          isReady: true,
-          store,
-          version,
-        };
-      });
-      req.addEventListener("error", () => {
-        idbState.value = { error: req.error?.message };
-      });
+      openIndexedStore({ autoIncrement, database, indexes, keyPath, store, version }).then(
+        (opened) => {
+          idbState.value = { ...opened };
+        },
+        (error: DOMException) => {
+          idbState.value = { error: error.message };
+        },
+      );
       return idbState;
     }
 
@@ -5577,7 +5560,8 @@ function resolveFormValue(declared: JxDocumentValue, state: JxScope): JxScopeVal
  * - A pure type definition (`{ "type": "number" }`), which `buildScope` leaves out of state, is
  *   absent: it declares no default, and recording the schema object as one wrote that object into
  *   state when its attribute was removed.
- * - Anything else is its own default: the shorthand `{ "label": "none" }`, a plain object, an array.
+ * - Anything else is its own default: the shorthand `{ "label": "none" }`, a plain object, an
+ *   array.
  *
  * Exported for the compiler, which serializes the observed keys' defaults into generated modules;
  * `observed-attr-agreement.test.ts` there proves the emitted map equals this function's output.
@@ -6823,8 +6807,9 @@ function isBoundProp(value: JxDocumentValue | undefined): boolean {
  * write to its state would not reach what it drew, or would undo it:
  *
  * - A tag expression. The tag is chosen at creation and is not tracked (§19.6).
- * - A `$`-local bound to a `$ref`, which is a copy of the value taken at render, on a node or in the
- *   `$props` of an element that is not a component; and an `id` bound to a `$ref`, written once.
+ * - A `$`-local bound to a `$ref`, which is a copy of the value taken at render, on a node or in
+ *   the `$props` of an element that is not a component; and an `id` bound to a `$ref`, written
+ *   once.
  * - A `<slot>` a write can redraw (under a `$switch` case or a `$map` template, or with a `$switch`
  *   of its own) or re-address (a bound `name`), or whose fallback is bound text. Slots are
  *   distributed once, at connection (§8.5): the redrawn one is empty, and a replaced one is gone.
@@ -6833,8 +6818,8 @@ function isBoundProp(value: JxDocumentValue | undefined): boolean {
  *   or a child with a bound `slot`, a bound `props.*` attribute, a bound attribute for a prop it
  *   declares and does not observe (§16.5), or a bound prop or property the platform owns.
  * - An `onMount` in its state (§16.4), which runs once with the values it had then.
- * - A definition that can draw itself, whose instances are admitted against the props each connected
- *   with (§16.9).
+ * - A definition that can draw itself, whose instances are admitted against the props each
+ *   connected with (§16.9).
  * - Children or `innerHTML` drawn from a binding: what they draw is not in the document, so nothing
  *   can be said about it.
  * - A state entry produced asynchronously or kept outside the scope (a `$prototype` other than
@@ -7031,10 +7016,10 @@ function mountedFromProps(host: HTMLElement, state: JxScope): boolean {
  *   it to an attribute, or for `textContent` makes it slot content, and a later write does none of
  *   that the same way. The exception is a declared prop the platform reflects verbatim
  *   ({@link VERBATIM_PROPS}) being given a string, which reads back as written.
- * - A removed prop has no scalar declared default to go back to, or its attribute is observed and on
- *   the host, where a fresh instance would read it instead of the default.
- * - The definition, or one it draws, declares an `onMount`, or an instance already drawn has one: it
- *   ran once with the old values.
+ * - A removed prop has no scalar declared default to go back to, or its attribute is observed and
+ *   on the host, where a fresh instance would read it instead of the default.
+ * - The definition, or one it draws, declares an `onMount`, or an instance already drawn has one:
+ *   it ran once with the old values.
  * - The instance, or one its definition drew, connected with a definition since replaced
  *   (embedding.md §7), and still draws the old one.
  * - The definition, or one it draws, reads something once at render ({@link rendersOnce}): a tag
@@ -7338,11 +7323,11 @@ function slotGroupHasContent(group: readonly ChildNode[]): boolean {
  * Light-DOM slot distribution: replace each `<slot>` under `host` with the captured children of its
  * group, or with its own fallback children when that group has no content (spec.md §8.5).
  *
- * - **Group.** A node's group is its record when it has one, else an element's `slot` attribute, else
- *   the unnamed group (`""`). Whitespace-only text is discarded: compiled hosts are parsed HTML
- *   full of formatting whitespace, and whitespace placed in a part makes its `:empty` false.
- * - **Place.** Slots are taken in tree order and the FIRST of a name takes its group; a later one of
- *   the same name shows its fallback. That is the DOM's "find a slot", so the answer does not
+ * - **Group.** A node's group is its record when it has one, else an element's `slot` attribute,
+ *   else the unnamed group (`""`). Whitespace-only text is discarded: compiled hosts are parsed
+ *   HTML full of formatting whitespace, and whitespace placed in a part makes its `:empty` false.
+ * - **Place.** Slots are taken in tree order and the FIRST of a name takes its group; a later one
+ *   of the same name shows its fallback. That is the DOM's "find a slot", so the answer does not
  *   change when a component moves to a shadow root. A slot inside a fallback that was not shown
  *   still takes its name, which keeps the static prerender's answer the same as this one.
  * - **Forward.** A slot written directly inside ANOTHER custom element's children is that element's
