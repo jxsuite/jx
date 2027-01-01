@@ -25,6 +25,7 @@
  */
 
 import { displayTagName, isNodeObject, isString } from "@jxsuite/schema/guards";
+import type { JxElement, JxMutableNode } from "@jxsuite/schema/types";
 import { getNodeAtPath } from "../../state";
 import { createModelPicker } from "../../ui/ai-model-picker";
 import { openMenu } from "../../surfaces/menu";
@@ -126,7 +127,7 @@ export function createComposer(opts: ComposerOptions): Composer {
    * The words an element shows. Text is written either as `textContent` or as string children, and
    * inline marks nest the latter.
    */
-  function writtenText(node: ReturnType<typeof getNodeAtPath>): string {
+  function writtenText(node: JxElement | JxMutableNode | string | undefined): string {
     if (isString(node)) {
       return node;
     }
