@@ -149,8 +149,9 @@ export function createComposer(opts: ComposerOptions): Composer {
     let selectionChip: ContextChip | null = null;
     if (tab && selection) {
       /* No cast narrows `tagName` back to a string: a tag may be a name or a choice between names,
-         and `displayTagName` is what renders either. A stale selection path resolves to nothing,
-         and a string child is not a node, so both read as a bare "element". */
+         and `displayTagName` is what renders either. A stale selection path resolves to nothing
+         and reads as a bare "element"; a string child is not a node, so it is tagged "element"
+         too, but quotes its own words. */
       const found = getNodeAtPath(tab.doc.document, selection);
       const node = isNodeObject(found) ? found : undefined;
       const tag = displayTagName(node?.tagName) || "element";
