@@ -318,7 +318,7 @@ export function resolveFormEnum(
 
 /* A number control that cannot read its text reports an empty value, which would otherwise be
    taken for "cleared" and delete what is held. */
-function refusedNumber(badInput: boolean | undefined): boolean {
+export function refusedNumber(badInput: boolean | undefined): boolean {
   if (badInput !== true) {
     return false;
   }
