@@ -2626,7 +2626,9 @@ function serializeRoundtrip<ScopeValue>(
  * stays through every later save; the same lines moved into the body would not.
  */
 function commentedOut(block: string | null | undefined): string[] {
-  return (block?.split("\n").slice(1, -1) ?? []).map((line) => `# ${line}`.trimEnd());
+  return (block?.split("\n").slice(1, -1) ?? []).map((line) =>
+    line.startsWith("#") ? line : `# ${line}`.trimEnd(),
+  );
 }
 
 /** Whether the body of `source` holds more than comments and link definitions. */
