@@ -80,11 +80,17 @@ export function sourceGroups(
       id: "state",
       label: "Page data",
       rows: distinct(
-        state.map((tag) => ({
-          hint: scope === null ? "" : tag.hint,
-          label: pathWords(tag.token),
-          value: tag.token,
-        })),
+        state.map((tag) => {
+          const row: SourceRow = {
+            hint: scope === null ? "" : tag.hint,
+            label: pathWords(tag.token),
+            value: tag.token,
+          };
+          if (tag.composite) {
+            row.composite = true;
+          }
+          return row;
+        }),
       ),
     });
   }

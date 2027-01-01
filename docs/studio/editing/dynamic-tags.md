@@ -70,7 +70,7 @@ Some bindings are more than a value, a format and a fallback: a condition, a cal
 
 1. Put the caret where the value should go.
 2. Click **Insert dynamic tag** (the `{ }` button) on the block action bar.
-3. Pick a value from the list. Type to filter it. Each row shows what the value is today.
+3. Pick a value from the list. Type to filter it. Each row shows what the value is today. A whole object or list is not offered, because it has no text of its own; pick a field inside it.
 
 The tag goes in at the caret, between words, at either end of the block, or next to another tag. It shows its name for a moment and then its value, in every row of a repeating list. After you pick, you can keep typing: the caret is after the new tag. A block whose whole text is one bound value has nothing to put a tag in, and the button says so. To remove a tag, put the caret beside it and press :kbd[Backspace] or :kbd[Delete].
 

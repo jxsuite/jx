@@ -998,6 +998,19 @@ describe("block action bar", () => {
     ]);
   });
 
+  test("the Insert list leaves out whole objects and lists, which have no text", async () => {
+    await setupEditingWithState({ post: { default: {} } });
+    activeTab.value!.session.canvas.scope = { post: { tags: ["a"], title: "Hi" } };
+    press(part("insert-data"));
+    const shown = await slashRows();
+    const labels = shown.map((el) => el.querySelector('[part="label"]')!.textContent!.trim());
+    expect(labels).toContain("Post › Title");
+    expect(labels).toContain("Post › Tags › Length");
+    expect(labels).not.toContain("Post");
+    expect(labels).not.toContain("Post › Tags");
+    dismissSlashMenu();
+  });
+
   test("selecting a merge tag posts an insertData intent", async () => {
     await setupEditingWithState({ title: "Hello" });
     press(part("insert-data"));
