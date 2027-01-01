@@ -249,8 +249,9 @@ export type PaletteArgs =
  * is a LIST, and a list is the one thing this widget is. `canvas.setZoom { zoom: number }` and
  * `selection.set { path }` are `"unsupported"`, so command mode does not render them: a row that
  * cannot be completed is worse than an absent one, and both are reachable from the surface that
- * owns them (the zoom cluster, the canvas). This is a property of the SCHEMA, not a list of ids, so
- * a command that gains an enum argument becomes promptable without anyone editing this file.
+ * owns them (the zoom cluster, the canvas). A command with several arguments and a useful run
+ * without any says so itself (`runsBare`). Nothing here is a list of ids, so a command that gains
+ * an enum argument becomes promptable without anyone editing this file.
  */
 export function paletteArgs(command: AnyCommand): PaletteArgs {
   const schema = command.args;
@@ -260,7 +261,7 @@ export function paletteArgs(command: AnyCommand): PaletteArgs {
   }
   const names = Object.keys(properties);
   if (names.length !== 1) {
-    return { kind: "unsupported" };
+    return { kind: command.runsBare ? "none" : "unsupported" };
   }
   const name = names[0]!;
   const property = properties[name]!;

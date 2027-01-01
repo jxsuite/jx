@@ -25,6 +25,7 @@ import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import type { CommandArgValues } from "../src/commands/command-args";
 import type { OpenMenuOptions } from "../src/surfaces/menu";
 import type {
   JsonObject,
@@ -43,6 +44,14 @@ import type {
  * settled surface, so what is asserted here is what it is OFFERED and what a pick commits.
  */
 const menus: OpenMenuOptions[] = [];
+const ran: [string, CommandArgValues | undefined][] = [];
+const reported = await import("../src/commands/run-reported");
+void mock.module("../src/commands/run-reported", () => ({
+  ...reported,
+  runActiveReported: async (id: string, args?: CommandArgValues) => {
+    ran.push([id, args]);
+  },
+}));
 void mock.module("../src/surfaces/menu", () => ({
   openMenu: (options: OpenMenuOptions) => {
     menus.push(options);
@@ -1058,6 +1067,17 @@ describe("Logic tab — condition", () => {
     expect(activeTab.value!.session.selection).toEqual([["children", 0, "map", "cases", "alpha"]]);
   });
 
+  test("the edit arrow also draws that case, so what it renders is on screen", async () => {
+    const doc: JxMutableNode = {
+      children: [{ $switch: { $ref: "#/state/kind" }, cases: { beta: { tagName: "span" } } }],
+      tagName: "ul",
+    };
+    const c = await logic(doc, [["children", 0]]);
+    ran.length = 0;
+    press(row(c, "case:beta")!.querySelector('[part="case-open"]'));
+    expect(ran).toEqual([["canvas.setSwitchCase", { case: "beta", path: ["children", 0] }]]);
+  });
+
   test("Add case appends a numbered one", async () => {
     const c = await logic(switchDoc(), inMap);
     press(c.querySelector('[part="add-case"]'));
@@ -1502,6 +1522,49 @@ describe("Logic tab — Items addresses the pointer grammar (§6.8)", () => {
     activeTab.value!.session.canvas.scope = { entry: { $children: [1] } };
     await settle();
     expect(itemOptions(c)).toContain("#/state/entry/$children");
+  });
+});
+
+describe("Logic tab — adding an event to several elements", () => {
+  test("binds every selected element, under a name none of them uses yet", async () => {
+    const doc: JxMutableNode = {
+      children: [
+        { onclick: { $prototype: "Function", body: "a()" }, tagName: "button" },
+        { tagName: "button" },
+      ],
+      tagName: "div",
+    };
+    const c = await logic(doc, [
+      ["children", 0],
+      ["children", 1],
+    ]);
+    press(c.querySelector('[part="add-event"]'));
+    await settle();
+    const [first, second] = [0, 1].map((i) =>
+      getNodeAtPath(activeTab.value!.doc.document, ["children", i]),
+    );
+    expect(first?.onclick).toEqual({ $prototype: "Function", body: "a()" });
+    expect(first?.oninput).toEqual({ $prototype: "Function", body: "", parameters: [] });
+    expect(second?.oninput).toEqual(first?.oninput);
+  });
+});
+
+describe("Logic tab — adding an event when every common name is taken", () => {
+  test("warns and leaves every handler as it was", async () => {
+    const handler = { $prototype: "Function", body: "a()" };
+    const full: JxMutableNode = { tagName: "button" };
+    for (const name of EVENT_NAMES) {
+      full[name] = handler;
+    }
+    const before = structuredClone(full);
+    const c = await logic({ children: [full], tagName: "div" });
+    resetNotifications();
+    press(c.querySelector('[part="add-event"]'));
+    await settle();
+    expect([...toasts, ...problems].map((n) => n.message)).toContain(
+      "Every common event is already bound here. Pick Other name on a binding instead.",
+    );
+    expect(getNodeAtPath(activeTab.value!.doc.document, ["children", 0])).toEqual(before);
   });
 });
 

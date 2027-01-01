@@ -1081,6 +1081,11 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
   ) {
     return undefined;
   }
+  /* An Enter something already answered is spent: a prompt dialog confirms on it and closes before
+     it bubbles here, and the chord would then insert a paragraph behind the dialog. */
+  if (event.key === "Enter" && event.defaultPrevented) {
+    return undefined;
+  }
   const ctx = registry.context();
   const targetOwnsKey = inToastLayer(event.target) || isControlEnter(event);
   let scopes = targetOwnsKey && !ctx.modal.open ? (["global"] as const) : keyScopeStack(ctx);

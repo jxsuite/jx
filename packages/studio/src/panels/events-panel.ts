@@ -44,6 +44,8 @@
  */
 
 import { parseStateRef, stateRef } from "../ui/state-pointer";
+import { switchCaseNames } from "../canvas/switch-cases";
+import { runActiveReported } from "../commands/run-reported";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
@@ -970,8 +972,19 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
       },
       openCase: (key) => {
         const { selection } = plans;
-        if (selection && activeTab.value) {
-          activeTab.value.session.selection = [[...selection, "cases", key]];
+        const tab = activeTab.value;
+        if (selection && tab) {
+          // Selecting it is not seeing it: the canvas draws the live case until told otherwise.
+          const node = getNodeAtPath(tab.doc.document, selection);
+          // No case can be chosen for a switch read from anything but a reference (§4.5).
+          if (switchCaseNames(node).includes(key) && isRef(node?.["$switch"])) {
+            void runActiveReported(
+              "canvas.setSwitchCase",
+              { case: key, path: [...selection] },
+              "Logic",
+            );
+          }
+          tab.session.selection = [[...selection, "cases", key]];
         }
       },
       openEditor: (key) => {
@@ -1598,27 +1611,29 @@ function setHandlerBodyMode(key: string, mode: string): void {
 
 /** Add a binding on the first unbound suggestion, pointed at the first function this document has. */
 function addEventBinding(): void {
-  const { functionDefs, selection } = plans;
+  const { functionDefs, selection, targets } = plans;
   const tab = activeTab.value;
   if (!selection || !tab) {
     return;
   }
-  const node = getNodeAtPath(tab.doc.document, selection);
-  let evName = "onclick";
-  for (const name of EVENT_NAMES) {
-    if (!node?.[name]) {
-      evName = name;
-      break;
-    }
+  // A repeating list in the selection is not an element, so it has no events to bind.
+  const bound = targets.filter((path) => {
+    const node = getNodeAtPath(tab.doc.document, path);
+    return node !== undefined && !("$prototype" in node);
+  });
+  // Free on every selected element, so adding never overwrites what one of them already does.
+  const evName = EVENT_NAMES.find((name) =>
+    bound.every((path) => !getNodeAtPath(tab.doc.document, path)?.[name]),
+  );
+  if (evName === undefined) {
+    notify.warn("Every common event is already bound here. Pick Other name on a binding instead.");
+    return;
   }
-  transactDoc(activeTab.value, (t) =>
-    mutateUpdateProperty(
-      t,
-      selection,
-      evName,
-      functionDefs.length > 0
-        ? { $ref: stateRef(functionDefs[0]![0]) }
-        : { $prototype: "Function", body: "", parameters: [] },
-    ),
+  commitToTargets(
+    bound,
+    evName,
+    functionDefs.length > 0
+      ? { $ref: stateRef(functionDefs[0]![0]) }
+      : { $prototype: "Function", body: "", parameters: [] },
   );
 }

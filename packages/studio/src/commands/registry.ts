@@ -11,8 +11,8 @@
  * Four things fail loudly at registration rather than degrading into a surface disagreement:
  *
  * - A duplicate id — the second definition site the whole design exists to prevent;
- * - A chord already claimed in the same `keyScope` (see `keymap.ts`) — this is exactly how ⌘W came to
- *   disagree with the tab strip's × button;
+ * - A chord already claimed in the same `keyScope` (see `keymap.ts`) — this is exactly how ⌘W came
+ *   to disagree with the tab strip's × button;
  * - A `menus` placement the level × placement matrix does not admit (see `levels.ts`), so a
  *   selection-level verb cannot appear in the Command Bar even in a hand-written test app;
  * - An `aiTool` projection that cannot be completed (see {@link AiToolProjection}): a name that is
@@ -77,6 +77,11 @@ export interface Command<A = void> {
    * before `run` sees it (`command-args.ts`'s `coerceArgs`). One object, four readers.
    */
   args?: CommandArgsSchema;
+  /**
+   * The palette may run this with no arguments, though its {@link Command.args} has several. Only
+   * for a command whose bare run does something useful from anywhere it is enabled.
+   */
+  runsBare?: boolean;
   /** Surfaces this command renders in. Defaults to `["palette"]`. */
   menus?: readonly Placement[];
   /**

@@ -382,6 +382,12 @@ describe("paletteArgs", () => {
       }).kind,
     ).toBe("unsupported");
   });
+
+  test("a command with several arguments is listed only when it says it runs bare", () => {
+    const args = { properties: { a: { type: "string" }, b: { type: "string" } } };
+    expect(paletteArgs({ ...base, args, runsBare: true }).kind).toBe("none");
+    expect(paletteArgs({ ...base, args, menus: ["palette"] }).kind).toBe("unsupported");
+  });
 });
 
 // ─── Open / close ─────────────────────────────────────────────────────────────
