@@ -6,6 +6,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { IDBFactory } from "fake-indexeddb";
 import { openIndexedStore } from "../src/indexed-db";
+import { reactive } from "@vue/reactivity";
+import { resolvePrototype } from "../src/runtime";
 import type { IndexedStoreConfig } from "../src/indexed-db";
 
 const config = (store: string, rest: Partial<IndexedStoreConfig> = {}): IndexedStoreConfig => ({
@@ -88,3 +90,24 @@ function refusing(): IDBFactory {
   };
   return factory;
 }
+
+describe("an IndexedDB entry in the interpreter", () => {
+  const entry = { $prototype: "IndexedDB", database: "d", store: "a" } as const;
+  const settled = async () => {
+    const value = await resolvePrototype(entry, reactive({}), "a");
+    // The entry is a ref that holds null until the database has answered.
+    await Bun.sleep(20);
+    return value;
+  };
+
+  test("holds the opened store", async () => {
+    expect(await settled()).toMatchObject({
+      value: { database: "d", isReady: true, store: "a", version: 1 },
+    });
+  });
+
+  test("holds the reason when the browser refuses the database", async () => {
+    globalThis.indexedDB = refusing();
+    expect(await settled()).toMatchObject({ value: { error: "refused" } });
+  });
+});
