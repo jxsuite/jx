@@ -948,6 +948,17 @@ describe("literal editor", () => {
     expect(gone.changes).toEqual([]);
   });
 
+  test("the literal type picker spells each type out", async () => {
+    const m = await mount({ operator: "+", target: 5, value: null });
+    const picker = selectIn(part(row(m.host, "target"), "literal-type"));
+    expect([...picker.options].map((o) => o.textContent.trim())).toEqual([
+      "Text",
+      "Number",
+      "Boolean",
+      "Null",
+    ]);
+  });
+
   test("number literal renders a number field and commits a number", async () => {
     const m = await mount({ operator: "+", target: 5, value: null });
     const field = part(row(m.host, "target"), "literal-number")!;

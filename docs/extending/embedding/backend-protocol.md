@@ -140,6 +140,9 @@ Route shapes alone don't capture everything. These semantics are part of the con
 - **`files`** answers in **stable path order**, both when listing a directory (`?dir=`) and when searching (`?glob=`). `readdir` and glob scans report in filesystem order, which varies with a directory's write history; Studio's collection grid inserts rows in listing order, so an unsorted listing reaches the user as a table that reshuffles itself between opens. Sort by codepoint rather than locale collation, so two backends and two machines agree.
 - **`cf/proxy`** is an allowlisted Cloudflare API passthrough (accounts and Pages projects/deployments only). The backend injects credentials (a header-borne user token on the dev server, a vaulted OAuth token on cloud), and stateless implementations must never persist them.
 - **The data routes** (`data/connections`, `data/rows`, `data/push`, …) intentionally bypass table permission rules. They are the owner console, and the backend boundary (loopback/token locally, collaboration permission on cloud) is the gate. The secrets routes carry env-var **names only**, never values. See [connectors](/docs/extending/extensions/connectors) and the [extension security model](/docs/extending/extensions/security).
+- **`data/rows` columns** carry `required` when the table's declared schema lists them. The database itself allows nulls, so the grid uses it to hold back an incomplete row.
+
+- **`data/rows` sorting** travels as `orderBy` plus `orderDir` (`desc`, otherwise ascending). `dir` on this route names the project, as it does elsewhere, and never the sort direction.
 
 ## Related
 

@@ -15,6 +15,7 @@ import {
   importImplementation,
   missingExtensionsNotice,
   probeExtension,
+  refusingLookupsDuring,
   resolveFromProject,
   unknownFormatError,
 } from "../src/site/format-host";
@@ -693,6 +694,159 @@ describe("specifiers that need no install", () => {
 
       expect(resolveFromProject(root, file)).toBe(realpathSync(file));
       expect(resolveFromProject(root, "my-site/thing.json")).toBe(realpathSync(file));
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+/** A project with `@late/<name>` half installed: its `package.json` and none of the files. */
+function halfInstalled(name: string, manifest: string) {
+  const root = mkdtempSync(join(tmpdir(), "jx-mid-install-"));
+  writeFileSync(join(root, "package.json"), "{}");
+  const pkg = join(root, "node_modules", "@late", name);
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, "package.json"), manifest);
+  return { pkg, root };
+}
+
+const MANIFEST_EXPORT = JSON.stringify({
+  exports: { "./jx-extension.json": "./jx-extension.json" },
+});
+
+describe("a lookup while an install is writing", () => {
+  test.each([
+    ["the manifest is not there yet", MANIFEST_EXPORT],
+    ["package.json is half written", '{"exports":'],
+    ["the package exports no manifest", '{"exports":{"./other.json":"./other.json"}}'],
+    ["the package has no exports map", "{}"],
+    ["the package exports one file only", '{"exports":"./index.js"}'],
+    ["package.json has only its opening brace", "{"],
+  ])("does not outlive the install when %s", (_case, early) => {
+    const { pkg, root } = halfInstalled("ext", early);
+    try {
+      expect(probeExtension(root, "@late/ext").project).toBeFalse();
+
+      writeFileSync(join(pkg, "package.json"), MANIFEST_EXPORT);
+      writeFileSync(join(pkg, "jx-extension.json"), "{}");
+
+      expect(probeExtension(root, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("a directory being installed into answers for nothing until the install settles", async () => {
+    const { pkg, root } = halfInstalled("held", MANIFEST_EXPORT);
+    try {
+      writeFileSync(join(pkg, "jx-extension.json"), "{}");
+      const install = refusingLookupsDuring(root, async () => {
+        expect(probeExtension(root, "@late/held").project).toBeFalse();
+        throw new Error("install failed");
+      });
+
+      await expect(install).rejects.toThrow("install failed");
+      expect(probeExtension(root, "@late/held").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+/** A project with `@late/ext` whole, at `root` or in a directory under it. */
+function installed(manifest: string, ...under: string[]) {
+  const root = mkdtempSync(join(tmpdir(), "jx-held-"));
+  const project = join(root, ...under);
+  const pkg = join(project, "node_modules", "@late", "ext");
+  mkdirSync(join(pkg, "lib"), { recursive: true });
+  writeFileSync(join(project, "package.json"), "{}");
+  writeFileSync(join(pkg, "package.json"), manifest);
+  for (const file of ["jx-extension.json", "lib/data.json"]) {
+    writeFileSync(join(pkg, file), "{}");
+  }
+  return { pkg, project, root };
+}
+
+describe("a package.json that repeats a key", () => {
+  test("is still installed, as the resolver reads it", () => {
+    const { project, root } = installed(
+      '{"name":"@late/ext","name":"@late/ext","exports":{"./jx-extension.json":"./jx-extension.json"}}',
+    );
+    try {
+      expect(probeExtension(project, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+describe("a package with no exports map", () => {
+  test.each(["lib/data.json", "lib/format.js"])(
+    "does not keep a failure for %s asked before it is written",
+    (file) => {
+      const { pkg, root } = halfInstalled("bare", "{}");
+      try {
+        expect(probeExtension(root, `@late/bare`).project).toBeFalse();
+        expect(() => resolveFromProject(root, `@late/bare/${file}`)).toThrow();
+
+        mkdirSync(join(pkg, "lib"), { recursive: true });
+        writeFileSync(join(pkg, file), "{}");
+
+        expect(resolveFromProject(root, `@late/bare/${file}`)).toEndWith(file.split("/").pop()!);
+      } finally {
+        rmSync(root, { force: true, recursive: true });
+      }
+    },
+  );
+});
+
+describe("what an install holds", () => {
+  test("a node_modules nested under the directory being installed into", async () => {
+    const { project, root } = installed(MANIFEST_EXPORT, "sites", "a");
+    try {
+      await refusingLookupsDuring(root, async () => {
+        expect(probeExtension(project, "@late/ext").project).toBeFalse();
+      });
+      expect(probeExtension(project, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  test("until the last of two installs into one directory settles", async () => {
+    const { project, root } = installed(MANIFEST_EXPORT);
+    try {
+      const first = Promise.withResolvers<null>();
+      const second = Promise.withResolvers<null>();
+      const one = refusingLookupsDuring(root, () => first.promise);
+      const two = refusingLookupsDuring(`${root}/`, () => second.promise);
+
+      first.resolve(null);
+      await one;
+      expect(probeExtension(project, "@late/ext").project).toBeFalse();
+
+      second.resolve(null);
+      await two;
+      expect(probeExtension(project, "@late/ext").project).toBeTrue();
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+describe("a package.json the resolver accepts", () => {
+  test.each([
+    ["exports is null", '{"exports":null}', "jx-extension.json"],
+    ["it opens with a byte order mark", `\uFEFF${MANIFEST_EXPORT}`, "jx-extension.json"],
+    ["string exports are asked for it", '{"exports":"./index.js"}', "package.json"],
+    ["object exports leave it out", MANIFEST_EXPORT, "package.json"],
+    ["a folder is exported", '{"exports":{"./lib/":"./lib/"}}', "lib/data.json"],
+  ])("is not refused when %s", (_case, manifest, subpath) => {
+    const { pkg, project, root } = installed(manifest);
+    try {
+      expect(resolveFromProject(project, `@late/ext/${subpath}`)).toBe(
+        realpathSync(join(pkg, subpath)),
+      );
     } finally {
       rmSync(root, { force: true, recursive: true });
     }

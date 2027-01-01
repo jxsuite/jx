@@ -23,9 +23,9 @@
  *    that is the `onRendered` callback below, whose whole job is to focus and select the control.
  *    With nothing in the box there is nothing to focus, so the keystroke that opened the editor
  *    lands on the table and the edit module blur-cancels the session.
- * 2. The statement after that walks `element.children` and adds a click-stopper to each. A child that
- *    arrives later never gets one, so the first click inside the editor bubbles to the cell and the
- *    SelectRange module reads it as a range interaction.
+ * 2. The statement after that walks `element.children` and adds a click-stopper to each. A child
+ *    that arrives later never gets one, so the first click inside the editor bubbles to the cell
+ *    and the SelectRange module reads it as a range interaction.
  * 3. `navigateNext`/`navigatePrev` call `nextCell.getComponent().edit()` SYNCHRONOUSLY inside the
  *    keydown handler, so Tab commits one editor and builds the next in one turn. That is what rules
  *    out the obvious escape — a pool of pre-mounted documents re-seeded per session — because a
@@ -89,14 +89,35 @@ function inputOf(e: Event): HTMLInputElement {
   return e.target as HTMLInputElement;
 }
 
+/** Whether a date field can show this value: a real calendar day, alone or ahead of a `T` time. */
+function isDateText(text: string): boolean {
+  const day = /^(\d{4}-\d{2}-\d{2})(?:T|$)/.exec(text)?.[1];
+  if (!day || day.startsWith("0000")) {
+    return false;
+  }
+  const time = Date.parse(`${day}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(day);
+}
+
 /** Commit/cancel wiring shared by every text-ish editor. */
 function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: string): CellEditorFn {
   return (cell, onRendered, success, cancel) => {
     const host = makeHost("jx-grid-editor");
     let done = false;
+    const text = cellToText(cell.getValue());
+    /* A date field shows nothing for text it cannot read and would commit that nothing, so such a
+       value is edited as the text it is. */
+    const type = inputType === "date" && text !== "" && !isDateText(text) ? "text" : inputType;
+    const initial = type === "date" ? text.slice(0, 10) : text;
     const commit = (raw: string) => {
-      if (!done) {
-        done = true;
+      if (done) {
+        return;
+      }
+      done = true;
+      /* Leaving a date editor as it opened is no edit: committing it would drop a value's time. */
+      if (column.kind === "date" && raw === initial) {
+        cancel();
+      } else {
         success(coerceCellInput(raw, column));
       }
     };
@@ -106,14 +127,10 @@ function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: strin
         cancel();
       }
     };
-    const initial =
-      column.kind === "date"
-        ? cellToText(cell.getValue()).slice(0, 10)
-        : cellToText(cell.getValue());
     render(
       html`<input
         class="jx-grid-input"
-        type=${inputType}
+        type=${type}
         .value=${live(initial)}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === "Enter") {
@@ -139,6 +156,16 @@ function checkboxEditor(makeHost: HostFactory): CellEditorFn {
   return (cell, onRendered, success, cancel) => {
     const host = makeHost("jx-grid-editor");
     let done = false;
+    /* Leaving the box as it was is no edit: a NULL cell draws unticked, and must not become false
+       just because its editor was opened. */
+    const finish = (input: HTMLInputElement) => {
+      done = true;
+      if (input.checked === (cell.getValue() === true)) {
+        cancel();
+      } else {
+        success(input.checked);
+      }
+    };
     render(
       html`<input
         class="jx-grid-checkbox"
@@ -155,14 +182,12 @@ function checkboxEditor(makeHost: HostFactory): CellEditorFn {
             done = true;
             cancel();
           } else if (e.key === "Enter" && !done) {
-            done = true;
-            success(inputOf(e).checked);
+            finish(inputOf(e));
           }
         }}
         @blur=${(e: Event) => {
           if (!done) {
-            done = true;
-            success(inputOf(e).checked);
+            finish(inputOf(e));
           }
         }}
       />`,

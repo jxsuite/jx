@@ -160,6 +160,13 @@ function getRegistry(projectRoot: string, config: ProjectConfig): Promise<Extens
   const registry = buildProjectExtensionRegistry(projectRoot, config);
   if (stamp) {
     registryCache.set(projectRoot, { ...stamp, registry });
+    /* A failed build is not kept: the usual one is a project whose install has not finished, and
+       an install leaves `project.json` as it was. The caller still gets the rejection. */
+    void registry.catch(() => {
+      if (registryCache.get(projectRoot)?.registry === registry) {
+        registryCache.delete(projectRoot);
+      }
+    });
   }
   return registry;
 }
@@ -273,6 +280,71 @@ async function primaryKeys(db: Db, kind: string, table: string): Promise<Set<str
     }
   }
   return new Set(["id"]);
+}
+
+/** The auth extension creates `user` without a `data` declaration; this is its one flag column. */
+const AUTH_USER: TableDef = { schema: { properties: { emailVerified: { type: "boolean" } } } };
+
+/** The declared definition behind a table, including the auth extension's `user`. */
+function declarationOf(project: ProjectSections, table: string): TableDef | undefined {
+  return project.tables[table] ?? (table === "user" ? AUTH_USER : undefined);
+}
+
+/** The columns a declaration gives one schema type (and, for dates, format). */
+function declaredColumns(declared: TableDef | undefined, type: string, format?: string) {
+  const properties = declared?.schema?.properties ?? {};
+  return new Set(
+    Object.entries(properties)
+      .filter(([, field]) => isJsonObject(field) && field.type === type && field.format === format)
+      .map(([name]) => name),
+  );
+}
+
+/** A stored row with its declared booleans read back as true/false, as the connector reads them. */
+function readRow(declared: TableDef | undefined, row: JsonObject): JsonObject {
+  const out = { ...row };
+  for (const name of declaredColumns(declared, "boolean")) {
+    const value = out[name];
+    if (value !== null && value !== undefined && !isBoolean(value)) {
+      out[name] = value === 1 || value === "1";
+    }
+  }
+  return out;
+}
+
+/**
+ * Report a declared boolean or date column by its schema type. SQLite has neither, so introspection
+ * calls them INTEGER and TEXT, and the grid would draw a number box where a checkbox belongs.
+ */
+function asDeclared(
+  declared: TableDef | undefined,
+  columns: DataColumnMeta[],
+  rows: JsonObject[],
+): Pick<DataRowsResult, "columns" | "rows"> {
+  const booleans = declaredColumns(declared, "boolean");
+  const dates = declaredColumns(declared, "string", "date");
+  // The connector creates every declared column nullable, so `required` lives only in the schema.
+  const schema: unknown = declared?.schema;
+  const properties = isJsonObject(schema) ? schema.properties : undefined;
+  const required = new Set(
+    isJsonObject(schema) && Array.isArray(schema.required)
+      ? schema.required
+          .filter(isString)
+          // A to-one reference is stored as `<name>_id`.
+          .map((name) => {
+            const property = isJsonObject(properties) ? properties[name] : undefined;
+            return isJsonObject(property) && isString(property.$ref) ? `${name}_id` : name;
+          })
+      : [],
+  );
+  const typed = columns.map((column) => {
+    const out = required.has(column.name) ? { ...column, required: true } : column;
+    if (booleans.has(column.name)) {
+      return { ...out, type: "boolean" };
+    }
+    return dates.has(column.name) ? { ...out, type: "date" } : out;
+  });
+  return { columns: typed, rows: rows.map((row) => readRow(declared, row)) };
 }
 
 /** Light storage coercion for admin writes, keyed on the introspected column types. */
@@ -599,7 +671,7 @@ export async function queryDataRows(
       qb = qb.orderBy(query.orderBy, query.dir === "desc" ? "desc" : "asc");
     }
     const rows = await qb.execute();
-    return { columns, rows, total };
+    return { ...asDeclared(declarationOf(project, query.table), columns, rows), total };
   });
 }
 
@@ -642,7 +714,7 @@ export async function insertDataRow(
       .values(row)
       .returningAll()
       .executeTakeFirst();
-    return { row: inserted ?? row };
+    return { row: readRow(declarationOf(project, request.table), inserted ?? row) };
   });
 }
 
@@ -679,7 +751,7 @@ export async function updateDataRow(
     if (!updated) {
       throw new ApiError(404, "Not found");
     }
-    return { row: updated };
+    return { row: readRow(declarationOf(project, request.table), updated) };
   });
 }
 
@@ -903,7 +975,8 @@ export async function handleDataApi(
         if (orderBy) {
           query.orderBy = orderBy;
         }
-        if (url.searchParams.get("dir") === "desc") {
+        // `dir` on this route is the project root, so the sort direction travels as `orderDir`.
+        if (url.searchParams.get("orderDir") === "desc") {
           query.dir = "desc";
         }
         return Response.json(await queryDataRows(projectRoot, query));

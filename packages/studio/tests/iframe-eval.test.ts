@@ -195,3 +195,15 @@ describe("evaluateLiveExprs", () => {
     expect(new Map(results[0]!.values).get("")).toBe("42");
   });
 });
+
+describe("evaluateLiveExprs on a formula being written", () => {
+  test("reports no error and no value for a missing target", () => {
+    const results = evaluateLiveExprs(
+      [{ id: "unpicked", node: { operator: "=", target: null } }],
+      { count: 0 },
+      null,
+      null,
+    );
+    expect(results).toEqual([{ id: "unpicked", values: [] }]);
+  });
+});
