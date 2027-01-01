@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { effect, ref } from "@vue/reactivity";
 import type { JsonValue } from "@jxsuite/schema/types";
 import { buildSite } from "../src/site/site-build";
 
@@ -46,8 +47,24 @@ describe("bindings of a built page", () => {
     expect(code).not.toContain("`${state.items.length === 0}`");
   });
 
-  it("reads every binding inside its own guard", () => {
-    expect(code).toContain("try { value = bind[key](); } catch");
-    expect(code).not.toContain("= bind[key](); });");
+  it("writes nothing while a binding throws, and writes once it can", () => {
+    const from = code.indexOf("const __jxWarned");
+    const source = code.slice(from, code.indexOf("function hydrate", from));
+    const posts = ref<number[] | null>(null);
+    const written: number[] = [];
+    // SAFETY: the slice declares one function over the two names passed in, and it is returned.
+    const bindOne = new Function("effect", "bind", `${source}; return __jxBind;`)(effect, {
+      n: () => posts.value!.length,
+    }) as (key: string, write: (v: number) => void) => void;
+    const { warn } = console;
+    console.warn = () => {};
+    try {
+      bindOne("n", (v) => written.push(v));
+    } finally {
+      console.warn = warn;
+    }
+    expect(written).toEqual([]);
+    posts.value = [1, 2];
+    expect(written).toEqual([2]);
   });
 });

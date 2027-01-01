@@ -1501,11 +1501,12 @@ function emitClientModule(
   lines.push(
     "",
     "const __jxWarned = new Set();",
-    "function __jxBind(key, write) {",
+    "function __jxBind(key, write, empty) {",
     "  effect(() => {",
     "    let value;",
     "    try { value = bind[key](); } catch (e) {",
     "      if (!__jxWarned.has(key)) { __jxWarned.add(key); console.warn('Jx binding failed:', e); }",
+    "      empty?.();",
     "      return;",
     "    }",
     "    write(value);",
@@ -1577,7 +1578,7 @@ function emitClientModule(
       "      text = document.createTextNode('');",
       "      c.after(text);",
       "    }",
-      "    __jxBind(key, (v) => { text.data = v; });",
+      "    __jxBind(key, (v) => { text.data = v; }, () => { text.data = ''; });",
       "  });",
     );
   }
