@@ -14,6 +14,9 @@ export const packageFailureKey = (spec: string): string => `packages:${spec.repl
 /** What Update all's own failure is filed under, as it names no package. npm refuses `*` in a name. */
 export const ALL_PACKAGES = "*";
 
+/** The @jxsuite update's own, as it can work while other packages are still behind. */
+export const JXSUITE_UPDATE = "*jxsuite";
+
 /** The same for Reinstall, which a successful update does not stand in for. */
 export const REINSTALL = "*reinstall";
 

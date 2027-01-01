@@ -31,6 +31,7 @@
 
 import {
   ALL_PACKAGES,
+  JXSUITE_UPDATE,
   REINSTALL,
   clearPackageFailure,
   packageFailureKey,
@@ -222,7 +223,7 @@ async function onUpdateAll() {
       if (!res.ok) {
         throw new Error(res.log ?? "Update failed");
       }
-      for (const name of [ALL_PACKAGES, ...updates.map((update) => update.name)]) {
+      for (const name of [ALL_PACKAGES, JXSUITE_UPDATE, ...updates.map((update) => update.name)]) {
         clearPackageFailure(name);
       }
       notify.success(`Updated ${updates.length} package(s).`);

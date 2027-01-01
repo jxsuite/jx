@@ -22,7 +22,11 @@
  * replaced.
  */
 
-import { ALL_PACKAGES, clearPackageFailure, packageFailureKey } from "../services/package-problems";
+import {
+  JXSUITE_UPDATE,
+  clearPackageFailure,
+  packageFailureKey,
+} from "../services/package-problems";
 import { getPlatform } from "../platform";
 import { shouldInstallAutomation } from "../services/automation";
 import { layerHost } from "../ui/layers";
@@ -125,18 +129,18 @@ export async function applyJxsuiteUpdate(outdated: JxsuiteUpdate[]): Promise<voi
       outdated.map((p) => ({ dev: p.dev, name: p.name, version: `^${p.latest}` })),
     );
     if (result.ok) {
-      for (const name of [ALL_PACKAGES, ...outdated.map((p) => p.name)]) {
+      for (const name of [JXSUITE_UPDATE, ...outdated.map((p) => p.name)]) {
         clearPackageFailure(name);
       }
       progress.done();
       notify.success(`Updated ${outdated.length} @jxsuite package(s) to their latest versions.`);
     } else {
-      progress.fail(result.log ?? "Update failed", packageFailureKey(ALL_PACKAGES));
+      progress.fail(result.log ?? "Update failed", packageFailureKey(JXSUITE_UPDATE));
     }
   } catch (error) {
     progress.fail(
       error instanceof Error ? error.message : String(error),
-      packageFailureKey(ALL_PACKAGES),
+      packageFailureKey(JXSUITE_UPDATE),
     );
   }
 }

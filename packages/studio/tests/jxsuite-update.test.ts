@@ -334,6 +334,28 @@ describe("applyJxsuiteUpdate", () => {
     expect(problems[0]?.message).toContain("version conflict");
   });
 
+  test("a bump that throws is a Problem, and one that works leaves Update all's alone", async () => {
+    let broken = true;
+    installMockPlatform({
+      setPackageVersions: async () => {
+        if (broken) {
+          throw new Error("EACCES: permission denied");
+        }
+        return { ok: true };
+      },
+    });
+    notify("error", "Update all failed", { key: packageFailureKey("*") });
+    const outdated = [{ current: "^1.2.0", dev: false, latest: "1.4.0", name: "@jxsuite/parser" }];
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems).toHaveLength(2);
+
+    broken = false;
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems.map((problem) => problem.message)).toEqual(["Update all failed"]);
+  });
+
   test("repeated failures are one Problem, which a bump that works takes off", async () => {
     let ok = false;
     installMockPlatform({ setPackageVersions: async () => ({ log: "version conflict", ok }) });
