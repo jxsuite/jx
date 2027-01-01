@@ -96,6 +96,7 @@ const {
   BUILD_FALLBACK_TITLE,
   applyContentMutation,
   COMPONENT_TAB_MESSAGE,
+  GRID_TAB_MESSAGE,
   buildSeoPreview,
   invalidateLayoutHeadCache,
   invalidateLayoutPickerCache,
@@ -1326,6 +1327,16 @@ describe("the Inspector's Page tab", () => {
     await flush(4);
     expect(body.querySelector('[data-section="page"]')).not.toBeNull();
     expect(body.textContent).not.toContain(COMPONENT_TAB_MESSAGE);
+  });
+
+  test("a grid's tab offers no title to type into", async () => {
+    resetStudioState();
+    const tab = resetWorkspaceWithTab(undefined, { documentPath: "stock.csv" });
+    // A record opened from a CSV adds its entry view in front of the grid.
+    tab.capabilities.modes = ["entry", "grid", "source"];
+    const body = await paint();
+    expect(body.textContent).toContain(GRID_TAB_MESSAGE);
+    expect(body.querySelector('[data-section="page"]')).toBeNull();
   });
 
   test("letting the host go takes the surface out of it", async () => {

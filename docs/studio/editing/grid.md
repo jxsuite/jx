@@ -25,6 +25,8 @@ Grid turns tabular content into a spreadsheet on the canvas: rows and columns, r
 
 ## Open a grid
 
+A grid's tab has no page settings, so the Inspector's Page tab stays empty there. A page's title and description are edited on the page, or as columns in the Pages grid.
+
 - **A CSV file**: open it from **Files** (or Quick Access); spreadsheet files open straight into Grid.
 - **A content collection**: right-click the collection's folder in **Files** and choose **Edit Collection in Grid**.
 - **All pages**: right-click the `pages` folder and choose **Edit Pages in Grid**.
