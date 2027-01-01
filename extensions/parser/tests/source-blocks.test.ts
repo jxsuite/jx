@@ -143,3 +143,21 @@ describe("text that would join the block above", () => {
     expect(serializeJxMarkdown(doc, { source })).toBe("- a\n\nb&#x20;\n\nK <!-- k --> k.\n");
   });
 });
+
+describe("blocks that belong together", () => {
+  test.each([
+    ["HTML closed inside a paragraph", "<div>\n\nBody <!-- c -->\n\ntext</div>\n"],
+    ["HTML closed inside a quote", "<details>\n\nBody <!-- c -->\n\n> </details>\n"],
+  ])("%s", (_name, source) => {
+    expect(resave(source)).toBe(source);
+  });
+
+  test("keeps a math block whole beside a later stray $$", () => {
+    const source = "$$\na_1 * b\n\nc_2 * d\n$$\n\nCost\n$$\n\nEnd\n";
+    const doc = transpileJxMarkdown(source);
+    // SAFETY: a transpiled Markdown body always has a child list.
+    const children = doc.children as unknown[];
+    children.pop();
+    expect(serializeJxMarkdown(doc, { source })).toContain("$$\na_1 * b\n\nc_2 * d\n$$");
+  });
+});

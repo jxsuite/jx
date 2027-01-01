@@ -12,6 +12,9 @@ import type { MdastNode } from "./types.ts";
 const COMMENT = /<!--(?:(?!-->)[\s\S])*-->/g;
 const TAG = /<(\/?)([A-Za-z][A-Za-z0-9-]*)(?:[^<>"']|"[^"]*"|'[^']*')*?(\/?)>/g;
 
+const CLOSING = /<\/([A-Za-z][A-Za-z0-9-]*)/g;
+const CODE_SPAN = /(`+)(?:(?!\1)[^\n])+\1/g;
+
 /** Elements HTML never closes. */
 const VOID = new Set("area base br col embed hr img input link meta source track wbr".split(" "));
 
@@ -21,25 +24,42 @@ const HELD = /<[!?/A-Za-z]|\$/;
 /** A line that opens or closes a math block. */
 const MATH_LINE = /^[ \t]*\$\$[ \t]*$/gm;
 
-/** What the blocks after one hold that could close what it opens. */
-interface Ahead {
-  /** Their raw HTML. Code that only quotes a closing tag closes nothing. */
-  html: string;
-  /** How many lines of them open or close math. */
-  mathLines: number;
+/** Where the last block that could close something stands, by what it could close. */
+interface Closers {
+  tags: Map<string, number>;
+  math: number;
 }
 
-const mathLines = (node: MdastNode, text: string) =>
-  node.type === "code" ? 0 : (text.match(MATH_LINE)?.length ?? 0);
+/** A `$$` that ends a block of prose closes what stands above it, and opens nothing. */
+const TRAILS_PROSE = /^(?![ \t]*\$\$)[\s\S]*\n[ \t]*\$\$[ \t]*$/;
+
+/**
+ * The closing tags and `$$` lines of the source, outside code. A closer counts wherever it stands,
+ * in a paragraph or a quote as well as on its own.
+ */
+function closersOf(texts: readonly { node: MdastNode; text: string }[]): Closers {
+  const closers: Closers = { math: -1, tags: new Map() };
+  for (const [index, { node, text }] of texts.entries()) {
+    if (node.type === "code") {
+      continue;
+    }
+    for (const [, name = ""] of text.replaceAll(CODE_SPAN, "").matchAll(CLOSING)) {
+      closers.tags.set(name.toLowerCase(), index);
+    }
+    if (text.search(MATH_LINE) !== -1) {
+      closers.math = index;
+    }
+  }
+  return closers;
+}
 
 /**
  * What a top-level node leaves open: HTML elements by name, and a `$$` math block. Only what is
  * closed further down counts, so a stray tag or `$$` does not run the rest of the file together.
  */
 function track(
-  node: MdastNode,
-  text: string,
-  ahead: Ahead,
+  { node, text, index }: { node: MdastNode; text: string; index: number },
+  closers: Closers,
   open: string[],
   math: boolean,
 ): boolean {
@@ -52,16 +72,15 @@ function track(
         if (at !== -1) {
           open.length = at;
         }
-      } else if (!self && !VOID.has(tag) && ahead.html.includes(`</${tag}`)) {
+      } else if (!self && !VOID.has(tag) && (closers.tags.get(tag) ?? -1) > index) {
         open.push(tag);
       }
     }
   }
-  if (mathLines(node, text) % 2 === 0) {
+  if (node.type === "code" || (text.match(MATH_LINE)?.length ?? 0) % 2 === 0) {
     return math;
   }
-  // A lone `$$` before a whole math block leaves an even number ahead, and opens nothing.
-  return !math && ahead.mathLines % 2 === 1;
+  return !math && closers.math > index && !TRAILS_PROSE.test(text);
 }
 
 /** Where the line holding `offset` starts, when only indentation stands before it. */
@@ -92,19 +111,25 @@ function chunks(source: string, nodes: readonly MdastNode[]): string[] {
   const open: string[] = [];
   let math = false;
   let begun: number | null = null;
-  const all = spans(source, nodes);
-  const ahead: Ahead[] = [];
-  let later: Ahead = { html: "", mathLines: 0 };
-  for (const { node, from, to } of all.toReversed()) {
-    ahead.unshift(later);
-    later = {
-      html: node.type === "html" ? `${node.value?.toLowerCase() ?? ""}${later.html}` : later.html,
-      mathLines: later.mathLines + mathLines(node, source.slice(from, to)),
-    };
-  }
-  for (const [index, { node, from, to }] of all.entries()) {
+  const all = spans(source, nodes).map(({ node, from, to }) => ({
+    from,
+    node,
+    text: source.slice(from, to),
+    to,
+  }));
+  const closers = closersOf(all);
+  for (const [index, { node, text, from, to }] of all.entries()) {
     begun ??= from;
-    math = track(node, source.slice(from, to), ahead[index]!, open, math);
+    math = track({ index, node, text }, closers, open, math);
+    // A tag closed inside a paragraph or a quote never reaches the HTML blocks that pop it.
+    if (node.type !== "html") {
+      for (const [, name = ""] of text.replaceAll(CODE_SPAN, "").matchAll(CLOSING)) {
+        const at = open.lastIndexOf(name.toLowerCase());
+        if (at !== -1 && node.type !== "code") {
+          open.length = at;
+        }
+      }
+    }
     if ((open.length === 0 && !math) || index === all.length - 1) {
       out.push(source.slice(begun, to));
       begun = null;
