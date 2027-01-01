@@ -1062,6 +1062,8 @@ describe("frontmatter section", () => {
     expect(control(fm, "cities").value).toBe("York, Ephrata");
     setAndFire(fm, "rank", "8");
     expect(tab.doc.content.frontmatter.rank).toBe(8);
+    setAndFire(fm, "cities", "York, Lititz");
+    expect(tab.doc.content.frontmatter.cities).toEqual(["York", "Lititz"]);
   });
 
   test("schema-driven fields draw type-specific controls and the required marker", async () => {
