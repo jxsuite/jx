@@ -457,6 +457,7 @@ export function settingsCommands(): AnyCommand[] {
         }
         notifySettingsDocument();
       },
+      runsBare: true,
       title: "Open Project Settings",
     },
     /*

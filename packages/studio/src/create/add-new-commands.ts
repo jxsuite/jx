@@ -172,6 +172,7 @@ export function addNewCommands(): AnyCommand[] {
         // Opened, never awaited: the dialog belongs to the person (studio-ui-guidelines.md §12.4).
         void flow.openAddNew(request);
       },
+      runsBare: true,
       title: "Add New…",
       undo: "none",
       when: (ctx) => ctx.project.open,

@@ -2269,7 +2269,9 @@ async function addCustomAttribute(path: JxPath, taken: string[]) {
       if (!/^[^\s"'/<=>]+$/.test(next)) {
         return "Enter a name with no spaces, quotes, slashes or equals signs.";
       }
-      return taken.includes(next) ? `This element already has ${next}.` : "";
+      // HTML attribute names ignore ASCII case, so `Data-Role` is the `data-role` already there.
+      const clash = taken.find((attr) => attr.toLowerCase() === next.toLowerCase());
+      return clash ? `This element already has ${clash}.` : "";
     },
   });
   if (name) {
