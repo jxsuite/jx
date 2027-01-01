@@ -364,7 +364,7 @@ A dynamic page must declare which paths it generates. This is done via a top-lev
 { "paginate": { "$ref": "#/state/posts" }, "pageSize": 10 }
 ```
 
-The compiler iterates `$paths` at build time, injecting each set of parameters into `$params` and compiling one HTML page per entry.
+The compiler iterates `$paths` at build time, injecting each set of parameters into `$params` and compiling one HTML page per entry. A `$ref` data file that cannot be read or parsed, or that is not an array, is a build error naming the route, and every other page still builds.
 
 **Paging a list.** A `paginate` source splits a list the page already declares into numbered pages. It names an entry of the page's own `state`, which must resolve to an array at build time: a `ContentCollection`, any class entry with `timing: "compiler"`, or a literal array. The build resolves the entry once, and the list fills ⌈items ÷ `pageSize`⌉ pages, at least one, so a listing URL exists before its first item does. Each page is compiled with the entry replaced by its slice, so the entry's own `filter`, `sort` and `limit` decide what is paged and in what order, and the query is written once.
 
