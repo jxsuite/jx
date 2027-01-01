@@ -827,21 +827,28 @@ function holdAddresses(node: MdastNode, inLabel = false) {
    that reads back as prose (see `isBareDirectiveElement`) is written verbatim, so the author's
    `note:this` and `10:30am` stay as written. A placeholder character would not do: the writer
    takes one for a letter and encodes it beside an `_`. */
-const PROSE_COLON = /(?<![:\\]):(?=([A-Za-z0-9][A-Za-z0-9-]*))/g;
+const PROSE_COLON = /(?<![:\\]):(?=([A-Za-z0-9][A-Za-z0-9-]*)|[\u0080-\uFFFF])/g;
+
+/* After a `*` or `_` that gets escaped, remark skips its own colon rule, so `\*:é` or `\_:1` would
+   open a directive. */
+const NAME_AFTER_ESCAPE = /^[0-9\u0080-\uFFFF]/;
 
 /** `value` cut at every colon that needs no escape. */
 function splitProseColons(value: string, followed: boolean): MdastNode[] {
   const out: MdastNode[] = [];
   let done = 0;
   for (const match of value.matchAll(PROSE_COLON)) {
-    const name = match[1]!;
+    const escaped =
+      "*_".includes(value[match.index - 1] ?? " ") &&
+      NAME_AFTER_ESCAPE.test(value.slice(match.index + 1));
+    const name = match[1] ?? "";
     const after = value[match.index + 1 + name.length];
     // At the end of the run, a following `[` or `{` would be read as the directive's.
     const open = after === undefined ? followed : /[[{:_\-\p{L}\p{N}]/u.test(after);
-    if (!open && !isBareDirectiveElement(name)) {
+    if (escaped || (name !== "" && !open && !isBareDirectiveElement(name))) {
       out.push(
         { type: "text", value: value.slice(done, match.index) },
-        { type: "jxRaw", value: ":" },
+        { type: "jxRaw", value: escaped ? String.raw`\:` : ":" },
       );
       done = match.index + 1;
     }

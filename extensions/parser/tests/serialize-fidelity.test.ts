@@ -265,6 +265,9 @@ describe("colons the writer must leave to remark", () => {
     "config:base_url and photo:img_01",
     "see br\u00E9:br\u00E9cole",
     "**Time:**:30",
+    String.raw`w \_\:é{.z}`,
+    String.raw`w \*\:1{.z}`,
+    String.raw`w \*\:é{.z}`,
   ])("%s keeps its meaning", (line) => {
     const source = `${line}\n`;
     const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
