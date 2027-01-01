@@ -70,6 +70,10 @@
     "& [part=\"element-card\"]:hover": {
       "borderColor": "var(--accent)"
     },
+    "& [part=\"element-card\"]:focus-visible": {
+      "outline": "var(--jx-focus-ring)",
+      "outlineOffset": "-2px"
+    },
     "& [part=\"element-card-preview\"]": {
       "$description": "The box `panels/dnd.ts` fills with the element rendered live. The text colour sits here, not on each child, so it reaches every specimen by inheritance and a live component's own `[data-jx]` colour still wins.",
       "background": "white",
@@ -407,7 +411,40 @@
                       "attributes": {
                         "part": "element-card",
                         "data-block-tag": "${$map.item.tag}",
-                        "title": "${$map.item.description}"
+                        "title": "${$map.item.description}",
+                        "role": "button",
+                        "tabindex": "0",
+                        "aria-label": "${$map.item.name}, <${$map.item.tag}>"
+                      },
+                      "onkeydown": {
+                        "$prototype": "Function",
+                        "body": [
+                          {
+                            "$switch": {
+                              "$ref": "event#/key"
+                            },
+                            "cases": {
+                              "Enter": [
+                                { "preventDefault": true },
+                                { "stopPropagation": true },
+                                {
+                                  "operator": "call",
+                                  "target": { "$ref": "#/state/insertElement" },
+                                  "value": [{ "$ref": "$map/item/tag" }]
+                                }
+                              ],
+                              " ": [
+                                { "preventDefault": true },
+                                { "stopPropagation": true },
+                                {
+                                  "operator": "call",
+                                  "target": { "$ref": "#/state/insertElement" },
+                                  "value": [{ "$ref": "$map/item/tag" }]
+                                }
+                              ]
+                            }
+                          }
+                        ]
                       },
                       "onclick": {
                         "$prototype": "Function",
@@ -429,7 +466,8 @@
                         {
                           "tagName": "div",
                           "attributes": {
-                            "part": "element-card-preview"
+                            "part": "element-card-preview",
+                            "inert": ""
                           }
                         },
                         {
@@ -664,7 +702,40 @@
                           "attributes": {
                             "part": "element-card",
                             "data-component-tag": "${$map.item.tagName}",
-                            "title": "${$map.item.title}"
+                            "title": "${$map.item.title}",
+                            "role": "button",
+                            "tabindex": "0",
+                            "aria-label": "${$map.item.tagName}"
+                          },
+                          "onkeydown": {
+                            "$prototype": "Function",
+                            "body": [
+                              {
+                                "$switch": {
+                                  "$ref": "event#/key"
+                                },
+                                "cases": {
+                                  "Enter": [
+                                    { "preventDefault": true },
+                                    { "stopPropagation": true },
+                                    {
+                                      "operator": "call",
+                                      "target": { "$ref": "#/state/insertComponent" },
+                                      "value": [{ "$ref": "$map/item/tagName" }]
+                                    }
+                                  ],
+                                  " ": [
+                                    { "preventDefault": true },
+                                    { "stopPropagation": true },
+                                    {
+                                      "operator": "call",
+                                      "target": { "$ref": "#/state/insertComponent" },
+                                      "value": [{ "$ref": "$map/item/tagName" }]
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
                           },
                           "onclick": {
                             "$prototype": "Function",
@@ -686,7 +757,8 @@
                             {
                               "tagName": "div",
                               "attributes": {
-                                "part": "element-card-preview"
+                                "part": "element-card-preview",
+                                "inert": ""
                               },
                               "children": [
                                 {
