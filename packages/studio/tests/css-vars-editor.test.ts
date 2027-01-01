@@ -490,6 +490,59 @@ describe("contrastLine and usedBy", () => {
     }
   });
 
+  test("a named colour is read by the platform, so it has a ratio too", () => {
+    const painted = new Map([
+      ["#000000", "#000000"],
+      ["#ffffff", "#ffffff"],
+      ["navy", "#000080"],
+    ]);
+    const context = () => {
+      let current = "#000000";
+      return {
+        get fillStyle() {
+          return current;
+        },
+        set fillStyle(next: string) {
+          current = painted.get(next) ?? current;
+        },
+      };
+    };
+    Object.assign(globalThis, {
+      /* A function rather than a class: `new` on one that returns an object hands that back. */
+      OffscreenCanvas: function OffscreenCanvas() {
+        return { getContext: context };
+      },
+    });
+    try {
+      expect(contrastLine("navy", "#ffffff", "--bg")).toEqual({
+        contrast: "16.0:1 on --bg, passes AA",
+        contrastIcon: "check",
+        contrastState: "pass",
+      });
+    } finally {
+      Reflect.deleteProperty(globalThis, "OffscreenCanvas");
+    }
+  });
+
+  test.each([
+    ["a transparent colour", "#00000000", "#ffffff"],
+    ["a half-opaque colour", "rgb(0 0 0 / 50%)", "#ffffff"],
+    ["a translucent background", "#000000", "#ffffff80"],
+  ])("%s gets no verdict, as what shows through it is not known", (_case, value, against) => {
+    expect(contrastLine(value, against, "--bg")).toEqual({
+      contrast: "",
+      contrastIcon: "check",
+      contrastState: "none",
+    });
+  });
+
+  test("a colour left unclosed never reaches the stylesheet", async () => {
+    const { container } = await setup(baseStyle());
+    const chosen = await choose(container, "--color-accent");
+    await commit(colorText(chosen), "rgb(1, 2, 3");
+    expect(style()["--color-accent"]).toBe("tomato");
+  });
+
   test("a variable declared by the root block is not a use of another", () => {
     expect(usedBy({ "--a": "var(--b)", h1: { color: "var(--b)" } }, "--b")).toBe("h1");
   });

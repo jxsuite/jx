@@ -57,7 +57,8 @@ import {
 } from "../surfaces/settings-css-vars";
 import { keyToLabel } from "../utils/labels";
 import { friendlyNameToVar } from "../utils/studio-utils";
-import { contrastRatio, parseColor } from "@jxsuite/ui/color";
+import { readColor } from "@jxsuite/ui/behaviors/color-field";
+import { contrastRatio } from "@jxsuite/ui/color";
 
 import type { JxStyle, ProjectConfig } from "@jxsuite/schema/types";
 import type { ProjectToken, TokenContext, TokenGroup, TokenGroupId } from "../style/project-styles";
@@ -355,16 +356,17 @@ function counterpart(
 /**
  * How one colour reads against another, as the detail says it: the WCAG 2 contrast ratio and what
  * it passes. `none` when either value is not a colour that can be read (a `var()` that resolves to
- * nothing, a gradient, a keyword the parser does not know).
+ * nothing, a gradient, a word that is no colour), or when either can be seen through: how it reads
+ * then depends on what is behind it.
  */
 export function contrastLine(
   value: string | number | undefined,
   against: string | number | undefined,
   againstName: string,
 ): Pick<TokenDetailView, "contrast" | "contrastIcon" | "contrastState"> {
-  const one = value === undefined ? null : parseColor(String(value));
-  const two = against === undefined ? null : parseColor(String(against));
-  if (!one || !two) {
+  const one = value === undefined ? null : readColor(String(value));
+  const two = against === undefined ? null : readColor(String(against));
+  if (!one || !two || one.a < 1 || two.a < 1) {
     return { contrast: "", contrastIcon: "check", contrastState: "none" };
   }
   const ratio = contrastRatio(one, two);

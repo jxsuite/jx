@@ -1929,6 +1929,21 @@ describe("the colour row", () => {
     expect(selectedNode().style?.color).toBe("#00ff00");
   });
 
+  test("an inherited colour shows dimmed in the field on a smaller breakpoint", async () => {
+    const tab = setupTab({ color: "blue" }, { media: true });
+    tab.session.ui.activeMedia = "sm";
+    tab.session.ui.styleSections = { typography: true };
+    const c = await renderPanel();
+    const box = input(row(c, "color"), "text")!;
+    expect(box.value).toBe("");
+    expect(box.getAttribute("placeholder")).toBe("blue");
+
+    fire(box, "change", "#00ff00");
+    await settle();
+    expect(nestedRule("@sm").color).toBe("#00ff00");
+    expect(input(row(c, "color"), "text")!.value).toBe("#00ff00");
+  });
+
   test("moving the hue track commits the colour the field composed", async () => {
     const tab = setupTab({ color: "#ff0000" });
     tab.session.ui.styleSections = { typography: true };

@@ -704,14 +704,86 @@ describe("the value editor", () => {
     expect(docState().$str!.default).toBe("plain");
   });
 
-  test("an invalid integer default coerces to 0, and an object default reads as JSON", async () => {
+  test("a numeric default refuses text that is not a number, and keeps the stored value", async () => {
     const { panel } = await drawSignals({
-      $int: { default: 0, type: "integer" },
-      $obj: { default: { a: 1 }, type: "object" },
+      $int: { default: 5, type: "integer" },
+      $num: { default: 2.5, type: "number" },
     });
-    await commitText(control(await openEntry(panel, "$int"), "Default", "text"), "abc");
-    expect(docState().$int!.default).toBe(0);
+    const commitDefault = async (name: string, value: string) => {
+      await commitText(control(await openEntry(panel, name), "Default", "text"), value);
+    };
+    /** The Default row as the reader sees it: the control's text and the line under it. */
+    const shown = (name: string) => {
+      const editor = editorFor(panel, name);
+      const row = editor.querySelector('[data-prop="Default"]')!;
+      return {
+        error: row.querySelector('[part="field-error"]')!.textContent,
+        text: nativeInput(control(editor, "Default", "text")).value,
+      };
+    };
 
+    await commitDefault("$int", "abc");
+    expect(docState().$int!.default).toBe(5);
+    expect(shown("$int")).toEqual({ error: "Enter a number.", text: "abc" });
+
+    // A fraction is not a whole number either.
+    await commitDefault("$int", "1.5");
+    expect(docState().$int!.default).toBe(5);
+    expect(shown("$int")).toEqual({ error: "Enter a whole number.", text: "1.5" });
+
+    // Putting the stored value back ends the refusal.
+    await commitDefault("$int", "5");
+    expect(docState().$int!.default).toBe(5);
+    expect(shown("$int")).toEqual({ error: "", text: "5" });
+
+    await commitDefault("$int", "-7");
+    expect(docState().$int!.default).toBe(-7);
+    expect(shown("$int")).toEqual({ error: "", text: "-7" });
+
+    await commitDefault("$num", "abc");
+    expect(docState().$num!.default).toBe(2.5);
+    expect(shown("$num")).toEqual({ error: "Enter a number.", text: "abc" });
+  });
+
+  test("a refused Default is forgotten when the Type changes", async () => {
+    const { panel } = await drawSignals({ $int: { default: 5, type: "integer" } });
+    const editor = await openEntry(panel, "$int");
+    await commitText(control(editor, "Default", "text"), "abc");
+    await pick(control(editorFor(panel, "$int"), "Type", "select"), "string");
+    const row = editorFor(panel, "$int").querySelector('[data-prop="Default"]')!;
+    expect(row.querySelector('[part="field-error"]')!.textContent).toBe("");
+    const field = control(editorFor(panel, "$int"), "Default", "text");
+    expect(nativeInput(field).value).toBe("5");
+  });
+
+  test("an empty numeric Default is refused, never written as 0", async () => {
+    const { panel } = await drawSignals({
+      $int: { default: 5, type: "integer" },
+      $unset: { type: "number" },
+    });
+    const commitDefault = async (name: string, value: string) => {
+      await commitText(control(await openEntry(panel, name), "Default", "text"), value);
+    };
+    const error = (name: string) =>
+      editorFor(panel, name).querySelector('[data-prop="Default"] [part="field-error"]')!
+        .textContent;
+
+    await commitDefault("$int", "");
+    expect(docState().$int!.default).toBe(5);
+    expect(error("$int")).toBe("Required.");
+
+    await commitDefault("$int", "   ");
+    expect(docState().$int!.default).toBe(5);
+    expect(error("$int")).toBe("Required.");
+
+    // An entry with no default, left blank, has nothing to refuse.
+    await commitDefault("$unset", "   ");
+    expect(docState().$unset!.default).toBeUndefined();
+    expect(error("$unset")).toBe("");
+  });
+
+  test("an object default reads as JSON", async () => {
+    const { panel } = await drawSignals({ $obj: { default: { a: 1 }, type: "object" } });
     const editor = await openEntry(panel, "$obj");
     expect(nativeInput(control(editor, "Default", "text")).value).toBe('{"a":1}');
   });
