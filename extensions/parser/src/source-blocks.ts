@@ -21,38 +21,19 @@ const HELD = /<[!?/A-Za-z]|\$/;
 /** A line that opens or closes a math block. */
 const MATH_LINE = /^[ \t]*\$\$[ \t]*$/gm;
 
-/**
- * What a top-level node leaves open: HTML elements by name, and a `$$` math block. Only what is
- * closed further down counts, so a stray tag or `$$` does not run the rest of the file together.
- */
-function track(
-  node: MdastNode,
-  text: string,
-  rest: string,
-  open: string[],
-  math: boolean,
-): boolean {
-  if (node.type === "code") {
-    return math;
-  }
-  if (node.type === "html") {
-    const markup = (node.value ?? "").replaceAll(COMMENT, "");
-    for (const [, slash, name = "", self] of markup.matchAll(TAG)) {
-      const tag = name.toLowerCase();
-      if (slash) {
-        const at = open.lastIndexOf(tag);
-        if (at !== -1) {
-          open.length = at;
-        }
-      } else if (!self && !VOID.has(tag) && rest.toLowerCase().includes(`</${tag}`)) {
-        open.push(tag);
-      }
-    }
-  }
-  if ((text.match(MATH_LINE)?.length ?? 0) % 2 === 0) {
-    return math;
-  }
-  return !math && rest.search(MATH_LINE) !== -1;
+/** The tags of an HTML node, in order. Any other node has none. */
+function tags(node: MdastNode) {
+  const markup = node.type === "html" ? (node.value ?? "").replaceAll(COMMENT, "") : "";
+  return Array.from(markup.matchAll(TAG), ([, slash, name = "", self]) => ({
+    closes: Boolean(slash),
+    selfClosed: Boolean(self),
+    tag: name.toLowerCase(),
+  }));
+}
+
+/** The `$$` lines of a block, none for code. */
+function mathLines(node: MdastNode, text: string): number {
+  return node.type === "code" ? 0 : (text.match(MATH_LINE)?.length ?? 0);
 }
 
 /** Where the line holding `offset` starts, when only indentation stands before it. */
@@ -84,9 +65,34 @@ function chunks(source: string, nodes: readonly MdastNode[]): string[] {
   let math = false;
   let begun: number | null = null;
   const all = spans(source, nodes);
+  /* Only what is closed further down opens, so a stray tag or `$$` does not run the rest of the
+     file together. These are the last blocks that close each element, and that hold a `$$` line. */
+  const lastClose = new Map<string, number>();
+  let lastMath = -1;
+  for (const [index, { node, from, to }] of all.entries()) {
+    for (const { closes, tag } of tags(node)) {
+      if (closes) {
+        lastClose.set(tag, index);
+      }
+    }
+    if (mathLines(node, source.slice(from, to)) > 0) {
+      lastMath = index;
+    }
+  }
   for (const [index, { node, from, to }] of all.entries()) {
     begun ??= from;
-    math = track(node, source.slice(from, to), source.slice(to), open, math);
+    for (const { closes, selfClosed, tag } of tags(node)) {
+      if (closes) {
+        const at = open.lastIndexOf(tag);
+        if (at !== -1) {
+          open.length = at;
+        }
+      } else if (!selfClosed && !VOID.has(tag) && (lastClose.get(tag) ?? -1) > index) {
+        open.push(tag);
+      }
+    }
+    const odd = mathLines(node, source.slice(from, to)) % 2 === 1;
+    math = math !== odd && index < lastMath;
     if ((open.length === 0 && !math) || index === all.length - 1) {
       out.push(source.slice(begun, to));
       begun = null;
@@ -180,12 +186,22 @@ export function keepSourceBlocks(
   if (same(all)) {
     return all;
   }
-  // One of them reads differently beside its neighbours: keep those that do not.
+  /* One of them reads differently beside its neighbours: keep those that do not. Each check writes
+     the whole body, so the list is halved, and a few bad swaps cost a logarithmic number of them. */
   const safe: Swap[] = [];
-  for (const swap of swaps) {
-    if (same(apply([...safe, swap]))) {
-      safe.push(swap);
+  const keepHalves = (failed: readonly Swap[]) => {
+    if (failed.length < 2) {
+      return;
     }
-  }
+    const half = Math.ceil(failed.length / 2);
+    for (const part of [failed.slice(0, half), failed.slice(half)]) {
+      if (same(apply([...safe, ...part]))) {
+        safe.push(...part);
+      } else {
+        keepHalves(part);
+      }
+    }
+  };
+  keepHalves(swaps);
   return apply(safe);
 }

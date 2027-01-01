@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { serializeJxMarkdown } from "../src/serialize.ts";
+import { keepSourceBlocks } from "../src/source-blocks.ts";
 import { transpileJxMarkdown } from "../src/transpile.ts";
 
 const resave = (source: string) => serializeJxMarkdown(transpileJxMarkdown(source), { source });
@@ -105,6 +106,24 @@ describe("a block that was removed or moved", () => {
     expect(saved).toBe(source.replace("Old", "New"));
   });
 
+  test("is not joined to the rest of the file by an unclosed element", () => {
+    const source = "<div>\n\nSee `</div>` below.\n\nHello <!-- c --> world.\n";
+    // The parser nests what follows inside the element, so the edited document is built by hand.
+    const doc = transpileJxMarkdown("Hello <!-- c --> world.\n");
+    // SAFETY: a transpiled Markdown body always has a child list.
+    (doc as Blocks).children.unshift({ tagName: "p", textContent: "New" });
+    expect(serializeJxMarkdown(doc, { source })).toBe("New\n\nHello <!-- c --> world.\n");
+  });
+
+  test("ends a stray $$ at the last $$ line", () => {
+    const source = "Costs\n$$\n\nOld\n\n$$\nx\n$$\n\nHello <!-- n --> w.\n";
+    const saved = edited(source, (children) => {
+      children[1] = { tagName: "p", textContent: "New" };
+    });
+    expect(saved).toContain("New");
+    expect(saved).toContain("Hello <!-- n --> w.\n");
+  });
+
   test("leaves indented code as code", () => {
     const source = "    cost $5\n\nx\n";
     expect(transpileJxMarkdown(resave(source))).toEqual(transpileJxMarkdown(source));
@@ -115,5 +134,34 @@ describe("indented code further down", () => {
   test("keeps its indentation", () => {
     const source = "x\n\n    cost $5\n";
     expect(resave(source)).toBe(source);
+  });
+});
+
+describe("one block that reads differently beside its neighbours", () => {
+  test("is found without writing the whole page once per block", () => {
+    const blocks = Array.from({ length: 256 }, (_, index) => `p${index} <!-- c -->`);
+    const source = blocks.join("\n\n");
+    const strip = (markdown: string) => markdown.replaceAll(" <!-- c -->", "");
+    const body = strip(source);
+    let pages = 0;
+    const saved = keepSourceBlocks(body, source, {
+      parse: (markdown) => ({
+        children: Array.from(markdown.matchAll(/[^\n]+/g), ({ index }) => ({
+          position: { start: { offset: index } },
+          type: "paragraph",
+        })),
+        type: "root",
+      }),
+      rewrite: (markdown) => {
+        if (!markdown.includes("\n")) {
+          return strip(markdown);
+        }
+        pages += 1;
+        // The comment of block 100 changes what the page says once it has a neighbour.
+        return markdown.includes("p100 <!--") ? "changed" : strip(markdown);
+      },
+    });
+    expect(saved).toBe(source.replace("p100 <!-- c -->", "p100"));
+    expect(pages).toBeLessThan(20);
   });
 });
