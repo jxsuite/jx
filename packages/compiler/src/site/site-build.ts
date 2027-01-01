@@ -23,7 +23,9 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import type * as Esbuild from "esbuild";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
@@ -3071,9 +3073,11 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     if (k === "children" && Array.isArray(template.children)) {
       node.children = template.children.flatMap((child) => {
         if (isString(child)) {
-          const text = isTemplateString(child)
-            ? textChildValue(evaluateMapTemplate(child, scope))
-            : null;
+          const row = isTemplateString(child) ? evaluateMapTemplate(child, scope) : null;
+          if (row?.absent) {
+            return [];
+          }
+          const text = row ? textChildValue(row.value) : null;
           // The text is data, so a `${` in it is not a template (compiler.md §2.2).
           return text === null ? [child] : markLiteral([text]);
         }
@@ -3083,9 +3087,14 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
       const style: JxStyle = { ...template.style };
       for (const [sk, sv] of Object.entries(style)) {
         if (isTemplateString(sv)) {
+          const row = evaluateMapTemplate(sv, scope);
+          if (row.absent) {
+            delete style[sk];
+            continue;
+          }
           /* SAFETY: template evaluation yields a substituted scalar for the declaration it was
              written as, and the style compilers interpolate declaration values into CSS text. */
-          const resolved = evaluateMapTemplate(sv, scope) as string | number | undefined;
+          const resolved = row.value as string | number | undefined;
           style[sk] = inertValue(resolved) ?? sv;
         }
       }
@@ -3094,9 +3103,14 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
       const attrs = { ...template.attributes };
       for (const [ak, av] of Object.entries(attrs)) {
         if (isTemplateString(av)) {
+          const row = evaluateMapTemplate(av, scope);
+          if (row.absent) {
+            delete attrs[ak];
+            continue;
+          }
           /* SAFETY: the result replaces the attribute value it was written as, and the compile
              targets write attribute values into markup as their string form. */
-          const resolved = evaluateMapTemplate(av, scope) as JxAttributeValue | undefined;
+          const resolved = row.value as JxAttributeValue | undefined;
           attrs[ak] = inertValue(resolved) ?? av;
         }
       }
@@ -3109,18 +3123,22 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
           /* SAFETY: as below, a prop leaves the build only as JSON, so the row value is one. */
           props[pk] = (cloneValue(resolveRefValue(pv.$ref, scope)) ?? null) as JsonValue;
         } else if (isTemplateString(pv)) {
+          const row = evaluateMapTemplate(pv, scope);
           /* SAFETY: props leave the build only as JSON (`expandComponents` writes them into
              `data-jx-props` with JSON.stringify), so a result is serialized exactly as a value
              authored at that prop would be. */
-          const resolved = evaluateMapTemplate(pv, scope) as JsonValue | undefined;
-          // Null = evaluation error → keep template string; undefined = missing data → use null
-          props[pk] = resolved !== null ? (inertValue(resolved) ?? null) : pv;
+          const resolved = row.value as JsonValue | undefined;
+          // A template that threw is kept; one that finds nothing passes null.
+          props[pk] = row.absent || resolved === undefined ? null : (inertValue(resolved) ?? pv);
         }
       }
       node.$props = props;
     } else if (isTemplateString(v) && !(k === "textContent" && scriptCode(template) !== null)) {
       // A script's code is not a template (spec.md §23.2), so it is copied as it stands.
-      const resolved = evaluateMapTemplate(v, scope);
+      const { absent, value: resolved } = evaluateMapTemplate(v, scope);
+      if (absent) {
+        continue;
+      }
       if (k === "textContent" && isString(resolved) && resolved.includes("${")) {
         node.innerHTML = inertTextHtml(resolved);
       } else {
@@ -3136,28 +3154,70 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
   return node;
 }
 
+/** What one row template came to: its value, and whether the row lacks what it reads. */
+interface RowRead {
+  absent: boolean;
+  value: JxScope[string];
+}
+
+/** Stands for a row name in {@link namesRow}; the spelling is one no document would write. */
+const ROW_MARK = "__jxRowRead";
+
+/** Every row of a list runs the same bodies, and one transform costs about half a millisecond. */
+const rowNaming = new Map<string, boolean>();
+
+/**
+ * Whether an expression names the row anywhere, in a branch taken or not. esbuild's `define`
+ * replaces only unbound references, so a string's words and a callback's own `item` are left out.
+ *
+ * @param body - A `return` statement, as the evaluator compiles it
+ */
+function namesRow(body: string): boolean {
+  const known = rowNaming.get(body);
+  if (known !== undefined) {
+    return known;
+  }
+  /* SAFETY: the module `require` returns is the package the type import names. It is loaded here,
+     not at the top, so a build with no row template never loads esbuild's native binary. */
+  const { transformSync } = createRequire(import.meta.url)("esbuild") as typeof Esbuild;
+  const { code } = transformSync(`function row() { ${body} }`, {
+    define: { $map: ROW_MARK, index: ROW_MARK, item: ROW_MARK, "state.$map": ROW_MARK },
+  });
+  const named = code.includes(ROW_MARK);
+  rowNaming.set(body, named);
+  return named;
+}
+
 /**
  * Evaluate a template string in the context of a mapped array item. Exposes `item`, `index`,
  * `state`, and `$map` as local variables.
  *
+ * `absent` says the template names the row and came to nothing. The page's module never has a row
+ * of a list the build expanded, so leaving that template in place would throw when it ran; the
+ * caller writes nothing. A template that throws, or names only state, is not absent.
+ *
  * @param {string} str
  * @param {JxScope} scope
- * @returns {JxScope[string]} Whatever the expression yields, or null when it throws
+ * @returns The value (null when the expression throws) and whether the row lacks it
  */
-function evaluateMapTemplate(str: string, scope: JxScope): JxScope[string] {
+function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
+  const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
   try {
-    const frame = scope.$map;
-    const item = isNonNullObject(frame) && "item" in frame ? frame.item : undefined;
-    const index = isNonNullObject(frame) && "index" in frame ? frame.index : undefined;
-    const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
     /* SAFETY: `new Function` compiles exactly the four named parameters, and its body returns one
        expression's value, which may be any scope value. */
-    const fn = new Function("state", "$map", "item", "index", body) as (
+    const fn = new Function("state", "$map", "index", "item", body) as (
       ...args: JxScope[string][]
     ) => JxScope[string];
-    return fn(scope, frame, item, index);
+    const frame = scope.$map;
+    const value = fn(
+      scope,
+      frame,
+      isNonNullObject(frame) && "index" in frame ? frame.index : undefined,
+      isNonNullObject(frame) && "item" in frame ? frame.item : undefined,
+    );
+    return { absent: (value === null || value === undefined) && namesRow(body), value };
   } catch {
-    return null;
+    return { absent: false, value: null };
   }
 }
 

@@ -683,7 +683,8 @@ function buildClientNode(
            shared key is also read by every other element binding the same ref. */
         const key = `_t${counter.t}`;
         counter.t += 1;
-        const source = isRefObject(val) ? stateRead(val.$ref) : `\`${val}\``;
+        // SAFETY: the branch is taken only for a ref or a template string, and a ref is ruled out.
+        const source = isRefObject(val) ? stateRead(val.$ref) : templateValueSource(val as string);
         bindAttrs.push(`:attr.class="${key}"`);
         bindings.set(
           key,
@@ -701,7 +702,8 @@ function buildClientNode(
         const key = `_t${counter.t}`;
         counter.t += 1;
         bindAttrs.push(`:attr.${attr}="${key}"`);
-        bindings.set(key, `() => \`${val}\``);
+        // The value, not its text: `null` removes the attribute and does not write "null" (§8.3).
+        bindings.set(key, `() => ${templateValueSource(val)}`);
         needsBind = true;
       }
     }
