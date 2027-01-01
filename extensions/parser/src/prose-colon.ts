@@ -38,6 +38,20 @@ function tokenize(effects: Effects, ok: State, nok: State): State {
   };
 }
 
+/** What a `previous` check reads of micromark's tokenizer. */
+interface TokenizeContext {
+  events: [string, { type: string }][];
+}
+
+/**
+ * The same condition remark-directive puts on its own colon. A construct without one makes
+ * micromark try every construct on a second colon, which throws in its development build and reads
+ * `::br` as an element in the other.
+ */
+function previous(this: TokenizeContext, code: number | null): boolean {
+  return code !== COLON || this.events.at(-1)?.[1].type === "characterEscape";
+}
+
 /** The processor settings a remark plugin reads its syntax extensions from. */
 interface ProcessorData {
   micromarkExtensions?: object[];
@@ -53,7 +67,7 @@ function proseColonPlugin(this: Processor) {
   (remarkDirective as (this: Processor) => void).call(this);
   const data = this.data();
   data.micromarkExtensions ??= [];
-  data.micromarkExtensions.push({ text: { [COLON]: { name: "proseColon", tokenize } } });
+  data.micromarkExtensions.push({ text: { [COLON]: { name: "proseColon", previous, tokenize } } });
 }
 
 /**

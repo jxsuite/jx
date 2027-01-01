@@ -354,3 +354,12 @@ describe("a colon before something no element name can start with", () => {
     expect(JSON.stringify(doc)).toContain('"alt":"at 10:30am"');
   });
 });
+
+describe("a doubled colon", () => {
+  test.each(["std::br\n", "a ::br\n", "::1 is local, see ::br\n"])("%j stays text", (source) => {
+    const { children } = transpileJxMarkdown(source);
+    expect(JSON.stringify(children)).not.toContain('"tagName":"br"');
+    const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
+    expect(transpileJxMarkdown(saved).children).toEqual(children);
+  });
+});
