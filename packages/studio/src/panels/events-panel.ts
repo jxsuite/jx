@@ -1609,27 +1609,19 @@ function setHandlerBodyMode(key: string, mode: string): void {
 
 /** Add a binding on the first unbound suggestion, pointed at the first function this document has. */
 function addEventBinding(): void {
-  const { functionDefs, selection } = plans;
+  const { functionDefs, selection, targets } = plans;
   const tab = activeTab.value;
   if (!selection || !tab) {
     return;
   }
-  const node = getNodeAtPath(tab.doc.document, selection);
-  let evName = "onclick";
-  for (const name of EVENT_NAMES) {
-    if (!node?.[name]) {
-      evName = name;
-      break;
-    }
-  }
-  transactDoc(activeTab.value, (t) =>
-    mutateUpdateProperty(
-      t,
-      selection,
-      evName,
-      functionDefs.length > 0
-        ? { $ref: stateRef(functionDefs[0]![0]) }
-        : { $prototype: "Function", body: "", parameters: [] },
-    ),
+  // Free on every selected element, so adding never overwrites what one of them already does.
+  const nodes = targets.map((path) => getNodeAtPath(tab.doc.document, path));
+  const evName = EVENT_NAMES.find((name) => nodes.every((node) => !node?.[name])) ?? "onclick";
+  commitToTargets(
+    targets,
+    evName,
+    functionDefs.length > 0
+      ? { $ref: stateRef(functionDefs[0]![0]) }
+      : { $prototype: "Function", body: "", parameters: [] },
   );
 }

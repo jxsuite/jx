@@ -1525,6 +1525,30 @@ describe("Logic tab — Items addresses the pointer grammar (§6.8)", () => {
   });
 });
 
+describe("Logic tab — adding an event to several elements", () => {
+  test("binds every selected element, under a name none of them uses yet", async () => {
+    const doc: JxMutableNode = {
+      children: [
+        { onclick: { $prototype: "Function", body: "a()" }, tagName: "button" },
+        { tagName: "button" },
+      ],
+      tagName: "div",
+    };
+    const c = await logic(doc, [
+      ["children", 0],
+      ["children", 1],
+    ]);
+    press(c.querySelector('[part="add-event"]'));
+    await settle();
+    const [first, second] = [0, 1].map((i) =>
+      getNodeAtPath(activeTab.value!.doc.document, ["children", i]),
+    );
+    expect(first?.onclick).toEqual({ $prototype: "Function", body: "a()" });
+    expect(first?.oninput).toEqual({ $prototype: "Function", body: "", parameters: [] });
+    expect(second?.oninput).toEqual(first?.oninput);
+  });
+});
+
 describe("Logic tab — a live formula result", () => {
   test("repaints the open formula when it lands after the paint that asked", async () => {
     const c = await logic(makeDoc());
