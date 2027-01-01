@@ -766,6 +766,26 @@ function installed(manifest: string, ...under: string[]) {
   return { pkg, project, root };
 }
 
+describe("a package with no exports map", () => {
+  test.each(["lib/data.json", "lib/format.js"])(
+    "does not keep a failure for %s asked before it is written",
+    (file) => {
+      const { pkg, root } = halfInstalled("bare", "{}");
+      try {
+        expect(probeExtension(root, `@late/bare`).project).toBeFalse();
+        expect(() => resolveFromProject(root, `@late/bare/${file}`)).toThrow();
+
+        mkdirSync(join(pkg, "lib"), { recursive: true });
+        writeFileSync(join(pkg, file), "{}");
+
+        expect(resolveFromProject(root, `@late/bare/${file}`)).toEndWith(file.split("/").pop()!);
+      } finally {
+        rmSync(root, { force: true, recursive: true });
+      }
+    },
+  );
+});
+
 describe("what an install holds", () => {
   test("a node_modules nested under the directory being installed into", async () => {
     const { project, root } = installed(MANIFEST_EXPORT, "sites", "a");

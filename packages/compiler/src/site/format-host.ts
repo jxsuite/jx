@@ -183,7 +183,8 @@ function holdsSubpath(packageDir: string, subpath: string): boolean {
     return true;
   }
   if (exports === undefined) {
-    return !subpath.endsWith(".json") || existsSync(join(packageDir, subpath));
+    // Only a subpath that names a file can be checked: the resolver completes the others.
+    return !/\.(?:json|js|mjs|cjs)$/.test(subpath) || existsSync(join(packageDir, subpath));
   }
   if (!isJsonObject(exports)) {
     return false;
