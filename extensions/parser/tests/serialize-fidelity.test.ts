@@ -215,6 +215,35 @@ describe("frontmatter", () => {
   });
 });
 
+describe("an empty paragraph", () => {
+  const source = "a\n\n<p></p>\n\nb\n";
+
+  test("written as HTML survives a save", () => {
+    expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
+  });
+
+  test.each(["<p></p>\n<p></p>", "<p></p><p></p>", "<p></p>\n<!-- c -->"])(
+    "is kept when written as %j",
+    (block) => {
+      const written = `a\n\n${block}\n\nb\n`;
+      const saved = serializeJxMarkdown(transpileJxMarkdown(written), { source: written });
+      expect(saved).toContain("<p></p>");
+      expect(transpileJxMarkdown(saved).children).toEqual(transpileJxMarkdown(written).children);
+    },
+  );
+
+  test("is not taken from a file that only quotes the tag", () => {
+    const quoting = "Use `<p></p>` here.\n";
+    const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
+    expect(serializeJxMarkdown(doc, { source: quoting })).toBe("a\n");
+  });
+
+  test("adds no markup to a file that writes none", () => {
+    const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
+    expect(serializeJxMarkdown(doc, { source: "a\n" })).toBe("a\n");
+  });
+});
+
 describe("a colon in prose", () => {
   test.each([
     "note:this",
