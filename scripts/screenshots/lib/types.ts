@@ -308,7 +308,8 @@ export function isRegionId(id: string): boolean {
       }
     }
   }
-  return REGION_SURFACES.some((known) => known === surface);
+  const surfaces: readonly string[] = REGION_SURFACES;
+  return surfaces.includes(surface);
 }
 
 /** A capture/hover/type target: a region id, or the camera's own frame. */
@@ -434,7 +435,8 @@ function validateStep(where: string, step: JsonValue): void {
     return;
   }
   const kind = step.input;
-  if (!isString(kind) || !INPUT_KINDS.some((known) => known === kind)) {
+  const kinds: readonly string[] = INPUT_KINDS;
+  if (!isString(kind) || !kinds.includes(kind)) {
     fail(`${where}: input must be one of ${INPUT_KINDS.join(" | ")}`);
   }
   if ((kind === "hover" || kind === "dragOver") && !isString(step.region)) {

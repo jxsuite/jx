@@ -142,7 +142,7 @@ function coerceField(
     errors.push({ field, message: `Expected ${schema.type ?? "string"}` });
     return INVALID;
   }
-  if (schema.enum && !schema.enum.some((allowed) => allowed === coerced)) {
+  if (schema.enum && !schema.enum.includes(coerced)) {
     errors.push({ field, message: "Value is not one of the allowed choices" });
     return INVALID;
   }
