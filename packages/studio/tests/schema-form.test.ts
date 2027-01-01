@@ -296,6 +296,39 @@ describe("validateFieldValue", () => {
 
 // ─── Basic dispatch and patch semantics ──────────────────────────────────────
 
+describe("a number control that cannot read its text", () => {
+  test("keeps the held value instead of clearing it", async () => {
+    const m = await mountForm({ properties: { qty: { type: "number" } } }, { qty: 3 });
+    const input = control(m, "qty", "number");
+    Object.defineProperty(input, "validity", { configurable: true, value: { badInput: true } });
+    commit(input, "");
+    await flush();
+    expect(m.patches).toEqual([]);
+  });
+});
+
+describe("a number cell that cannot read its text", () => {
+  test("keeps the held value too", async () => {
+    const m = await mountForm(
+      {
+        properties: {
+          sizes: {
+            items: { properties: { qty: { type: "number" } }, type: "object" },
+            type: "array",
+          },
+        },
+      },
+      { sizes: [{ qty: 3 }] },
+    );
+    const input = m.container.querySelector('[part="cell-number"] [part="input"]');
+    expect(input).not.toBeNull();
+    Object.defineProperty(input!, "validity", { configurable: true, value: { badInput: true } });
+    commit(input!, "");
+    await flush();
+    expect(m.patches).toEqual([]);
+  });
+});
+
 describe("row labels", () => {
   test("a row is labelled by its schema title, else by its key as a label", async () => {
     const m = await mountForm(

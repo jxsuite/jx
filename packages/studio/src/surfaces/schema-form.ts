@@ -141,8 +141,11 @@ export interface SchemaFormFieldView {
 export interface SchemaFormActions {
   /** A keystroke in a text control: the flow debounces and commits. */
   edit: (key: string, value: string) => void;
-  /** A committed scalar — a change event, a picked option, a typed pointer. */
-  commit: (key: string, value: string) => void;
+  /**
+   * A committed scalar — a change event, a picked option, a typed pointer. `badInput` is a number
+   * control holding text it cannot read, whose `value` then reads empty.
+   */
+  commit: (key: string, value: string, badInput?: boolean) => void;
   commitChecked: (key: string, checked: boolean) => void;
   /** A keystroke in a JSON control: parsed on a debounce, kept when it parses. */
   editJson: (key: string, text: string) => void;
@@ -150,7 +153,7 @@ export interface SchemaFormActions {
   pickSource: (key: string, anchor: HTMLElement, expanded?: (open: boolean) => void) => void;
   /** A keystroke in a text cell: the flow writes the cell once typing pauses. */
   editCellText: (field: string, row: string, cell: string, value: string) => void;
-  editCell: (field: string, row: string, cell: string, value: string) => void;
+  editCell: (field: string, row: string, cell: string, value: string, badInput?: boolean) => void;
   editCellChecked: (field: string, row: string, cell: string, checked: boolean) => void;
   removeRow: (field: string, row: string) => void;
   addRow: (field: string) => void;

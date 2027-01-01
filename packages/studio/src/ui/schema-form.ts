@@ -39,6 +39,7 @@
  * mount, updated rather than rebuilt on every repaint (specs/extensions.md §9.1).
  */
 
+import { notify } from "../services/notify";
 import { stateRef } from "./state-pointer";
 import { keyToLabel, keyToPhrase, propLabel } from "../utils/labels";
 import {
@@ -314,6 +315,16 @@ export function resolveFormEnum(
 }
 
 // ─── Field helpers ───────────────────────────────────────────────────────────
+
+/* A number control that cannot read its text reports an empty value, which would otherwise be
+   taken for "cleared" and delete what is held. */
+function refusedNumber(badInput: boolean | undefined): boolean {
+  if (badInput !== true) {
+    return false;
+  }
+  notify.warn("That is not a number. The field keeps its value.", { key: "form.number" });
+  return true;
+}
 
 /** Parse a numeric field value, returning NaN for blank input (so callers can treat it as unset). */
 export function parseNumericField(raw: string, integer: boolean): number {
@@ -672,9 +683,9 @@ function createController(): FormController {
       patchRows(plan, [...cellRows(plan), seed]);
       opts.rerender?.();
     },
-    commit: (key: string, raw: string) => {
+    commit: (key: string, raw: string, badInput?: boolean) => {
       const plan = plans.get(key);
-      if (plan) {
+      if (plan && !refusedNumber(badInput)) {
         now(key, () => write(plan, raw));
       }
     },
@@ -690,7 +701,10 @@ function createController(): FormController {
         later(key, plan.debounceMs, () => write(plan, raw));
       }
     },
-    editCell: (field: string, row: string, cell: string, raw: string) => {
+    editCell: (field: string, row: string, cell: string, raw: string, badInput?: boolean) => {
+      if (refusedNumber(badInput)) {
+        return;
+      }
       now(`${field}/${row}/${cell}`, () => writeCell(field, row, cell, raw));
     },
     editCellText: (field: string, row: string, cell: string, raw: string) => {
