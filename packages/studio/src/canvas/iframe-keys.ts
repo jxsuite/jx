@@ -46,7 +46,7 @@
  * terms ({@link startPanKeyReport}, studio.md §4.3).
  */
 
-import { chordFromEvent } from "../commands/keymap";
+import { chordsFromEvent } from "../commands/keymap";
 
 import type { KeyScope } from "../commands/levels";
 
@@ -112,8 +112,8 @@ export function frameScopeStack(sessionLive: boolean): readonly KeyScope[] {
 /**
  * Whether the parent's registry claims this keystroke.
  *
- * `""` from {@link chordFromEvent} means a bare modifier — the start of every chord — and is never
- * forwarded.
+ * No chords from {@link chordsFromEvent} means a bare modifier — the start of every chord — and is
+ * never forwarded.
  */
 export function shouldForwardKey(
   e: KeyboardEvent,
@@ -123,12 +123,12 @@ export function shouldForwardKey(
   if (isPageTextEntry(e.target)) {
     return false;
   }
-  const chord = chordFromEvent(e, table.mac);
-  if (!chord) {
+  const chords = chordsFromEvent(e, table.mac);
+  if (chords.length === 0) {
     return false;
   }
   const stack = frameScopeStack(sessionLive);
-  return table.chords.some((entry) => entry.chord === chord && stack.includes(entry.scope));
+  return table.chords.some((entry) => chords.includes(entry.chord) && stack.includes(entry.scope));
 }
 
 /** Flatten a KeyboardEvent to the structured-cloneable subset the bridge carries. */

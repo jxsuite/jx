@@ -66,7 +66,7 @@ Select a file and the right-hand pane describes it:
 - **A preview**: the picture, a player for video and audio, or a font set in its own face, with its file name under the font's own.
 - **What it is**: its kind, its pixel dimensions once the picture has loaded, its size on disk, and when it was last modified. An SVG's dimensions are the ones the file declares (its `width` and `height`, or its `viewBox`), and an SVG that declares no size shows none. Anything Studio hasn't been told is left out rather than shown as a zero.
 - **Alt text** and **Tags**, for a picture (see [Alt text and tags](#alt-text-and-tags)).
-- **Site URL**: the address a document writes for this file, with a **Copy** button. A file at `public/media/hero.jpg` is referenced `/media/hero.jpg`, a string that is not its path, and writing the path instead is the commonest way an image goes missing from a page.
+- **Site URL**: the address a document writes for this file, with a **Copy** button. A file at `public/media/hero.jpg` is referenced `/media/hero.jpg`, a string that is not its path, and writing the path instead is the commonest way an image goes missing from a page. A name holding `#`, `?` or `%` is written encoded, so `my hero #1.png` is referenced `/my%20hero%20%231.png`: written as typed, a browser would read only as far as the `#`.
 - **Used on**: every document that refers to the file, with a count each, headed by a line such as _Used on 2 pages and 1 other file_ or, when no page uses it directly, _Used in 1 file_ (a layout or component, say). Click one to open it.
 - **Replace**, **Open in viewer**, **Edit image** (for an image Studio can [edit](#edit-an-image)), **Rename**, **Duplicate** and **Delete**.
 

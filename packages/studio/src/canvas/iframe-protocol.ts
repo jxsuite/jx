@@ -44,7 +44,8 @@ export type CanvasMode = (typeof CANVAS_MODES)[number];
 export const PAN_MODES: ReadonlySet<string> = new Set(["design", "stylebook", "git-diff"]);
 
 export function isCanvasMode(value: unknown): value is CanvasMode {
-  return typeof value === "string" && CANVAS_MODES.some((mode) => mode === value);
+  const modes: readonly string[] = CANVAS_MODES;
+  return typeof value === "string" && modes.includes(value);
 }
 
 /** The render path-mapping context as it crosses the boundary: `PathMapCtx`, which is plain data. */
@@ -723,8 +724,8 @@ export interface RemoteWire {
  * - `resolved`: it has its value.
  * - `pending`: it reads a lookup that has not answered yet.
  * - `failed`: its expression threw, or the lookup it reads failed; `error` says how.
- * - `not-run`: it reads something the canvas does not run (a request that is not a `GET`, a `manual`
- *   one, a server function on a host with no backend).
+ * - `not-run`: it reads something the canvas does not run (a request that is not a `GET`, a
+ *   `manual` one, a server function on a host with no backend).
  */
 export type BindingState = "resolved" | "pending" | "failed" | "not-run";
 

@@ -238,8 +238,9 @@ export function parsePlanSource(source: string, path: string, id: string): PlanD
   }
   if (split.kind === "parsed") {
     const { data } = split;
+    const fields: readonly string[] = PLAN_FIELDS;
     for (const key of Object.keys(data)) {
-      if (!PLAN_FIELDS.some((field) => field === key)) {
+      if (!fields.includes(key)) {
         doc.unknownFields.push(key);
       }
     }

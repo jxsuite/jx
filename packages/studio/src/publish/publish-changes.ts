@@ -51,9 +51,12 @@ import { runDeploy } from "./publish-commands";
 import {
   platformHostsGit,
   platformOpensPullRequests,
+  noteCommitted,
   refreshGitStatus,
+  whileNotBusy,
   withGitVerb,
 } from "./source-control";
+import { noteSyncBranch } from "./sync-problem";
 import type { FsEvent, GitFileStatus, StudioPlatform } from "../types";
 import type { PublishDestination } from "./publish-ids";
 import type { AriaBoolean } from "../ui/surface-states";
@@ -441,19 +444,18 @@ function restoreSummary(message: string): void {
  * Stage again what was saved after it was included. Including a file stages the version of that
  * moment, and the commit takes the stage.
  *
- * @returns Whether anything is still included. A commit of an empty index takes every change, so
- *   the caller must not make one.
+ * @returns The included paths, which the commit takes. A commit of an empty index takes every
+ *   change, so with none the caller must not make one.
  */
-async function restageIncluded(plat: StudioPlatform): Promise<boolean> {
-  const { files } = await plat.gitStatus();
+async function restageIncluded(plat: StudioPlatform): Promise<string[]> {
+  let { files } = await plat.gitStatus();
   const included = new Set(files.filter((file) => file.staged).map((file) => file.path));
   const later = files.filter((file) => !file.staged && included.has(file.path));
-  if (later.length === 0) {
-    return included.size > 0;
+  if (later.length > 0) {
+    await plat.gitStage(later.map((file) => file.path));
+    ({ files } = await plat.gitStatus());
   }
-  await plat.gitStage(later.map((file) => file.path));
-  const after = await plat.gitStatus();
-  return after.files.some((file) => file.staged);
+  return files.filter((file) => file.staged).map((file) => file.path);
 }
 
 /**
@@ -479,6 +481,8 @@ export async function publishChanges(
     const plat = getPlatform();
     shell.git.commitMessage = "";
     let committed = false;
+    // The paths the commit takes.
+    let taken: string[] = [];
     // Whether the commit left for its destination. Only a deploy can say no without throwing.
     let shipped = true;
     try {
@@ -487,39 +491,47 @@ export async function publishChanges(
          would leave the commit without the session's latest text (collab.md §1.2). */
       await flushAllCollab();
       if (includeAll) {
-        const unstaged = filesToPublish(true)
-          .filter((file) => !file.staged)
-          .map((file) => file.path);
+        const files = filesToPublish(true);
+        const unstaged = files.filter((file) => !file.staged).map((file) => file.path);
         if (unstaged.length > 0) {
           await plat.gitStage(unstaged);
         }
-      } else if (!(await restageIncluded(plat))) {
-        await refreshGitStatus();
-        shell.git.error = NOTHING_INCLUDED;
-        shell.git.loading = false;
-        restoreSummary(message);
-        return false;
+        taken = files.map((file) => file.path);
+      } else {
+        taken = await restageIncluded(plat);
+        if (taken.length === 0) {
+          await refreshGitStatus();
+          shell.git.error = NOTHING_INCLUDED;
+          shell.git.loading = false;
+          restoreSummary(message);
+          return false;
+        }
       }
       if (destination === "review") {
-        await sendForReview(plat, message, () => {
+        await sendForReview(plat, message, async () => {
           committed = true;
+          await noteCommitted(taken);
         });
       } else {
         await plat.gitCommit(message);
         committed = true;
+        /* Now, not when the push or deploy is done: a file saved again while either runs is a new
+           change, and Review changes includes it only if the committed one is already forgotten. */
+        await noteCommitted(taken);
         if (deployReady()) {
           /* The deploy is an Activity with its own steps, log and failure report (§16.4), and it
-             pushes with an upstream itself, so it runs after the loading flag is down: a running
-             deploy is not source control being busy. */
-          shell.git.loading = false;
+             pushes with an upstream itself, so it runs with the loading flag down: a running deploy
+             is not source control being busy. */
           /* `false` is a push that failed, a Cloudflare that did not answer, or a cancel; the
              Activity has already said which. The commit landed either way, so the summary stays
              cleared, but the change set did not reach the live site and the caller must not say it
              did. */
-          shipped = await runDeploy({ summary: message });
+          shipped = await whileNotBusy(() => runDeploy({ summary: message }));
         } else if (!platformHostsGit() && firstRemote() !== "") {
+          const synced = await noteSyncBranch();
           await plat.gitPush();
           clearRefusedPush();
+          await synced();
         }
       }
       await refreshGitStatus();
@@ -549,7 +561,7 @@ export async function publishChanges(
       const conflicts = committed ? null : remoteConflictsOf(error);
       if (conflicts && platformCommitsBranches()) {
         shell.git.loading = false;
-        if (await publishAsBranch(message, conflicts)) {
+        if (await publishAsBranch(message, conflicts, taken)) {
           return true;
         }
         // Declined: the refusal still stands, and it is what the author must read.
@@ -588,11 +600,13 @@ function namePaths(paths: readonly string[]): string {
  *
  * @param message - The summary the refused commit was made with.
  * @param conflicts - The files the remote changed that this change set changes too.
+ * @param taken - The paths the commit takes.
  * @returns Whether the change set reached the new branch.
  */
 export async function publishAsBranch(
   message: string,
   conflicts: readonly string[],
+  taken: readonly string[] = [],
 ): Promise<boolean> {
   const plat = getPlatform();
   const commitBranch = plat.gitCommitBranch;
@@ -619,6 +633,7 @@ export async function publishAsBranch(
     try {
       const result = await commitBranch({ branch: name, message });
       committed = true;
+      await noteCommitted(taken);
       const open = plat.createPullRequest;
       const base = currentBranch();
       const pr = open && base ? await open({ base, head: result.branch, title: message }) : null;
@@ -636,7 +651,9 @@ export async function publishAsBranch(
          pull that still cannot (another collaborator's edit overlaps too) is not this publish's
          failure: the status says the branch is behind, and Pull says why. */
       try {
+        const synced = await noteSyncBranch();
         await plat.gitPull();
+        await synced();
       } catch {
         // Reported by the next Pull, where it can be acted on.
       }
@@ -671,28 +688,28 @@ interface PullRequestRequest {
 async function commitForReview(
   plat: ReturnType<typeof getPlatform>,
   message: string,
-  onCommitted: () => void,
+  onCommitted: () => Promise<void>,
 ): Promise<PullRequestRequest> {
   if (reviewBranchesOff() && plat.gitCommitBranch) {
     /* Every commit to the default branch here is live, so the change set goes to a branch of its
        own, parented on the session's base, and leaves the session: it is the pull request's now. */
     const base = currentBranch();
     const { branch } = await plat.gitCommitBranch({ branch: reviewBranchName(message), message });
-    onCommitted();
+    await onCommitted();
     return { base, head: branch, title: message };
   }
   if (platformHostsGit()) {
     // `reviewRefusal` has already refused the default branch, so this commit is not a live one.
-    await plat.gitCommit(message);
-    onCommitted();
     const base = defaultBranch();
+    await plat.gitCommit(message);
+    await onCommitted();
     return base ? { base, title: message } : { title: message };
   }
   const base = currentBranch();
   const head = reviewBranchName(message);
   await plat.gitCreateBranch(head);
   await plat.gitCommit(message);
-  onCommitted();
+  await onCommitted();
   try {
     await plat.gitPush({ setUpstream: true });
   } catch (error) {
@@ -708,7 +725,7 @@ async function commitForReview(
 async function sendForReview(
   plat: ReturnType<typeof getPlatform>,
   message: string,
-  onCommitted: () => void,
+  onCommitted: () => Promise<void>,
 ): Promise<void> {
   const open = plat.createPullRequest;
   if (!open) {

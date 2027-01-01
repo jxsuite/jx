@@ -367,7 +367,8 @@ export const LIBRARY_LAYOUT_LABELS: Readonly<Record<LibraryLayout, string>> = {
 
 /** Whether a string names a layout — the guard behind `content.setLayout`'s argument. */
 export function isLibraryLayout(value: string): value is LibraryLayout {
-  return LIBRARY_LAYOUTS.some((layout) => layout === value);
+  const layouts: readonly string[] = LIBRARY_LAYOUTS;
+  return layouts.includes(value);
 }
 
 /** Layouts that draw a live preview per item. Table, Calendar and Board draw text. */

@@ -3059,6 +3059,9 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
     }
     case "forwardKey": {
       // A global shortcut pressed while the iframe had focus — replay it for the editor's handler.
+      // Tab and typing in a frame raise nothing here, and the replay's `document` target names no
+      // Region: this is where F6 learns the keyboard is in a pane.
+      shell.lastUsedRegion = "pane";
       redispatchKey(msg.event);
       return;
     }

@@ -29,7 +29,8 @@ export const LEVELS = ["major", "minor", "patch", "stable"] as const;
 export type Level = (typeof LEVELS)[number];
 
 export function isLevel(word: string): word is Level {
-  return LEVELS.some((level) => level === word);
+  const levels: readonly string[] = LEVELS;
+  return levels.includes(word);
 }
 
 /** Where a pull request's release fragments live, relative to the repository root. */

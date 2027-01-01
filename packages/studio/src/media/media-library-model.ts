@@ -101,10 +101,8 @@ export const MEDIA_FILTER_KEYS: readonly FixedFilterKey[] = MEDIA_FILTERS.map((f
 
 /** Whether a value names a filter. A command argument and a stored value are untrusted input. */
 export function isMediaFilterKey(value: unknown): value is MediaFilterKey {
-  return (
-    MEDIA_FILTER_KEYS.some((key) => key === value) ||
-    (typeof value === "string" && tagOfFilter(value) !== null)
-  );
+  const keys: readonly unknown[] = MEDIA_FILTER_KEYS;
+  return keys.includes(value) || (typeof value === "string" && tagOfFilter(value) !== null);
 }
 
 /** The heading a filter's grid carries: a tag filter's is the tag. */
@@ -136,7 +134,8 @@ export const MEDIA_SORT_KEYS: readonly MediaSortKey[] = MEDIA_SORTS.map((s) => s
 
 /** Whether a value names a sort. */
 export function isMediaSortKey(value: unknown): value is MediaSortKey {
-  return MEDIA_SORT_KEYS.some((key) => key === value);
+  const keys: readonly unknown[] = MEDIA_SORT_KEYS;
+  return keys.includes(value);
 }
 
 /** Whether a file passes a filter, on what has been answered so far. */

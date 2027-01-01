@@ -30,7 +30,7 @@
 import { CSS_URL_PATTERN } from "./project-state.ts";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
-import { classifyRef, looksLikeFileRef, rewriteRef } from "./ref-paths.ts";
+import { looksLikeFileRef, refReadings, rewriteRef, URL_REF_TYPES } from "./ref-paths.ts";
 import type { RemapCtx } from "./ref-paths.ts";
 
 /** A single reference rewrite, for the rename report. */
@@ -321,16 +321,15 @@ export function walkDocRefs(node: JsonValue | undefined, visit: RefVisitor): voi
 export function rewriteDocRefs(doc: JsonValue, ctx: RemapCtx): RewriteResult {
   const changes: RefChange[] = [];
   walkDocRefs(doc, (value, refType, rootRelativeBare) => {
-    const cls = classifyRef(value);
-    if (cls.kind !== "path") {
-      return null;
+    const urlRef = URL_REF_TYPES.has(refType);
+    for (const reading of refReadings(value, urlRef)) {
+      const out = rewriteRef(reading, ctx, rootRelativeBare, urlRef);
+      if (out !== null) {
+        changes.push({ from: value, refType, to: out });
+        return out;
+      }
     }
-    const out = rewriteRef(cls, ctx, rootRelativeBare);
-    if (out === null) {
-      return null;
-    }
-    changes.push({ from: value, refType, to: out });
-    return out;
+    return null;
   });
   return { changes, doc };
 }

@@ -4,9 +4,9 @@
  *
  * Companion to `view.ts`, and the other half of the split that `view.ts` used to straddle:
  *
- * - `view` holds render **outputs** — Monaco instances, the panzoom wrap, observers, DOM refs and the
- *   per-render cleanup arrays. It stays a plain object, because wrapping a live editor instance and
- *   detached DOM nodes in a reactive proxy is an active hazard.
+ * - `view` holds render **outputs** — Monaco instances, the panzoom wrap, observers, DOM refs and
+ *   the per-render cleanup arrays. It stays a plain object, because wrapping a live editor instance
+ *   and detached DOM nodes in a reactive proxy is an active hazard.
  * - `shell` (here) holds UI **inputs** — which panel each dock shows, whether each dock is open and
  *   how wide, the focused region, the workspace, and the project-level state (source control, the
  *   stylebook selection, the settings tab) that a _document_ must not own.
@@ -253,12 +253,14 @@ export const DEFAULT_ELEMENT_TAB: ElementTabId = "properties";
 
 /** Whether a leaf is one of the Element tab's three views. */
 export function isElementTabId(value: unknown): value is ElementTabId {
-  return typeof value === "string" && ELEMENT_TAB_IDS.some((id) => id === value);
+  const ids: readonly string[] = ELEMENT_TAB_IDS;
+  return typeof value === "string" && ids.includes(value);
 }
 
 /** Whether a string is a declared Inspector tab id. */
 export function isInspectorTabId(value: unknown): value is InspectorTabId {
-  return typeof value === "string" && INSPECTOR_TAB_IDS.some((id) => id === value);
+  const ids: readonly string[] = INSPECTOR_TAB_IDS;
+  return typeof value === "string" && ids.includes(value);
 }
 
 /**
@@ -284,7 +286,8 @@ export const DEFAULT_BOTTOM_TAB: BottomTabId = "problems";
 
 /** Whether a string is a declared Bottom dock tab id. */
 export function isBottomTabId(value: unknown): value is BottomTabId {
-  return typeof value === "string" && BOTTOM_TAB_IDS.some((id) => id === value);
+  const ids: readonly string[] = BOTTOM_TAB_IDS;
+  return typeof value === "string" && ids.includes(value);
 }
 
 /** The Studio chrome's themes — the `data-theme` stamp on `<html>` (studio-ui-guidelines.md §1.1). */
@@ -435,16 +438,16 @@ export interface WorkspacePreset {
  * The six presets.
  *
  * - **Design** draws the rail and both side docks: the canvas, its outline and its inspector.
- * - **Content** opens the Navigator on the Collections panel and collapses the Inspector, drawing it
- *   while an entry is being written on the canvas.
- * - **Media** and **Publish** collapse both side docks: each one's home is a surface that lays itself
- *   out (the media grid, the change list).
+ * - **Content** opens the Navigator on the Collections panel and collapses the Inspector, drawing
+ *   it while an entry is being written on the canvas.
+ * - **Media** and **Publish** collapse both side docks: each one's home is a surface that lays
+ *   itself out (the media grid, the change list).
  * - **Styles** opens the Navigator on the Styles panel (variables, element defaults and color
  *   schemes), and the Inspector on its Style tab only while the Elements view is on screen: that
  *   view selects an element default on a canvas, and the Inspector is where it is styled. Variables
  *   is edited in the view itself, and Code has no canvas, so both leave the pane its width.
- * - **Settings** collapses both side docks, as Media and Publish do: its home is the settings editor,
- *   whose section list is its own navigator.
+ * - **Settings** collapses both side docks, as Media and Publish do: its home is the settings
+ *   editor, whose section list is its own navigator.
  *
  * Only Design and Content draw a tab strip; the other four draw their home surface alone.
  */
@@ -525,6 +528,12 @@ export interface ShellState {
   paneSplit: number;
   focusRegion: FocusRegion;
   /**
+   * The region the person last pressed in, typed in or moved the keyboard to: where F6 steps from
+   * (§13.4). Apart from {@link focusRegion}, which a press hands back to the pane so the element
+   * chords are live again.
+   */
+  lastUsedRegion: FocusRegion;
+  /**
    * The workspace on screen — the top bar's selected tab, and the filter every pane's tab strip
    * applies. Written by {@link enterWorkspace} alone. Persisted per project root.
    */
@@ -567,7 +576,8 @@ const DEFAULT_THEME: ChromeTheme = "dark";
 
 /** Whether a string is one of the declared {@link CHROME_THEMES}. */
 export function isChromeTheme(value: unknown): value is ChromeTheme {
-  return typeof value === "string" && CHROME_THEMES.some((theme) => theme === value);
+  const themes: readonly string[] = CHROME_THEMES;
+  return typeof value === "string" && themes.includes(value);
 }
 
 /** Read the persisted theme, falling back to {@link DEFAULT_THEME} on an absent/unknown value. */
@@ -772,6 +782,7 @@ function createShellState(): ShellState {
     bottomTab: isBottomTabId(saved.bottomTab) ? saved.bottomTab : DEFAULT_BOTTOM_TAB,
     docks,
     focusRegion: "pane",
+    lastUsedRegion: "pane",
     frameHidden: { left: false, right: false },
     paneSplit: clampPaneSplit(saved.paneSplit),
     git: freshGit(),

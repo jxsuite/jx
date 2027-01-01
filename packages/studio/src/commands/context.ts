@@ -54,7 +54,7 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
-/** Which shell region owns focus. Drives the keyboard scope stack and F6 region cycling. */
+/** Which shell region owns focus. Drives the keyboard scope stack. */
 export type FocusRegion =
   | "rail"
   | "navigator"

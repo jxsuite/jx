@@ -103,6 +103,15 @@ const PHRASING_HOSTS = new Set([
   "summary",
 ]);
 
+/**
+ * Whether an element of this tag can hold no block: text and text-level elements take only
+ * text-level content, and a void element takes nothing.
+ */
+export function takesNoBlock(tag: string): boolean {
+  const lower = tag.toLowerCase();
+  return PHRASING_HOSTS.has(lower) || VOID_TAGS.has(lower);
+}
+
 /** A node's tag, lower-cased, `div` when it names none. */
 function tagOf(node: JxMutableNode | null | undefined): string {
   return (displayTagName(node?.tagName) || "div").toLowerCase();

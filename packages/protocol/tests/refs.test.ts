@@ -287,3 +287,47 @@ describe("rewriteTagName", () => {
     expect(rewriteTagName({ tagName: "a-b" }, "c-d", "e-f").count).toBe(0);
   });
 });
+
+describe("rewriteDocRefs — names a URL has to encode", () => {
+  const rename = (from: string, to: string, src: string) => {
+    const doc = { src, tagName: "img" };
+    rewriteDocRefs(doc, ctx({ newAbs: `/p/${to}`, oldAbs: `/p/${from}` }));
+    return doc.src;
+  };
+
+  test("a relative reference renamed to such a name is written encoded", () => {
+    expect(rename("pages/a.png", "pages/my hero #1.png", "./a.png")).toBe("./my%20hero%20%231.png");
+  });
+
+  test("an encoded relative reference follows its file back to a plain name", () => {
+    expect(rename("pages/my hero #1.png", "pages/a.png", "./my%20hero%20%231.png")).toBe("./a.png");
+    expect(rename("pages/two words.png", "pages/a.png", "./two%20words.png")).toBe("./a.png");
+  });
+
+  test("a reference holding the raw name is repaired by the rename", () => {
+    expect(rename("public/my hero #1.png", "public/a.png", "/my hero #1.png")).toBe("/a.png");
+    expect(rename("public/my hero #1.png", "public/b #2.png", "/my hero #1.png")).toBe(
+      "/b%20%232.png",
+    );
+    expect(rename("pages/a?.png", "pages/b.png", "./a?.png")).toBe("./b.png");
+  });
+
+  /* `%.p` is no escape, so the path is read as written rather than refused. */
+  test("a malformed escape is read as written", () => {
+    expect(rename("pages/100%.png", "pages/b.png", "./100%.png")).toBe("./b.png");
+  });
+
+  test("a query on a reference survives the rename", () => {
+    expect(rename("pages/a.png", "pages/b#.png", "./a.png?v=2")).toBe("./b%23.png?v=2");
+  });
+
+  /* `copy` keys are file paths, not URLs: the build reads them as written. */
+  test("a copy key stays a file path", () => {
+    const doc = { copy: { "./a.pdf": "a.pdf" } };
+    rewriteDocRefs(
+      doc,
+      ctx({ docNewDir: "/p", docOldDir: "/p", newAbs: "/p/b #1.pdf", oldAbs: "/p/a.pdf" }),
+    );
+    expect(Object.entries(doc.copy)).toEqual([["./b #1.pdf", "a.pdf"]]);
+  });
+});
