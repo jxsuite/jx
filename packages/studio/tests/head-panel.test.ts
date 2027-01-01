@@ -1053,6 +1053,17 @@ describe("frontmatter section", () => {
     expect(section(drawn.host, "frontmatter")).toBeNull();
   });
 
+  test("a key with no schema shows a number or a list it holds, and keeps its type", async () => {
+    const tab = setupContentTab({ rank: 7, cities: ["York", "Ephrata"] }, false);
+    const drawn = await draw({ tagName: "div" });
+    const fm = section(drawn.host, "frontmatter")!;
+    expect(widget(fm, "rank").tagName.toLowerCase()).toBe("jx-number-field");
+    expect(control(fm, "rank").value).toBe("7");
+    expect(control(fm, "cities").value).toBe("York, Ephrata");
+    setAndFire(fm, "rank", "8");
+    expect(tab.doc.content.frontmatter.rank).toBe(8);
+  });
+
   test("schema-driven fields draw type-specific controls and the required marker", async () => {
     setupContentTab({ draft: true, extra: "loose", tags: ["a", "b"], title: "skip me" });
     const drawn = await draw({ tagName: "div" });
