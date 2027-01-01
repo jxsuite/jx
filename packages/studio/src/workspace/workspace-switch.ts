@@ -57,6 +57,7 @@ import {
   workspaceOfTab,
   writesOnCanvas,
 } from "./tab-workspace";
+import { focusOpenedDocumentTab } from "../ui/keyboard-home";
 import type { WorkspaceDeps } from "../shell";
 import type { HomeWorkspaceId, WorkspaceId } from "./workspace-ids";
 import type { EffectScope } from "@vue/reactivity";
@@ -236,6 +237,13 @@ function openHome(id: WorkspaceId, deps: WorkspaceSwitchDeps): boolean {
  * the tab already showing, so a second ⌘2 changes nothing.
  */
 export function switchWorkspace(id: WorkspaceId, deps: WorkspaceSwitchDeps): void {
+  /* What the keyboard is on inside a pane goes away with the workspace being left, some frames
+     later. It is let go of now, so the check below finds the keyboard on nothing. */
+  const held = document.activeElement;
+  if (shell.workspace !== id && held?.closest('[data-jx-region^="pane."]')) {
+    // SAFETY: `closest` matched, so it is an element, and one the keyboard is on has `blur`.
+    (held as HTMLElement).blur();
+  }
   /* The TAB first, the frame second. Activating the workspace's tab enters the workspace through
      the follow below, with that tab already active, which is what lets the preset's Inspector tab
      land on the document it is for: entering first would write Styles' "Style" tab onto whatever
@@ -251,6 +259,8 @@ export function switchWorkspace(id: WorkspaceId, deps: WorkspaceSwitchDeps): voi
   const tab = activeTab.value;
   const kept = tab && isTabInWorkspace(tab.id, id) ? (paneOfTab(tab.id)?.id ?? null) : null;
   alignPanes(id, kept);
+  // The switch can hide what held the keyboard, a canvas or a tab of the workspace left behind.
+  focusOpenedDocumentTab();
 }
 
 let _scope: EffectScope | null = null;
