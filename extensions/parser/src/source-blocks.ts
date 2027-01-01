@@ -21,6 +21,17 @@ const HELD = /<[!?/A-Za-z]|\$/;
 /** A line that opens or closes a math block. */
 const MATH_LINE = /^[ \t]*\$\$[ \t]*$/gm;
 
+/** What the blocks after one hold that could close what it opens. */
+interface Ahead {
+  /** Their raw HTML. Code that only quotes a closing tag closes nothing. */
+  html: string;
+  /** How many lines of them open or close math. */
+  mathLines: number;
+}
+
+const mathLines = (node: MdastNode, text: string) =>
+  node.type === "code" ? 0 : (text.match(MATH_LINE)?.length ?? 0);
+
 /**
  * What a top-level node leaves open: HTML elements by name, and a `$$` math block. Only what is
  * closed further down counts, so a stray tag or `$$` does not run the rest of the file together.
@@ -28,13 +39,10 @@ const MATH_LINE = /^[ \t]*\$\$[ \t]*$/gm;
 function track(
   node: MdastNode,
   text: string,
-  rest: string,
+  ahead: Ahead,
   open: string[],
   math: boolean,
 ): boolean {
-  if (node.type === "code") {
-    return math;
-  }
   if (node.type === "html") {
     const markup = (node.value ?? "").replaceAll(COMMENT, "");
     for (const [, slash, name = "", self] of markup.matchAll(TAG)) {
@@ -44,15 +52,16 @@ function track(
         if (at !== -1) {
           open.length = at;
         }
-      } else if (!self && !VOID.has(tag) && rest.toLowerCase().includes(`</${tag}`)) {
+      } else if (!self && !VOID.has(tag) && ahead.html.includes(`</${tag}`)) {
         open.push(tag);
       }
     }
   }
-  if ((text.match(MATH_LINE)?.length ?? 0) % 2 === 0) {
+  if (mathLines(node, text) % 2 === 0) {
     return math;
   }
-  return !math && rest.search(MATH_LINE) !== -1;
+  // A lone `$$` before a whole math block leaves an even number ahead, and opens nothing.
+  return !math && ahead.mathLines % 2 === 1;
 }
 
 /** Where the line holding `offset` starts, when only indentation stands before it. */
@@ -84,9 +93,18 @@ function chunks(source: string, nodes: readonly MdastNode[]): string[] {
   let math = false;
   let begun: number | null = null;
   const all = spans(source, nodes);
+  const ahead: Ahead[] = [];
+  let later: Ahead = { html: "", mathLines: 0 };
+  for (const { node, from, to } of all.toReversed()) {
+    ahead.unshift(later);
+    later = {
+      html: node.type === "html" ? `${node.value?.toLowerCase() ?? ""}${later.html}` : later.html,
+      mathLines: later.mathLines + mathLines(node, source.slice(from, to)),
+    };
+  }
   for (const [index, { node, from, to }] of all.entries()) {
     begun ??= from;
-    math = track(node, source.slice(from, to), source.slice(to), open, math);
+    math = track(node, source.slice(from, to), ahead[index]!, open, math);
     if ((open.length === 0 && !math) || index === all.length - 1) {
       out.push(source.slice(begun, to));
       begun = null;
@@ -176,16 +194,18 @@ export function keepSourceBlocks(
     const written = rewrite(markdown);
     return written === meaning || written === body.trim();
   };
-  const all = apply(swaps);
-  if (same(all)) {
-    return all;
-  }
-  // One of them reads differently beside its neighbours: keep those that do not.
+  // One that reads differently beside its neighbours is found by halving: each pass reads the
+  // Whole document, so trying them one by one would cost a pass per swap.
   const safe: Swap[] = [];
-  for (const swap of swaps) {
-    if (same(apply([...safe, swap]))) {
-      safe.push(swap);
+  const keep = (some: readonly Swap[]) => {
+    if (same(apply([...safe, ...some].toSorted((a, b) => a.at - b.at)))) {
+      safe.push(...some);
+    } else if (some.length > 1) {
+      const half = Math.ceil(some.length / 2);
+      keep(some.slice(0, half));
+      keep(some.slice(half));
     }
-  }
-  return apply(safe);
+  };
+  keep(swaps);
+  return apply(safe.toSorted((a, b) => a.at - b.at));
 }

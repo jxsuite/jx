@@ -117,3 +117,29 @@ describe("indented code further down", () => {
     expect(resave(source)).toBe(source);
   });
 });
+
+describe("what opens without closing", () => {
+  const editSecond = (source: string) => {
+    const doc = transpileJxMarkdown(source);
+    // SAFETY: a transpiled Markdown body always has a child list.
+    (doc.children as unknown[])[1] = { tagName: "p", textContent: "New" };
+    return serializeJxMarkdown(doc, { source });
+  };
+
+  test("is not closed by the opening line of a later math block", () => {
+    const source = "Cost\n$$\n\nOld\n\nHello <!-- c --> w.\n\n$$\nx_i * y\n$$\n";
+    const saved = editSecond(source);
+    expect(saved).toContain("Hello <!-- c --> w.");
+    expect(saved).toContain("$$\nx_i * y\n$$");
+  });
+});
+
+describe("text that would join the block above", () => {
+  test("is left as written by the document, and the rest is still kept", () => {
+    const source = "- a\n\nm\n\n  b <!-- c -->\n\nK <!-- k --> k.\n";
+    const doc = transpileJxMarkdown(source);
+    // SAFETY: a transpiled Markdown body always has a child list.
+    (doc.children as unknown[]).splice(1, 1);
+    expect(serializeJxMarkdown(doc, { source })).toBe("- a\n\nb&#x20;\n\nK <!-- k --> k.\n");
+  });
+});
