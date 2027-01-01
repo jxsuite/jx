@@ -45,6 +45,7 @@ import {
   PHRASING_ELEMENTS,
   PROTOTYPE_DIRECTIVE_NAMES,
   styleAttributeName,
+  isBareDirectiveElement,
 } from "./transpile.ts";
 import { bodyText, frontmatterText, markdownMarkers, spliceFrontmatter } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
@@ -822,9 +823,33 @@ function holdAddresses(node: MdastNode, inLabel = false) {
   }
 }
 
+/* Remark escapes every colon that a letter or digit follows, because it could open a directive. One
+   that reads back as prose (see `isBareDirectiveElement`) is held so the author's `note:this`
+   and `10:30am` stay as written. */
+const HELD_COLON = "\uFDD7";
+const PROSE_COLON = /(?<!:):(?=([\p{L}\p{N}]+(?:[-_][\p{L}\p{N}]+)*))/gu;
+
+/** Holds every colon in the text under `node` that needs no escape. */
+function holdProseColons(node: MdastNode) {
+  const children = node.children ?? [];
+  for (const [index, child] of children.entries()) {
+    if (child.type === "text") {
+      const value = child.value ?? "";
+      const followed = index < children.length - 1;
+      child.value = value.replaceAll(PROSE_COLON, (colon: string, name: string, at: number) => {
+        const after = value[at + 1 + name.length];
+        // At the end of the run, a following `[` or `{` would be read as the directive's.
+        const open = after === undefined ? followed : "[{:_-".includes(after);
+        return open || isBareDirectiveElement(name) ? colon : HELD_COLON;
+      });
+    }
+    holdProseColons(child);
+  }
+}
+
 /** The held characters written back as the character references markdown reads. */
 function releaseHeld(markdown: string): string {
-  let text = markdown;
+  let text = markdown.replaceAll(HELD_COLON, ":");
   for (const [, held, entity] of [...LABEL_HELD, ...ADDRESS_HELD]) {
     text = text.replaceAll(held, entity);
   }
@@ -2507,8 +2532,8 @@ function decodeHtmlEntities(str: string) {
  * Serialize a Jx document to markdown source.
  *
  * - `mode: "roundtrip"` (default) — frontmatter + directives; inverse of `transpileJxMarkdown()`.
- * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements inlined
- *   via `componentDefs`, templates evaluated via injected hooks.
+ * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements
+ *   inlined via `componentDefs`, templates evaluated via injected hooks.
  */
 export function serializeJxMarkdown<ScopeValue>(
   doc: JxDocument,
@@ -2581,6 +2606,7 @@ function serializeRoundtrip<ScopeValue>(
       });
     // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
     holdAddresses(mdast);
+    holdProseColons(mdast);
     lines.push(releaseHeld(processor.stringify(mdast)));
   }
 

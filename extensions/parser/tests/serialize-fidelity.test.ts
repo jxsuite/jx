@@ -214,3 +214,32 @@ describe("frontmatter", () => {
     expect(reread.excerpt).toBe(`${long}\n\n\n\nAfter three blank lines.`);
   });
 });
+
+describe("a colon in prose", () => {
+  test.each(["note:this", "Meet at 10:30am, ratio a:b", "Ok :D and :🙂", "see a:b[x](/y)"])(
+    "%s saves as written",
+    (line) => {
+      const source = `${line}\n`;
+      const saved = roundtrip(source);
+      expect(transpileJxMarkdown(saved)).toEqual(transpileJxMarkdown(source));
+      if (!line.includes("[")) {
+        expect(saved).toBe(source);
+      }
+    },
+  );
+
+  test("is text on the page, not an element", () => {
+    expect(transpileJxMarkdown("Meet at 10:30am\n").children).toEqual([
+      { tagName: "p", textContent: "Meet at 10:30am" },
+    ]);
+  });
+
+  test("a bare void or custom element is still an element", () => {
+    expect(transpileJxMarkdown("a :br b :my-mark c\n").children).toEqual([
+      {
+        children: ["a ", { tagName: "br" }, " b ", { tagName: "my-mark" }, " c"],
+        tagName: "p",
+      },
+    ]);
+  });
+});
