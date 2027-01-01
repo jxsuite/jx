@@ -153,7 +153,7 @@ Move documents between `.json` and `.jxn`, repairing every reference to them, an
 jx convert <paths…> --to jxn|json [--dry-run] [--drop-comments]
 ```
 
-A path may be a file or a directory, under `pages/`, `layouts/` or `components/`, or the project file itself. Converting `.` converts the project file and every document.
+A path may be a file or a directory, under `pages/`, `layouts/` or `components/`, or the project file itself. Converting `.` converts the project file and every document under those three folders, and says nothing about other files such as `package.json`.
 
 ```bash
 jx convert project.json --to jxn

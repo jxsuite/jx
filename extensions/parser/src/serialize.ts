@@ -19,6 +19,7 @@
  * @license MIT
  */
 
+import { remarkJxDirective } from "./prose-colon.ts";
 import { unified } from "unified";
 import {
   isJsonObject,
@@ -33,7 +34,6 @@ import {
 import type { TagNameSlot } from "@jxsuite/schema/guards";
 import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
-import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import { stringify } from "yaml";
 import {
@@ -47,11 +47,14 @@ import {
   styleAttributeName,
   isBareDirectiveElement,
 } from "./transpile.ts";
+import { keepInertBlocks } from "./inert-blocks.ts";
 import {
   bodyText,
   frontmatterText,
   markdownMarkers,
   spliceFrontmatter,
+  sameValue,
+  unreadFrontmatter,
   usesCrlf,
 } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
@@ -275,7 +278,8 @@ export interface SerializeOptions<ScopeValue = JxDocumentValue> {
   /**
    * Roundtrip mode: the text the document was read from. Every frontmatter key whose value is
    * unchanged keeps its own spelling (quotes, wrapping, block style, comments), and the body is
-   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`).
+   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`). An
+   * HTML comment or declaration standing on its own lines is put back (`inert-blocks.ts`).
    */
   source?: string;
 }
@@ -315,8 +319,11 @@ export function mdastToJx(mdast: MdastNode) {
  */
 export function jxToMdast(
   jx: JxElement,
-  opts: Pick<SerializeOptions, "allowlist"> = {},
+  opts: Pick<SerializeOptions, "allowlist" | "source"> = {},
 ): MdastRoot {
+  /* An empty paragraph has no Markdown spelling and would be deleted. A file that writes `<p></p>`
+     itself keeps them that way; elsewhere a blank line typed in an editor adds no markup. */
+  const keepEmpty = opts.source !== undefined && writesEmptyParagraph(bodyText(opts.source));
   const allowlist = normalizeAllowlist(opts.allowlist);
   const out: MdastNode[] = [];
   let run: ChildSlot[] = [];
@@ -329,12 +336,41 @@ export function jxToMdast(
     if (section && isFootnoteSection(section)) {
       flush();
       out.push(...footnoteDefinitions(section, (kids) => convertJxChildren(kids, true, allowlist)));
+    } else if (keepEmpty && section && isEmptyParagraph(section)) {
+      flush();
+      out.push({ type: "html", value: "<p></p>" });
     } else {
       run.push(child);
     }
   }
   flush();
   return { children: guardTextDirectives(out), type: "root" };
+}
+
+/** A `p` holding nothing at all: no text, children or attribute. */
+function isEmptyParagraph(el: JxElement): boolean {
+  return Object.entries(el).every(
+    ([key, value]) =>
+      (key === "tagName" && value === "p") ||
+      (key === "textContent" && value === "") ||
+      (key === "children" && Array.isArray(value) && value.length === 0),
+  );
+}
+
+const EMPTY_PARAGRAPHS =
+  /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)*(?:\s*<p\s*>\s*<\/p>(?:\s*<!--(?:(?!-->)[\s\S])*-->)*)+\s*$/i;
+
+/** Whether a body holds `<p></p>` as HTML of its own, not merely quoted in code or a comment. */
+function writesEmptyParagraph(body: string): boolean {
+  const tree = createProcessor()
+    .use(remarkParsePlugin)
+    .use(remarkGfm)
+    .use(remarkJxDirective)
+    .parse(body);
+  return (tree.children ?? []).some(
+    // Adjacent ones, and comments among them, arrive as one block.
+    (node) => node.type === "html" && EMPTY_PARAGRAPHS.test(node.value ?? ""),
+  );
 }
 
 /** Convert Jx children to mdast, dropping the ones with no mdast form. */
@@ -839,11 +875,9 @@ const PROSE_COLON = /(?<![:\\]):/g;
 
 const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*/;
 
-/* Remark's colon rule is skipped after an escaped character, and its repeat for that case looks for an
-   ASCII letter. So a name starting with a digit or a non-ASCII character, then `[` or `{`, needs
-   the escape written here. */
-const UNESCAPED_DIRECTIVE =
-  /^(?:[0-9]|[\u{80}-\u{10FFFF}])(?:[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]|[-_])*[[{]/u;
+/* No element name starts with a digit or a non-ASCII character, so the reader takes such a colon as
+   text (`prose-colon.ts`) and it needs no escape. */
+const NEVER_A_NAME = /^(?:[0-9]|[\u{80}-\u{10FFFF}])/u;
 
 /** A word with nothing in it that is escaped, encoded or linked when written. */
 const PLAIN_WORD = /^[A-Za-z0-9:.,;!?'"()-]*$/;
@@ -857,8 +891,8 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
     const name = PLAIN_NAME.exec(rest)?.[0];
     const word = value.slice(0, index).split(/\s/).at(-1)! + value.slice(index).split(/\s/)[0]!;
     let written: string | undefined;
-    if (UNESCAPED_DIRECTIVE.test(rest)) {
-      written = String.raw`\:`;
+    if (NEVER_A_NAME.test(rest)) {
+      written = ":";
     } else if (
       name !== undefined &&
       // At the end of the run, whatever follows would be read with the name.
@@ -885,7 +919,7 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
   return out.filter((node) => node.value !== "");
 }
 
-/** Writes bare the colons of plain words, and escapes those remark would leave open. */
+/** Writes bare the colons of plain words, and those no name can follow. */
 function holdProseColons(node: MdastNode) {
   if (!node.children) {
     return;
@@ -2632,6 +2666,9 @@ function serializeRoundtrip<ScopeValue>(
   opts: SerializeOptions<ScopeValue>,
 ): string {
   const lines: string[] = [];
+  const unread = opts.source === undefined ? null : unreadFrontmatter(opts.source);
+  const ownsChildren = unread?.children !== undefined && sameValue(unread.children, doc.children);
+  const hasChildren = Array.isArray(doc.children) && doc.children.length > 0;
 
   if (opts.frontmatter !== false) {
     const frontmatter: DirectiveProps = {};
@@ -2642,17 +2679,31 @@ function serializeRoundtrip<ScopeValue>(
       frontmatter[key] = value;
     }
 
+    /* A `children` entry stays while a body takes its place, or while it IS what the document holds
+       (an empty body). A body the author emptied takes the entry with it, or it would come back. */
+    if (
+      unread?.children !== undefined &&
+      (ownsChildren || (hasChildren && hasContent(opts.source)))
+    ) {
+      frontmatter.children = unread.children;
+    }
     if (Object.keys(frontmatter).length > 0) {
       const sourceYaml = opts.source === undefined ? null : frontmatterText(opts.source);
       const spliced =
         sourceYaml === null
           ? null
           : spliceFrontmatter(frontmatter, sourceYaml, (values) => stringifyFrontmatter(values));
-      lines.push("---", spliced ?? stringifyFrontmatter(frontmatter), "---", "");
+      const written = spliced ?? stringifyFrontmatter(frontmatter);
+      lines.push("---", ...commentedOut(unread?.block), written, "---", "");
+    } else if (unread?.block) {
+      lines.push(unread.block, "");
+    } else if (unread && unread.comments.length > 0) {
+      lines.push("---", ...unread.comments, "---", "");
     }
   }
 
-  if (Array.isArray(doc.children) && doc.children.length > 0) {
+  let body = "";
+  if (hasChildren && !(ownsChildren && opts.frontmatter !== false)) {
     const mdast = jxToMdast(doc, opts);
     const markers =
       opts.source === undefined
@@ -2660,7 +2711,7 @@ function serializeRoundtrip<ScopeValue>(
         : sourceMarkers(opts.source);
     const processor = createProcessor()
       .use(remarkGfm)
-      .use(remarkDirective)
+      .use(remarkJxDirective)
       .use(remarkStringifyPlugin, {
         ...markers,
         handlers: { jxRaw: (node: MdastNode) => node.value ?? "" },
@@ -2669,8 +2720,12 @@ function serializeRoundtrip<ScopeValue>(
     // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
     holdAddresses(mdast);
     holdProseColons(mdast);
-    lines.push(releaseHeld(processor.stringify(mdast)));
+    body = releaseHeld(processor.stringify(mdast));
   }
+  if (opts.source !== undefined) {
+    body = keepInertBlocks(body, bodyText(opts.source), parseMarkdown);
+  }
+  lines.push(body);
 
   const text = `${lines.join("\n").trim()}\n`;
   // A file written with CRLF stays one: the writer emits LF, and soft breaks carry the source's CR.
@@ -2690,15 +2745,41 @@ function serializeRoundtrip<ScopeValue>(
  *   them strings unquoted, but the loaders a site's other tools use (js-yaml, gray-matter) do not,
  *   and a date that was a string must not become a `Date` because Studio saved the file.
  */
-/** The markers the body of `source` was written with (`source-style.ts`). */
-function sourceMarkers(source: string): MarkdownMarkers {
-  const body = bodyText(source);
+/**
+ * A block that is no mapping, as comment lines above the keys an author has since added. A comment
+ * stays through every later save; the same lines moved into the body would not.
+ */
+function commentedOut(block: string | null | undefined): string[] {
+  return (block?.split("\n").slice(1, -1) ?? []).map((line) =>
+    line.startsWith("#") ? line : `# ${line}`.trimEnd(),
+  );
+}
+
+const ONLY_COMMENTS = /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)+\s*$/;
+
+/** Whether the body of `source` holds more than comments and link definitions. */
+function hasContent(source: string | undefined): boolean {
   const tree = createProcessor()
     .use(remarkParsePlugin)
     .use(remarkGfm)
-    .use(remarkDirective)
-    .parse(body);
-  return markdownMarkers(tree, body);
+    .use(remarkJxDirective)
+    .parse(bodyText(source ?? ""));
+  // Comments and definitions convert to nothing; any other HTML becomes part of the document.
+  return (tree.children ?? []).some(
+    (node) =>
+      node.type !== "definition" && !(node.type === "html" && ONLY_COMMENTS.test(node.value ?? "")),
+  );
+}
+
+/** The markers the body of `source` was written with (`source-style.ts`). */
+function sourceMarkers(source: string): MarkdownMarkers {
+  const body = bodyText(source);
+  return markdownMarkers(parseMarkdown(body), body);
+}
+
+/** The mdast tree of a Markdown body, with the syntax this module writes. */
+function parseMarkdown(body: string): MdastNode {
+  return createProcessor().use(remarkParsePlugin).use(remarkGfm).use(remarkJxDirective).parse(body);
 }
 
 function stringifyFrontmatter(frontmatter: DirectiveProps): string {

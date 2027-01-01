@@ -2894,8 +2894,13 @@ function bindProperty(
   // Universal ${} reactivity — template strings in element properties
   if (isTemplateString(val)) {
     const template = val;
+    // One whole expression keeps its type, as the compiled page does: `hidden` gets a boolean.
     bindTemplate(template, () => {
-      write(asAsset(evaluateTemplate(template, state)));
+      const value = evaluateValueTemplate(template, state);
+      /* A number bound to a text property is written as its text: a DOM converts it anyway, and
+         comparing like with like is what lets an equal value be skipped. */
+      const isText = isNumber(value) && isString(target[key]);
+      write(asAsset(isText ? String(value) : value));
     });
     return;
   }
@@ -7164,7 +7169,7 @@ function renderCustomElementWithProps(
       });
     } else if (isTemplateString(val)) {
       bindTemplate(val, () => {
-        write(evaluateTemplate(val, state));
+        write(evaluateValueTemplate(val, state));
       });
     } else {
       write(val);

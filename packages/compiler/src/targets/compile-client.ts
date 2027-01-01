@@ -84,6 +84,10 @@ import {
   collectFunctionImports,
   emitSrcImports,
   templateValueSource,
+  bindRow,
+  bindingGuardSource,
+  guardRowHoles,
+  rowGuardSource,
   authorClassValue,
   styleHandleOf,
   writesMergedClass,
@@ -216,17 +220,6 @@ let caseState: {
   needsLoader: boolean;
   warned: Set<string>;
 } | null = null;
-
-/**
- * A handler compiled from data names its row `_item` and `_index`, as an aggregate names the
- * element it folds. Outside an aggregate they are the repeater's row, read off state (spec.md
- * §10.2).
- */
-function bindRow(code: string): string {
-  return /\b_(?:item|index)\b/.test(code)
-    ? `const _item = state.$map?.item, _index = state.$map?.index; ${code}`
-    : code;
-}
 
 /**
  * Compile a Jx document to pre-rendered HTML + reactive JS module.
@@ -388,7 +381,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     // A server `Request` (spec.md §11.3): null until the site worker's route answers, as below
     if (isServerRequestDef(def)) {
       stateEntries.push([key, null]);
-      serverCalls.push(emitServerCall(key, def, { serverBaseUrl }));
+      serverCalls.push(emitServerCall(key, def, { serverBaseUrl, track: true }));
       continue;
     }
 
@@ -398,7 +391,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
       // $prototype: "Request"
       if (def.$prototype === "Request") {
         stateEntries.push([key, null]);
-        initBlocks.push(emitRequestFetch(key, def));
+        initBlocks.push(emitRequestFetch(key, def, { track: true }));
         needsRequestUrl ||= requestNeedsUrlHelper(def);
         if (!def.manual) {
           autoFetch = true;
@@ -430,7 +423,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     // `timing: "server"`: null until the site worker's route answers (compiler.md §6.1)
     if (isServerFnDef(def)) {
       stateEntries.push([key, null]);
-      serverCalls.push(emitServerCall(key, def, { serverBaseUrl }));
+      serverCalls.push(emitServerCall(key, def, { serverBaseUrl, track: true }));
       continue;
     }
 
@@ -929,6 +922,8 @@ function emitSwitchLookup(
   node: JxMutableNode,
   discriminant: string,
   preformatted: boolean,
+  /** The switch sits in a list row, so each hole of a case is guarded on its own. */
+  inRow = false,
 ): string {
   const templates: string[] = [];
   const modules: string[] = [];
@@ -942,7 +937,8 @@ function emitSwitchLookup(
       warnExternalCase(key, caseDef.$ref);
       continue;
     }
-    templates.push(`${JSON.stringify(key)}: html\`${emitChildLit(caseDef, preformatted)}\``);
+    const markup = emitChildLit(caseDef, preformatted);
+    templates.push(`${JSON.stringify(key)}: html\`${inRow ? guardRowHoles(markup) : markup}\``);
     const specifier =
       isNonNullObject(caseDef) && isString(caseDef.tagName)
         ? caseState?.modules.get(caseDef.tagName)
@@ -1181,7 +1177,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
     const discriminant = isRefObject(def.$switch)
       ? mapRefToClientExpr(def.$switch.$ref)
       : `\`${mapRefsToLit(String(def.$switch))}\``;
-    inner = `\${${emitSwitchLookup(def, discriminant, inPre)}}`;
+    inner = `\${${emitSwitchLookup(def, discriminant, inPre, true)}}`;
   } else if (def.textContent !== undefined) {
     const tc = String(def.textContent);
     if (isTemplateString(tc)) {
@@ -1291,7 +1287,7 @@ function emitClientList(arrayDef: RepeaterSlot): string {
   }
   const filterExpr = isRefObject(filter) ? listSourceRead(filter.$ref) : "undefined";
   const sortExpr = isRefObject(sort) ? listSourceRead(sort.$ref) : "undefined";
-  const row = `(item, index) => html\`${emitLitMapTemplate(arrayDef.map)}\``;
+  const row = `(item, index) => html\`${guardRowHoles(emitLitMapTemplate(arrayDef.map))}\``;
   if (keyed) {
     const pointer = key.$ref;
     const args = [
@@ -1390,7 +1386,8 @@ function emitClientModule(
 
   // Lit-html imports (only when arrays are present)
   if (needsLit) {
-    lines.push("import { html, nothing, render } from 'lit-html';");
+    const held = lists.mapped ? "noChange, " : "";
+    lines.push(`import { html, ${held}nothing, render } from 'lit-html';`);
   }
   if (lists.keyed) {
     lines.push(...KEYED_LIST_IMPORTS);
@@ -1403,7 +1400,15 @@ function emitClientModule(
   // State — reactive state
   /* The boolean-attribute rule, inlined because this module loads with `@vue/reactivity` and
      nothing else — see `attrHelperSource`. The hydration script below and the row templates call it. */
-  lines.push(...src.imports, ...clientClasses.imports, ...src.loaders, "", attrHelperSource());
+  lines.push(
+    ...src.imports,
+    ...clientClasses.imports,
+    ...src.loaders,
+    "",
+    attrHelperSource(),
+    bindingGuardSource(),
+    ...(lists.mapped ? [rowGuardSource()] : []),
+  );
   if (caseState?.needsLoader) {
     lines.push(caseLoaderSource());
   }
@@ -1508,15 +1513,15 @@ function emitClientModule(
      still run. */
   lines.push(
     "",
-    "const __jxWarned = new Set();",
     "function __jxBind(key, write, empty) {",
     "  effect(() => {",
     "    let value;",
     "    try { value = bind[key](); } catch (e) {",
-    "      if (!__jxWarned.has(key)) { __jxWarned.add(key); console.warn('Jx binding failed:', e); }",
+    "      __jxFail(key, key, e);",
     "      empty?.();",
     "      return;",
     "    }",
+    "    __jxHeld.delete(key);",
     "    write(value);",
     "  });",
     "}",

@@ -5,7 +5,7 @@
  * rejection, unresolvable refs, path-escape rejection, and the host-resolution fallback for
  * projects without their own node_modules (in-repo starters).
  */
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -86,6 +86,17 @@ describe("validateProjectFile", () => {
     const result = await validateProjectFile(root);
     expect(result.valid).toBe(true);
     expect(result.errors).toBeNull();
+  });
+
+  test("says nothing about the formats its schema names", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = await validateProjectFile(makeProject({}));
+      expect(result.valid).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test("a project.json with a repeated key is a validation failure naming the key, not a throw", async () => {

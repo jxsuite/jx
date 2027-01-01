@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { effect, ref } from "@vue/reactivity";
 import type { JsonValue } from "@jxsuite/schema/types";
+import { bindingGuardSource } from "../src/shared";
 import { buildSite } from "../src/site/site-build";
 
 const TMP = resolve(import.meta.dir, "__test-site-bindings__");
@@ -48,8 +49,8 @@ describe("bindings of a built page", () => {
   });
 
   it("writes nothing while a binding throws, and writes once it can", () => {
-    const from = code.indexOf("const __jxWarned");
-    const source = code.slice(from, code.indexOf("function hydrate", from));
+    const bind = code.indexOf("function __jxBind");
+    const source = `${bindingGuardSource()}\n${code.slice(bind, code.indexOf("function hydrate", bind))}`;
     const posts = ref<number[] | null>(null);
     const written: number[] = [];
     // SAFETY: the slice declares one function over the two names passed in, and it is returned.

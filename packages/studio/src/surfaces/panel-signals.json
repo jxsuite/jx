@@ -1818,29 +1818,37 @@
                               }
                             },
                             {
-                              "$description": "What this entry BECAME, under the fields that define it. The border above it is the seam between the two halves that used to be two panels (plan \u00a711.2).",
+                              "$description": "Drawn only for an entry that has a value: a function, an assignment and a formula with parameters have none to show.",
                               "tagName": "div",
-                              "attributes": {
-                                "part": "live"
-                              },
-                              "children": [
-                                {
-                                  "tagName": "span",
-                                  "attributes": {
-                                    "part": "live-label"
-                                  },
-                                  "textContent": "${$map.item.liveLabel}"
-                                },
-                                {
+                              "style": { "display": "contents" },
+                              "$switch": { "$ref": "$map/item/showLive" },
+                              "cases": {
+                                "true": {
+                                  "$description": "What this entry BECAME, under the fields that define it. The border above it is the seam between the two halves that used to be two panels (plan \u00a711.2).",
                                   "tagName": "div",
                                   "attributes": {
-                                    "part": "tree-host",
-                                    "data-slot": "tree",
-                                    "data-signal": "${$map.item.key}",
-                                    "role": "none"
-                                  }
+                                    "part": "live"
+                                  },
+                                  "children": [
+                                    {
+                                      "tagName": "span",
+                                      "attributes": {
+                                        "part": "live-label"
+                                      },
+                                      "textContent": "${$map.item.liveLabel}"
+                                    },
+                                    {
+                                      "tagName": "div",
+                                      "attributes": {
+                                        "part": "tree-host",
+                                        "data-slot": "tree",
+                                        "data-signal": "${$map.item.key}",
+                                        "role": "none"
+                                      }
+                                    }
+                                  ]
                                 }
-                              ]
+                              }
                             }
                           ]
                         }
