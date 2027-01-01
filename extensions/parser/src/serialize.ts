@@ -2631,6 +2631,8 @@ function commentedOut(block: string | null | undefined): string[] {
   );
 }
 
+const ONLY_COMMENTS = /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)+\s*$/;
+
 /** Whether the body of `source` holds more than comments and link definitions. */
 function hasContent(source: string | undefined): boolean {
   const tree = createProcessor()
@@ -2638,7 +2640,11 @@ function hasContent(source: string | undefined): boolean {
     .use(remarkGfm)
     .use(remarkDirective)
     .parse(bodyText(source ?? ""));
-  return (tree.children ?? []).some((node) => node.type !== "definition" && node.type !== "html");
+  // Comments and definitions convert to nothing; any other HTML becomes part of the document.
+  return (tree.children ?? []).some(
+    (node) =>
+      node.type !== "definition" && !(node.type === "html" && ONLY_COMMENTS.test(node.value ?? "")),
+  );
 }
 
 /** The markers the body of `source` was written with (`source-style.ts`). */

@@ -281,6 +281,10 @@ describe("frontmatter a document has no key for", () => {
     expect(resave(original)).toContain("children: Isaiah");
   });
 
+  test("a children entry beside a body of raw HTML stays", () => {
+    expect(resave("---\nchildren: Isaiah\n---\n\n<div>hi</div>\n")).toContain("children: Isaiah");
+  });
+
   test("keys the author deleted stay deleted", () => {
     const source = "---\ntitle: t\n---\n\na\n";
     const doc = transpileJxMarkdown(source);
