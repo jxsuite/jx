@@ -228,3 +228,43 @@ describe("rewriteCSV", () => {
     expect(Csv.rewrite(SRC)).toBe(SRC);
   });
 });
+
+describe("quoted values", () => {
+  test("keep the spaces and line breaks inside the quotes", () => {
+    expect(parseCSV('a,b\n"  two  ", " x\n" \n')).toEqual([{ a: "  two  ", b: " x\n" }]);
+  });
+
+  test("padding outside quotes and around bare values is still trimmed", () => {
+    expect(parseCSV('a,b\n "x" , y \n')).toEqual([{ a: "x", b: "y" }]);
+  });
+
+  test("an inch mark inside a bare value is text, not an opening quote", () => {
+    expect(parseCSV('item,qty\n5" pipe,2\nelbow,4\n')).toEqual([
+      { item: '5" pipe', qty: "2" },
+      { item: "elbow", qty: "4" },
+    ]);
+  });
+});
+
+describe("a file that ends inside a quote", () => {
+  test("keeps what was typed after it, spaces included", () => {
+    expect(parseCSV('a,b\nx,"  open ')).toEqual([{ a: "x", b: "  open " }]);
+  });
+});
+
+describe("Csv sources that are not there", () => {
+  test("discover finds nothing in a missing directory", async () => {
+    expect(await Csv.discover(resolve(import.meta.dir, "no-such-directory"))).toEqual([]);
+  });
+
+  test("load reports a URL that does not answer with the file", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Response("no", { status: 404 }) });
+    try {
+      const url = `http://localhost:${server.port}/missing.csv`;
+      await expect(Csv.load(url)).rejects.toThrow("404");
+      await expect(new Csv({ src: url }).resolve()).rejects.toThrow("404");
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
