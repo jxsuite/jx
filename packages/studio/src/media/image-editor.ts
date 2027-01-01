@@ -499,7 +499,8 @@ function announceCrop(handle: CropStop, recipe: ImageRecipe, size: PixelSize): v
 }
 
 function isHandle(value: string): value is CropStop {
-  return CROP_STOPS.some((stop) => stop === value);
+  const stops: readonly string[] = CROP_STOPS;
+  return stops.includes(value);
 }
 
 /** The actions one pane's document calls. Each reads the session the moment it runs. */

@@ -283,7 +283,8 @@ export async function handleCodeApi(req: Request, url: URL) {
     return null;
   }
   const action = path.slice("/__studio/code/".length);
-  if (!CODE_SERVICE_ACTIONS.some((known) => known === action)) {
+  const actions: readonly string[] = CODE_SERVICE_ACTIONS;
+  if (!actions.includes(action)) {
     return null;
   }
 

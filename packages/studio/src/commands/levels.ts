@@ -258,7 +258,8 @@ export function panelPlacements(panel: PlaceablePanel): string[] {
 
 /** Whether `value` is one of the {@link PANEL_PLACEMENTS}. */
 export function isPanelPlacement(value: string): value is PanelPlacement {
-  return PANEL_PLACEMENTS.some((placement) => placement === value);
+  const placements: readonly string[] = PANEL_PLACEMENTS;
+  return placements.includes(value);
 }
 
 /** Check one Panel record against {@link PANEL_PLACEMENT_MATRIX}. */
@@ -327,12 +328,14 @@ export interface PlacementViolation {
 
 /** Whether `placement` is one of the {@link PLACEMENTS}. */
 export function isPlacement(value: string): value is Placement {
-  return PLACEMENTS.some((placement) => placement === value);
+  const placements: readonly string[] = PLACEMENTS;
+  return placements.includes(value);
 }
 
 /** Whether `level` is one of the {@link LEVELS}. */
 export function isLevel(value: string): value is Level {
-  return LEVELS.some((level) => level === value);
+  const levels: readonly string[] = LEVELS;
+  return levels.includes(value);
 }
 
 /** Whether the matrix lets a `level` record render in `placement`. */
