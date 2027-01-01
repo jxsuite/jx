@@ -97,6 +97,20 @@ describe("rows of a built list", () => {
         picked: "",
       },
     });
+    writeJson("pages/push.json", {
+      children: list("#/state/names", { onclick: { $ref: "#/state/add" }, tagName: "li" }),
+      state: {
+        add: {
+          $expression: {
+            operator: "push",
+            target: { $ref: "#/state/cart" },
+            value: { $ref: "$map/item" },
+          },
+        },
+        cart: [],
+        names: ["a"],
+      },
+    });
     await buildSite(TMP);
   });
 
@@ -121,6 +135,11 @@ describe("rows of a built list", () => {
 
   it("renders a list in the browser when a handler reaches the row through another", () => {
     expect(read("indirect/app.js")).toContain("state.$map = { item, index }");
+  });
+
+  it("hands a handler written as data the row it ran for", () => {
+    const code = read("push/app.js");
+    expect(code).toContain("const _item = state.$map?.item");
   });
 
   it("renders a list in the browser when a handler writes into it", () => {
