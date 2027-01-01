@@ -1954,6 +1954,23 @@ function validateEntries(
         continue;
       }
 
+      // A relationship stores entry ids (relationships.md §4), and a `$ref` field declares no type.
+      const relationship = fieldRelationship(def);
+      if (relationship && !relationship.toMany) {
+        if (!isEntryId(value)) {
+          warnNotAnId(`"${contentTypeName}/${entry.id}" field "${field}"`, value);
+        }
+        continue;
+      }
+      if (relationship && Array.isArray(value)) {
+        for (const [index, id] of value.entries()) {
+          if (!isEntryId(id)) {
+            warnNotAnId(`"${contentTypeName}/${entry.id}" field "${field}" element ${index}`, id);
+          }
+        }
+        continue;
+      }
+
       /* A declared date is not checked here: the coercion pass ahead of this one has either
          normalized it or reported it, once. */
       if (def.type === "string" && !isString(value)) {
@@ -1975,6 +1992,16 @@ function validateEntries(
       }
     }
   }
+}
+
+/** Whether a stored relationship value can name an entry. */
+function isEntryId(value: ContentFieldValue | undefined): value is string {
+  return isString(value) && value !== "";
+}
+
+function warnNotAnId(where: string, value: ContentFieldValue) {
+  const got = value === "" ? "an empty string" : value === null ? "null" : jsTypeName(value);
+  console.warn(`Content validation: ${where} expected an entry id string, got ${got}`);
 }
 
 // ─── Content Type Reference Resolution ──────────────────────────────────────
@@ -2024,7 +2051,8 @@ export function referencedContentTypes(def: ContentTypeDef | undefined): string[
  * field `$ref` is to-one: a blog post's `author: "jane-doe"` with a schema `$ref` of
  * `#/content/authors` gets replaced by the full author entry. An array field whose `items` carry
  * the `$ref` is to-many: each id in the stored array is replaced by its entry. Unresolvable ids are
- * left untouched, with a warning naming the entry and the missing target.
+ * left untouched, with a warning naming the entry and the missing target. A value that is not an
+ * entry id is left as it is too: {@link validateEntries} reports it.
  *
  * @param {Map<string, ContentLoaderEntry[]>} contentTypes - All loaded content types
  * @param {ContentSection} section - The `content` section value the types were loaded from
@@ -2065,7 +2093,7 @@ export function resolveContentTypeRefs(
 
       for (const entry of entries) {
         const value = entry.data[field];
-        if (!toMany && isString(value)) {
+        if (!toMany && isEntryId(value)) {
           const resolved = refEntries.find((e) => e.id === value);
           if (resolved) {
             entry.data[field] = resolved;
@@ -2076,7 +2104,7 @@ export function resolveContentTypeRefs(
           }
         } else if (toMany && Array.isArray(value)) {
           entry.data[field] = value.map((id) => {
-            if (!isString(id)) {
+            if (!isEntryId(id)) {
               return id;
             }
             const resolved = refEntries.find((e) => e.id === id);

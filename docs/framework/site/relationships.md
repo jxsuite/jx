@@ -59,7 +59,7 @@ tags: [intro, tooling]
 ---
 ```
 
-Anything other than a string (or array of strings, for to-many) fails the field's validation.
+Anything else, such as a number, an object or an empty string, fails the field's validation: the build prints a warning naming the entry and the field.
 
 ## Resolution
 
