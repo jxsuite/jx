@@ -816,12 +816,21 @@ function editInput(text: string): void {
 }
 
 /**
- * Whether the keyboard is inside `key`'s row. Asked before the rename field goes away: a removed
- * field drops focus on `<body>`, and a reader who pressed Enter or Escape belongs back on the row.
- * A field left by clicking elsewhere answers no, so the click keeps the keyboard.
+ * End the rename and redraw.
+ *
+ * Whether the keyboard is in the row is asked before the field goes away: a removed field drops
+ * focus on `<body>`, and a reader who pressed Enter or Escape belongs back on the row. A field left
+ * by clicking elsewhere answers no, so the click keeps the keyboard.
  */
-function rowHoldsKeyboard(key: string): boolean {
-  return rowElementFor(key)?.contains(document.activeElement) ?? false;
+function endRename(session: NonNullable<typeof _editing>, write?: () => void): void {
+  const hadKeyboard = rowElementFor(session.key)?.contains(document.activeElement) ?? false;
+  _editing = null;
+  write?.();
+  session.rerender();
+  redrawOutline();
+  if (hadKeyboard) {
+    rowElementFor(session.key)?.focus();
+  }
 }
 
 /** Write the typed title (or clear it) and end the rename. Idempotent — a blur follows an Enter. */
@@ -831,33 +840,20 @@ function editCommit(): void {
   if (!session) {
     return;
   }
-  const hadKeyboard = rowHoldsKeyboard(session.key);
-  _editing = null;
   const value = session.text.trim();
-  if (tab) {
-    transactDoc(tab, (t) =>
-      mutateUpdateProperty(t, pathFromKey(session.key), "$title", value || undefined),
-    );
-  }
-  session.rerender();
-  redrawOutline();
-  if (hadKeyboard) {
-    rowElementFor(session.key)?.focus();
-  }
+  endRename(session, () => {
+    if (tab) {
+      transactDoc(tab, (t) =>
+        mutateUpdateProperty(t, pathFromKey(session.key), "$title", value || undefined),
+      );
+    }
+  });
 }
 
 /** End the rename without writing anything. */
 function editCancel(): void {
-  const session = _editing;
-  if (!session) {
-    return;
-  }
-  const hadKeyboard = rowHoldsKeyboard(session.key);
-  _editing = null;
-  session.rerender();
-  redrawOutline();
-  if (hadKeyboard) {
-    rowElementFor(session.key)?.focus();
+  if (_editing) {
+    endRename(_editing);
   }
 }
 
