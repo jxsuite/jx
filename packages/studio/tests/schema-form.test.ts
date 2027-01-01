@@ -650,6 +650,27 @@ describe("binding a config field", () => {
 // ─── Image objects ───────────────────────────────────────────────────────────
 
 describe("an image object field", () => {
+  test("an image's alt text names its value source after the row, not the member's key", async () => {
+    const m = await mountForm(
+      IMAGE,
+      { featuredImage: { alt: "A barn", src: "/a.jpg" } },
+      {
+        context: {
+          fieldKeyPrefix: "cfg",
+          params: [],
+          resolvePointer: () => {
+            // No context data in this test
+          },
+          signals: ["query"],
+        },
+      },
+    );
+    const source = row(m, "featuredImage/alt").querySelector('[part="source"]')!;
+    expect(source.querySelector('[part="control"]')!.getAttribute("aria-label")).toBe(
+      "Value source for Featured Image alt text: Fixed value — click to change",
+    );
+  });
+
   const IMAGE = {
     properties: {
       featuredImage: {
