@@ -28,7 +28,7 @@ An element definition is a JSON object describing one DOM element. Its keys are 
 
 ## DOM properties
 
-Property names follow the DOM, not HTML source: `className` (not `class`), `textContent` (not inner text), `tabIndex` (not `tabindex`). Any string-valued property may contain a `${}` template for a reactive value (see [Reactivity](/docs/framework/concepts/reactivity)), and any property but `id` and `tagName` may be an object with `$ref` bound to state (see [References](/docs/framework/concepts/references)):
+Property names follow the DOM, not HTML source: `className` (not `class`), `textContent` (not inner text), `tabIndex` (not `tabindex`). Any string-valued property may contain a `${}` template for a reactive value (see [Reactivity](/docs/framework/concepts/reactivity)), and any property but `id`, `tagName` and `dir` may be an object with `$ref` bound to state (see [References](/docs/framework/concepts/references)):
 
 ```json
 {
