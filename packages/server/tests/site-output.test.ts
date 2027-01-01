@@ -108,12 +108,16 @@ describe("siteOutDir", () => {
 });
 
 describe("serveSiteOutput", () => {
-  test("a route serves its index.html — with or without the trailing slash", async () => {
-    for (const path of ["/basics/counter", "/basics/counter/"]) {
-      const res = await serveSiteOutput(path, SITE);
-      expect(res, path).not.toBeNull();
-      expect(await res!.text()).toBe("<html>counter</html>");
-    }
+  test("a route serves its index.html at the trailing slash, and sends the other spelling there", async () => {
+    const res = await serveSiteOutput("/basics/counter/", SITE);
+    expect(await res!.text()).toBe("<html>counter</html>");
+    const bare = await serveSiteOutput(
+      "/basics/counter",
+      SITE,
+      new URL("http://preview/basics/counter?q=1"),
+    );
+    expect(bare!.status).toBe(307);
+    expect(bare!.headers.get("location")).toBe("./counter/?q=1");
   });
 
   test("the site root is the home page", async () => {
@@ -129,6 +133,14 @@ describe("serveSiteOutput", () => {
   test("`<route>.html` answers too, which is what trailingSlash: never writes", async () => {
     const res = await serveSiteOutput("/about", SITE);
     expect(await res!.text()).toBe("<html>about</html>");
+  });
+
+  test("a flat page does not answer at a trailing slash, where its module would not resolve", async () => {
+    expect(await serveSiteOutput("/about/", SITE)).toBeNull();
+  });
+
+  test("a directory page does not answer at <dir>/index", async () => {
+    expect(await serveSiteOutput("/basics/counter/index", SITE)).toBeNull();
   });
 
   test("a route with no output is null, not an empty page", async () => {

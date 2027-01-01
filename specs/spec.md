@@ -2806,6 +2806,8 @@ A `.jxn` file reads to the object its `.json` spelling reads to, or it does not 
 
 A string is written raw when it holds a backslash and read back before it is kept: a whitespace-only line, CRLF, U+2028, a control character or a bidirectional control can change or fail to parse in a raw multi-line string, and a string that does not survive falls back to an escaped one. A lone surrogate has no KDL spelling, so the writer refuses the document and names the pointer.
 
+Before a document, class file or project file is written, the canonical text is read back. A document that does not read back the same (a schema-invalid shape such as a `map` holding a list, or a number too large for JSON to keep) is refused, and the file is left as it was.
+
 KDL's `\s` is a space and its `\b` a backspace, so `span "${state.x.replace(/\s+/g, '')}"` reads cleanly as `/ +/g`. Hosts report `lintJxn`'s warning for `\s` or `\b` in any non-raw string. The parsed value has lost the evidence, so the warning reads the source text.
 
 ### 22.4 Saving

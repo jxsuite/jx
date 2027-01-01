@@ -5,6 +5,9 @@
   "tagName": "div",
   "attributes": {
     "part": "viewer",
+    "role": "region",
+    "aria-label": "${state.name}",
+    "tabindex": "-1",
     "data-jx-region": "${state.region}"
   },
   "style": {

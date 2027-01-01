@@ -305,7 +305,7 @@ let _recordsTotal = 0;
 /** Bumped when the listing moves, so a sweep over the old listing cannot settle the new one. */
 let _recordEpoch = 0;
 /** Files whose record is being written: their fields wait for the write. */
-const _saving = new Set<string>();
+const _saving = new Map<string, MediaRecord>();
 
 /** How many files the record sweep reads at once: enough to overlap the round trips, no more. */
 const RECORD_READS = 2;
@@ -649,6 +649,9 @@ function offeredFilters(mount: LibraryMount): typeof MEDIA_FILTERS {
   );
 }
 
+/** The entry each selection last resolved to, to stand in while its listing is read again. */
+const _lastSelected = new WeakMap<LibraryChoice, ProjectMediaFile>();
+
 /**
  * The selected file, when the grid shows it: the listing still has it, the mount offers it, and the
  * filter and the search keep it.
@@ -665,7 +668,19 @@ export function selectedEntry(mount: {
   if (selected === null) {
     return null;
   }
-  const entry = filesAt(mount.choice)?.find((file) => file.file === selected) ?? null;
+  const files = filesAt(mount.choice);
+  /* A write drops the listing and reads it again. Without the stand-in the details would come down
+     for that read, and take the focused field with them. */
+  const last = _lastSelected.get(mount.choice);
+  const entry =
+    files === null
+      ? last?.file === selected
+        ? last
+        : null
+      : (files.find((file) => file.file === selected) ?? null);
+  if (entry !== null) {
+    _lastSelected.set(mount.choice, entry);
+  }
   if (entry === null || (mount.images && !entry.isImage)) {
     return null;
   }
@@ -678,8 +693,11 @@ export function selectedEntry(mount: {
     ...fontTitle(entry.file),
   };
   const answers = filterAnswers();
-  return passesFilter(modelled, filter, answers) &&
-    matchesQuery(modelled, query, answers.records.get(entry.file))
+  /* While a file is being written its answers are being read again, and a filter that has none yet
+     would take the details, and the focused field, down for the length of the write. */
+  return _saving.has(entry.file) ||
+    (passesFilter(modelled, filter, answers) &&
+      matchesQuery(modelled, query, answers.records.get(entry.file)))
     ? entry
     : null;
 }
@@ -1032,7 +1050,14 @@ function recordView(
       recordState: "unsupported",
     };
   }
-  const state = peekMediaRecord(entry.file);
+  const peeked = peekMediaRecord(entry.file);
+  /* A file just written is read again. Its fields stand on what was written until then: taking them
+     down for the read would take the focused one with them. */
+  const writing = _saving.get(entry.file);
+  const state =
+    peeked.status === "pending" && writing
+      ? ({ record: writing, status: "ready" } as const)
+      : peeked;
   if (state.status === "pending") {
     // Asked on the first paint that finds it missing; the store repaints when it lands.
     void loadMediaRecord(entry.file);
@@ -1079,13 +1104,27 @@ function editRecord(mount: LibraryMount, change: (record: MediaRecord) => MediaR
     return;
   }
   const { file, name } = entry;
-  _saving.add(file);
-  redrawAll();
+  _saving.set(file, next);
+  /* The fields are disabled for the length of the write, and a disabled control loses focus. The
+     disabling waits a task, so the Tab or Enter that committed the field has moved focus first, and
+     whatever held it then gets it back. */
+  // A button pressed (a tag's ×) holds it now; a field left by Tab holds nothing until the task ends.
+  let held = document.activeElement;
+  let tags = held?.closest('[part="tags-group"]') ?? null;
+  setTimeout(() => {
+    if (!keyboardLost()) {
+      held = document.activeElement;
+      tags = held?.closest('[part="tags-group"]') ?? null;
+    }
+    if (_saving.has(file)) {
+      redrawAll();
+    }
+  }, 0);
   void saveMediaRecord(file, next).then(async (failure) => {
-    _saving.delete(file);
     if (failure === null) {
       // The bytes at the path changed in place: whatever drew them draws them again (§3.4).
       await announceMediaChanged(dirName(file), file);
+      await loadMediaRecord(file);
     } else {
       notify.error(`Could not save the alt text and tags of ${name}.`, {
         detail: failure,
@@ -1093,8 +1132,48 @@ function editRecord(mount: LibraryMount, change: (record: MediaRecord) => MediaR
         source: "Media",
       });
     }
+    _saving.delete(file);
     redrawAll();
+    setTimeout(() => giveBackFocus(mount, held, tags), 0);
   });
+}
+
+/** Whether nothing on screen holds the keyboard: on the page body, or on a node since removed. */
+function keyboardLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !active.isConnected;
+}
+
+/**
+ * Focus `held` again if disabling it (or removing it, as a tag's own × does) left nothing focused.
+ * A tag that is gone hands the keyboard to the field that adds the next one; details that are gone,
+ * because the write took the file out of the filter on screen, hand it to the grid.
+ */
+function giveBackFocus(mount: LibraryMount, held: Element | null, tags: Element | null): void {
+  if (!held || held === document.body || !keyboardLost()) {
+    return;
+  }
+  const target = held.isConnected ? held : tags?.querySelector("input");
+  if (target?.isConnected) {
+    // SAFETY: both come from this surface's own document, whose elements are all HTMLElements.
+    (target as HTMLElement).focus();
+    return;
+  }
+  void keepKeyboard(mount);
+}
+
+/** Put a keyboard that has fallen to the page on the grid, or on the search when it lists nothing. */
+async function keepKeyboard(mount: LibraryMount): Promise<void> {
+  await focusTabStop(mount);
+  // A listing still being read keeps the debt, and the repaint that draws its tiles pays it.
+  const { gridState } = libraryView(mount);
+  if (mount.focusOwed && (gridState === "empty" || gridState === "nomatch") && keyboardLost()) {
+    const search = _panes.get(mount.paneId ?? "")?.wrap.querySelector("input");
+    if (search) {
+      mount.focusOwed = false;
+      search.focus();
+    }
+  }
 }
 
 /** The detail pane for the selected file, or the hint that stands in for one. */
@@ -1291,6 +1370,8 @@ export async function deleteMediaFile(path: string): Promise<boolean> {
     return false;
   }
   const name = path.split("/").pop() ?? path;
+  // Where the delete was asked from, before the dialog takes the keyboard.
+  const from = document.activeElement;
   const { confirmFileDelete } = await fileOpsModule();
   if (!(await confirmFileDelete({ name, path }))) {
     return false;
@@ -1333,6 +1414,15 @@ export async function deleteMediaFile(path: string): Promise<boolean> {
   // A pruned folder is gone, so the Files tree re-reads the folder that held it.
   await announceMediaChanged(pruned ? dirName(dir) : dir);
   notify.success(`Deleted ${name}`);
+  // The tile, and the button that asked, are gone: the keyboard goes back to the grid.
+  setTimeout(() => {
+    const managing = [..._mounts].filter((mount) => mount.mode === "manage");
+    const asked =
+      managing.find((mount) => _panes.get(mount.paneId ?? "")?.wrap.contains(from)) ?? managing[0];
+    if (asked && keyboardLost()) {
+      void keepKeyboard(asked);
+    }
+  }, 0);
   return true;
 }
 
@@ -1943,14 +2033,21 @@ async function focusTabStop(mount: LibraryMount): Promise<void> {
 }
 
 /** Serve an owed focus, when {@link focusTabStop} is owed one and a tab-stop tile is drawn. */
-function serveOwedFocus(mount: LibraryMount, owe = mount.focusOwed): void {
-  if (!owe || mount.disposed) {
+function serveOwedFocus(mount: LibraryMount, owe?: boolean): void {
+  if (!(owe ?? mount.focusOwed) || mount.disposed) {
+    return;
+  }
+  // A debt collected on a later repaint is void once the reader has gone somewhere else.
+  if (owe === undefined && !keyboardLost()) {
+    mount.focusOwed = false;
     return;
   }
   const { selected } = mount.choice;
   const target =
     (selected === null ? undefined : mount.tiles.get(selected)) ??
-    [...mount.tiles.values()].find((tile) => tile.getAttribute("tabindex") === "0");
+    [...mount.tiles.values()].find(
+      (tile) => tile.isConnected && tile.getAttribute("tabindex") === "0",
+    );
   if (target?.isConnected) {
     mount.focusOwed = false;
     target.focus();

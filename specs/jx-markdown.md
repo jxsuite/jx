@@ -118,6 +118,8 @@ Inline directives within text.
 Click :a[here]{href="/about"} for details.
 ```
 
+A text directive with no label, no attributes and no `[]` names an element only when the name is a void element (`br`, `wbr`, …) or is a custom element name (a lowercase letter first, no uppercase, and a hyphen). Any other colon followed by a word is text, so `note:this`, `10:30am` and `:D` read as written. To write an empty element of another name, give it empty brackets (`:span[]`).
+
 ## 5. Nesting Convention
 
 Outer containers use **more** colons than inner ones. This is the standard remark-directive convention.
@@ -439,7 +441,7 @@ Fenced code with a known language tag is syntax-highlighted at compile time in t
 3. **Complex state logic** — components with intricate `$prototype: Function` bodies or deeply nested state may be clearer in JSON
 4. **No inline JavaScript** — event handler bodies and computed expressions live in YAML frontmatter `state` definitions, not in the directive body
 5. **Form-control state** — a directive's `value`, `checked` and `selected` are the control's default (§6.6); a field that must keep following a binding after the user edits it belongs in a JSON component (§11)
-6. **HTML comments and declarations are dropped** — a comment, `<!DOCTYPE>`, CDATA section or processing instruction in raw HTML has no Jx node, so it does not survive a parse or a save
+6. **HTML comments and declarations reach no page** — a comment, `<!DOCTYPE>`, CDATA section or processing instruction in raw HTML has no Jx node. A save of an existing file (§12.8) puts back those standing on their own lines between top-level blocks, beside the block they stood by; one inside a line of text, a list, a quote, a directive or a raw-HTML element is dropped
 
 ## 11. When to Use JSON vs Markdown
 
@@ -504,9 +506,9 @@ This is the single Jx→markdown serializer — the studio and the compiler both
 
 External standards this specification binds itself to. Vocabulary and cell grammar: [`standards.md`](./standards.md). `remark-directive` is a library rather than a standard; the directive syntax it implements is a CommonMark _proposal_ that was never accepted, which is why §4 is described rather than cited. The frontmatter media type is tracked against `parser.md` §3, where the format class that reads it lives.
 
-| Standard                                           | Class      | Binds | Evidence                                                                              | Note                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------------- | ---------- | ----- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [CommonMark](https://spec.commonmark.org/current/) | **Subset** | §9    | extensions/parser/src/transpile.ts, extensions/parser/tests/standard-markdown.test.ts | Every construct CommonMark defines maps to a Jx node (§9), a tight list's items unwrapped as CommonMark renders them. What is absent is raw HTML's non-element content (comments, declarations, CDATA sections, processing instructions), which has no Jx node and is dropped (§10). |
+| Standard                                           | Class      | Binds | Evidence                                                                              | Note                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------- | ---------- | ----- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [CommonMark](https://spec.commonmark.org/current/) | **Subset** | §9    | extensions/parser/src/transpile.ts, extensions/parser/tests/standard-markdown.test.ts | Every construct CommonMark defines maps to a Jx node (§9), a tight list's items unwrapped as CommonMark renders them. What is absent is raw HTML's non-element content (comments, declarations, CDATA sections, processing instructions), which has no Jx node and reaches no page (§10). |
 
 ## Changelog
 

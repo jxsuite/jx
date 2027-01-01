@@ -108,6 +108,11 @@ export function recordFields(tab: Tab): EntryFields {
   return fields;
 }
 
+/** The columns of the record's grid, filled or not. */
+export function recordColumns(tab: Tab): string[] {
+  return getGridController(tab)?.state.columns.map((column) => column.field) ?? [];
+}
+
 /** A form value as the cell it is written into. */
 function cellValue(value: JsonValue | undefined): GridCellValue {
   if (value === undefined || value === null) {
