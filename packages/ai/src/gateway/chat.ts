@@ -4,6 +4,7 @@
  * @module @jxsuite/ai/gateway
  */
 
+import { cancelReader } from "../cancel-reader.ts";
 import { upstreamCacheHints } from "../cache-hints.ts";
 import { problemDetails } from "@jxsuite/protocol/problems";
 import type { JsonValue } from "../core-types.ts";
@@ -95,7 +96,7 @@ async function readBody(request: Request, limit: number | undefined): Promise<Ui
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       length += chunk.value.byteLength;
       if (limit !== undefined && length > limit) {
-        void reader.cancel();
+        cancelReader(reader);
         return null;
       }
       chunks.push(chunk.value);

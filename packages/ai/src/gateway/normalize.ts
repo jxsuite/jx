@@ -10,6 +10,7 @@
  * @module @jxsuite/ai/gateway
  */
 
+import { cancelReader } from "../cancel-reader.ts";
 import { problemDetails } from "@jxsuite/protocol/problems";
 import type { JsonObject, JsonValue } from "../core-types.ts";
 import type {
@@ -243,15 +244,15 @@ function failureFrame(prefix: "Network error" | "Stream error", cause: unknown):
  *   `reasoning`, forwarded rather than dropped, because DeepSeek's thinking mode requires every
  *   prior turn's reasoning back on any request carrying `tools`.
  * - A tool call is `tool_call_start`, then `tool_call_delta` per fragment, then `tool_call_end`.
- * - The finish reason is REMEMBERED, not acted on: with `include_usage` the count arrives in a chunk
- *   of its own after the finish, so the stream ends at `[DONE]` or when the body closes. The last
- *   frames are the open calls' ends, the `usage` count when there is one, then `done`.
+ * - The finish reason is REMEMBERED, not acted on: with `include_usage` the count arrives in a
+ *   chunk of its own after the finish, so the stream ends at `[DONE]` or when the body closes. The
+ *   last frames are the open calls' ends, the `usage` count when there is one, then `done`.
  * - An aborted read is `done: cancelled`; any other failed read is an `error` frame.
  * - A body that closes having sent neither `[DONE]` nor a finish reason was cut off: its `done`
  *   carries `truncated: true`, with `stopReason` still `"stop"` for a reader that predates the
  *   member.
- * - A call's fragments are joined by `index`, or by position in the chunk when the provider sends no
- *   index, and an id repeated on a later fragment continues the call rather than restarting it.
+ * - A call's fragments are joined by `index`, or by position in the chunk when the provider sends
+ *   no index, and an id repeated on a later fragment continues the call rather than restarting it.
  * - A consumer that stops reading early cancels the upstream body.
  *
  * @param {Response} response - The upstream's response to the chat-completions request
@@ -431,11 +432,11 @@ export async function* normalizeOpenAIStream(
     settled = true;
   } catch (error) {
     settled = true;
-    void reader.cancel();
+    cancelReader(reader);
     yield streamFailureFrame(error);
   } finally {
     if (!settled) {
-      void reader.cancel();
+      cancelReader(reader);
     }
   }
 }

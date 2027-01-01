@@ -13,6 +13,7 @@
  * @docs extending/embedding/backend-protocol
  */
 
+import { cancelReader } from "./cancel-reader.ts";
 import type { AiProviderFamily, ProblemDetails } from "@jxsuite/protocol";
 import { problemDetails } from "@jxsuite/protocol/problems";
 import { AI_SESSION_HEADER, upstreamCacheHints } from "./cache-hints.ts";
@@ -861,7 +862,7 @@ export function createProxyStreamingClient({
         }
       }
     } catch (error) {
-      void reader.cancel();
+      cancelReader(reader);
       yield streamFailureFrame(error);
     }
   }
