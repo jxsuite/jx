@@ -23,7 +23,7 @@ import { NEW_PROJECT_FILE_NAME, serializeProjectFile } from "@jxsuite/schema/pro
 export type { ImportPhase, ImportProgressEvent } from "./pipeline.ts";
 
 /* An install in the imported project must not offer node_modules for publishing. */
-const GITIGNORE = "node_modules\ndist\n.cache\n.dev.vars\n.jx\n";
+const GITIGNORE = ".cache\ndist\nnode_modules\n.dev.vars\n.jx\n";
 
 /** Whether an entry already in the destination is one this import's own seed wrote. */
 function isSeed(outDir: string, entry: string): boolean {
