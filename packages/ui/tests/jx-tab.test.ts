@@ -328,8 +328,9 @@ describe("jx-tab's accessible name survives the slots", () => {
     const label = doc.state?.["label"];
     const description = isExpandedSignal(label) ? label.description : undefined;
     expect(description).toContain("REQUIRED once anything is slotted");
-    expect(doc.attributes!["aria-label"]).toContain("state.label ?");
-    expect(doc.attributes!["aria-label"]).toEndWith(": null}");
+    expect(doc.attributes!["aria-label"]).toBe(
+      "${state.label ? state.label + (state.dirty ? ', unsaved changes' : '') : null}",
+    );
   });
 });
 
