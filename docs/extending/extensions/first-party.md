@@ -50,7 +50,7 @@ The content layer, and the model [format extension](/docs/extending/extensions/f
 - **Section**: `content`, file-based content collections owned by the `Content` class (`referenceable`, so collections join the relationships vocabulary). Its `projectData` and `resolvePaths` capabilities load collections into `_project.content` and expand `$paths` for pages discovery.
 - **Formats**: `Markdown` (`.md`, admitted to pages, components, and content; an `exportTarget` with parse, serialize, discover, and load capabilities) and `Csv` (`.csv`, content-only, `remote: true` so sources may be `http(s)` URLs).
 - **Classes**: `MarkdownCollection`, `ContentCollection`, `ContentEntry`, which are glob-and-query state prototypes over content files.
-- **Schemas**: the only first-party package shipping a `document` fragment as well as a `project` one, so its content-source shapes join both [composed schemas](/docs/extending/extensions/schema-composition).
+- **Schemas**: it ships a `document` fragment as well as a `project` one (as the connector does), so its content-source shapes join both [composed schemas](/docs/extending/extensions/schema-composition).
 - **Studio settings**: the **Content Types** section, a `layout: "map"` master-detail with the `schema-builder` control for frontmatter fields.
 
 User-level docs: [Content collections](/docs/framework/site/content-collections) and [Jx Markdown](/docs/framework/site/jx-markdown).
@@ -98,7 +98,7 @@ Atom and JSON Feed documents written at build time, and the reference for the [`
 - **Section**: `feed`, one entry per feed. Each names the `collection` it syndicates and the `basePath` its entries are served under, and may set a title, a description, the `formats` to emit, the `output` base path, a `pageSize`, and whether to write RFC 5005 `archive` pages.
 - **Emit**: writes `/feed.xml` (Atom, RFC 4287) and `/feed.json` (JSON Feed) from the loaded content collection. RSS 2.0 is deliberately not offered: it has no standards body, and every reader handles Atom.
 - **Head**: contributes the `<link rel="alternate">` tags that let a browser and a reader discover the feeds, so a page does not have to declare them by hand.
-- **Classes**: `Feed`, which owns the section and both capabilities. It registers no format and no state prototype, which makes it the smallest of the six and the easiest to read first.
+- **Classes**: `Feed`, which owns the section and both capabilities. It registers no format and no state prototype, which makes it a small one and an easy one to read first.
 - **Studio settings**: the **Feeds** section (`layout: "map"`), one entry at a time.
 
 ## @jxsuite/email: sending email

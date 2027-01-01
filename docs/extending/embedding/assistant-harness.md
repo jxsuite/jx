@@ -160,7 +160,7 @@ const turn = runTurn({
 const outcome = await turn.outcome;
 ```
 
-`fromStreamingClient` sends each round as the version 1 chat body. When the backend's models probe lists wire version 2, build the client with `wire: negotiateWire(probe)`: it then offers `streamTurn`, `fromStreamingClient` uses it, and each round carries the neutral conversation itself rather than its OpenAI projection. If the backend refuses version 2 after all, the client sends that round again as version 1 and stays on version 1.
+`fromStreamingClient` sends each round as the version 1 chat body. When the backend's models probe lists wire version 2, build the client with `wire: negotiateWire(probe)`, from `@jxsuite/ai/streaming-client`: it then offers `streamTurn`, `fromStreamingClient` uses it, and each round carries the neutral conversation itself rather than its OpenAI projection. If the backend refuses version 2 after all, the client sends that round again as version 1 and stays on version 1.
 
 A host with no backend in between, such as a headless run or an eval, reaches a provider directly with an adapter from `@jxsuite/ai/providers`:
 
@@ -219,7 +219,7 @@ When the model calls it, the turn asks your host through the `interactions` stra
 
 Set `interactive: true` on such a tool, so a round that only asked does not count against the turn's work budget.
 
-The same strategy carries approvals. Give the turn a policy as `policy.approval`, and every call is put to it before the tool runs: return `{ kind: "proceed" }`, `{ kind: "deny", message }` to refuse it with a sentence the model reads, or `{ kind: "confirm", reason, summary }` to ask the author first. A call the author declines never runs. The default policy, `proceedAlways`, approves everything.
+The same strategy carries approvals. Give the turn a policy as `policy.approval`, and every call is put to it before the tool runs: return `{ kind: "proceed" }`, `{ kind: "deny", message }` to refuse it with a sentence the model reads, or `{ kind: "confirm", reason, summary }` to ask the author first. A call the author declines never runs. The default policy, `proceedAlways` from `@jxsuite/ai/tools`, approves everything.
 
 ## Suspending and resuming a turn
 
@@ -266,7 +266,7 @@ Three helpers from `@jxsuite/ai/messages` do the parts every store shares:
 - `persistWindow(messages, max)` is the part of a conversation to save: its last `max` messages, starting at the first one a person wrote.
 - `sessionTitle(text)` titles a conversation from the first thing a person wrote in it.
 
-`save` answers a `SaveResult` rather than throwing. `{ ok: false, reason }` says why nothing was written: `quota` (the store is full), `unavailable` (there is no store), or `not_in_index` (the conversation was deleted, so it is deliberately not written back). Show the first two to the person. A store whose writes can overlap should run them through `createWriteQueue()`, which keeps them in the order they were asked for, so a save still in flight cannot land after the delete that followed it.
+`save` answers a `SaveResult` rather than throwing. `{ ok: false, reason }` says why nothing was written: `quota` (the store is full), `unavailable` (there is no store), or `not_in_index` (the conversation was deleted, so it is deliberately not written back). Show the first two to the person. A store whose writes can overlap should run them through `createWriteQueue()` from `@jxsuite/ai/sessions`, which keeps them in the order they were asked for, so a save still in flight cannot land after the delete that followed it.
 
 ## Which tools the model sees
 

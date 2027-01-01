@@ -31,9 +31,9 @@ The Jx monorepo ([github.com/jxsuite/jx](https://github.com/jxsuite/jx)) is a Bu
 
 ## Layout
 
-- `packages/` holds the `@jxsuite/*` core packages: runtime, compiler, schema, server, studio, desktop, protocol, formulas, collab, ai, markup, import, starters, create.
+- `packages/` holds the `@jxsuite/*` core packages: runtime, compiler, schema, server, studio, ui, desktop, protocol, formulas, collab, ai, markup, import, starters, create, catalog, site, erase, content-mapper, compiler-binding, test-support.
 - `packages/vscode` is the VS Code extension for `.jxn` files ([The VS Code extension](#the-vs-code-extension)). It is private, so it is not an npm package and no release versions it.
-- `extensions/` holds the extension packages built on the public hooks: parser (Markdown/CSV formats and content), connector (databases), auth, search, feed.
+- `extensions/` holds the extension packages built on the public hooks, from parser (Markdown/CSV formats and content) and connector (databases) to auth, search, feed, email, commerce and storage ([First-party extensions](/docs/extending/extensions/first-party) lists them all).
 - `specs/`: the numbered specifications. These are the living source of truth: consult and update them **before** implementing a feature.
 - `plans/`: transient implementation plans, one per open item in a draft spec. A plan claims the spec sections it closes, names the plans it requires, and is deleted in the pull request that lands it. `plans/README.md` is the contract; `bun run plans:status` prints what is ready to work on, and `bun run plans:check` gates the lot in CI.
 - `sites/`: real sites built with Jx, including jxsuite.com.
@@ -103,7 +103,7 @@ expect(identities(seen)).toEqual(identities([first, second]));
 
 ## Running the tests a change can fail
 
-The repository holds about 1,240 test files, and most changes can fail only a fraction of them. `bun run test:affected` works out which:
+The repository holds about 1,600 test files, and most changes can fail only a fraction of them. `bun run test:affected` works out which:
 
 ```bash
 bun run test:affected                # your branch and working tree against origin/main
