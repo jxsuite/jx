@@ -1,0 +1,30 @@
+/// <reference lib="dom" />
+/**
+ * Somewhere for the keyboard to stand when what held it has gone.
+ *
+ * Opening a project takes the start screen (and the wizard over it) off the page, and the browser
+ * answers a removed control with `<body>`: nothing is announced and Tab starts the window over. The
+ * tab of the document that opened is where the reader now is (studio.md §22.6).
+ */
+
+import { workspace } from "../workspace/workspace";
+
+/**
+ * After the next frame (a dialog closing on the same turn restores its focus first), focus the open
+ * document's tab if the keyboard is on nothing. A reader still on a control is left there.
+ */
+export function focusOpenedDocumentTab(): void {
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) {
+        return;
+      }
+      document
+        .querySelector<HTMLElement>(
+          `[data-jx-region="pane.${workspace.activePaneId}/tabs"] jx-tab[aria-selected="true"]`,
+        )
+        ?.focus();
+    }, 0);
+  });
+}
