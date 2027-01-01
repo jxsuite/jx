@@ -736,7 +736,7 @@ Pages access collection data via state entries with `$prototype: "ContentCollect
       "tagName": "ul",
       "children": {
         "$prototype": "Array",
-        "of": { "$ref": "#/state/posts" },
+        "items": { "$ref": "#/state/posts" },
         "map": {
           "tagName": "li",
           "children": [
