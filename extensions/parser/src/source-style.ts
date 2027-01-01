@@ -8,9 +8,9 @@
  * of the whole file. The serializer's `source` option hands that text back, and this module is what
  * reads it:
  *
- * - {@link spliceFrontmatter} keeps every top-level frontmatter key whose value did not change as the
- *   exact bytes it was read as, re-stringifies only the keys that changed, drops the removed ones
- *   and appends the new ones.
+ * - {@link spliceFrontmatter} keeps every top-level frontmatter key whose value did not change as
+ *   the exact bytes it was read as, re-stringifies only the keys that changed, drops the removed
+ *   ones and appends the new ones.
  * - {@link markdownMarkers} reports the emphasis, strong and bullet markers the body was written
  *   with, so the stringifier writes them the same way.
  *
@@ -236,4 +236,10 @@ export function markdownMarkers(tree: MdastNode, source: string): MarkdownMarker
   };
   visit(tree);
   return markers;
+}
+
+/** Whether most of `source`'s lines end in CRLF: one stray CRLF does not make a CRLF file. */
+export function usesCrlf(source: string): boolean {
+  const crlf = source.match(/\r\n/g)?.length ?? 0;
+  return crlf > (source.match(/\n/g)?.length ?? 0) - crlf;
 }
