@@ -308,8 +308,11 @@ export function mdastToJx(mdast: MdastNode) {
  */
 export function jxToMdast(
   jx: JxElement,
-  opts: Pick<SerializeOptions, "allowlist"> = {},
+  opts: Pick<SerializeOptions, "allowlist" | "source"> = {},
 ): MdastRoot {
+  /* An empty paragraph has no Markdown spelling and would be deleted. A file that writes `<p></p>`
+     itself keeps them that way; elsewhere a blank line typed in an editor adds no markup. */
+  const keepEmpty = opts.source !== undefined && /<p\s*>\s*<\/p>/i.test(bodyText(opts.source));
   const allowlist = normalizeAllowlist(opts.allowlist);
   const out: MdastNode[] = [];
   let run: ChildSlot[] = [];
@@ -322,12 +325,25 @@ export function jxToMdast(
     if (section && isFootnoteSection(section)) {
       flush();
       out.push(...footnoteDefinitions(section, (kids) => convertJxChildren(kids, true, allowlist)));
+    } else if (keepEmpty && section && isEmptyParagraph(section)) {
+      flush();
+      out.push({ type: "html", value: "<p></p>" });
     } else {
       run.push(child);
     }
   }
   flush();
   return { children: guardTextDirectives(out), type: "root" };
+}
+
+/** A `p` holding nothing at all: no text, children or attribute. */
+function isEmptyParagraph(el: JxElement): boolean {
+  return Object.entries(el).every(
+    ([key, value]) =>
+      (key === "tagName" && value === "p") ||
+      (key === "textContent" && value === "") ||
+      (key === "children" && Array.isArray(value) && value.length === 0),
+  );
 }
 
 /** Convert Jx children to mdast, dropping the ones with no mdast form. */
@@ -2507,8 +2523,8 @@ function decodeHtmlEntities(str: string) {
  * Serialize a Jx document to markdown source.
  *
  * - `mode: "roundtrip"` (default) — frontmatter + directives; inverse of `transpileJxMarkdown()`.
- * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements inlined
- *   via `componentDefs`, templates evaluated via injected hooks.
+ * - `mode: "export"` — clean GFM: Jx decoration stripped, wrappers unwrapped, custom elements
+ *   inlined via `componentDefs`, templates evaluated via injected hooks.
  */
 export function serializeJxMarkdown<ScopeValue>(
   doc: JxDocument,

@@ -214,3 +214,16 @@ describe("frontmatter", () => {
     expect(reread.excerpt).toBe(`${long}\n\n\n\nAfter three blank lines.`);
   });
 });
+
+describe("an empty paragraph", () => {
+  const source = "a\n\n<p></p>\n\nb\n";
+
+  test("written as HTML survives a save", () => {
+    expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
+  });
+
+  test("adds no markup to a file that writes none", () => {
+    const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
+    expect(serializeJxMarkdown(doc, { source: "a\n" })).toBe("a\n");
+  });
+});
