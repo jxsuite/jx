@@ -23,6 +23,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { transformSync } from "esbuild";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -3158,54 +3159,50 @@ interface RowRead {
   value: JxScope[string];
 }
 
+/** Stands for a row name in {@link namesRow}; the spelling is one no document would write. */
+const ROW_MARK = "__jxRowRead";
+
+/**
+ * Whether an expression names the row anywhere, in a branch taken or not. esbuild's `define`
+ * replaces only unbound references, so a string's words and a callback's own `item` are left out.
+ *
+ * @param body - A `return` statement, as the evaluator compiles it
+ */
+function namesRow(body: string): boolean {
+  const { code } = transformSync(`function row() { ${body} }`, {
+    define: { $map: ROW_MARK, index: ROW_MARK, item: ROW_MARK, "state.$map": ROW_MARK },
+  });
+  return code.includes(ROW_MARK);
+}
+
 /**
  * Evaluate a template string in the context of a mapped array item. Exposes `item`, `index`,
  * `state`, and `$map` as local variables.
  *
- * `absent` says the template reads the row and found nothing there. The page's module never has a
- * row of a list the build expanded, so leaving that template in place would throw when it hydrated;
- * the caller writes nothing. A template that throws, or reads only state, is not absent.
+ * `absent` says the template names the row and came to nothing. The page's module never has a row
+ * of a list the build expanded, so leaving that template in place would throw when it ran; the
+ * caller writes nothing. A template that throws, or names only state, is not absent.
  *
  * @param {string} str
  * @param {JxScope} scope
  * @returns The value (null when the expression throws) and whether the row lacks it
  */
 function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
-  /* Whether evaluating it touched the row, which is what the page's module could not do. Watching
-     the evaluation leaves strings and a callback's own `item` out without parsing anything. */
-  let readRow = false;
+  const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
   try {
-    const frame = scope.$map;
-    const row = (value: JxScope[string]) => ({
-      enumerable: true,
-      get: () => {
-        readRow = true;
-        return value;
-      },
-    });
-    const names = Object.defineProperties(
-      {},
-      {
-        $map: row(frame),
-        index: row(isNonNullObject(frame) && "index" in frame ? frame.index : undefined),
-        item: row(isNonNullObject(frame) && "item" in frame ? frame.item : undefined),
-      },
-    );
-    const state = new Proxy(scope, {
-      get: (target, key) => {
-        readRow ||= key === "$map";
-        return isString(key) ? target[key] : undefined;
-      },
-    });
-    const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
-    /* SAFETY: `new Function` compiles exactly the two named parameters, and its body returns one
+    /* SAFETY: `new Function` compiles exactly the four named parameters, and its body returns one
        expression's value, which may be any scope value. */
-    const fn = new Function("state", "__jxRow", `with (__jxRow) { ${body} }`) as (
+    const fn = new Function("state", "$map", "index", "item", body) as (
       ...args: JxScope[string][]
     ) => JxScope[string];
-    /* SAFETY: `names` only ever stands as the `with` object of the body above. */
-    const value = fn(state, names as JxScope[string]);
-    return { absent: (value === null || value === undefined) && readRow, value };
+    const frame = scope.$map;
+    const value = fn(
+      scope,
+      frame,
+      isNonNullObject(frame) && "index" in frame ? frame.index : undefined,
+      isNonNullObject(frame) && "item" in frame ? frame.item : undefined,
+    );
+    return { absent: (value === null || value === undefined) && namesRow(body), value };
   } catch {
     return { absent: false, value: null };
   }
