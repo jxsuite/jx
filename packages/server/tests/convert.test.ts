@@ -175,9 +175,13 @@ describe("the project file", () => {
     write("pages/a.json", JSON.stringify({ tagName: "main" }));
     write("package.json", "{}");
     write("node_modules/dep/package.json", "{}");
-    write("pages/.cache/b.json", "{}");
+    write("pages/dist/b.json", JSON.stringify({ tagName: "main" }));
     const rows = await convertDocuments(root, ["."], OPTIONS);
-    expect(rows.map((row) => row.from).toSorted()).toEqual(["pages/a.json", "project.json"]);
+    expect(rows.map((row) => row.from).toSorted()).toEqual([
+      "pages/a.json",
+      "pages/dist/b.json",
+      "project.json",
+    ]);
     // Named outright, a file that is no document still says why.
     const [named] = await convertDocuments(root, ["package.json"], OPTIONS);
     expect(named?.problem).toContain("hold documents");

@@ -73,26 +73,24 @@ function collectionRoots(config: ProjectConfig): string[] {
   });
 }
 
-/** Folders a directory walk does not enter: installed, built and tool-owned files. */
-const SKIPPED = /^(?:node_modules|dist|\..*)$/u;
-
 /**
- * Every file a path names that a conversion is about: itself, or the documents under it. A file
- * named outright is answered with why it cannot convert; one a walk merely passes (a
- * `package.json`, a generated schema) is not a document and is not mentioned.
+ * Every file a path names that a conversion is about. The project root stands for the project file
+ * and the documents, so a `package.json` or a generated schema it passes is not mentioned. Any
+ * other path was named for what it holds, and each file in it that cannot convert says why.
  */
 function documentsNamed(root: string, path: string): string[] {
-  if (!existsSync(path) || !statSync(path).isDirectory()) {
-    return [path];
+  if (relative(root, path) !== "") {
+    return expand(path);
   }
-  return expand(path).filter((file) => {
-    const name = relative(root, file).replaceAll("\\", "/");
-    return isProjectFileAt(root, file) || DOCUMENT_ROOTS.some((prefix) => name.startsWith(prefix));
+  const files = DOCUMENT_ROOTS.flatMap((prefix) => {
+    const folder = join(root, prefix);
+    return existsSync(folder) ? expand(folder) : [];
   });
+  return [...expand(root, false).filter((file) => isProjectFileAt(root, file)), ...files];
 }
 
 /** Every `.json` and `.jxn` file under a directory, or the path itself. */
-function expand(path: string): string[] {
+function expand(path: string, deep = true): string[] {
   // A path that is not there comes through as itself, so `refusal` can say so.
   if (!existsSync(path) || !statSync(path).isDirectory()) {
     return [path];
@@ -100,7 +98,8 @@ function expand(path: string): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
     const child = join(path, entry.name);
     if (entry.isDirectory()) {
-      return SKIPPED.test(entry.name) ? [] : expand(child);
+      // Installed packages hold no document of this project's.
+      return deep && entry.name !== "node_modules" ? expand(child) : [];
     }
     return /\.(?:json|jxn)$/iu.test(entry.name) ? [child] : [];
   });
