@@ -1125,3 +1125,11 @@ describe("an empty attributes object", () => {
     expect(parseJxn(text)).toEqual({ tagName: "div" });
   });
 });
+
+describe("a key holding undefined", () => {
+  test("is left out of the file, as JSON leaves it out", () => {
+    const document = { tagName: "div", id: undefined, style: { color: undefined } };
+    // SAFETY: the type forbids the `undefined` values this is about.
+    expect(serializeJxn(document as never)).toBe(serializeJxn({ tagName: "div", style: {} }));
+  });
+});

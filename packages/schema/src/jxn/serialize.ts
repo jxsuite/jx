@@ -582,6 +582,21 @@ function readDocument(text: string): JxnReading {
   return { document: isJsonObject(document) ? document : null, spans };
 }
 
+/** `value` without the keys that hold `undefined`, which no saved document has. */
+function withoutUndefined(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) {
+    return value.map((item) => withoutUndefined(item));
+  }
+  if (!isJsonObject(value)) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries<JsonValue | undefined>(value).flatMap(([key, held]) =>
+      held === undefined ? [] : [[key, withoutUndefined(held)]],
+    ),
+  );
+}
+
 /**
  * Write a document.
  *
@@ -591,9 +606,11 @@ function readDocument(text: string): JxnReading {
  * @throws {JxnError} When it holds what Jx Notation cannot spell, naming the JSON Pointer.
  */
 export function serializeJxn(document: JxDocument, previous?: string): string {
-  const canonical = writeCanonical(document);
+  // SAFETY: only keys JSON would not write are removed, so it is the same document.
+  const held = withoutUndefined(document as JsonValue) as JxDocument;
+  const canonical = writeCanonical(held);
   // SAFETY: a document is JSON values, which is what the reader returns.
-  assertReadsBack(canonical, readDocument, document as JsonValue);
+  assertReadsBack(canonical, readDocument, held as JsonValue);
   return previous === undefined ? canonical : reconcileJxn(previous, canonical, readDocument);
 }
 
