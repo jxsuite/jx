@@ -75,12 +75,20 @@ export const cssDefs: Readonly<Record<string, CssMetaEntry>> = cssMeta.$defs;
 
 let cssInitialMap = new Map<string, string>();
 
-/** Initialise cssInitialMap from webdata — call once during bootstrap. */
+/** What the specs write in a property's initial-value slot when there is no value to write. */
+const PROSE_INITIAL =
+  /^(see individual properties|depends on user agent|not defined for shorthand properties|implementation-dependent|n\/a)$/i;
+
+/**
+ * Initialise cssInitialMap from webdata — call once during bootstrap.
+ *
+ * A prose initial is not a CSS value, so its entry is empty: no placeholder to show.
+ */
 export function initCssData(webdata: { cssProps: string[][] }) {
   cssInitialMap = new Map<string, string>();
   for (const [name, initial] of webdata.cssProps) {
     if (name !== undefined && initial !== undefined) {
-      cssInitialMap.set(name, initial);
+      cssInitialMap.set(name, PROSE_INITIAL.test(initial) ? "" : initial);
     }
   }
 }
