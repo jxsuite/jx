@@ -12,8 +12,8 @@
  * @module @jxsuite/server/dev
  */
 
-import { existsSync, statSync } from "node:fs";
-import { join, normalize, resolve, sep } from "node:path";
+import { directoryRedirect, resolvePreviewFile } from "@jxsuite/compiler/preview-server";
+import { join, resolve } from "node:path";
 import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { projectDevEnv } from "./dev-vars.ts";
@@ -57,9 +57,10 @@ export function parseDevArgs(argv: string[]): DevArgs {
 }
 
 /**
- * Middleware serving built pages from `<root>/dist` for page-like GET requests. Directory URLs
- * (with or without a trailing slash) map to their index.html; anything not present in dist falls
- * through to the dev server's static-source handling.
+ * Middleware serving built pages from `<root>/dist` for page-like GET requests. Directory URLs map
+ * to their index.html, redirecting to the trailing-slash spelling first, and a route to its
+ * `<route>.html`; anything not present in dist falls through to the dev server's static-source
+ * handling.
  *
  * @param {string} root - Absolute project root
  * @returns {(req: Request, url: URL) => Response | null}
@@ -72,19 +73,13 @@ export function createDistMiddleware(
     if (req.method !== "GET") {
       return null;
     }
-    const safe = normalize(decodeURIComponent(url.pathname)).replaceAll("\\", "/");
-    const candidate = resolve(distDir, `.${safe.startsWith("/") ? safe : `/${safe}`}`);
-    if (candidate !== distDir && !candidate.startsWith(distDir + sep)) {
+    const filePath = resolvePreviewFile(distDir, decodeURIComponent(url.pathname));
+    if (!filePath) {
       return null;
     }
-    let filePath: string | null = null;
-    if (existsSync(candidate)) {
-      filePath = statSync(candidate).isDirectory() ? join(candidate, "index.html") : candidate;
-    } else {
-      filePath = join(candidate, "index.html");
-    }
-    if (!filePath || !existsSync(filePath)) {
-      return null;
+    const location = directoryRedirect(url, filePath);
+    if (location) {
+      return new Response(null, { headers: { Location: location }, status: 307 });
     }
     // Built pages get the live-reload client, like the server's own .html responses
     if (filePath.endsWith(".html")) {

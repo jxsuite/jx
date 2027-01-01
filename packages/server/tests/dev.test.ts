@@ -63,9 +63,10 @@ describe("createDistMiddleware", () => {
     expect(html).toContain("EventSource('/__reload')");
   });
 
-  test("maps directory URLs without a trailing slash", async () => {
+  test("redirects a directory URL without a trailing slash to the one with it", async () => {
     const res = await get("/about");
-    expect(await res!.text()).toContain("<h1>About</h1>");
+    expect(res!.status).toBe(307);
+    expect(res!.headers.get("location")).toBe("./about/");
   });
 
   test("serves non-html assets verbatim", async () => {

@@ -15,8 +15,8 @@
  * `surfaces/grid-views.json`, `surfaces/grid-replace.json`), and what is here decides rather than
  * draws. Two things that used to need saying out loud stopped needing it:
  *
- * - **The engine's host node cannot be destroyed by a toolbar tick.** The lit shell wrapped that div
- *   in `guard([source.id])` because a re-render of the surrounding template would otherwise
+ * - **The engine's host node cannot be destroyed by a toolbar tick.** The lit shell wrapped that
+ *   div in `guard([source.id])` because a re-render of the surrounding template would otherwise
  *   re-commit it and silently take Tabulator with it. A document reconciles in place, so the
  *   guarantee is the rendering model's rather than a directive somebody has to remember.
  * - **The panel state that is not reactive still needs a bump.** `localStorage` is not reactive and
@@ -383,6 +383,8 @@ export function renderGridMode(surface: CanvasSurface, tab: Tab) {
       // Evaporating on a tab switch and taking a saved view's meaning with it.
       saveGridLayout(engine.source.id, { filter: term });
       panel.view?.setSearch(term);
+      // The box has to know what it holds, or a later reset to "" looks like no change.
+      panel.bump();
     },
   });
   /* The host node is announced during the mount, one reconcile step before it is in the page. The

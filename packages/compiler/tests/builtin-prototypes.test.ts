@@ -4,7 +4,7 @@
  * prove both targets link and render one.
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
@@ -29,8 +29,9 @@ function compiled(def: JxPrototypeDef, state: JxScope = reactive({})): JxScope {
   new Function(
     "state",
     "computed",
+    "effect",
     `${lowered.helpers.join("\n")}\n${assign}\n${lowered.setup ?? ""}`,
-  )(state, computed);
+  )(state, computed, effect);
   return state;
 }
 
@@ -55,19 +56,11 @@ function instance<T>(state: JxScope, type: new () => T): T {
 }
 
 describe("lowerBuiltInPrototype", () => {
-  test("covers every built-in but the ones its targets lower themselves", () => {
+  test("covers every built-in data prototype but Request, which its targets fetch", () => {
     const declined = BUILT_IN_PROTOTYPES.filter(
       (name) => !lowerBuiltInPrototype("k", { $prototype: name, database: "d", store: "s" }),
     );
-    expect(declined).toEqual([
-      "Function",
-      "Request",
-      "LocalStorage",
-      "SessionStorage",
-      "Cookie",
-      "Array",
-      "ReadableStream",
-    ]);
+    expect(declined).toEqual(["Function", "Request", "Array"]);
   });
 
   test("a key and every document string are data", () => {
@@ -77,6 +70,8 @@ describe("lowerBuiltInPrototype", () => {
       { $prototype: "FormData", fields: { [text]: text } },
       { $prototype: "Blob", parts: [text] },
       { $prototype: "Set", default: [text] },
+      { $prototype: "LocalStorage", key: text },
+      { $prototype: "Cookie", name: text },
     ]) {
       const { setup = "" } = lowerBuiltInPrototype("user.name", def, "this.state")!;
       expect(setup).toContain('this.state["user.name"] = ');
@@ -304,6 +299,102 @@ for (const [tier, fill] of [
   });
 }
 
+describe("a compiled stored entry agrees with the interpreter", () => {
+  /** Stand in for both stores, and answer what they hold. */
+  function stubStorage(seed: Record<string, string> = {}): Map<string, string> {
+    const items = new Map(Object.entries(seed));
+    const store = {
+      getItem: (key: string) => items.get(key) ?? null,
+      removeItem: (key: string) => items.delete(key),
+      setItem: (key: string, value: string) => items.set(key, value),
+    };
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: store });
+    return items;
+  }
+
+  /** Make a browser global throw when it is read, as one does in a sandboxed frame. */
+  function refuse(target: typeof globalThis | { cookie?: string }, name: string): void {
+    const refused = () => {
+      throw new Error("denied");
+    };
+    Object.defineProperty(target, name, { configurable: true, get: refused, set: refused });
+  }
+
+  /* `document` is absent here unless a test gives it, and the next suite installs its own. */
+  const saved = ["localStorage", "sessionStorage", "document"].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  );
+  afterEach(() => {
+    for (const [name, descriptor] of saved) {
+      if (descriptor) {
+        Object.defineProperty(globalThis, name, descriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, name);
+      }
+    }
+  });
+
+  for (const $prototype of ["LocalStorage", "SessionStorage"]) {
+    const def = { $prototype, default: { n: 1 }, key: "prefs" };
+
+    test(`${$prototype}: a stored value, none, a corrupt one, and no default`, async () => {
+      for (const seed of [{ prefs: '{"n":2}' }, {}, { prefs: "{bad" }, { prefs: "null" }]) {
+        for (const entry of [def, { $prototype, key: "prefs" }]) {
+          const ours = stubStorage(seed);
+          const value = valueOf(compiled(entry));
+          const theirs = stubStorage(seed);
+          expect(value).toEqual(valueOf(await interpreted(entry)));
+          expect([...ours]).toEqual([...theirs]);
+        }
+      }
+    });
+
+    test(`${$prototype}: every change is stored, and null removes the item`, async () => {
+      const after: string[][] = [];
+      for (const tier of [compiled, interpreted]) {
+        const items = stubStorage();
+        const state = await tier(def);
+        const seen = [items.get("prefs") ?? "gone"];
+        const held = valueOf(state);
+        if (isNonNullObject(held)) {
+          Reflect.set(held, "n", 5);
+        }
+        seen.push(items.get("prefs") ?? "gone");
+        state.k = "x";
+        seen.push(items.get("prefs") ?? "gone");
+        state.k = null;
+        seen.push(items.get("prefs") ?? "gone");
+        after.push(seen);
+      }
+      expect(after[0]).toEqual(['{"n":1}', '{"n":5}', '"x"', "gone"]);
+      expect(after[1]).toEqual(after[0]!);
+    });
+  }
+
+  test("an entry with no key of its own is stored under its state key", () => {
+    const items = stubStorage();
+    compiled({ $prototype: "LocalStorage", default: 1 });
+    expect([...items]).toEqual([["k", "1"]]);
+  });
+
+  test("a browser that refuses storage or cookies leaves the default, and throws nothing", async () => {
+    refuse(globalThis, "localStorage");
+    refuse(globalThis, "sessionStorage");
+    const page = {};
+    refuse(page, "cookie");
+    Object.defineProperty(globalThis, "document", { configurable: true, value: page });
+    for (const $prototype of ["LocalStorage", "SessionStorage", "Cookie"]) {
+      for (const tier of [compiled, interpreted]) {
+        const state = await tier({ $prototype, default: "d" });
+        expect(valueOf(state)).toBe("d");
+        state.k = "changed";
+        expect(valueOf(state)).toBe("changed");
+      }
+    }
+  });
+});
+
 const TMP = resolve(import.meta.dir, "__test-builtin-prototypes__");
 
 /**
@@ -382,5 +473,77 @@ describe("both targets", () => {
     const { files } = await compileElement(ENTRIES);
     win.document.body.innerHTML = "<builtin-entries></builtin-entries>";
     expect(await drive("component.js", files[0]!.content)).toEqual(expected);
+  });
+
+  /** A component that keeps three values, and shows each with a control to change them. */
+  const STORED: JxDocument = {
+    children: [
+      { id: "theme", tagName: "p", textContent: "${state.theme}" },
+      { id: "visits", tagName: "p", textContent: "${state.visits}" },
+      { id: "sid", tagName: "p", textContent: "${state.sid}" },
+      { id: "find", tagName: "p", textContent: "${state.find}" },
+      { id: "change", onclick: { $ref: "#/state/change" }, tagName: "button" },
+    ],
+    state: {
+      theme: { $prototype: "LocalStorage", default: "light", key: "stored-theme" },
+      visits: { $prototype: "SessionStorage", default: 0 },
+      sid: { $prototype: "Cookie", default: "anon" },
+      find: { $prototype: "URLSearchParams", q: { $ref: "#/state/theme" } },
+      change: {
+        $prototype: "Function",
+        body: "state.theme = 'blue'; state.visits++; state.sid = 'me';",
+      },
+    },
+    tagName: "stored-entries",
+  };
+
+  test("a component reads what is stored, keeps what changes, and takes a prop over both", async () => {
+    Object.assign(globalThis, {
+      localStorage: win.localStorage,
+      sessionStorage: win.sessionStorage,
+    });
+    win.localStorage.setItem("stored-theme", '"dark"');
+    const { files } = await compileElement(STORED);
+    win.document.body.innerHTML = "<stored-entries></stored-entries>";
+    writeFileSync(resolve(TMP, "stored.js"), files[0]!.content, "utf8");
+    await import(resolve(TMP, "stored.js"));
+    const read = () =>
+      ["theme", "visits", "sid", "find"].map(
+        (id) => win.document.querySelector(`#${id}`)?.textContent,
+      );
+    expect(read()).toEqual(["dark", "0", "anon", "q=dark"]);
+    expect(win.document.cookie).toContain("sid=%22anon%22");
+
+    win.document.querySelector("#change")!.dispatchEvent(new win.Event("click"));
+    await win.happyDOM.waitUntilComplete();
+    expect(read()).toEqual(["blue", "1", "me", "q=blue"]);
+    expect(win.localStorage.getItem("stored-theme")).toBe('"blue"');
+    expect(win.sessionStorage.getItem("visits")).toBe("1");
+    expect(win.document.cookie).toContain("sid=%22me%22");
+
+    // A second instance reads the change, and one given a prop takes that and stores it.
+    win.document.body.innerHTML = "<stored-entries></stored-entries>";
+    expect(read()[0]).toBe("blue");
+    const props = JSON.stringify({ theme: "sepia" });
+    win.document.body.innerHTML = `<stored-entries data-jx-props='${props}'></stored-entries>`;
+    expect(read()[0]).toBe("sepia");
+    expect(win.localStorage.getItem("stored-theme")).toBe('"sepia"');
+  });
+
+  test("an element put back in the page keeps its value and persists once", async () => {
+    const element = win.document.querySelector("stored-entries")!;
+    element.remove();
+    win.document.body.append(element);
+    let writes = 0;
+    Object.assign(globalThis, {
+      localStorage: {
+        setItem: () => {
+          writes += 1;
+        },
+      },
+    });
+    win.document.querySelector("#change")!.dispatchEvent(new win.Event("click"));
+    await win.happyDOM.waitUntilComplete();
+    expect(writes).toBe(1);
   });
 });

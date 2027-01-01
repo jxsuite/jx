@@ -31,6 +31,7 @@
     "./format-host": "./src/site/format-host.ts",
     "./environment": "./src/site/environment.ts",
     "./server-request": "./src/site/server-request.ts",
+    "./preview-server": "./src/site/preview-server.ts",
     "./state-class-entries": "./src/site/state-class-entries.ts",
     "./project-sections": "./src/site/project-sections.ts",
     "./schema-command": "./src/site/schema-command.ts",

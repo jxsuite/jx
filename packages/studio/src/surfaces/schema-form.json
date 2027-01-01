@@ -544,6 +544,9 @@
                             },
                             {
                               "$ref": "event#/target/value"
+                            },
+                            {
+                              "$ref": "event#/target/validity/badInput"
                             }
                           ]
                         }
@@ -890,6 +893,9 @@
                                             },
                                             {
                                               "$ref": "event#/target/value"
+                                            },
+                                            {
+                                              "$ref": "event#/target/validity/badInput"
                                             }
                                           ]
                                         }

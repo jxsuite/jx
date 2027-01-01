@@ -4560,11 +4560,12 @@ export async function resolvePrototype(
 
     case "LocalStorage":
     case "SessionStorage": {
-      const store = def.$prototype === "LocalStorage" ? localStorage : sessionStorage;
+      // Called inside each `try`: where the browser refuses storage, the getter itself throws.
+      const store = () => (def.$prototype === "LocalStorage" ? localStorage : sessionStorage);
       const k = def.key ?? key;
       let init: JxScopeValue;
       try {
-        const s = store.getItem(k);
+        const s = store().getItem(k);
         /* SAFETY: `JSON.parse` answers the JSON value the stored text encodes, or throws, which the
            catch below answers with the entry's default. */
         init = s !== null ? (JSON.parse(s) as JsonValue) : (def.default ?? null);
@@ -4577,11 +4578,11 @@ export async function resolvePrototype(
         const v = storageState.value;
         if (v === null) {
           try {
-            store.removeItem(k);
+            store().removeItem(k);
           } catch {}
         } else {
           try {
-            store.setItem(k, JSON.stringify(v));
+            store().setItem(k, JSON.stringify(v));
           } catch {}
         }
       });
@@ -4590,14 +4591,22 @@ export async function resolvePrototype(
 
     case "Cookie": {
       const name = def.name ?? key;
-      const cookieState = scopeRef(readCookieValue(document.cookie, name) ?? def.default ?? null);
+      let stored: JsonValue = null;
+      // A browser that refuses cookies throws from `document.cookie`, as it does from a store.
+      try {
+        stored = readCookieValue(document.cookie, name);
+      } catch {}
+      const cookieState = scopeRef(stored ?? def.default ?? null);
       // Persist on change
       effect(() => {
         /* SAFETY: the store is seeded with JSON (`read` parses it, `default` is JSON) and holds
            what the page writes back; `serializeCookie` reads it only through `JSON.stringify`,
            which is defined for any value and keeps exactly the JSON a cookie can carry. */
-        // oxlint-disable-next-line unicorn/no-document-cookie -- the Cookie $prototype IS the cookie store binding
-        document.cookie = serializeCookie(name, cookieState.value as JsonValue, def);
+        const text = serializeCookie(name, cookieState.value as JsonValue, def);
+        try {
+          // oxlint-disable-next-line unicorn/no-document-cookie -- the Cookie $prototype IS the cookie store binding
+          document.cookie = text;
+        } catch {}
       });
       return cookieState;
     }
@@ -4651,10 +4660,6 @@ export async function resolvePrototype(
       return new Blob(parts ?? [], {
         type: isString(def.type) ? def.type : "text/plain",
       });
-    }
-
-    case "ReadableStream": {
-      return null;
     }
 
     default: {

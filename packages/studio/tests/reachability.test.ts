@@ -23,8 +23,8 @@
  *
  * - {@link DYNAMIC_ENTRY} — genuinely reached, through a channel no static analysis can see. These
  *   are NOT debt; deleting one turns a green CI lane red. Each says who reaches it and how.
- * - {@link KNOWN_UNREACHABLE} — the functions the running app still cannot get to. A debt ledger, not
- *   a set of exemptions: it only ever shrinks, and **every entry carries a reason**. It landed
+ * - {@link KNOWN_UNREACHABLE} — the functions the running app still cannot get to. A debt ledger,
+ *   not a set of exemptions: it only ever shrinks, and **every entry carries a reason**. It landed
  *   holding 143 bare names across 91 files, which is how nine `deploy-checklist.ts` lines hid a
  *   FINISHED feature nobody had plugged in — a bare name cannot be told apart from an oversight.
  *   Triaging those 143 resolved 29 of them (two whole modules and the legacy flat-state layer
@@ -389,9 +389,6 @@ const KNOWN_UNREACHABLE = {
       "effects compare by identity, so no site diffs two selections",
   },
   "tabs/transact.ts": {
-    getHistoryDelegate:
-      "reads a tab's history delegate back. `setHistoryDelegate` writes and the transaction path " +
-      "uses the map directly, so the getter has no caller",
     mutateUpdateMedia:
       "renames or re-queries one `$media` entry. Breakpoints are defined in Project Settings › " +
       "Contexts, which writes the whole `$media` block rather than editing an entry — this is the " +

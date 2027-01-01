@@ -12,7 +12,6 @@ export const BUILT_IN_PROTOTYPES = [
   "Set",
   "Map",
   "Blob",
-  "ReadableStream",
 ] as const;
 
 export const externalClassDefSchema = {
@@ -161,7 +160,6 @@ export const externalClassDefSchema = {
         "Set",
         "Map",
         "Blob",
-        "ReadableStream",
         "MarkdownCollection",
         "MyParser",
       ],

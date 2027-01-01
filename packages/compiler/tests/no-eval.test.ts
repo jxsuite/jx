@@ -26,6 +26,10 @@ describe("compiled output contains no eval (spec §21.1)", () => {
         inc: { $prototype: "Function", body: "state.count++" },
         // A Cookie entry, so the inlined cookie helper is under the lock.
         session: { $prototype: "Cookie", name: "sid", default: "anon" },
+        // The other built-in data prototypes, whose bindings and database helper are inlined too.
+        theme: { $prototype: "LocalStorage", default: "light" },
+        rows: { $prototype: "IndexedDB", database: "app", store: "rows" },
+        query: { $prototype: "URLSearchParams", q: "${state.count}" },
         // A Request with urlParams, so the inlined URL helper is under the lock.
         found: { $prototype: "Request", url: "/api/s", urlParams: { q: "${state.count}" } },
       },

@@ -211,7 +211,7 @@ Without a key, rows are matched by position. That is fine for a list that only g
 An empty list renders nothing: no rows and no wrapper. What a [build](/docs/framework/build) leaves behind depends on where the data comes from.
 
 - **Data the build resolved** is final. A content collection or any other `timing: "compiler"` entry, the slice of a paged route, `$site` and `$page`, a `$map/` pointer inside a row the build expanded, and a literal array are all finished when the build ends. An empty one is removed from the page with its binding, so the page stays as static as it would be with rows.
-- **Client state** is a starting value. A list over `{ "rows": { "default": [] } }`, over an entry a handler writes, or over a `Request` keeps its binding, and the rows appear when the data does. On a page, a list that reads an entry a handler writes is always left for the browser to render, even when it starts with rows, because a list written into the page could never change.
+- **Client state** is a starting value. A list over `{ "rows": { "default": [] } }`, over an entry a handler writes, or over a `Request` keeps its binding, and the rows appear when the data does. On a page, a list that reads an entry a handler writes is always left for the browser to render, even when it starts with rows, because a list written into the page could never change. A list whose rows have a handler that reads `state.$map` is left for the browser too, since only the browser knows which row ran it.
 
 So a page that lists "related posts" from a collection ships no JavaScript for the list on the pages where there are none.
 

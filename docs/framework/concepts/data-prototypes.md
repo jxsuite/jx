@@ -56,11 +56,13 @@ Field-level documentation for each source lives in [Data sources](/docs/studio/l
 }
 ```
 
+In a component, the stored value is read once per instance, before its props arrive. A value the parent passes in for the same entry replaces it and is stored, on every load, so leave the prop out when the visitor's own choice should last. Where the browser refuses storage or cookies, the entry holds its `default`.
+
 ## Content prototypes
 
-Content loaders are built in too, and resolve at build time (`timing: "compiler"`; see [Timing](/docs/framework/concepts/timing)):
+Content loaders come with the `@jxsuite/parser` extension: list it under `extensions` in `project.json`. They resolve at build time (`timing: "compiler"`; see [Timing](/docs/framework/concepts/timing)):
 
-- `MarkdownFile`: parses one `.md` file into frontmatter and a content tree.
+- `Markdown`: parses one `.md` file into frontmatter and a content tree.
 - `MarkdownCollection`: globs and parses many `.md` files.
 - `ContentCollection`: a schema-validated, multi-format content source.
 - `ContentEntry`: a single entry within a collection.
@@ -69,13 +71,13 @@ Content loaders are built in too, and resolve at build time (`timing: "compiler"
 {
   "posts": {
     "$prototype": "MarkdownCollection",
-    "src": "./content/posts/*.md",
+    "src": "../content/posts/*.md",
     "timing": "compiler"
   }
 }
 ```
 
-These names map internally to `.class.json` implementations shipped with Jx, with no configuration needed.
+With the extension listed, these names need no `$src` or `imports` entry. A relative `src` is read from the folder of the file that declares the entry, so the example above belongs to a page in `pages/`.
 
 ## External classes
 

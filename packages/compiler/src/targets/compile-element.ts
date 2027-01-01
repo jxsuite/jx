@@ -472,10 +472,7 @@ function extractInitialValue(def: JxStateDefinition) {
   if (isPureTypeDef(def)) {
     return; // Caller should skip this entry
   }
-  // $prototype entries (LocalStorage, SessionStorage, Request, etc.)
-  if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
-    return JSON.stringify(def.default ?? null);
-  }
+  // A `Request` holds nothing until it is fetched
   if (def.$prototype === "Request") {
     return "null";
   }
@@ -816,7 +813,8 @@ function emitElementModuleText(
       lines.push(`    ${memberAccessor("this.state", key)} = computed(${computed});`);
     }
     if (setup !== undefined) {
-      lines.push(`    ${setup}`);
+      // A document string is a JSON literal in `setup`, so no line break here is inside one.
+      lines.push(...setup.split("\n").map((line) => `    ${line}`));
     }
   }
 

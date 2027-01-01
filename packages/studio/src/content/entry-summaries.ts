@@ -1,3 +1,4 @@
+import { formatListLine, parseListLine } from "@jxsuite/schema/list-line";
 /**
  * What the Collections panel says about each entry while one is being written: its title, its
  * status and a thumbnail (`specs/studio.md` §22.5, the Content-Entry board's list).
@@ -66,10 +67,7 @@ export function fieldText(value: EntryFields[string] | Date | undefined): string
     return String(value);
   }
   if (Array.isArray(value)) {
-    return value
-      .filter((item) => isString(item) || isNumber(item))
-      .map(String)
-      .join(", ");
+    return formatListLine(value.filter((item) => isString(item) || isNumber(item)).map(String));
   }
   return "";
 }
@@ -195,7 +193,7 @@ function thumbSrc(entryPath: string, value: string): string {
 function pictureIn(value: EntryFields[string]): string {
   if (isString(value)) {
     // A CSV keeps a gallery as one cell, its URLs separated by commas.
-    return value.split(",")[0]?.trim() ?? "";
+    return parseListLine(value)[0] ?? "";
   }
   if (Array.isArray(value)) {
     const [first] = value;

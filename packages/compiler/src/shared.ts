@@ -92,6 +92,7 @@ import {
   escapeToken,
   objectKey,
   readPath,
+  memberAccessor,
   refAccessor,
   refReader,
   refSegments,
@@ -656,7 +657,7 @@ export function emitServerCall(
   // Any top-level reference makes the call reactive: it is read inside an effect, so it repeats.
   const reactive = written.some(([, value]) => isRef(value));
   const call = `${SERVER_CALL_HELPER}(${url}, ${args.length > 0 ? `{ ${args.join(", ")} }` : "{}"})`;
-  const target = refAccessor(statePrefix, escapeToken(key));
+  const target = memberAccessor(statePrefix, key);
   const failed = `console.error(${JSON.stringify(`Jx ${label}:`)}, e)`;
 
   const lines = reactive
@@ -1244,11 +1245,11 @@ export function isRuntimeOnlyRef(ref: string, scope: JxScope): boolean {
  * state entry. `===`/`!==`/`<=`/`>=` are excluded by the `(?!=)` guard and by the operator set.
  */
 const STATE_ASSIGNMENT_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
 
 /** `state.list.push(…)` and friends mutate in place without ever assigning to the entry. */
 const STATE_MUTATING_METHOD_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)\s*\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*?\s*\??\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
 
 /** A character that continues an identifier, or a `.` that makes `state` someone's member. */
 const JOINS_STATE = /[\w$.]/u;
@@ -1560,6 +1561,14 @@ export interface BuildScopeOptions {
 }
 
 /**
+ * A scope function that wraps authored data answers `String()` with that data, as a function built
+ * from source text does, so a reader asking what it mentions finds out.
+ */
+function readingAs<Fn extends object>(source: string, fn: Fn): Fn {
+  return Object.defineProperty(fn, "toString", { value: () => source });
+}
+
+/**
  * The build-time scope of a `state` block: what each entry holds before any handler has run.
  *
  * @param {Record<string, JxStateDefinition>} [defs]
@@ -1663,8 +1672,12 @@ export function buildInitialScope(
         // Named formula: callable, positional args mapped onto its declared parameters.
         setOwnScopeValue(scope, key, formulaCallable(node, def.parameters, scope));
       } else if (isMutating(node.operator)) {
-        setOwnScopeValue(scope, key, (s: JxScope, event: Event) =>
-          evaluateExpression(node, s, event),
+        setOwnScopeValue(
+          scope,
+          key,
+          readingAs(JSON.stringify(node), (s: JxScope, event: Event) =>
+            evaluateExpression(node, s, event),
+          ),
         );
       } else {
         defineLazyScopeValue(scope, key, () => evaluateExpression(node, scope, null));
@@ -1682,12 +1695,20 @@ export function buildInitialScope(
           // A non-empty `parameters` list makes a positional callable (spec.md §20.3). No dispatch
           // Target: the build has no DOM.
           const params: readonly FormulaParameter[] = def.parameters;
-          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) =>
-            runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (...argValues: JxScope[string][]) =>
+              runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+            ),
           );
         } else {
-          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) =>
-            runStatements(body, s ?? scope, event ?? null),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (s?: JxScope, event?: Event) =>
+              runStatements(body, s ?? scope, event ?? null),
+            ),
           );
         }
       } else if (isString(def.body)) {
@@ -2901,22 +2922,18 @@ export function cookieHelperSource(): string {
  * Emit the binding for one `Cookie` state entry: read the cookie into state on creation, then
  * persist through an effect whose first run writes it, so a declared `default` reaches the server
  * from the first load (spec.md §11.2a). The block is self-contained, so two entries in one module
- * do not redeclare its constants. The name and key appear only as JSON string literals or through
- * `refAccessor`, never in a comment.
+ * do not redeclare its constants. A browser that refuses cookies throws from `document.cookie`, and
+ * the entry then holds its `default`. The name and key appear only as JSON string literals or
+ * through `memberAccessor`, never in a comment.
  *
  * @param {string} key - State key
  * @param {JxPrototypeDef} def - The Cookie definition
- * @param {{ statePrefix?: string; indent?: string; collect?: string }} [opts] - As
- *   {@link emitRequestFetch}.
+ * @param {string} [statePrefix] - The expression the generated module reads state through
  * @returns {string}
  */
-export function emitCookieBinding(
-  key: string,
-  def: JxPrototypeDef,
-  opts: { statePrefix?: string; indent?: string; collect?: string } = {},
-) {
-  const { statePrefix = "state", indent = "", collect } = opts;
-  const accessor = refAccessor(statePrefix, escapeToken(key));
+export function emitCookieBinding(key: string, def: JxPrototypeDef, statePrefix = "state") {
+  const accessor = memberAccessor(statePrefix, key);
+  const fallback = JSON.stringify(def.default ?? null);
   const options: Record<string, JsonValue> = {};
   for (const field of ["domain", "maxAge", "path", "sameSite", "secure"] as const) {
     const declared = def[field];
@@ -2924,17 +2941,19 @@ export function emitCookieBinding(
       options[field] = declared;
     }
   }
-  const write = `document.cookie = ${COOKIE_WRITE_HELPER}(_n, ${accessor}, _o);`;
-  const lines = [
+  return [
     "// Cookie entry",
     "{",
     `  const _n = ${JSON.stringify(def.name ?? key)};`,
     `  const _o = ${JSON.stringify(options)};`,
-    `  ${accessor} = ${COOKIE_READ_HELPER}(document.cookie, _n) ?? ${JSON.stringify(def.default ?? null)};`,
-    collect ? `  ${collect}.push(effect(() => { ${write} }));` : `  effect(() => { ${write} });`,
+    `  try { ${accessor} = ${COOKIE_READ_HELPER}(document.cookie, _n) ?? ${fallback}; }`,
+    `  catch { ${accessor} = ${fallback}; }`,
+    "  effect(() => {",
+    `    const _t = ${COOKIE_WRITE_HELPER}(_n, ${accessor}, _o);`,
+    "    try { document.cookie = _t; } catch {}",
+    "  });",
     "}",
-  ];
-  return lines.map((line) => `${indent}${line}`).join("\n");
+  ].join("\n");
 }
 
 /** What the mapped arrays of a document need from the module compiled for it. */
@@ -3542,7 +3561,7 @@ export function emitExternalClassResolution(
   const { indent, instances, statePrefix } = opts;
   const lines = ["Promise.all(["];
   for (const { binding, config, key, name } of entries) {
-    const target = refAccessor(statePrefix, escapeToken(key));
+    const target = memberAccessor(statePrefix, key);
     const label = JSON.stringify(key);
     lines.push(
       `${indent}  ${EXTERNAL_CLASS_HELPER}(${binding}, ${JSON.stringify(name)}, ${JSON.stringify(config)}).then(([v, i]) => {`,
@@ -5209,9 +5228,10 @@ export function orderComponentTags(
  * Check if a component definition is fully static (no runtime behavior needed).
  *
  * Returns true when: no event handlers, no $prototype entries (Functions, Request, Storage), no
- * $ref values, no `$switch`, no tag chosen at creation, and no observed attributes. A repeater is
- * static only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and
- * its `map` is static. Conservative — returns false when uncertain.
+ * $ref values, no `$switch`, no tag chosen at creation, no observed attributes, and no form
+ * association (spec.md §16.11), which only the element's class can give it. A repeater is static
+ * only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and its `map`
+ * is static. Conservative — returns false when uncertain.
  *
  * A definition that declares `observedAttributes` is never static (spec.md §16.5): declaring the
  * list is declaring a runtime interface, since every later change and removal of one must apply and
@@ -5222,7 +5242,7 @@ export function orderComponentTags(
  * @returns {boolean}
  */
 export function isComponentFullyStatic(doc: JxElement) {
-  if (observedAttributeNames(doc).length > 0) {
+  if (observedAttributeNames(doc).length > 0 || doc.formAssociated === true) {
     return false;
   }
   return _isStaticNode(doc);

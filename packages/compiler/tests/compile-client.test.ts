@@ -447,7 +447,8 @@ describe("compileClient — prototypes", () => {
     const helper = cookieHelperSource();
     expect(js.split(helper)).toHaveLength(2);
     expect(js).toContain("__jxCookieRead(document.cookie, _n)");
-    expect(js).toContain("document.cookie = __jxCookieText(");
+    expect(js).toContain("const _t = __jxCookieText(");
+    expect(js).toContain("document.cookie = _t;");
     expect(js).toContain('"sameSite":"lax"');
     expect(js).not.toContain("new RegExp");
   });
@@ -790,7 +791,7 @@ describe("compileClient — module structure", () => {
     const { files } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
     expect(js).toContain("'render'");
-    expect(js).toContain("render(bind[key](), el)");
+    expect(js).toContain("render(v, el)");
   });
 
   test("custom modulePath reflected in output", () => {
@@ -2222,7 +2223,7 @@ describe("compileClient — a page-level instance's $props (spec.md §13.3)", ()
   test("hydrate writes a prop directive as a property", () => {
     const { module } = page([{ $props: { a: { $ref: "#/state/n" } }, tagName: "my-card" }]);
     expect(module).toContain("parts[0] === 'prop'");
-    expect(module).toContain("el[name] = bind[k]()");
+    expect(module).toContain("el[name] = v");
   });
 
   test("every ref scheme lowers in a prop", () => {
