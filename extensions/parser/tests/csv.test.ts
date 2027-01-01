@@ -222,3 +222,20 @@ describe("rewriteCSV", () => {
     expect(Csv.rewrite(SRC)).toBe(SRC);
   });
 });
+
+describe("quoted values", () => {
+  test("keep the spaces and line breaks inside the quotes", () => {
+    expect(parseCSV('a,b\n"  two  ", " x\n" \n')).toEqual([{ a: "  two  ", b: " x\n" }]);
+  });
+
+  test("padding outside quotes and around bare values is still trimmed", () => {
+    expect(parseCSV('a,b\n "x" , y \n')).toEqual([{ a: "x", b: "y" }]);
+  });
+
+  test("an inch mark inside a bare value is text, not an opening quote", () => {
+    expect(parseCSV('item,qty\n5" pipe,2\nelbow,4\n')).toEqual([
+      { item: '5" pipe', qty: "2" },
+      { item: "elbow", qty: "4" },
+    ]);
+  });
+});
