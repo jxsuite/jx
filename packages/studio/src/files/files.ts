@@ -2045,7 +2045,8 @@ export async function createFileIn(request: NewFileRequest): Promise<string | nu
 export async function listTakenNames(dir: string): Promise<Set<string>> {
   try {
     const listing = await getPlatform().listDirectory(dir);
-    return new Set(listing.map((entry) => entry.name.toLowerCase()));
+    // NFC, as a typed name is: a disk may hand back the decomposed spelling of the same name.
+    return new Set(listing.map((entry) => entry.name.normalize("NFC").toLowerCase()));
   } catch {
     return new Set();
   }

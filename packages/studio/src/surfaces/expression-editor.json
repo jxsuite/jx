@@ -552,7 +552,7 @@
                             },
                             "$props": {
                               "size": "sm",
-                              "label": "Value source",
+                              "label": "${$map.item.label ? 'Value source for ' + $map.item.label : 'Value source'}",
                               "value": {
                                 "$ref": "$map/item/source"
                               },

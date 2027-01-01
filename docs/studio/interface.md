@@ -7,6 +7,7 @@ spec:
   - studio.md#8.4
   - studio.md#9.1.1
   - studio.md#9.1.4
+  - studio.md#13.4
   - studio.md#16
   - studio.md#18
   - project-state.md#11.2
@@ -53,6 +54,7 @@ code:
   - packages/studio/src/panels/formula-workspace.ts
   - packages/studio/src/surfaces/statusbar.ts
   - packages/studio/src/ui/panel-resize.ts
+  - packages/studio/src/editor/shortcuts.ts
 ---
 
 # The workspace
@@ -60,6 +62,8 @@ code:
 The Jx Studio window is one workspace with a fixed set of regions: the **Command Bar** across the top, the **Navigator** (a labeled rail and the panel it opens) on the left, the **pane grid** in the middle with the canvas in it, the **Inspector** on the right, the **Bottom dock** under the panes, and the **status bar** along the bottom, with the **jump bar** in the middle of it naming where you are. This page walks through each one. For a quicker orientation, start with **[A tour of Jx Studio](/docs/start/studio-tour)**.
 
 ![The Jx Studio workspace with the canvas in the center, panels on both sides, and the Command Bar across the top](https://jxsuite.com/content/docs/images/hero.png)
+
+Press :kbd[F6] to move the keyboard to the next part of the window, and :kbd[Shift+F6] to move it back. The order is the Navigator rail, the Navigator panel, the pane grid, the Inspector, the Bottom dock and the status bar. A part that is not on screen is skipped, such as a closed panel, or the rail outside the Design workspace. It starts from wherever you last clicked, typed or moved with :kbd[Tab]: click in the Inspector, then press :kbd[F6], and the keyboard goes to the part after the Inspector. The Command Bar, menus and dialogs don't count, so using one leaves that starting point where it was.
 
 Studio's own labels, buttons and headings can't be selected, so dragging across the window never highlights the interface. Text you may need to copy still can be: a dialog's message, the sign-in code GitHub gives you, anything in a text field or the code editor, your conversation with the assistant, the logs in Problems and Activity, the version and commit on the About window, the error details if Studio ever refuses to start, and your page on the canvas.
 

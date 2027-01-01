@@ -1057,7 +1057,10 @@ function imageAltRow(prop: string, args: DeriveArgs): SchemaFormFieldView {
   const key = `${prop}/alt`;
   const held = args.value[prop];
   const alt = isJsonObject(held) ? held["alt"] : undefined;
-  const row = deriveField(key, { type: "string" }, { ...args, required: false });
+  /* Named up front, not overwritten after: the row's other names are built from its label. */
+  const label = `${args.opts.ui?.[prop]?.label ?? keyToLabel(prop)} alt text`;
+  const opts = { ...args.opts, ui: { ...args.opts.ui, [key]: { label } } };
+  const row = deriveField(key, { type: "string" }, { ...args, opts, required: false });
   const plan = args.plans.get(key);
   if (plan) {
     plan.prop = prop;
@@ -1065,7 +1068,6 @@ function imageAltRow(prop: string, args: DeriveArgs): SchemaFormFieldView {
   }
   return {
     ...row,
-    label: `${args.opts.ui?.[prop]?.label ?? keyToLabel(prop)} alt text`,
     value: isString(alt) ? alt : "",
   };
 }
@@ -1144,8 +1146,8 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
     row.source = mode === "literal" ? "fixed" : "bound";
     row.sourceLocked = !offered.some((m) => m !== mode);
     row.sourceName = row.sourceLocked
-      ? `Value source: ${row.sourceLabel} (no other source available here)`
-      : `Value source: ${row.sourceLabel} — click to change`;
+      ? `Value source for ${row.label}: ${row.sourceLabel} (no other source available here)`
+      : `Value source for ${row.label}: ${row.sourceLabel} — click to change`;
     if (mode === "ref") {
       plan.commit = "ref";
       plan.debounceMs = 0;

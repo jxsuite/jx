@@ -38,6 +38,7 @@ import { currentDeploy, noteDeployment, noteLatestKnownDeployment } from "./depl
 import { errorMessage } from "@jxsuite/schema/parse";
 import { pushRefusedByRule } from "../platform-errors";
 import { clearRefusedPush, offerBranchForRefusedPush } from "./protected-branch";
+import { noteSyncBranch } from "./sync-problem";
 import { refreshGitStatus, withGitVerb } from "./source-control";
 import { listDeployments } from "./pages-service";
 import { shell } from "../shell";
@@ -173,8 +174,10 @@ export async function runDeploy(
   const status = before ? await statusBeforePush(options.readMs ?? DEPLOY_POLL.readMs) : undefined;
   const unchanged = before ? pushAddsNothing(status, before) : false;
   try {
+    const synced = await noteSyncBranch();
     await getPlatform().gitPush({ setUpstream: true });
     clearRefusedPush();
+    await synced();
     activity.log("Pushed the current branch.");
   } catch (error) {
     // Logged BEFORE the failure: `fail()` snapshots the log into the Problem's `detail`, so a line

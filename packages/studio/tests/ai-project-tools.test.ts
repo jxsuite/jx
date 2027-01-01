@@ -693,6 +693,18 @@ describe("ai-project-tools — create_project", () => {
     });
   });
 
+  test("names the folder as the wizard does for a name in another script", async () => {
+    const createProject = mock(async (opts: CreateOpts) => ({
+      config: { name: opts.name },
+      root: `/abs/${opts.directory}`,
+    }));
+    const { registry } = makeHarness({}, {}, { createProject });
+
+    await registry.execute("create_project", { location: "/home/dev/Sites", name: "Проект" });
+
+    expect(createProject.mock.calls[0]![0]!.directory).toBe("my-site");
+  });
+
   test("refuses without a location on a path platform, before touching the backend", async () => {
     const { registry, state } = makeHarness();
     const res = await registry.execute("create_project", { name: "Homeless" });
