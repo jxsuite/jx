@@ -2,6 +2,7 @@
  * The esbuild bundler backend: the default of `#bundler-backend` (`bundler-backend.ts`), so every
  * runtime that is not Bun bundles with it, and Bun does too under `JX_BUNDLER=esbuild`.
  */
+import { TRANSIENT_ENTRY_PREFIX } from "./bundler-backend.ts";
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -80,7 +81,8 @@ export async function build(request: BackendBuild): Promise<string> {
       contents: entry.source,
       loader: "js",
       resolveDir: entry.resolveDir,
-      sourcefile: "jx-entry.js",
+      // Named as a transient entry, so a resolver can tell the entry's own import from a dependency's.
+      sourcefile: `${TRANSIENT_ENTRY_PREFIX}stdin.js`,
     };
   }
   const result = await esbuild.build({ ...options, write: false });
