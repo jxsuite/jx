@@ -5229,9 +5229,10 @@ export function orderComponentTags(
  * Check if a component definition is fully static (no runtime behavior needed).
  *
  * Returns true when: no event handlers, no $prototype entries (Functions, Request, Storage), no
- * $ref values, no `$switch`, no tag chosen at creation, and no observed attributes. A repeater is
- * static only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and
- * its `map` is static. Conservative — returns false when uncertain.
+ * $ref values, no `$switch`, no tag chosen at creation, no observed attributes, and no form
+ * association (spec.md §16.11), which only the element's class can give it. A repeater is static
+ * only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and its `map`
+ * is static. Conservative — returns false when uncertain.
  *
  * A definition that declares `observedAttributes` is never static (spec.md §16.5): declaring the
  * list is declaring a runtime interface, since every later change and removal of one must apply and
@@ -5242,7 +5243,7 @@ export function orderComponentTags(
  * @returns {boolean}
  */
 export function isComponentFullyStatic(doc: JxElement) {
-  if (observedAttributeNames(doc).length > 0) {
+  if (observedAttributeNames(doc).length > 0 || doc.formAssociated === true) {
     return false;
   }
   return _isStaticNode(doc);
