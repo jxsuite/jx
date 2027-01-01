@@ -26,7 +26,13 @@ import {
 } from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import { cellValuesEqual } from "./grid-source";
-import { cellToText, coerceCellInput } from "./schema-columns";
+import { notify } from "../services/notify";
+import {
+  cellToText,
+  coerceCellInput,
+  isRefusedNumber,
+  refusedNumberMessage,
+} from "./schema-columns";
 import { rowMatchesText } from "./row-order";
 import { rectOf } from "../utils/geometry";
 import { editorForColumn, formatterForColumn } from "./cell-editors";
@@ -354,8 +360,16 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       }
       return;
     }
-    const value = coerceCellInput(cell.getValue(), column);
-    buffer.setCell(rowKey, field, value);
+    const raw = cell.getValue();
+    const refused = isRefusedNumber(raw, column);
+    const value = refused
+      ? buffer.effectiveValue(rowKey, field)
+      : coerceCellInput(cell.getValue(), column);
+    if (refused) {
+      notify.warn(refusedNumberMessage(raw), { key: "grid.number" });
+    } else {
+      buffer.setCell(rowKey, field, value);
+    }
     // Normalize what the table shows to the typed value (e.g. pasted "42" in a number column).
     if (!cellValuesEqual(value, cell.getValue())) {
       suppress = true;

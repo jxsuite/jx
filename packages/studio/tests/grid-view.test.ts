@@ -301,6 +301,18 @@ describe("cellEdited → buffer", () => {
     expect(cell.element.classList.contains("jx-grid-cell--dirty")).toBeTrue();
   });
 
+  test("text that is not a number leaves a number cell as it was", async () => {
+    const { controller, table } = await setupView();
+    const row = fakeRow({ [ROW_KEY_FIELD]: "a", count: 1, title: "One" });
+    const cell = fakeCell(row, "count", table);
+
+    row.data.count = "abc"; // A paste of the wrong column.
+    table.emit("cellEdited", cell);
+
+    expect(controller.buffer.isDirty()).toBeFalse();
+    expect(row.getData().count).toBe(1);
+  });
+
   test("pending-delete rows are not editable", async () => {
     const { controller, table } = await setupView();
     controller.buffer.deleteRow("a");

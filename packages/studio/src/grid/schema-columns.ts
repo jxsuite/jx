@@ -188,6 +188,21 @@ function inferKind(values: Exclude<GridCellValue, null>[]): GridColumnKind {
 
 // ─── Value coercion ───────────────────────────────────────────────────────────
 
+/** Text typed or pasted into a number column that names no number: refused, never read as empty. */
+export function isRefusedNumber(raw: JsonValue | undefined, col: GridColumn): boolean {
+  return (
+    col.kind === "number" &&
+    isString(raw) &&
+    raw.trim() !== "" &&
+    coerceCellInput(raw, col) === null
+  );
+}
+
+/** What the grid says when it refuses one. */
+export function refusedNumberMessage(raw: JsonValue | undefined): string {
+  return `"${String(raw)}" is not a number. The cell keeps its value.`;
+}
+
 /**
  * Coerce editor/clipboard input to the column's typed value. Empty input clears to null. Number and
  * array semantics mirror the parser extension's coerceCSVRows.
@@ -199,7 +214,7 @@ export function coerceCellInput(raw: JsonValue | undefined, col: GridColumn): Gr
   switch (col.kind) {
     case "number": {
       if (isNumber(raw)) {
-        return Number.isNaN(raw) ? null : raw;
+        return Number.isFinite(raw) ? raw : null;
       }
       const cleaned = String(raw)
         .trim()
@@ -208,7 +223,7 @@ export function coerceCellInput(raw: JsonValue | undefined, col: GridColumn): Gr
         return null;
       }
       const n = Number(cleaned);
-      return Number.isNaN(n) ? null : n;
+      return Number.isFinite(n) ? n : null;
     }
     case "boolean": {
       if (isBoolean(raw)) {

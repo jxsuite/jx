@@ -1,6 +1,7 @@
 import { flush } from "./harness";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { editorForColumn, formatterForColumn } from "../src/grid/cell-editors";
+import { notify } from "../src/services/notify";
 import type { CellLike } from "../src/grid/cell-editors";
 import type { GridCellValue, GridColumn } from "../src/grid/grid-source";
 
@@ -114,6 +115,53 @@ describe("editorForColumn", () => {
     input.dispatchEvent(new Event("blur")); // Late blur must not double-commit.
     expect(outcome.success).toEqual([1234]);
     expect(outcome.cancel).toBe(0);
+  });
+
+  test("text that is not a number is not committed, and an emptied cell still clears", async () => {
+    const typo = openEditor(col("number"), 10);
+    await flush();
+    const input = typo.host.querySelector("input")!;
+    input.value = "abc";
+    keydown(input, "Enter");
+    expect(typo.outcome.success).toEqual([]);
+    expect(typo.outcome.cancel).toBe(1);
+
+    // JSON writes an infinity as null, so saving one would empty the field.
+    const huge = openEditor(col("number"), 10);
+    await flush();
+    const big = huge.host.querySelector("input")!;
+    big.value = "1e999";
+    keydown(big, "Enter");
+    expect(huge.outcome.success).toEqual([]);
+
+    const emptied = openEditor(col("number"), 10);
+    await flush();
+    const blank = emptied.host.querySelector("input")!;
+    blank.value = "";
+    keydown(blank, "Enter");
+    expect(emptied.outcome.success).toEqual([null]);
+  });
+
+  test("only changed text that is not a number is warned about", async () => {
+    const warn = spyOn(notify, "warn");
+    try {
+      const untouched = openEditor(col("number"), "N/A");
+      await flush();
+      untouched.host.querySelector("input")!.dispatchEvent(new Event("blur"));
+      expect(untouched.outcome.cancel).toBe(1);
+      expect(untouched.outcome.success).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+
+      const changed = openEditor(col("number"), "N/A");
+      await flush();
+      const input = changed.host.querySelector("input")!;
+      input.value = "abc";
+      input.dispatchEvent(new Event("blur"));
+      expect(changed.outcome.cancel).toBe(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test("text editor cancels on Escape and commits on blur", async () => {
