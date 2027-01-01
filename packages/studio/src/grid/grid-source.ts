@@ -192,11 +192,18 @@ export function parseGridTabId(id: string): GridTabRef | null {
   return null;
 }
 
+/** The redirect table's tab id. */
+export const REDIRECTS_TAB_ID = "grid://redirects";
+
 /**
  * Short human label for a virtual tab ("posts · grid", "users @ main · grid", "Pages · grid"). The
  * `· grid` suffix distinguishes a grid over a source from the document tab of the same name.
  */
 export function gridTabLabel(id: string): string | null {
+  // The redirect table is not a `GridTabRef` kind: its rows live in the project file.
+  if (id === REDIRECTS_TAB_ID) {
+    return "Redirects · grid";
+  }
   const ref = parseGridTabId(id);
   if (!ref) {
     return null;

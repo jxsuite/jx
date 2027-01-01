@@ -998,6 +998,19 @@ describe("block action bar", () => {
     ]);
   });
 
+  test("the Insert list leaves out whole objects and lists, which have no text", async () => {
+    await setupEditingWithState({ post: { default: {} } });
+    activeTab.value!.session.canvas.scope = { post: { tags: ["a"], title: "Hi" } };
+    press(part("insert-data"));
+    const shown = await slashRows();
+    const labels = shown.map((el) => el.querySelector('[part="label"]')!.textContent!.trim());
+    expect(labels).toContain("Post › Title");
+    expect(labels).toContain("Post › Tags › Length");
+    expect(labels).not.toContain("Post");
+    expect(labels).not.toContain("Post › Tags");
+    dismissSlashMenu();
+  });
+
   test("selecting a merge tag posts an insertData intent", async () => {
     await setupEditingWithState({ title: "Hello" });
     press(part("insert-data"));
@@ -1039,9 +1052,10 @@ describe("block action bar", () => {
     expect(isSlashMenuOpen()).toBe(true);
     const slashed = await slashRows();
     // A row is a `jx-option` now, so its words are the kit's `[part="label"]`: the field's name,
-    // The row's own two words, and the page's data after them.
+    // The row's own word, and the page's data after it.
     const labels = slashed.map((el) => el.querySelector('[part="label"]')!.textContent!.trim());
-    expect(labels.slice(0, 5)).toEqual(["Id", "Body", "Title", "Whole item", "Row number"]);
+    // The whole item is an object here, so the list does not offer it.
+    expect(labels.slice(0, 4)).toEqual(["Id", "Body", "Title", "Row number"]);
     // The pick is still what a template reads, and it is placed as a chip by the frame.
     slashed[2]!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await flush();

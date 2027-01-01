@@ -23,6 +23,8 @@ export interface MergeTag {
   hint: string;
   /** Source category — `defCategory` of the root def, or `"repeater"` for item/index entries. */
   category: string;
+  /** The value is an object or a list: something to read into, not something to print as text. */
+  composite?: true;
 }
 
 /**
@@ -61,6 +63,11 @@ function unwrapScopeValue(value: ScopeValue): ScopeValue {
   return unwrapSignal(value) as ScopeValue;
 }
 
+/** `composite: true` for a value that is an object or a list, and nothing otherwise. */
+function compositeMark(value: ScopeValue): Pick<MergeTag, "composite"> {
+  return isNonNullObject(unwrapScopeValue(value)) ? { composite: true } : {};
+}
+
 /** Type label plus a short value preview for primitives. */
 function previewHint(value: ScopeValue): string {
   const v = unwrapScopeValue(value);
@@ -96,7 +103,13 @@ function walk(value: ScopeValue, prefix: string, category: string, depth: number
     }
     const childVal = v[key];
     const childPrefix = `${prefix}.${key}`;
-    out.push({ category, hint: previewHint(childVal), label: childPrefix, token: childPrefix });
+    out.push({
+      category,
+      hint: previewHint(childVal),
+      label: childPrefix,
+      token: childPrefix,
+      ...compositeMark(childVal),
+    });
     walk(childVal, childPrefix, category, depth + 1, out);
   }
 }
@@ -133,7 +146,7 @@ export function buildMergeTags(
     }
     const value = scp[name];
     const token = `state.${name}`;
-    out.push({ category, hint: previewHint(value), label: token, token });
+    out.push({ category, hint: previewHint(value), label: token, token, ...compositeMark(value) });
     walk(value, token, category, 0, out);
   }
 

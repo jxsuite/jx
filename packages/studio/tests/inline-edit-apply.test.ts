@@ -180,6 +180,24 @@ describe("applyBlockMerge", () => {
     expect(kids()[0]!.textContent).toBe("Introonly");
   });
 
+  test("a component keeps its instance when its only slotted paragraph is joined away", () => {
+    tab = resetWorkspaceWithTab({
+      children: [
+        { tagName: "p", textContent: "Intro" },
+        {
+          $props: { tone: "warm" },
+          children: [{ tagName: "p", textContent: "only" }],
+          tagName: "x-prose",
+        },
+      ],
+      tagName: "div",
+    });
+    applyBlockMerge(tab, ["children", 1, "children", 0], ["children", 0]);
+    expect(kids()).toHaveLength(2);
+    expect(kids()[1]!.tagName).toBe("x-prose");
+    expect(kids()[1]!.children).toEqual([]);
+  });
+
   test("refuses a merge between a block and its own ancestor", () => {
     // A loose list item and the paragraph inside it are adjacent in document order, but joining
     // Them would mean a node absorbing its own parent.

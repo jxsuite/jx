@@ -14,6 +14,7 @@ const config: ProjectConfig = {
         properties: {
           author: { properties: { name: { type: "string" } }, type: "object" },
           date: { title: "Post date", type: "string" },
+          meta: { type: "object" },
           title: { type: "string" },
         },
         type: "object",
@@ -57,6 +58,27 @@ describe("sourceGroups", () => {
     expect(state?.rows.find((option) => option.value === "state.site.name")?.label).toBe(
       "Site › Name",
     );
+  });
+
+  test("a row or field that holds more fields is marked, since a tag cannot print it", () => {
+    const [row] = sourceGroups(doc, ["children", 0, "map", "children", 0], config, null);
+    const marked = (row?.rows ?? []).filter((option) => option.composite).map((o) => o.value);
+    expect(marked).toContain("item");
+    expect(marked).toContain("item.data.author");
+    // An object the schema declares no members for prints as "[object Object]" all the same.
+    expect(marked).toContain("item.data.meta");
+    expect(marked).not.toContain("item.data.author.name");
+    expect(marked).not.toContain("item.data.title");
+    expect(marked).not.toContain("index");
+  });
+
+  test("a whole row that is an object with no declared members is marked too", () => {
+    const bare: JxMutableNode = {
+      ...doc,
+      state: { posts: { items: { type: "object" }, type: "array" } },
+    };
+    const [row] = sourceGroups(bare, ["children", 0, "map", "children", 0], config, null);
+    expect(row?.rows.find((option) => option.value === "item")?.composite).toBe(true);
   });
 
   test("outside a repeater there is no row to read", () => {

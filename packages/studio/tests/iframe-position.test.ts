@@ -296,9 +296,23 @@ describe("document-order block navigation", () => {
     const c = mount(
       `<p data-jx-path='["children",0]'>page</p>` +
         `<x-card data-jx-path='["children",1]' contenteditable="false">` +
-        `<p data-jx-path='["children",1,"children",0]'>internal</p></x-card>`,
+        `<p data-jx-path='["children",0,"children",0]'>internal</p></x-card>`,
     );
     expect(blocksInOrder(c, EDITABLE).map((el) => el.textContent)).toEqual(["page"]);
+  });
+
+  test("includes the page's own content held in a component's slot", () => {
+    const c = mount(
+      `<x-prose data-jx-path='["children",0]' contenteditable="false">` +
+        `<x-shell><p data-jx-path='["children",0,"children",0]'>first</p></x-shell>` +
+        `<p data-jx-path='["children",0,"children",1]'>second</p></x-prose>`,
+    );
+    expect(adjacentBlock(c, ["children", 0, "children", 1], -1, EDITABLE)?.path).toEqual([
+      "children",
+      0,
+      "children",
+      0,
+    ]);
   });
 
   test("finds the previous and next block", () => {

@@ -8,10 +8,10 @@
  *
  * Three rules hold it together:
  *
- * - **A tag is addressed by where it is stored**: the node's path, the key path of the property that
- *   holds it (`["textContent"]`, `["children", 2]`, `["attributes", "href"]`), and its place among
- *   that string's expressions. A chip on the canvas, a Bound pill and a chip in the Inspector are
- *   three ways to that one address.
+ * - **A tag is addressed by where it is stored**: the node's path, the key path of the property
+ *   that holds it (`["textContent"]`, `["children", 2]`, `["attributes", "href"]`), and its place
+ *   among that string's expressions. A chip on the canvas, a Bound pill and a chip in the Inspector
+ *   are three ways to that one address.
  * - **An edit rewrites one tag and nothing beside it.** The string's other characters, and every
  *   other tag in it, are kept as written; a literal argument nobody changed is printed from the
  *   text it was read from.
@@ -334,6 +334,8 @@ export interface SourceGroup {
 export interface SourceRow extends SurfaceOption {
   /** The value's type and a short preview of it: `string · "Alice"`. Empty where it is unknown. */
   hint?: string;
+  /** The value is an object or a list, which a tag in text cannot print. */
+  composite?: boolean;
 }
 
 /**
