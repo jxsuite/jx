@@ -53,6 +53,8 @@ import {
   frontmatterText,
   markdownMarkers,
   spliceFrontmatter,
+  sameValue,
+  unreadFrontmatter,
   usesCrlf,
 } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
@@ -2666,6 +2668,9 @@ function serializeRoundtrip<ScopeValue>(
   opts: SerializeOptions<ScopeValue>,
 ): string {
   const lines: string[] = [];
+  const unread = opts.source === undefined ? null : unreadFrontmatter(opts.source);
+  const ownsChildren = unread?.children !== undefined && sameValue(unread.children, doc.children);
+  const hasChildren = Array.isArray(doc.children) && doc.children.length > 0;
 
   if (opts.frontmatter !== false) {
     const frontmatter: DirectiveProps = {};
@@ -2676,18 +2681,31 @@ function serializeRoundtrip<ScopeValue>(
       frontmatter[key] = value;
     }
 
+    /* A `children` entry stays while a body takes its place, or while it IS what the document holds
+       (an empty body). A body the author emptied takes the entry with it, or it would come back. */
+    if (
+      unread?.children !== undefined &&
+      (ownsChildren || (hasChildren && hasContent(opts.source)))
+    ) {
+      frontmatter.children = unread.children;
+    }
     if (Object.keys(frontmatter).length > 0) {
       const sourceYaml = opts.source === undefined ? null : frontmatterText(opts.source);
       const spliced =
         sourceYaml === null
           ? null
           : spliceFrontmatter(frontmatter, sourceYaml, (values) => stringifyFrontmatter(values));
-      lines.push("---", spliced ?? stringifyFrontmatter(frontmatter), "---", "");
+      const written = spliced ?? stringifyFrontmatter(frontmatter);
+      lines.push("---", ...commentedOut(unread?.block), written, "---", "");
+    } else if (unread?.block) {
+      lines.push(unread.block, "");
+    } else if (unread && unread.comments.length > 0) {
+      lines.push("---", ...unread.comments, "---", "");
     }
   }
 
   let body = "";
-  if (Array.isArray(doc.children) && doc.children.length > 0) {
+  if (hasChildren && !(ownsChildren && opts.frontmatter !== false)) {
     const mdast = jxToMdast(doc, opts);
     const markers =
       opts.source === undefined
@@ -2729,6 +2747,32 @@ function serializeRoundtrip<ScopeValue>(
  *   them strings unquoted, but the loaders a site's other tools use (js-yaml, gray-matter) do not,
  *   and a date that was a string must not become a `Date` because Studio saved the file.
  */
+/**
+ * A block that is no mapping, as comment lines above the keys an author has since added. A comment
+ * stays through every later save; the same lines moved into the body would not.
+ */
+function commentedOut(block: string | null | undefined): string[] {
+  return (block?.split("\n").slice(1, -1) ?? []).map((line) =>
+    line.startsWith("#") ? line : `# ${line}`.trimEnd(),
+  );
+}
+
+const ONLY_COMMENTS = /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)+\s*$/;
+
+/** Whether the body of `source` holds more than comments and link definitions. */
+function hasContent(source: string | undefined): boolean {
+  const tree = createProcessor()
+    .use(remarkParsePlugin)
+    .use(remarkGfm)
+    .use(remarkDirective)
+    .parse(bodyText(source ?? ""));
+  // Comments and definitions convert to nothing; any other HTML becomes part of the document.
+  return (tree.children ?? []).some(
+    (node) =>
+      node.type !== "definition" && !(node.type === "html" && ONLY_COMMENTS.test(node.value ?? "")),
+  );
+}
+
 /** The markers the body of `source` was written with (`source-style.ts`). */
 function sourceMarkers(source: string): MarkdownMarkers {
   const body = bodyText(source);

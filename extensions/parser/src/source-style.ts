@@ -44,6 +44,37 @@ export function bodyText(source: string): string {
   return source.replace(FRONTMATTER_RE, "");
 }
 
+/** What {@link unreadFrontmatter} finds. */
+interface UnreadFrontmatter {
+  block: string | null;
+  children: JxDocumentValue | undefined;
+  /** The comment lines of a mapping, which have nowhere to sit once every key is deleted. */
+  comments: string[];
+}
+
+/**
+ * The parts of a source's frontmatter that no document key carries, which a save would delete: the
+ * whole block when it is not a mapping (a comment alone, a list, a line of text), and the
+ * `children` entry of a mapping.
+ */
+export function unreadFrontmatter(source: string): UnreadFrontmatter {
+  const match = FRONTMATTER_RE.exec(source);
+  const text = match?.[1]?.trim();
+  if (!match || !text) {
+    return { block: null, children: undefined, comments: [] };
+  }
+  const doc = parseDocument(text);
+  if (doc.errors.length > 0) {
+    return { block: null, children: undefined, comments: [] };
+  }
+  if (!isMap(doc.contents)) {
+    return { block: match[0].trimEnd(), children: undefined, comments: [] };
+  }
+  const values: unknown = doc.toJS();
+  const comments = text.split(/\r?\n/).filter((line) => line.startsWith("#"));
+  return { block: null, children: isJsonObject(values) ? values.children : undefined, comments };
+}
+
 /** A frontmatter value as `yaml.parse` and a Jx document both hold it. */
 type FrontmatterValue = JxDocumentValue | undefined;
 

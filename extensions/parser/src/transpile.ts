@@ -18,14 +18,7 @@ import remarkParseFrontmatter from "remark-parse-frontmatter";
 import remarkGfm from "remark-gfm";
 import remarkDirective from "remark-directive";
 import { htmlToJx } from "@jxsuite/markup/html-to-jx";
-import {
-  isBoolean,
-  isJsonObject,
-  isNonNullObject,
-  isNumber,
-  isRef,
-  isString,
-} from "@jxsuite/schema/guards";
+import { isBoolean, isJsonObject, isNonNullObject, isRef, isString } from "@jxsuite/schema/guards";
 import { ALERT_NODE, DEFAULT_ALERT_TITLES, inlineText } from "./alerts.ts";
 import type { AlertNode } from "./alerts.ts";
 import type { MdastNode, UnifiedFile, UnifiedPlugin, UnifiedProcessor } from "./types.ts";
@@ -1241,9 +1234,9 @@ export function transpileJxMarkdown(source: string) {
 
   const doc: JxDocument = {};
 
-  // A scalar or sequence front matter spreads exactly as `Object.entries` spreads it; numbers and
-  // Booleans have no entries.
-  if (!isNumber(frontmatter) && !isBoolean(frontmatter)) {
+  // Only a mapping names document keys. A list or a line of text would spread into index keys, and a
+  // Save writes the block back as it stood (`serialize.ts`).
+  if (isJsonObject(frontmatter)) {
     for (const [key, value] of Object.entries<JsonValue>(frontmatter)) {
       doc[key] = value;
     }
