@@ -47,6 +47,7 @@ import {
   styleAttributeName,
   isBareDirectiveElement,
 } from "./transpile.ts";
+import { keepInertBlocks } from "./inert-blocks.ts";
 import {
   bodyText,
   frontmatterText,
@@ -275,7 +276,8 @@ export interface SerializeOptions<ScopeValue = JxDocumentValue> {
   /**
    * Roundtrip mode: the text the document was read from. Every frontmatter key whose value is
    * unchanged keeps its own spelling (quotes, wrapping, block style, comments), and the body is
-   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`).
+   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`). An
+   * HTML comment or declaration standing on its own lines is put back (`inert-blocks.ts`).
    */
   source?: string;
 }
@@ -315,8 +317,11 @@ export function mdastToJx(mdast: MdastNode) {
  */
 export function jxToMdast(
   jx: JxElement,
-  opts: Pick<SerializeOptions, "allowlist"> = {},
+  opts: Pick<SerializeOptions, "allowlist" | "source"> = {},
 ): MdastRoot {
+  /* An empty paragraph has no Markdown spelling and would be deleted. A file that writes `<p></p>`
+     itself keeps them that way; elsewhere a blank line typed in an editor adds no markup. */
+  const keepEmpty = opts.source !== undefined && writesEmptyParagraph(bodyText(opts.source));
   const allowlist = normalizeAllowlist(opts.allowlist);
   const out: MdastNode[] = [];
   let run: ChildSlot[] = [];
@@ -329,12 +334,41 @@ export function jxToMdast(
     if (section && isFootnoteSection(section)) {
       flush();
       out.push(...footnoteDefinitions(section, (kids) => convertJxChildren(kids, true, allowlist)));
+    } else if (keepEmpty && section && isEmptyParagraph(section)) {
+      flush();
+      out.push({ type: "html", value: "<p></p>" });
     } else {
       run.push(child);
     }
   }
   flush();
   return { children: guardTextDirectives(out), type: "root" };
+}
+
+/** A `p` holding nothing at all: no text, children or attribute. */
+function isEmptyParagraph(el: JxElement): boolean {
+  return Object.entries(el).every(
+    ([key, value]) =>
+      (key === "tagName" && value === "p") ||
+      (key === "textContent" && value === "") ||
+      (key === "children" && Array.isArray(value) && value.length === 0),
+  );
+}
+
+const EMPTY_PARAGRAPHS =
+  /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)*(?:\s*<p\s*>\s*<\/p>(?:\s*<!--(?:(?!-->)[\s\S])*-->)*)+\s*$/i;
+
+/** Whether a body holds `<p></p>` as HTML of its own, not merely quoted in code or a comment. */
+function writesEmptyParagraph(body: string): boolean {
+  const tree = createProcessor()
+    .use(remarkParsePlugin)
+    .use(remarkGfm)
+    .use(remarkDirective)
+    .parse(body);
+  return (tree.children ?? []).some(
+    // Adjacent ones, and comments among them, arrive as one block.
+    (node) => node.type === "html" && EMPTY_PARAGRAPHS.test(node.value ?? ""),
+  );
 }
 
 /** Convert Jx children to mdast, dropping the ones with no mdast form. */
@@ -2652,6 +2686,7 @@ function serializeRoundtrip<ScopeValue>(
     }
   }
 
+  let body = "";
   if (Array.isArray(doc.children) && doc.children.length > 0) {
     const mdast = jxToMdast(doc, opts);
     const markers =
@@ -2669,8 +2704,12 @@ function serializeRoundtrip<ScopeValue>(
     // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
     holdAddresses(mdast);
     holdProseColons(mdast);
-    lines.push(releaseHeld(processor.stringify(mdast)));
+    body = releaseHeld(processor.stringify(mdast));
   }
+  if (opts.source !== undefined) {
+    body = keepInertBlocks(body, bodyText(opts.source), parseMarkdown);
+  }
+  lines.push(body);
 
   const text = `${lines.join("\n").trim()}\n`;
   // A file written with CRLF stays one: the writer emits LF, and soft breaks carry the source's CR.
@@ -2693,12 +2732,12 @@ function serializeRoundtrip<ScopeValue>(
 /** The markers the body of `source` was written with (`source-style.ts`). */
 function sourceMarkers(source: string): MarkdownMarkers {
   const body = bodyText(source);
-  const tree = createProcessor()
-    .use(remarkParsePlugin)
-    .use(remarkGfm)
-    .use(remarkDirective)
-    .parse(body);
-  return markdownMarkers(tree, body);
+  return markdownMarkers(parseMarkdown(body), body);
+}
+
+/** The mdast tree of a Markdown body, with the syntax this module writes. */
+function parseMarkdown(body: string): MdastNode {
+  return createProcessor().use(remarkParsePlugin).use(remarkGfm).use(remarkDirective).parse(body);
 }
 
 function stringifyFrontmatter(frontmatter: DirectiveProps): string {
