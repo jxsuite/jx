@@ -99,7 +99,8 @@ export const SWITCHER_WORKSPACES: readonly WorkspaceInfo[] = WORKSPACES.filter(
 
 /** Whether a value is a declared workspace id. A stored value is untrusted input. */
 export function isWorkspaceId(value: unknown): value is WorkspaceId {
-  return typeof value === "string" && WORKSPACE_IDS.some((id) => id === value);
+  const ids: readonly string[] = WORKSPACE_IDS;
+  return typeof value === "string" && ids.includes(value);
 }
 
 /** The record for a workspace id. Total over {@link WorkspaceId}. */

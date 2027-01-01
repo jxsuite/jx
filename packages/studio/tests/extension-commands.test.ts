@@ -308,6 +308,32 @@ describe("one operation at a time", () => {
     expect(problems).toHaveLength(1);
   });
 
+  test("an install that works takes the extension's earlier install failure off the list", async () => {
+    resetNotifications();
+    resetStudioState({ projectConfig: { extensions: [] } });
+    let broken = true;
+    installMockPlatform({
+      addPackage: async () => {
+        if (broken) {
+          throw new Error("ETARGET");
+        }
+      },
+    });
+    const registry = registryWith(true);
+    const enable = async () => {
+      await registry.run("project.enableExtension", { package: "@jxsuite/parser" });
+    };
+    // oxlint-disable-next-line typescript/await-thenable -- Bun types the matcher `void`; it returns a real Promise and the await is load-bearing.
+    await expect(enable()).rejects.toThrow("ETARGET");
+    // A retry that fails again replaces the row rather than stacking a second one.
+    const [retry] = await Promise.allSettled([enable()]);
+    expect(retry.status).toBe("rejected");
+    expect(problems).toHaveLength(1);
+    broken = false;
+    await enable();
+    expect(problems).toEqual([]);
+  });
+
   test("a second operation is refused while the first is in flight", async () => {
     // `@acme/on` is enabled so that disabling it is a DECLARED value: the schema is coerced before
     // The latch is consulted, and a package the project does not have would be refused there.

@@ -208,7 +208,8 @@ function checkPlanStructure(plan: PlanDoc, input: PlansInput, out: Violation[]):
   for (const problem of plan.fieldProblems) {
     out.push(v("field-type", at, problem.message));
   }
-  if (plan.status !== undefined && !PLAN_STATUSES.some((status) => status === plan.status)) {
+  const statuses: readonly string[] = PLAN_STATUSES;
+  if (plan.status !== undefined && !statuses.includes(plan.status)) {
     out.push(
       v(
         "status-unknown",
@@ -217,10 +218,8 @@ function checkPlanStructure(plan: PlanDoc, input: PlansInput, out: Violation[]):
       ),
     );
   }
-  if (
-    plan.disposition !== undefined &&
-    !DISPOSITIONS.some((disposition) => disposition === plan.disposition)
-  ) {
+  const dispositions: readonly string[] = DISPOSITIONS;
+  if (plan.disposition !== undefined && !dispositions.includes(plan.disposition)) {
     out.push(
       v(
         "disposition-unknown",
@@ -229,7 +228,8 @@ function checkPlanStructure(plan: PlanDoc, input: PlansInput, out: Violation[]):
       ),
     );
   }
-  if (plan.size !== undefined && !SIZES.some((size) => size === plan.size)) {
+  const sizes: readonly string[] = SIZES;
+  if (plan.size !== undefined && !sizes.includes(plan.size)) {
     out.push(v("size-unknown", at, `size "${plan.size}" is not S | M | L: split anything larger`));
   }
   if (plan.titles.length !== 1) {

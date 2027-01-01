@@ -123,7 +123,8 @@ function isStringArray(value: JsonValue | undefined): value is string[] {
 }
 
 function isReadiness(value: JsonValue | undefined): value is (typeof READINESS_ORDER)[number] {
-  return READINESS_ORDER.some((state) => state === value);
+  const states: readonly unknown[] = READINESS_ORDER;
+  return states.includes(value);
 }
 
 function isOrigin(value: JsonValue | undefined): value is "external" | JsonObject {
