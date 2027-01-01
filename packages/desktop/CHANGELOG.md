@@ -1,5 +1,16 @@
 # Changelog
 
+## [11.4.1](https://github.com/jxsuite/jx/compare/desktop-v11.4.0...desktop-v11.4.1) (2027-01-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/studio bumped to 15.4.1
+  * devDependencies
+    * @jxsuite/ui bumped to 0.25.1
+
 ## [11.4.0](https://github.com/jxsuite/jx/compare/desktop-v11.3.0...desktop-v11.4.0) (2027-01-01)
 
 
