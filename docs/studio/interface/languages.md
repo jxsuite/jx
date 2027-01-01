@@ -54,7 +54,7 @@ The **Language** picker in the Content workspace's toolbar is the same choice, s
 
 ## Languages panel: what exists, what doesn't
 
-:kbd[⌘K] → **Show Translation Parity** opens **Languages** in the Navigator. It is a grid: one row per page, one column per language, and one of three answers in every cell.
+:kbd[⌘K] → **Show Translation Parity** opens **Languages** in the Navigator. It is a grid: one row per page or entry, one column per language, and one of three answers in every cell. A collection whose source has no `{locale}` folder serves the same entries to every language, so its entries are not listed.
 
 | Cell        | Means                                                       | Clicking it              |
 | ----------- | ----------------------------------------------------------- | ------------------------ |
