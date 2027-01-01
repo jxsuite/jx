@@ -125,6 +125,7 @@ import {
 } from "./style-utils";
 import type { CssFontPreset, CssLonghand, CssMetaEntry } from "./style-utils";
 import { UNIT_RE } from "../ui/unit-selector";
+import { refusedNumber } from "../ui/schema-form";
 import { colorTokens, resolvedColor } from "../ui/color-selector";
 import { resolveTokenValue, toTokenRef, tokenRefName } from "../style/token-ref";
 import { PROJECT_VARIABLES_VIEW } from "../style/project-styles";
@@ -413,8 +414,8 @@ function partScopeLabel(path: string): string {
  *
  * - **element** — an element is selected; the rule is scoped to it and to nothing else.
  * - **document** — Stylebook on an ordinary document: every `<tag>` on this page.
- * - **project** — the same keystroke restyles files that are not open. Two documents reach this
- *   far: a LAYOUT, whose root style is inherited by every page declaring it, and
+ * - **project** — the same keystroke restyles files that are not open. Two documents reach this far:
+ *   a LAYOUT, whose root style is inherited by every page declaring it, and
  *   {@link isProjectStylesheet}, which is inherited by all of them.
  *
  * The project stylesheet reaches it with NO tag as well, which no other document does: deselecting
@@ -2234,9 +2235,9 @@ const ACTIONS: StylePanelActions = {
   addNested: () => _nestedAdd?.(),
   chipClick: (key) => rowActions(key)?.chip?.(),
   clearSection: (key) => _sectionClears.get(key)?.(),
-  commitText: (key, value) => {
+  commitText: (key, value, badInput) => {
     const actions = rowActions(key);
-    if (!actions) {
+    if (!actions || refusedNumber(badInput)) {
       return;
     }
     if (actions.debounceId) {

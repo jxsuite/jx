@@ -1356,6 +1356,16 @@ describe("the number + unit control", () => {
 // ─── The number control ──────────────────────────────────────────────────────
 
 describe("the number control", () => {
+  test("a number field that cannot read its text keeps the held value", async () => {
+    setupTab({ opacity: "0.5" });
+    const c = await renderPanel();
+    const field = input(row(c, "opacity")!, "number")!;
+    Object.defineProperty(field, "validity", { configurable: true, value: { badInput: true } });
+    fire(field, "change", "");
+    await settle();
+    expect(selectedNode().style?.opacity).toBe("0.5");
+  });
+
   test("a bounded number draws a number field carrying its own bounds, and commits on change", async () => {
     const tab = setupTab({ opacity: "0.5" });
     tab.session.ui.styleSections = { effects: true };

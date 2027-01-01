@@ -1,3 +1,4 @@
+import { parseListLine } from "@jxsuite/schema/list-line";
 /**
  * The Content home's four views, as geometry and projections rather than as markup.
  *
@@ -95,10 +96,7 @@ export function fieldValues(text: string | undefined, list: boolean | undefined)
   if (!list) {
     return [text];
   }
-  return text
-    .split(",")
-    .map((value) => value.trim())
-    .filter((value) => value !== "");
+  return parseListLine(text).filter((value) => value !== "");
 }
 
 /** A Board with more columns than this is a list of singletons, not a grouping. */

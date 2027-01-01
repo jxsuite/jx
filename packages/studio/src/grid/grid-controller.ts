@@ -16,9 +16,10 @@
  */
 import { effect, onScopeDispose, reactive, toRaw } from "../reactivity";
 import { notify } from "../services/notify";
-import { setHistoryDelegate } from "../tabs/transact";
+import { setGridHistoryDelegate } from "../tabs/transact";
 import { onForeignDocumentChange } from "../project-state/foreign";
 import { showConfirmDialog } from "../ui/layers";
+import { activePane, activeTab } from "../workspace/workspace";
 import { beginActivity } from "../panels/activity-panel";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
@@ -550,7 +551,18 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
       tab.doc.dirty = buffer.isDirty();
     });
 
-    setHistoryDelegate(tab, {
+    setGridHistoryDelegate(tab, {
+      // The grid, or the record form over one of its rows. A Code lens beside it draws the same
+      // Tab in another mode without writing it onto the tab, so the focused pane is asked first.
+      shown: () => {
+        const lens = activePane().derived;
+        const active = activeTab.value;
+        const mode =
+          lens?.kind === "lens" && active && toRaw(active) === toRaw(tab)
+            ? lens.mode
+            : tab.session.ui.canvasMode;
+        return mode === "grid" || mode === "entry";
+      },
       canRedo: () => buffer.canRedo(),
       canUndo: () => buffer.canUndo(),
       redo: () => {
@@ -587,7 +599,7 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
     }
 
     onScopeDispose(() => {
-      setHistoryDelegate(tab, null);
+      setGridHistoryDelegate(tab, null);
       _controllers.delete(toRaw(tab));
       source.dispose?.();
     });

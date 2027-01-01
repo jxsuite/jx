@@ -20,6 +20,7 @@ import type { ContentTypeSchema, JsonValue } from "@jxsuite/schema/types";
 import type { GridCellValue, GridColumn, GridColumnKind } from "./grid-source";
 import type { JsonSchema } from "../ui/schema-form";
 import { isMediaFormat } from "../utils/studio-utils";
+import { formatListLine, parseListLine } from "@jxsuite/schema/list-line";
 
 /** JSON-Schema property as it appears in content-type schemas (superset of ui JsonSchema). */
 interface PropSchema extends JsonSchema {
@@ -188,6 +189,21 @@ function inferKind(values: Exclude<GridCellValue, null>[]): GridColumnKind {
 
 // ─── Value coercion ───────────────────────────────────────────────────────────
 
+/** Text typed or pasted into a number column that names no number: refused, never read as empty. */
+export function isRefusedNumber(raw: JsonValue | undefined, col: GridColumn): boolean {
+  return (
+    col.kind === "number" &&
+    isString(raw) &&
+    raw.trim() !== "" &&
+    coerceCellInput(raw, col) === null
+  );
+}
+
+/** What the grid says when it refuses one. */
+export function refusedNumberMessage(raw: JsonValue | undefined): string {
+  return `"${String(raw)}" is not a number. The cell keeps its value.`;
+}
+
 /**
  * Coerce editor/clipboard input to the column's typed value. Empty input clears to null. Number and
  * array semantics mirror the parser extension's coerceCSVRows.
@@ -199,7 +215,7 @@ export function coerceCellInput(raw: JsonValue | undefined, col: GridColumn): Gr
   switch (col.kind) {
     case "number": {
       if (isNumber(raw)) {
-        return Number.isNaN(raw) ? null : raw;
+        return Number.isFinite(raw) ? raw : null;
       }
       const cleaned = String(raw)
         .trim()
@@ -208,7 +224,7 @@ export function coerceCellInput(raw: JsonValue | undefined, col: GridColumn): Gr
         return null;
       }
       const n = Number(cleaned);
-      return Number.isNaN(n) ? null : n;
+      return Number.isFinite(n) ? n : null;
     }
     case "boolean": {
       if (isBoolean(raw)) {
@@ -222,12 +238,7 @@ export function coerceCellInput(raw: JsonValue | undefined, col: GridColumn): Gr
         return raw.map(String);
       }
       const text = String(raw).trim();
-      return text === ""
-        ? []
-        : text
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean);
+      return parseListLine(text);
     }
     case "reference": {
       // Relationship VALUES are plain target-entry ids ("jane-doe") — the $ref lives on the
@@ -252,7 +263,7 @@ export function cellToText(value: GridCellValue | undefined): string {
     return "";
   }
   if (Array.isArray(value)) {
-    return value.join(", ");
+    return formatListLine(value);
   }
   if (isNonNullObject(value)) {
     return value.$ref;

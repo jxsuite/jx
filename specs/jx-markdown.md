@@ -118,6 +118,8 @@ Inline directives within text.
 Click :a[here]{href="/about"} for details.
 ```
 
+A text directive with no label, no attributes and no `[]` names an element only when the name is a void element (`br`, `wbr`, …) or is a custom element name (a lowercase letter first, no uppercase, and a hyphen). Any other colon followed by a word is text, so `note:this`, `10:30am` and `:D` read as written. To write an empty element of another name, give it empty brackets (`:span[]`).
+
 ## 5. Nesting Convention
 
 Outer containers use **more** colons than inner ones. This is the standard remark-directive convention.

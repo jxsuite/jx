@@ -15,6 +15,7 @@
  * @license MIT
  */
 
+import { parseListLine } from "@jxsuite/schema/list-line";
 import type { ValueEdit } from "@jxsuite/schema/format-registry";
 import type { ContentTypeSchema } from "@jxsuite/schema/types";
 import type { ContentLoaderEntry } from "./types.ts";
@@ -197,7 +198,7 @@ export interface CsvOptions {
 /**
  * Coerce raw CSV row strings to typed values per the schema. - number: strips currency
  * symbols/commas; null for empty cells - boolean: "true" → true, everything else → false - array:
- * comma-split, trimmed, empties dropped
+ * comma-split, trimmed, empties dropped; a double-quoted item keeps its commas
  */
 export function coerceCSVRows(
   rows: Record<string, string>[],
@@ -224,13 +225,7 @@ export function coerceCSVRows(
           data[key] = String(data[key] ?? "").trim() === "true";
         } else if (def.type === "array") {
           const raw = String(data[key] ?? "").trim();
-          data[key] =
-            raw === ""
-              ? []
-              : raw
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean);
+          data[key] = parseListLine(raw);
         }
       }
     }

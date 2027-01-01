@@ -82,6 +82,12 @@ describe("coerceCSVRows", () => {
     expect(entries[0]!.data.tags).toEqual(["one", "two", "three"]);
   });
 
+  test("a quoted array item keeps its commas", () => {
+    // The CSV cell is itself quoted, its inner quotes doubled.
+    const rows = parseCSV('id,tags\na,"""Smith, John"", news"');
+    expect(coerceCSVRows(rows, schema)[0]!.data.tags).toEqual(["Smith, John", "news"]);
+  });
+
   test("id fallback chain: id → sku → slug → Slug → index", () => {
     expect(coerceCSVRows([{ id: "i", sku: "s" }])[0]!.id).toBe("i");
     expect(coerceCSVRows([{ sku: "s", slug: "sl" }])[0]!.id).toBe("s");

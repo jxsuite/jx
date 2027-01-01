@@ -222,7 +222,11 @@ export function mountPaneGridSurface(
   const scope: PaneGridScope = reactive<PaneGridScope>({
     armed: false,
     edgePane: "",
-    move: actions.move,
+    // Kept as the handle moves: its announced percentage is read from here.
+    move: (value) => {
+      scope.paneSplit = value;
+      actions.move(value);
+    },
     paneSplit: split.value,
     rows,
     settle: actions.settle,
