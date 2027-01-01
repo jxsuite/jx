@@ -2042,6 +2042,22 @@ describe("a file's own alt text and tags", () => {
     expect(document.activeElement).toBe(tag);
   });
 
+  test("a write that takes the file out of the filter puts the keyboard on the grid", async () => {
+    describedProject();
+    await mountHome();
+    pointer(tileOf("public/hero.jpg"), "click");
+    await settle();
+    const search = root().querySelector<HTMLInputElement>("input")!;
+    search.value = "garden";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle(12);
+    const tag = part("tag-remove").querySelector("button")!;
+    tag.focus();
+    pointer(tag, "click");
+    await settle(30);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   test("a second edit while the first is writing waits for it", async () => {
     describedProject();
     await mountHome();

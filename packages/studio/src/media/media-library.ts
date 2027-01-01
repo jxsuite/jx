@@ -693,8 +693,11 @@ export function selectedEntry(mount: {
     ...fontTitle(entry.file),
   };
   const answers = filterAnswers();
-  return passesFilter(modelled, filter, answers) &&
-    matchesQuery(modelled, query, answers.records.get(entry.file))
+  /* While a file is being written its answers are being read again, and a filter that has none yet
+     would take the details, and the focused field, down for the length of the write. */
+  return _saving.has(entry.file) ||
+    (passesFilter(modelled, filter, answers) &&
+      matchesQuery(modelled, query, answers.records.get(entry.file)))
     ? entry
     : null;
 }
@@ -1105,12 +1108,15 @@ function editRecord(mount: LibraryMount, change: (record: MediaRecord) => MediaR
   /* The fields are disabled for the length of the write, and a disabled control loses focus. The
      disabling waits a task, so the Tab or Enter that committed the field has moved focus first, and
      whatever held it then gets it back. */
-  let held: Element | null = null;
-  let tags: Element | null = null;
+  // A button pressed (a tag's ×) holds it now; a field left by Tab holds nothing until the task ends.
+  let held = document.activeElement;
+  let tags = held?.closest('[part="tags-group"]') ?? null;
   setTimeout(() => {
-    if (_saving.has(file)) {
+    if (!keyboardLost()) {
       held = document.activeElement;
       tags = held?.closest('[part="tags-group"]') ?? null;
+    }
+    if (_saving.has(file)) {
       redrawAll();
     }
   }, 0);
@@ -1128,21 +1134,46 @@ function editRecord(mount: LibraryMount, change: (record: MediaRecord) => MediaR
     }
     _saving.delete(file);
     redrawAll();
-    setTimeout(() => giveBackFocus(held, tags), 0);
+    setTimeout(() => giveBackFocus(mount, held, tags), 0);
   });
+}
+
+/** Whether nothing on screen holds the keyboard: on the page body, or on a node since removed. */
+function keyboardLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !active.isConnected;
 }
 
 /**
  * Focus `held` again if disabling it (or removing it, as a tag's own × does) left nothing focused.
- * A tag that is gone hands the keyboard to the field that adds the next one.
+ * A tag that is gone hands the keyboard to the field that adds the next one; details that are gone,
+ * because the write took the file out of the filter on screen, hand it to the grid.
  */
-function giveBackFocus(held: Element | null, tags: Element | null): void {
-  if (!held || held === document.body || document.activeElement !== document.body) {
+function giveBackFocus(mount: LibraryMount, held: Element | null, tags: Element | null): void {
+  if (!held || held === document.body || !keyboardLost()) {
     return;
   }
   const target = held.isConnected ? held : tags?.querySelector("input");
-  // SAFETY: both come from this surface's own document, whose elements are all HTMLElements.
-  (target as HTMLElement | null | undefined)?.focus();
+  if (target?.isConnected) {
+    // SAFETY: both come from this surface's own document, whose elements are all HTMLElements.
+    (target as HTMLElement).focus();
+    return;
+  }
+  void keepKeyboard(mount);
+}
+
+/** Put a keyboard that has fallen to the page on the grid, or on the search when it lists nothing. */
+async function keepKeyboard(mount: LibraryMount): Promise<void> {
+  await focusTabStop(mount);
+  // A listing still being read keeps the debt, and the repaint that draws its tiles pays it.
+  const { gridState } = libraryView(mount);
+  if (mount.focusOwed && (gridState === "empty" || gridState === "nomatch") && keyboardLost()) {
+    const search = _panes.get(mount.paneId ?? "")?.wrap.querySelector("input");
+    if (search) {
+      mount.focusOwed = false;
+      search.focus();
+    }
+  }
 }
 
 /** The detail pane for the selected file, or the hint that stands in for one. */
@@ -1339,6 +1370,8 @@ export async function deleteMediaFile(path: string): Promise<boolean> {
     return false;
   }
   const name = path.split("/").pop() ?? path;
+  // Where the delete was asked from, before the dialog takes the keyboard.
+  const from = document.activeElement;
   const { confirmFileDelete } = await fileOpsModule();
   if (!(await confirmFileDelete({ name, path }))) {
     return false;
@@ -1383,12 +1416,11 @@ export async function deleteMediaFile(path: string): Promise<boolean> {
   notify.success(`Deleted ${name}`);
   // The tile, and the button that asked, are gone: the keyboard goes back to the grid.
   setTimeout(() => {
-    if (document.activeElement === document.body) {
-      for (const mount of _mounts) {
-        if (mount.mode === "manage") {
-          void focusTabStop(mount);
-        }
-      }
+    const managing = [..._mounts].filter((mount) => mount.mode === "manage");
+    const asked =
+      managing.find((mount) => _panes.get(mount.paneId ?? "")?.wrap.contains(from)) ?? managing[0];
+    if (asked && keyboardLost()) {
+      void keepKeyboard(asked);
     }
   }, 0);
   return true;
@@ -2001,8 +2033,13 @@ async function focusTabStop(mount: LibraryMount): Promise<void> {
 }
 
 /** Serve an owed focus, when {@link focusTabStop} is owed one and a tab-stop tile is drawn. */
-function serveOwedFocus(mount: LibraryMount, owe = mount.focusOwed): void {
-  if (!owe || mount.disposed) {
+function serveOwedFocus(mount: LibraryMount, owe?: boolean): void {
+  if (!(owe ?? mount.focusOwed) || mount.disposed) {
+    return;
+  }
+  // A debt collected on a later repaint is void once the reader has gone somewhere else.
+  if (owe === undefined && !keyboardLost()) {
+    mount.focusOwed = false;
     return;
   }
   const { selected } = mount.choice;
