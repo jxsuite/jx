@@ -4559,11 +4559,12 @@ export async function resolvePrototype(
 
     case "LocalStorage":
     case "SessionStorage": {
-      const store = def.$prototype === "LocalStorage" ? localStorage : sessionStorage;
+      // Called inside each `try`: where the browser refuses storage, the getter itself throws.
+      const store = () => (def.$prototype === "LocalStorage" ? localStorage : sessionStorage);
       const k = def.key ?? key;
       let init: JxScopeValue;
       try {
-        const s = store.getItem(k);
+        const s = store().getItem(k);
         /* SAFETY: `JSON.parse` answers the JSON value the stored text encodes, or throws, which the
            catch below answers with the entry's default. */
         init = s !== null ? (JSON.parse(s) as JsonValue) : (def.default ?? null);
@@ -4576,11 +4577,11 @@ export async function resolvePrototype(
         const v = storageState.value;
         if (v === null) {
           try {
-            store.removeItem(k);
+            store().removeItem(k);
           } catch {}
         } else {
           try {
-            store.setItem(k, JSON.stringify(v));
+            store().setItem(k, JSON.stringify(v));
           } catch {}
         }
       });
@@ -4589,14 +4590,22 @@ export async function resolvePrototype(
 
     case "Cookie": {
       const name = def.name ?? key;
-      const cookieState = scopeRef(readCookieValue(document.cookie, name) ?? def.default ?? null);
+      let stored: JsonValue = null;
+      // A browser that refuses cookies throws from `document.cookie`, as it does from a store.
+      try {
+        stored = readCookieValue(document.cookie, name);
+      } catch {}
+      const cookieState = scopeRef(stored ?? def.default ?? null);
       // Persist on change
       effect(() => {
         /* SAFETY: the store is seeded with JSON (`read` parses it, `default` is JSON) and holds
            what the page writes back; `serializeCookie` reads it only through `JSON.stringify`,
            which is defined for any value and keeps exactly the JSON a cookie can carry. */
-        // oxlint-disable-next-line unicorn/no-document-cookie -- the Cookie $prototype IS the cookie store binding
-        document.cookie = serializeCookie(name, cookieState.value as JsonValue, def);
+        const text = serializeCookie(name, cookieState.value as JsonValue, def);
+        try {
+          // oxlint-disable-next-line unicorn/no-document-cookie -- the Cookie $prototype IS the cookie store binding
+          document.cookie = text;
+        } catch {}
       });
       return cookieState;
     }
@@ -4668,10 +4677,6 @@ export async function resolvePrototype(
       return new Blob(parts ?? [], {
         type: isString(def.type) ? def.type : "text/plain",
       });
-    }
-
-    case "ReadableStream": {
-      return null;
     }
 
     default: {
@@ -5577,7 +5582,8 @@ function resolveFormValue(declared: JxDocumentValue, state: JxScope): JxScopeVal
  * - A pure type definition (`{ "type": "number" }`), which `buildScope` leaves out of state, is
  *   absent: it declares no default, and recording the schema object as one wrote that object into
  *   state when its attribute was removed.
- * - Anything else is its own default: the shorthand `{ "label": "none" }`, a plain object, an array.
+ * - Anything else is its own default: the shorthand `{ "label": "none" }`, a plain object, an
+ *   array.
  *
  * Exported for the compiler, which serializes the observed keys' defaults into generated modules;
  * `observed-attr-agreement.test.ts` there proves the emitted map equals this function's output.
@@ -6823,8 +6829,9 @@ function isBoundProp(value: JxDocumentValue | undefined): boolean {
  * write to its state would not reach what it drew, or would undo it:
  *
  * - A tag expression. The tag is chosen at creation and is not tracked (§19.6).
- * - A `$`-local bound to a `$ref`, which is a copy of the value taken at render, on a node or in the
- *   `$props` of an element that is not a component; and an `id` bound to a `$ref`, written once.
+ * - A `$`-local bound to a `$ref`, which is a copy of the value taken at render, on a node or in
+ *   the `$props` of an element that is not a component; and an `id` bound to a `$ref`, written
+ *   once.
  * - A `<slot>` a write can redraw (under a `$switch` case or a `$map` template, or with a `$switch`
  *   of its own) or re-address (a bound `name`), or whose fallback is bound text. Slots are
  *   distributed once, at connection (§8.5): the redrawn one is empty, and a replaced one is gone.
@@ -6833,8 +6840,8 @@ function isBoundProp(value: JxDocumentValue | undefined): boolean {
  *   or a child with a bound `slot`, a bound `props.*` attribute, a bound attribute for a prop it
  *   declares and does not observe (§16.5), or a bound prop or property the platform owns.
  * - An `onMount` in its state (§16.4), which runs once with the values it had then.
- * - A definition that can draw itself, whose instances are admitted against the props each connected
- *   with (§16.9).
+ * - A definition that can draw itself, whose instances are admitted against the props each
+ *   connected with (§16.9).
  * - Children or `innerHTML` drawn from a binding: what they draw is not in the document, so nothing
  *   can be said about it.
  * - A state entry produced asynchronously or kept outside the scope (a `$prototype` other than
@@ -7031,10 +7038,10 @@ function mountedFromProps(host: HTMLElement, state: JxScope): boolean {
  *   it to an attribute, or for `textContent` makes it slot content, and a later write does none of
  *   that the same way. The exception is a declared prop the platform reflects verbatim
  *   ({@link VERBATIM_PROPS}) being given a string, which reads back as written.
- * - A removed prop has no scalar declared default to go back to, or its attribute is observed and on
- *   the host, where a fresh instance would read it instead of the default.
- * - The definition, or one it draws, declares an `onMount`, or an instance already drawn has one: it
- *   ran once with the old values.
+ * - A removed prop has no scalar declared default to go back to, or its attribute is observed and
+ *   on the host, where a fresh instance would read it instead of the default.
+ * - The definition, or one it draws, declares an `onMount`, or an instance already drawn has one:
+ *   it ran once with the old values.
  * - The instance, or one its definition drew, connected with a definition since replaced
  *   (embedding.md §7), and still draws the old one.
  * - The definition, or one it draws, reads something once at render ({@link rendersOnce}): a tag
@@ -7338,11 +7345,11 @@ function slotGroupHasContent(group: readonly ChildNode[]): boolean {
  * Light-DOM slot distribution: replace each `<slot>` under `host` with the captured children of its
  * group, or with its own fallback children when that group has no content (spec.md §8.5).
  *
- * - **Group.** A node's group is its record when it has one, else an element's `slot` attribute, else
- *   the unnamed group (`""`). Whitespace-only text is discarded: compiled hosts are parsed HTML
- *   full of formatting whitespace, and whitespace placed in a part makes its `:empty` false.
- * - **Place.** Slots are taken in tree order and the FIRST of a name takes its group; a later one of
- *   the same name shows its fallback. That is the DOM's "find a slot", so the answer does not
+ * - **Group.** A node's group is its record when it has one, else an element's `slot` attribute,
+ *   else the unnamed group (`""`). Whitespace-only text is discarded: compiled hosts are parsed
+ *   HTML full of formatting whitespace, and whitespace placed in a part makes its `:empty` false.
+ * - **Place.** Slots are taken in tree order and the FIRST of a name takes its group; a later one
+ *   of the same name shows its fallback. That is the DOM's "find a slot", so the answer does not
  *   change when a component moves to a shadow root. A slot inside a fallback that was not shown
  *   still takes its name, which keeps the static prerender's answer the same as this one.
  * - **Forward.** A slot written directly inside ANOTHER custom element's children is that element's

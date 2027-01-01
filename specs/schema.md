@@ -74,7 +74,7 @@ Root-level fields: `$schema`, `$id`, `$defs`, `state`, `tagName`, `children`, `$
 
 #### Built-in Prototypes
 
-All 13 built-in prototypes with their specific configuration properties:
+All 12 built-in prototypes with their specific configuration properties:
 
 - `Request` — url, method, headers, body, debounce, manual, urlParams, timing
 - `URLSearchParams` — default params
@@ -85,7 +85,6 @@ All 13 built-in prototypes with their specific configuration properties:
 - `Array` — items, map, filter, sort, key (a `$map/item` pointer; spec.md §10.4)
 - `Set` / `Map` — default values
 - `Blob` — parts, type
-- `ReadableStream` — (stub)
 
 #### Element Properties
 

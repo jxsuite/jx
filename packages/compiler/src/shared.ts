@@ -92,6 +92,7 @@ import {
   escapeToken,
   objectKey,
   readPath,
+  memberAccessor,
   refAccessor,
   refReader,
   refSegments,
@@ -656,7 +657,7 @@ export function emitServerCall(
   // Any top-level reference makes the call reactive: it is read inside an effect, so it repeats.
   const reactive = written.some(([, value]) => isRef(value));
   const call = `${SERVER_CALL_HELPER}(${url}, ${args.length > 0 ? `{ ${args.join(", ")} }` : "{}"})`;
-  const target = refAccessor(statePrefix, escapeToken(key));
+  const target = memberAccessor(statePrefix, key);
   const failed = `console.error(${JSON.stringify(`Jx ${label}:`)}, e)`;
 
   const lines = reactive
@@ -2921,22 +2922,18 @@ export function cookieHelperSource(): string {
  * Emit the binding for one `Cookie` state entry: read the cookie into state on creation, then
  * persist through an effect whose first run writes it, so a declared `default` reaches the server
  * from the first load (spec.md §11.2a). The block is self-contained, so two entries in one module
- * do not redeclare its constants. The name and key appear only as JSON string literals or through
- * `refAccessor`, never in a comment.
+ * do not redeclare its constants. A browser that refuses cookies throws from `document.cookie`, and
+ * the entry then holds its `default`. The name and key appear only as JSON string literals or
+ * through `memberAccessor`, never in a comment.
  *
  * @param {string} key - State key
  * @param {JxPrototypeDef} def - The Cookie definition
- * @param {{ statePrefix?: string; indent?: string; collect?: string }} [opts] - As
- *   {@link emitRequestFetch}.
+ * @param {string} [statePrefix] - The expression the generated module reads state through
  * @returns {string}
  */
-export function emitCookieBinding(
-  key: string,
-  def: JxPrototypeDef,
-  opts: { statePrefix?: string; indent?: string; collect?: string } = {},
-) {
-  const { statePrefix = "state", indent = "", collect } = opts;
-  const accessor = refAccessor(statePrefix, escapeToken(key));
+export function emitCookieBinding(key: string, def: JxPrototypeDef, statePrefix = "state") {
+  const accessor = memberAccessor(statePrefix, key);
+  const fallback = JSON.stringify(def.default ?? null);
   const options: Record<string, JsonValue> = {};
   for (const field of ["domain", "maxAge", "path", "sameSite", "secure"] as const) {
     const declared = def[field];
@@ -2944,17 +2941,19 @@ export function emitCookieBinding(
       options[field] = declared;
     }
   }
-  const write = `document.cookie = ${COOKIE_WRITE_HELPER}(_n, ${accessor}, _o);`;
-  const lines = [
+  return [
     "// Cookie entry",
     "{",
     `  const _n = ${JSON.stringify(def.name ?? key)};`,
     `  const _o = ${JSON.stringify(options)};`,
-    `  ${accessor} = ${COOKIE_READ_HELPER}(document.cookie, _n) ?? ${JSON.stringify(def.default ?? null)};`,
-    collect ? `  ${collect}.push(effect(() => { ${write} }));` : `  effect(() => { ${write} });`,
+    `  try { ${accessor} = ${COOKIE_READ_HELPER}(document.cookie, _n) ?? ${fallback}; }`,
+    `  catch { ${accessor} = ${fallback}; }`,
+    "  effect(() => {",
+    `    const _t = ${COOKIE_WRITE_HELPER}(_n, ${accessor}, _o);`,
+    "    try { document.cookie = _t; } catch {}",
+    "  });",
     "}",
-  ];
-  return lines.map((line) => `${indent}${line}`).join("\n");
+  ].join("\n");
 }
 
 /** What the mapped arrays of a document need from the module compiled for it. */
@@ -3562,7 +3561,7 @@ export function emitExternalClassResolution(
   const { indent, instances, statePrefix } = opts;
   const lines = ["Promise.all(["];
   for (const { binding, config, key, name } of entries) {
-    const target = refAccessor(statePrefix, escapeToken(key));
+    const target = memberAccessor(statePrefix, key);
     const label = JSON.stringify(key);
     lines.push(
       `${indent}  ${EXTERNAL_CLASS_HELPER}(${binding}, ${JSON.stringify(name)}, ${JSON.stringify(config)}).then(([v, i]) => {`,

@@ -447,7 +447,8 @@ describe("compileClient — prototypes", () => {
     const helper = cookieHelperSource();
     expect(js.split(helper)).toHaveLength(2);
     expect(js).toContain("__jxCookieRead(document.cookie, _n)");
-    expect(js).toContain("document.cookie = __jxCookieText(");
+    expect(js).toContain("const _t = __jxCookieText(");
+    expect(js).toContain("document.cookie = _t;");
     expect(js).toContain('"sameSite":"lax"');
     expect(js).not.toContain("new RegExp");
   });

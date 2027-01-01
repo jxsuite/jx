@@ -32,8 +32,6 @@ import {
   caseLoaderSource,
   formulaGuardSource,
   hasCallableEntries,
-  cookieHelperSource,
-  emitCookieBinding,
   collectClientClasses,
   emitExternalClassResolution,
   externalClassHelperSource,
@@ -294,7 +292,6 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   const initBlocks: string[] = []; // Lines emitted after state for prototype init
   const stateCallables = new Set<string>(); // String-body callables also assigned to `state[key]`
   let needsRequestUrl = false; // A Request that reads urlParams or a $ref url carries the URL helper
-  let needsCookie = false; // A Cookie entry makes the module carry the cookie helper
   const builtInHelpers = new Set<string>(); // What the lowered built-ins call, each source once
   const serverCalls: string[] = []; // One block per `timing: "server"` entry, after the computed block
 
@@ -398,15 +395,6 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     if (isPrototypeDef(def)) {
       refuseBuiltInCompilerTiming(key, def);
       // $prototype: "LocalStorage" / "SessionStorage"
-      if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
-        const storeName = def.$prototype === "LocalStorage" ? "localStorage" : "sessionStorage";
-        const storageKey = def.key ?? key;
-        const defaultVal = def.default ?? null;
-        stateEntries.push([key, null]);
-        initBlocks.push(emitStorageInit(key, storeName, storageKey, defaultVal));
-        continue;
-      }
-
       // $prototype: "Request"
       if (def.$prototype === "Request") {
         stateEntries.push([key, null]);
@@ -415,14 +403,6 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
         if (!def.manual) {
           autoFetch = true;
         }
-        continue;
-      }
-
-      // $prototype: "Cookie"
-      if (def.$prototype === "Cookie") {
-        stateEntries.push([key, null]);
-        initBlocks.push(emitCookieBinding(key, def));
-        needsCookie = true;
         continue;
       }
 
@@ -507,7 +487,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     clientClasses,
     mappedArrayFeatures(raw),
     autoFetch,
-    { builtInHelpers, needsCookie, needsRequestUrl },
+    { builtInHelpers, needsRequestUrl },
   );
 
   // The page's import map: lit-html always, since compiled custom elements need it.
@@ -1385,7 +1365,6 @@ function emitClientModule(
   needsEffectCleanup: boolean,
   features: {
     builtInHelpers?: ReadonlySet<string>;
-    needsCookie?: boolean;
     needsRequestUrl?: boolean;
   },
 ) {
@@ -1433,9 +1412,6 @@ function emitClientModule(
   }
   if (features.needsRequestUrl) {
     lines.push(requestUrlHelperSource());
-  }
-  if (features.needsCookie) {
-    lines.push(cookieHelperSource());
   }
   lines.push(...(features.builtInHelpers ?? []));
   /* The list rules (compiler.md §4.7), carried only by a module whose document filters, sorts or
@@ -1629,40 +1605,6 @@ function emitClientModule(
   }
   lines.push("hydrate(document);", "");
 
-  return lines.join("\n");
-}
-
-// ─── Prototype init emitters ─────────────────────────────────────────────────
-// Request auto-fetch (`emitRequestFetch`) and the cookie binding (`emitCookieBinding`) live in
-// Shared.ts, so the element target can emit the same effects against `this.state`.
-
-/**
- * @param {string} key
- * @param {string} storeName
- * @param {string} storageKey
- * @param {JsonValue} defaultVal
- * @returns {string}
- */
-function emitStorageInit(
-  key: string,
-  storeName: string,
-  storageKey: string,
-  defaultVal: JsonValue,
-) {
-  const lines: string[] = [
-    `// ${key}: ${storeName} (key: "${storageKey}")`,
-    "try {",
-    `  const _s = ${storeName}.getItem(${JSON.stringify(storageKey)});`,
-    `  state.${key} = _s !== null ? JSON.parse(_s) : ${JSON.stringify(defaultVal)};`,
-    `} catch { state.${key} = ${JSON.stringify(defaultVal)}; }`,
-    "effect(() => {",
-    `  const v = state.${key};`,
-    "  try {",
-    `    if (v === null) ${storeName}.removeItem(${JSON.stringify(storageKey)});`,
-    `    else ${storeName}.setItem(${JSON.stringify(storageKey)}, JSON.stringify(v));`,
-    "  } catch {}",
-    "});",
-  ];
   return lines.join("\n");
 }
 

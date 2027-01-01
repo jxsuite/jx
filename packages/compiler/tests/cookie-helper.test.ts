@@ -102,11 +102,10 @@ describe("emitCookieBinding", () => {
       },
     };
     const state = reactive<Record<string, JsonValue>>({ [key]: null });
-    const runners: unknown[] = [];
-    const source = `${cookieHelperSource()}\n${emitCookieBinding(key, { $prototype: "Cookie", ...def }, { collect: "runners" })}`;
+    const source = `${cookieHelperSource()}\n${emitCookieBinding(key, { $prototype: "Cookie", ...def })}`;
     // oxlint-disable-next-line no-new-func -- the emitted binding is the subject under test
-    new Function("document", "effect", "state", "runners", source)(doc, effect, state, runners);
-    return { runners, state, writes };
+    new Function("document", "effect", "state", source)(doc, effect, state);
+    return { state, writes };
   }
 
   test("the binding reads on creation and persists every change", () => {
@@ -116,7 +115,6 @@ describe("emitCookieBinding", () => {
     expect(empty.writes[0]).toBe(serializeCookie("__Host-k", "d", { path: "/app" }));
     expect(empty.writes[0]).toContain("Path=/");
     expect(empty.writes[0]).toContain("Secure");
-    expect(empty.runners).toHaveLength(1);
     empty.state.k = "w";
     expect(empty.writes).toHaveLength(2);
     expect(empty.writes[1]).toContain("%22w%22");
@@ -133,17 +131,9 @@ describe("emitCookieBinding", () => {
     expect(() => new Bun.Transpiler({ loader: "js" }).transformSync(block)).not.toThrow();
   });
 
-  test("the element-target options", () => {
-    const block = emitCookieBinding(
-      "k",
-      { $prototype: "Cookie" },
-      { statePrefix: "this.state", indent: "    ", collect: "this.#effects" },
-    );
-    expect(block).toContain("this.#effects.push(effect(");
+  test("the binding reads and writes the state it is given", () => {
+    const block = emitCookieBinding("k", { $prototype: "Cookie" }, "this.state");
     expect(block).toContain("this.state.k = ");
     expect(block).toContain("this.state.k, _o");
-    for (const line of block.split("\n")) {
-      expect(line.startsWith("    ")).toBe(true);
-    }
   });
 });

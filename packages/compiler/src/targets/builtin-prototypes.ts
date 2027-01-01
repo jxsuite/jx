@@ -11,7 +11,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JxPrototypeDef } from "@jxsuite/schema/types";
 import { memberAccessor, objectKey } from "@jxsuite/runtime/pointer";
-import { requestValueExpr } from "../shared.ts";
+import { cookieHelperSource, emitCookieBinding, requestValueExpr } from "../shared.ts";
 
 /** How a generated module gives a built-in entry its value, once `state` exists. */
 export interface LoweredBuiltIn {
@@ -65,8 +65,39 @@ export function idbHelperSource(): string {
 }
 
 /**
- * Lower one built-in entry, or answer `null` for a prototype this does not cover: `Request`,
- * storage and `Cookie`, which their targets lower, and every name that is not a built-in.
+ * Emit the binding for one storage entry, as the interpreter binds it: read the stored value, then
+ * persist through an effect whose first run writes it, `null` removing the item. Each use of the
+ * store is inside a `try`, because a browser that refuses storage throws from the `localStorage`
+ * getter itself, and the entry then holds its `default`.
+ *
+ * @param {string} key - The state key, and the storage key unless the entry names one
+ * @param {JxPrototypeDef} def
+ * @param {string} target - The expression that names the entry
+ * @returns {string}
+ */
+function emitStorageBinding(key: string, def: JxPrototypeDef, target: string): string {
+  const store = def.$prototype === "LocalStorage" ? "localStorage" : "sessionStorage";
+  const fallback = JSON.stringify(def.default ?? null);
+  return `// Storage entry
+{
+  const _k = ${JSON.stringify(def.key ?? key)};
+  try {
+    const _s = ${store}.getItem(_k);
+    ${target} = _s !== null ? JSON.parse(_s) : ${fallback};
+  } catch { ${target} = ${fallback}; }
+  effect(() => {
+    const _v = ${target};
+    try {
+      if (_v === null) ${store}.removeItem(_k);
+      else ${store}.setItem(_k, JSON.stringify(_v));
+    } catch {}
+  });
+}`;
+}
+
+/**
+ * Lower one built-in entry, or answer `null` for a prototype this does not cover: `Request`, which
+ * each target fetches in its own place, and every name that is not a built-in state entry.
  *
  * The prototype's name alone decides. An entry that is missing what the interpreter requires is a
  * build error with the interpreter's message, because its page could never have worked.
@@ -116,6 +147,13 @@ export function lowerBuiltInPrototype(
         helpers: [idbHelperSource()],
         setup: `${IDB_HELPER}(${config}, (v) => { ${target} = v; });`,
       };
+    }
+    case "LocalStorage":
+    case "SessionStorage": {
+      return { helpers: [], setup: emitStorageBinding(key, def, target) };
+    }
+    case "Cookie": {
+      return { helpers: [cookieHelperSource()], setup: emitCookieBinding(key, def, statePrefix) };
     }
     case "Set": {
       const items = Array.isArray(def.default) ? def.default : [];

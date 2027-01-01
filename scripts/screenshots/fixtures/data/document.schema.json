@@ -1332,7 +1332,6 @@
                 "Set",
                 "Map",
                 "Blob",
-                "ReadableStream",
                 "MarkdownCollection",
                 "MyParser"
               ],

@@ -724,7 +724,7 @@ Paragraph content
 // ─── extractInitialValue — $prototype edge cases ───────────────────────────
 
 describe("compileElement — extractInitialValue prototypes", () => {
-  test("LocalStorage $prototype uses default value", async () => {
+  test("a storage entry starts null and binds in the constructor", async () => {
     const result = await compileElement({
       children: [],
       state: {
@@ -734,7 +734,10 @@ describe("compileElement — extractInitialValue prototypes", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain('theme: "dark"');
+    expect(content).toContain("theme: null");
+    expect(content).toContain("localStorage.getItem(_k)");
+    expect(content).toContain('catch { this.state.theme = "dark"; }');
+    expect(content.indexOf("localStorage.getItem")).toBeLessThan(content.indexOf("template()"));
   });
 
   test("LocalStorage $prototype without default uses null", async () => {
@@ -747,7 +750,7 @@ describe("compileElement — extractInitialValue prototypes", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain("token: null");
+    expect(content).toContain("catch { this.state.token = null; }");
   });
 
   test("Request $prototype uses null as initial value", async () => {
