@@ -68,7 +68,7 @@ Moderation needs server-side logic, so the class also declares a [server block](
 
 `module` is the package export the deployed worker imports `Guestbook` from, so list `./worker` in your `package.json` `exports`, pointing at the same file as the class's `$implementation`. Ship that file as JavaScript, or build it as the [TOML tutorial](/docs/extending/extensions/tutorial-toml-format) does. The dev server runs the class through `$implementation`, but `jx dev` builds the site before it serves, and that build stops without `module`, as `jx build` does.
 
-Order 30 places it after auth (10) and the data mount (20), so by the time your `mount(options, ctx)` runs, `ctx.auth` is published. The mount returns a fetch-style handler. It finds its table through `options.sections.guestbook`. It opens a database from `options.sections.connections` with the matching provider in `options.connectors`, calling its `dialect` with `{ ...connection, $name: "main" }` so that it opens the same database as `jx db push`. It answers two requests. `GET` returns the approved rows. `POST` accepts an entry from a signed-in visitor (`ctx.auth.getSession`) and stamps it unapproved when `moderation` is on. Because the mount queries the database itself, the table's closed permissions do not limit it, and every rule about who may do what lives in this handler. `Auth.mount` in `extensions/auth/src/worker.ts` is the pattern to copy: per-isolate state in the closure, the handler as the return value, secrets only ever read from `env`.
+Order 30 places it after auth (10) and the data mount (20), so by the time your `mount(options, ctx)` runs, `ctx.auth` is published. The mount returns a fetch-style handler. It finds its table through `options.sections.guestbook`. It opens a database from `options.sections.connections` with the matching provider in `options.connectors`, calling its `dialect` with `{ ...connection, $name: "main" }` so that it opens the same database as `jx db push`. It answers two requests. `GET` returns the approved rows. `POST` accepts an entry from a signed-in visitor (`ctx.auth.getSession`), stamps it unapproved when `moderation` is on, and answers 401 to a visitor with no session. Because the mount queries the database itself, the table's closed permissions do not limit it, and every rule about who may do what lives in this handler. `Auth.mount` in `extensions/auth/src/worker.ts` is the pattern to copy: per-isolate state in the closure, the handler as the return value, secrets only ever read from `env`.
 
 You should now see `jx dev` answering under `/_jx/guestbook`, with the same behavior the generated worker will have in production.
 
@@ -85,7 +85,7 @@ The visitor-facing page needs no extension-specific runtime. A `Request` state e
 },
 "onsubmit": {
   "$prototype": "Function",
-  "body": "event.preventDefault(); return fetch('/_jx/guestbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: state.name, message: state.message }) }).then((res) => { state.status = res.ok ? 'Thanks. Your entry appears once approved.' : 'Sign in to leave a message.'; });"
+  "body": "event.preventDefault(); return fetch('/_jx/guestbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: state.name, message: state.message }) }).then((res) => { state.status = res.ok ? 'Thanks. Your entry appears once approved.' : res.status === 401 ? 'Sign in to leave a message.' : 'Your entry could not be saved.'; });"
 }
 ```
 
