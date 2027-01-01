@@ -999,6 +999,8 @@ const ENTER_CONTROLS = [
   '[role^="menuitem"]',
   '[role="checkbox"]',
   '[role="switch"]',
+  // A `jx-split` handle: Enter collapses or resets it.
+  '[role="separator"]',
 ].join(",");
 
 /** Whether this is a bare Enter on a focused control that answers it. */
@@ -1054,8 +1056,8 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
     return undefined;
   }
   const ctx = registry.context();
-  const ownKey = inToastLayer(event.target) || isControlEnter(event);
-  let scopes = ownKey && !ctx.modal.open ? (["global"] as const) : keyScopeStack(ctx);
+  const targetOwnsKey = inToastLayer(event.target) || isControlEnter(event);
+  let scopes = targetOwnsKey && !ctx.modal.open ? (["global"] as const) : keyScopeStack(ctx);
   if (!ctx.modal.open && !ctx.caret.active && isOutlineRowChord(registry, event)) {
     scopes = ["canvas", "global"];
   }

@@ -1697,11 +1697,18 @@ describe("dispatcher", () => {
     }
   });
 
-  test.each(["button", "summary"])("Enter on a focused %s is that control's own", (tag) => {
+  test.each([
+    ["button", ""],
+    ["summary", ""],
+    ["div", "separator"],
+  ])("Enter on a focused %s %s is that control's own", (tag, role) => {
     activeTab.value!.session.selection = [["children", 0]];
     const before = documentChildren().length;
     const control = document.createElement(tag);
     control.tabIndex = 0;
+    if (role) {
+      control.setAttribute("role", role);
+    }
     document.body.append(control);
     try {
       control.focus();
