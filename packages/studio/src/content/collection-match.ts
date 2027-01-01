@@ -11,14 +11,14 @@
  *
  * Four things this states that no predecessor did:
  *
- * 1. **A locale segment is one of the project's DECLARED locales** wherever it declares any. The bare
- *    `[^/]+` wildcard binds `content/exhibitions/images` — the co-located media directory
+ * 1. **A locale segment is one of the project's DECLARED locales** wherever it declares any. The
+ *    bare `[^/]+` wildcard binds `content/exhibitions/images` — the co-located media directory
  *    `site-architecture.md` §6.5 blesses — as if it were a locale root. The wildcard survives only
  *    as the fallback for a project that declares a `{locale}` source and no `i18n` section at all,
  *    where it is the sole thing that can match.
- * 2. **`dir` is the directory that MATCHED**, not the declared `source`. `collectionInfo` hands back a
- *    literal `content/exhibitions/{locale}`, which is a path nobody has; a caller that creates a
- *    file there creates a directory named `{locale}`.
+ * 2. **`dir` is the directory that MATCHED**, not the declared `source`. `collectionInfo` hands
+ *    back a literal `content/exhibitions/{locale}`, which is a path nobody has; a caller that
+ *    creates a file there creates a directory named `{locale}`.
  * 3. **The longest source wins**, not the first declared. With sources `./content/` and
  *    `./content/blog/`, a file in the latter belongs to the latter.
  * 4. **An unregistered format is `null`, and says so.** `ext` falling back to `.json` when the
@@ -271,4 +271,14 @@ export function collectionForFile(
     target.includes("/") ? target.slice(0, target.lastIndexOf("/")) : ".",
     resolved,
   );
+}
+
+/**
+ * Whether a file can be translated at all. A collection keeps a language's entries in that
+ * language's folder only when its source says `{locale}`; in any other collection an entry serves
+ * every language, and a file "translated" into a sub-folder would be read as a second entry.
+ */
+export function isTranslatablePath(path: string): boolean {
+  const source = collectionForFile(path)?.def.source;
+  return source === undefined || source.includes(LOCALE_PLACEHOLDER);
 }

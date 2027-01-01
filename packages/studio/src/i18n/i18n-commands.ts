@@ -36,6 +36,7 @@ import { getPlatform } from "../platform";
 import { getEffectiveLocales } from "../site-context";
 import { canonicalizeLocale, localeLabel, translationPathFor } from "@jxsuite/schema/locale";
 import { notify } from "../services/notify";
+import { isTranslatablePath } from "../content/collection-match";
 import { persistProjectShell, setActivityTab } from "../shell";
 import { ALL_LANGUAGES, setWorkingLanguage, workingLanguageChoices } from "./working-language";
 import { tabOfPane } from "../canvas/canvas-surface";
@@ -273,6 +274,14 @@ export function i18nCommands(): AnyCommand[] {
       run: async (_ctx, args) => {
         const source = addressedDocument("i18n.createTranslation", args);
         const locale = stringArg("i18n.createTranslation", args, "locale");
+        if (!isTranslatablePath(source)) {
+          notify.error(`${source} cannot have a translation.`, {
+            detail: "Its collection's source has no {locale} folder, so it serves every language.",
+            path: source,
+            source: "Languages",
+          });
+          return;
+        }
         const path = siblingPath(source, locale);
         if (path === null) {
           return;

@@ -33,6 +33,7 @@ import { customElementNameProblem, deriveTagName } from "./element-name";
 import { uploadDestination, uploadPlace } from "../files/media-upload";
 import { itemNoun } from "../content/content-collections";
 import { titleFieldOf } from "../content/entry-title";
+import { isPictureField } from "../content/entry-summaries";
 import type {
   ContentTypeSchema,
   ContentTypeSchemaField,
@@ -431,7 +432,7 @@ export function schemaPresets(
 
 interface BoundFields {
   title: string | null;
-  image: string | null;
+  image: readonly string[] | null;
 }
 
 /**
@@ -440,15 +441,25 @@ interface BoundFields {
  */
 function boundFields(schema: ContentTypeSchema | null | undefined): BoundFields {
   const properties = schema?.properties ?? {};
-  const image = Object.hasOwn(properties, "cover")
-    ? "cover"
-    : (Object.keys(properties).find((key) => properties[key]?.format === "image") ?? null);
+  // A list of pictures has no one picture to draw, so it is passed over.
+  const key = ["cover", ...Object.keys(properties)].find((name) => {
+    const field = properties[name];
+    // `cover` counts by its name; any other field has to say it is a picture.
+    return (
+      field !== undefined && field.type !== "array" && (name === "cover" || isPictureField(field))
+    );
+  });
+  // An image object keeps its address in `src`.
+  const nested = key !== undefined && properties[key]?.type === "object" ? [key, "src"] : [key];
+  const image = key === undefined ? null : nested.filter((part) => part !== undefined);
   return { image, title: titleFieldOf(schema) };
 }
 
 /** The template expression that reads an entry's field, bracketed when the key is no identifier. */
-function entryField(key: string): string {
-  const access = /^[A-Za-z_$][\w$]*$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`;
+function entryField(...keys: readonly string[]): string {
+  const access = keys
+    .map((key) => (/^[A-Za-z_$][\w$]*$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`))
+    .join("");
   return `\${state.entry.data${access}}`;
 }
 
@@ -502,7 +513,7 @@ export function collectionPageBody(
       attributes: {
         alt: fields.includes("title") ? title : "",
         loading: "lazy",
-        src: entryField(bound.image ?? "cover"),
+        src: entryField(...(bound.image ?? ["cover"])),
       },
       tagName: "img",
     });

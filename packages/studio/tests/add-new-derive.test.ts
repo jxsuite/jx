@@ -348,6 +348,16 @@ describe("collections", () => {
     ]);
   });
 
+  test("a picture is bound through an image object, and a list of pictures is passed over", () => {
+    const page = collectionPageBody("menu", ["image"], undefined, CTX, {
+      properties: {
+        gallery: { items: { format: "image", type: "string" }, type: "array" },
+        photo: { properties: { src: { type: "string" } }, type: "object" },
+      },
+    });
+    expect(JSON.stringify(page.children)).toContain("${state.entry.data.photo.src}");
+  });
+
   test("own page off writes no page; a JSON project writes JSON entries", () => {
     const off = deriveCreation("collection", "Team", { ownPage: false }, CTX);
     expect(off.extraWrites).toEqual([]);

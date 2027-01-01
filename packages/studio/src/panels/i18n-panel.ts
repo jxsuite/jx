@@ -57,8 +57,7 @@ import { nothing } from "lit-html";
 import { projectState } from "../store";
 import { registerPanel } from "./panel-registry";
 import { scanLibrary } from "../browse/library-model";
-import { collectionForFile } from "../content/collection-match";
-import { LOCALE_PLACEHOLDER } from "../canvas/asset-resolve";
+import { isTranslatablePath } from "../content/collection-match";
 import type {
   I18nActions,
   I18nParityCell,
@@ -329,16 +328,6 @@ export function parityRows(
   return rows.toSorted((a, b) => a.key.localeCompare(b.key));
 }
 
-/**
- * Whether a file can be translated at all. A collection keeps a language's entries in that
- * language's folder only when its source says `{locale}`; in any other collection an entry serves
- * every language, and a file "translated" into a sub-folder would be read as a second entry.
- */
-function isTranslatable(file: LibraryFile): boolean {
-  const source = collectionForFile(file.path)?.def.source;
-  return source === undefined || source.includes(LOCALE_PLACEHOLDER);
-}
-
 /** Where a monolingual project declares its languages — the empty state's one action. */
 const SETTINGS_COMMAND = "settings.open";
 
@@ -534,7 +523,11 @@ function panelValues(ctx: NavigatorPanelContext): I18nValues {
     return blankValues("scanning");
   }
 
-  const rows = parityRows(scanned.files.filter(isTranslatable), i18n, scanned.declared);
+  const rows = parityRows(
+    scanned.files.filter((file) => isTranslatablePath(file.path)),
+    i18n,
+    scanned.declared,
+  );
   const shown = rows.slice(0, PARITY_ROW_LIMIT);
   const hidden = rows.length - shown.length;
   return {
