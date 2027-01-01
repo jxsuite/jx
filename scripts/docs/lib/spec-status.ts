@@ -14,7 +14,8 @@ export type Status = (typeof STATUS_VOCAB)[number];
 export type OpenStatus = "Partial" | "Pending";
 
 export function isStatus(word: string): word is Status {
-  return STATUS_VOCAB.some((status) => status === word);
+  const statuses: readonly string[] = STATUS_VOCAB;
+  return statuses.includes(word);
 }
 
 /**

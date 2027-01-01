@@ -19,6 +19,9 @@
  *    asks whether the button exists does not see. Three rail buttons once shipped that way, when
  *    the keys resolved through a hand-kept map in the rail module.
  *
+ * A name a surface document writes out literally (an `"icon"` value, or a `jx-icon`'s `name`) is
+ * the same key space and just as silent: nothing sits behind it to fall back to.
+ *
  * So: tags are checked against what `registerKit()` will define, keys against the manifest, and the
  * resolver that matters most is the one whose miss is SILENT. `commandIcon()` falls back to the
  * command's title, so a miss there degrades visibly and is a judgement call; a record's key falls
@@ -56,6 +59,7 @@ import { join } from "node:path";
 import { Glob } from "bun";
 import { classDefFrom } from "@jxsuite/schema/format-registry";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import type { JsonValue } from "@jxsuite/schema/types";
 import { toPosixPath } from "./lib/posix-path";
 
 const STUDIO = fileURLToPath(new URL("..", import.meta.url));
@@ -145,6 +149,37 @@ export function iconKeysDeclared(root: string): Map<string, string> {
 }
 
 /**
+ * Every glyph name a surface document writes out literally, `"icon"` values and `jx-icon` names,
+ * mapped from where it is written to the name. A `$ref` or a `${}` template is decided at run time
+ * and is not collected.
+ */
+export function surfaceIconNames(root: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const rawRel of new Glob("surfaces/**/*.json").scanSync(root)) {
+    const rel = toPosixPath(rawRel);
+    const collect = (name: JsonValue | undefined) => {
+      if (isString(name) && name !== "" && !name.includes("${")) {
+        found.set(`${rel} "${name}"`, name);
+      }
+    };
+    JSON.parse(readFileSync(join(root, rel), "utf8"), (key, value: JsonValue) => {
+      if (key === "icon") {
+        collect(value);
+      }
+      if (isJsonObject(value) && value.tagName === "jx-icon") {
+        for (const bag of [value, value.attributes, value.$props]) {
+          if (isJsonObject(bag)) {
+            collect(bag.name);
+          }
+        }
+      }
+      return value;
+    });
+  }
+  return found;
+}
+
+/**
  * Every glyph name an extension's class descriptor declares, `$studio.icon` and
  * `$studio.settings.icon`, mapped from where it is declared to the name. Keyed by where because two
  * classes may declare one name.
@@ -168,7 +203,7 @@ export function extensionIconKeys(root: string): Map<string, string> {
 }
 
 /**
- * The two rules, over stated inputs.
+ * The rules, over stated inputs.
  *
  * Pure so a test can hand it a registry that is wrong — the shipped tree is correct by
  * construction, so a checker that only ever reads the real files can never exercise the branch that
@@ -185,8 +220,10 @@ export function iconProblems(input: {
   keys: Map<string, string>;
   /** Extension-declared glyph: where it is declared → name. */
   declared: Map<string, string>;
+  /** Surface-document glyph: where it is written → name. */
+  drawn: Map<string, string>;
 }): string[] {
-  const { declared, keys, registered, rows, tags } = input;
+  const { declared, drawn, keys, registered, rows, tags } = input;
   const problems: string[] = [];
 
   for (const [tag, files] of [...tags].toSorted(([a], [b]) => a.localeCompare(b))) {
@@ -205,6 +242,16 @@ export function iconProblems(input: {
         `${where} declares icon "${key}" and the kit's icon manifest has no glyph of that name — ` +
           `the rail button renders NOTHING above its label (add it to packages/ui/icons/list.json ` +
           `and run build:icons, or name a glyph the manifest has)`,
+      );
+    }
+  }
+
+  for (const [where, name] of [...drawn].toSorted(([a], [b]) => a.localeCompare(b))) {
+    if (!rows.has(name)) {
+      problems.push(
+        `${where} draws icon "${name}" and the kit's icon manifest has no glyph of that name, so ` +
+          `it renders blank (add it to packages/ui/icons/list.json and run build:icons, or name a ` +
+          `glyph the manifest has)`,
       );
     }
   }
@@ -228,26 +275,35 @@ export interface IconCheck {
   tagCount: number;
   keyCount: number;
   extensionKeyCount: number;
+  surfaceNameCount: number;
 }
 
 /**
  * {@link iconProblems}, against the real tree.
  *
- * @returns The problems, plus the two counts the reporter prints on success.
+ * @returns The problems, plus how much of the tree each rule looked at.
  */
 export function checkIcons(): IconCheck {
   const src = join(STUDIO, "src");
   const tags = kitTagsUsed(src);
   const keys = iconKeysDeclared(src);
   const declared = extensionIconKeys(join(STUDIO, "..", "..", "extensions"));
+  const drawn = surfaceIconNames(src);
   const problems = iconProblems({
     declared,
+    drawn,
     keys,
     registered: new Set(KIT_TAGS),
     rows: manifestNames(),
     tags,
   });
-  return { extensionKeyCount: declared.size, keyCount: keys.size, problems, tagCount: tags.size };
+  return {
+    extensionKeyCount: declared.size,
+    keyCount: keys.size,
+    problems,
+    surfaceNameCount: drawn.size,
+    tagCount: tags.size,
+  };
 }
 
 /**

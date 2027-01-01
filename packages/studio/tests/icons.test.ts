@@ -26,6 +26,7 @@ import {
   kitTagsUsed,
   report,
   manifestNames,
+  surfaceIconNames,
 } from "../scripts/check-icons";
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -39,7 +40,8 @@ describe("check-icons", () => {
   });
 
   test("it actually read the tree — a walk that found nothing would pass every rule", () => {
-    const { extensionKeyCount, keyCount, tagCount } = checkIcons();
+    const { extensionKeyCount, keyCount, surfaceNameCount, tagCount } = checkIcons();
+    expect(surfaceNameCount).toBeGreaterThan(50);
     expect(extensionKeyCount).toBeGreaterThan(5);
     expect(tagCount).toBeGreaterThan(10);
     expect(keyCount).toBeGreaterThan(3);
@@ -113,14 +115,52 @@ describe("check-icons", () => {
     });
   });
 
+  test("a surface's literal glyph names are collected, and run-time ones are not", () => {
+    const dir = join(tmpdir(), `jx-icons-drawn-${process.pid}`);
+    mkdirSync(join(dir, "surfaces"), { recursive: true });
+    writeFileSync(
+      join(dir, "surfaces", "a.json"),
+      JSON.stringify({
+        children: [
+          { $props: { icon: "from-prop" }, tagName: "jx-action-button" },
+          { attributes: { name: "from-attribute" }, tagName: "jx-icon" },
+          { $props: { name: "from-name-prop" }, tagName: "jx-icon" },
+          { $props: { icon: { $ref: "#/state/icon" } }, tagName: "jx-action-button" },
+          { attributes: { name: "${state.glyph}" }, tagName: "jx-icon" },
+          { attributes: { name: "a-field-name" }, tagName: "input" },
+        ],
+        tagName: "div",
+      }),
+    );
+    try {
+      expect([...surfaceIconNames(dir).values()].toSorted()).toEqual([
+        "from-attribute",
+        "from-name-prop",
+        "from-prop",
+      ]);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
   describe("the rules, over stated inputs", () => {
     const base = {
       declared: new Map<string, string>(),
+      drawn: new Map<string, string>(),
       keys: new Map<string, string>(),
       registered: new Set<string>(),
       rows: new Set<string>(),
       tags: new Map<string, string[]>(),
     };
+
+    test("a surface draws a glyph the kit does not ship", () => {
+      const [problem] = iconProblems({
+        ...base,
+        drawn: new Map([['surfaces/a.json "no-such"', "no-such"]]),
+      });
+      expect(problem).toContain("surfaces/a.json");
+      expect(problem).toContain("renders blank");
+    });
 
     test("a tag the kit does not define", () => {
       const [problem] = iconProblems({ ...base, tags: new Map([["jx-x", ["surfaces/a.json"]]]) });

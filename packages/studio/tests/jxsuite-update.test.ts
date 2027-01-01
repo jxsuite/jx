@@ -13,7 +13,8 @@ import { flush, installMockPlatform } from "./harness";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { REGION_ATTR } from "../src/ui/regions";
-import { problems, resetNotifications } from "../src/services/notify";
+import { notify, problems, resetNotifications } from "../src/services/notify";
+import { packageFailureKey } from "../src/services/package-problems";
 import { resetActivities } from "../src/panels/activity-panel";
 import type { PackageVersionInfo } from "@jxsuite/protocol";
 import type { StudioPlatform } from "../src/types";
@@ -331,6 +332,56 @@ describe("applyJxsuiteUpdate", () => {
     ]);
     await flush();
     expect(problems[0]?.message).toContain("version conflict");
+  });
+
+  test("a bump that throws is a Problem, and one that works leaves Update all's alone", async () => {
+    let broken = true;
+    installMockPlatform({
+      setPackageVersions: async () => {
+        if (broken) {
+          throw new Error("EACCES: permission denied");
+        }
+        return { ok: true };
+      },
+    });
+    notify("error", "Update all failed", { key: packageFailureKey("*") });
+    const outdated = [{ current: "^1.2.0", dev: false, latest: "1.4.0", name: "@jxsuite/parser" }];
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems).toHaveLength(2);
+
+    broken = false;
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems.map((problem) => problem.message)).toEqual(["Update all failed"]);
+  });
+
+  test("repeated failures are one Problem, which a bump that works takes off", async () => {
+    let ok = false;
+    installMockPlatform({ setPackageVersions: async () => ({ log: "version conflict", ok }) });
+    const outdated = [{ current: "^1.2.0", dev: false, latest: "1.4.0", name: "@jxsuite/parser" }];
+    await applyJxsuiteUpdate(outdated);
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems).toHaveLength(1);
+
+    ok = true;
+    await applyJxsuiteUpdate(outdated);
+    await flush();
+    expect(problems).toEqual([]);
+  });
+
+  test("a bump that works takes each updated package's earlier failure off the list", async () => {
+    installMockPlatform({ setPackageVersions: async () => ({ ok: true }) });
+    for (const name of ["@jxsuite/parser", "@jxsuite/runtime", "hono"]) {
+      notify("error", `Could not add ${name}: nope`, { key: packageFailureKey(name) });
+    }
+    await applyJxsuiteUpdate([
+      { current: "^1.2.0", dev: false, latest: "1.4.0", name: "@jxsuite/parser" },
+      { current: "^1.2.0", dev: false, latest: "1.4.0", name: "@jxsuite/runtime" },
+    ]);
+    await flush();
+    expect(problems.map((problem) => problem.message)).toEqual(["Could not add hono: nope"]);
   });
 
   test("an empty list installs nothing and opens no modal", async () => {

@@ -44,7 +44,8 @@ export type CanvasMode = (typeof CANVAS_MODES)[number];
 export const PAN_MODES: ReadonlySet<string> = new Set(["design", "stylebook", "git-diff"]);
 
 export function isCanvasMode(value: unknown): value is CanvasMode {
-  return typeof value === "string" && CANVAS_MODES.some((mode) => mode === value);
+  const modes: readonly string[] = CANVAS_MODES;
+  return typeof value === "string" && modes.includes(value);
 }
 
 /** The render path-mapping context as it crosses the boundary: `PathMapCtx`, which is plain data. */

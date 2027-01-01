@@ -253,12 +253,14 @@ export const DEFAULT_ELEMENT_TAB: ElementTabId = "properties";
 
 /** Whether a leaf is one of the Element tab's three views. */
 export function isElementTabId(value: unknown): value is ElementTabId {
-  return typeof value === "string" && ELEMENT_TAB_IDS.some((id) => id === value);
+  const ids: readonly string[] = ELEMENT_TAB_IDS;
+  return typeof value === "string" && ids.includes(value);
 }
 
 /** Whether a string is a declared Inspector tab id. */
 export function isInspectorTabId(value: unknown): value is InspectorTabId {
-  return typeof value === "string" && INSPECTOR_TAB_IDS.some((id) => id === value);
+  const ids: readonly string[] = INSPECTOR_TAB_IDS;
+  return typeof value === "string" && ids.includes(value);
 }
 
 /**
@@ -284,7 +286,8 @@ export const DEFAULT_BOTTOM_TAB: BottomTabId = "problems";
 
 /** Whether a string is a declared Bottom dock tab id. */
 export function isBottomTabId(value: unknown): value is BottomTabId {
-  return typeof value === "string" && BOTTOM_TAB_IDS.some((id) => id === value);
+  const ids: readonly string[] = BOTTOM_TAB_IDS;
+  return typeof value === "string" && ids.includes(value);
 }
 
 /** The Studio chrome's themes — the `data-theme` stamp on `<html>` (studio-ui-guidelines.md §1.1). */
@@ -573,7 +576,8 @@ const DEFAULT_THEME: ChromeTheme = "dark";
 
 /** Whether a string is one of the declared {@link CHROME_THEMES}. */
 export function isChromeTheme(value: unknown): value is ChromeTheme {
-  return typeof value === "string" && CHROME_THEMES.some((theme) => theme === value);
+  const themes: readonly string[] = CHROME_THEMES;
+  return typeof value === "string" && themes.includes(value);
 }
 
 /** Read the persisted theme, falling back to {@link DEFAULT_THEME} on an absent/unknown value. */
