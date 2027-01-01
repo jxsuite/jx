@@ -220,6 +220,17 @@ let caseState: {
 } | null = null;
 
 /**
+ * A handler compiled from data names its row `_item` and `_index`, as an aggregate names the
+ * element it folds. Outside an aggregate they are the repeater's row, read off state (spec.md
+ * §10.2).
+ */
+function bindRow(code: string): string {
+  return /\b_(?:item|index)\b/.test(code)
+    ? `const _item = state.$map?.item, _index = state.$map?.index; ${code}`
+    : code;
+}
+
+/**
  * Compile a Jx document to pre-rendered HTML + reactive JS module.
  *
  * @param {JxDocument} raw
@@ -313,7 +324,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
         // Call sites stay positional, matching the interpreter.
         initBlocks.push(`state[${JSON.stringify(key)}] = ${emitFormulaFn(def, compiled)};`);
       } else if (isMutating(node.operator)) {
-        onEntries.push([key, { args: ["state", "e"], body: compiled }]);
+        onEntries.push([key, { args: ["state", "e"], body: bindRow(compiled) }]);
       } else {
         computedEntries.push([key, `() => ${compiled}`]);
       }
@@ -333,10 +344,12 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
             eventParam: "e",
             statePrefix: "state",
           });
-          initBlocks.push(`state[${JSON.stringify(key)}] = ${emitStatementsFn(def, compiled)};`);
+          initBlocks.push(
+            `state[${JSON.stringify(key)}] = ${emitStatementsFn(def, bindRow(compiled))};`,
+          );
         } else {
           const compiled = compileStatements(body, { eventParam: "e", statePrefix: "state" });
-          onEntries.push([key, { args: ["state", "e"], async: true, body: compiled }]);
+          onEntries.push([key, { args: ["state", "e"], async: true, body: bindRow(compiled) }]);
         }
       } else if (def.$src) {
         if (roles.get(key) === "computed") {
@@ -626,7 +639,7 @@ function buildClientNode(
           ? {
               args: ["state", "e"],
               async: true,
-              body: compileStatements(body, { eventParam: "e", statePrefix: "state" }),
+              body: bindRow(compileStatements(body, { eventParam: "e", statePrefix: "state" })),
             }
           : {
               args: declaresParameters(val) ? handlerParamNames(val) : ["state", "event"],
@@ -643,7 +656,7 @@ function buildClientNode(
         eventParam: "e",
         statePrefix: "state",
       });
-      handlers.set(key, { args: ["state", "e"], body: compiled });
+      handlers.set(key, { args: ["state", "e"], body: bindRow(compiled) });
       needsBind = true;
     }
   }
@@ -1103,7 +1116,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
       attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; on.${key}(e); }}`;
     } else if (hasStructuredBody(val)) {
       const compiled = compileStatements(val.body, { eventParam: "e", statePrefix: "state" });
-      attrs += ` @${eventName}=\${async (e) => { state.$map = { item, index }; ${compiled} }}`;
+      attrs += ` @${eventName}=\${async (e) => { state.$map = { item, index }; ${bindRow(compiled)} }}`;
     } else if (isFunctionDef(val)) {
       /*
        * SAFETY: hasStructuredBody above took every statement-array body, so `body` is source text
@@ -1130,7 +1143,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
         eventParam: "e",
         statePrefix: "state",
       });
-      attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; ${compiled}; }}`;
+      attrs += ` @${eventName}=\${(e) => { state.$map = { item, index }; ${bindRow(compiled)}; }}`;
     }
   }
 

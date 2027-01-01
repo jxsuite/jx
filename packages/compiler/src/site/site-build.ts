@@ -29,9 +29,10 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
-  isBoolean,
   isJsonObject,
   isMappedArray,
+  isBoolean,
+  isFunction,
   isNonNullObject,
   isNumber,
   isPrototypeDef,
@@ -237,6 +238,7 @@ import type {
   JxDocument,
   JxElement,
   JxHeadEntry,
+  JxDocumentValue,
   JxMappedArray,
   JxPrototypeDef,
   JxStateDefinition,
@@ -3086,7 +3088,16 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     } else if (k === "style" && isNonNullObject(template.style)) {
       const style: JxStyle = { ...template.style };
       for (const [sk, sv] of Object.entries(style)) {
-        if (isTemplateString(sv)) {
+        /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+        const bound = readRowRef(sv as JxDocumentValue, scope);
+        if (!bound.kept) {
+          if (bound.value === undefined) {
+            delete style[sk];
+          } else {
+            /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+            style[sk] = inertValue(bound.value) as string;
+          }
+        } else if (isTemplateString(sv)) {
           const row = evaluateMapTemplate(sv, scope);
           if (row.absent) {
             delete style[sk];
@@ -3102,7 +3113,15 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     } else if (k === "attributes" && isNonNullObject(template.attributes)) {
       const attrs = { ...template.attributes };
       for (const [ak, av] of Object.entries(attrs)) {
-        if (isTemplateString(av)) {
+        /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+        const bound = readRowRef(av as JxDocumentValue, scope);
+        if (!bound.kept) {
+          if (bound.value === undefined) {
+            delete attrs[ak];
+          } else {
+            attrs[ak] = inertValue(bound.value);
+          }
+        } else if (isTemplateString(av)) {
           const row = evaluateMapTemplate(av, scope);
           if (row.absent) {
             delete attrs[ak];
@@ -3148,7 +3167,18 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
         node[k] = (resolved ?? v) as JxElement[string];
       }
     } else {
-      node[k] = v;
+      const bound =
+        /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+        k === "$switch" ? { kept: true as const } : readRowRef(v as JxDocumentValue, scope);
+      if (bound.kept) {
+        node[k] = v;
+      } else if (k === "textContent" && isString(bound.value) && bound.value.includes("${")) {
+        node.innerHTML = inertTextHtml(bound.value);
+      } else if (bound.value !== undefined) {
+        /* SAFETY: a scalar read off the row takes the place of the pointer at the same key, as a
+           row template's substitution does. */
+        node[k] = inertValue(bound.value) as JxElement[string];
+      }
     }
   }
   return node;
@@ -3453,7 +3483,7 @@ function expandMappedArrayStatic(
      hydration, was baked: the page shipped its first rows and a module with no binding to change
      them. A list nested in the template is asked too, because a row left unexpanded inside an
      expanded one would lose the `$map` it reads. */
-  if (!mapTemplate || !listSettled(arrayDef, scope)) {
+  if (!mapTemplate || !listSettled(arrayDef, scope) || handlersReadRow(mapTemplate, scope)) {
     return null;
   }
   // `items` filtered, then sorted, or null when it is not an array or a read threw.
@@ -3475,6 +3505,55 @@ function expandMappedArrayStatic(
     resolveDocTemplates(expanded, childScope, buildResolved);
     return expanded;
   });
+}
+
+/**
+ * Whether a handler anywhere in a row template reads the row it ran for. Only the page's module
+ * publishes `state.$map` (spec.md §10.2), so rows written into the page would hand it nothing. A
+ * `$src` handler's body is a file the build does not open, and is not seen.
+ */
+function handlersReadRow(node: JxDocumentValue, scope: JxScope): boolean {
+  if (Array.isArray(node)) {
+    return node.some((entry) => handlersReadRow(entry, scope));
+  }
+  if (!isNonNullObject(node)) {
+    return false;
+  }
+  return Object.entries(node).some(([key, value]) => {
+    if (!key.startsWith("on") || !isNonNullObject(value)) {
+      /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+      return handlersReadRow(value as JxDocumentValue, scope);
+    }
+    return JSON.stringify(value).includes("$map") || anyFunctionReadsRow(scope);
+  });
+}
+
+/**
+ * Whether any function of the page reads `$map`. A handler may reach the row through another
+ * function it calls, and which one it calls is not read off its body.
+ */
+function anyFunctionReadsRow(scope: JxScope): boolean {
+  /* Descriptors, not values: a computed entry is a getter, and reading it here would run it. */
+  return Object.values(Object.getOwnPropertyDescriptors(scope)).some(
+    ({ value }) => isFunction(value) && String(value).includes("$map"),
+  );
+}
+
+/**
+ * What a `$map/` pointer written on a row comes to. Only text, numbers and booleans can be written
+ * into the page; `kept` leaves anything else as the author wrote it.
+ */
+function readRowRef(value: JxDocumentValue, scope: JxScope) {
+  if (!isRef(value) || !value.$ref.startsWith("$map/")) {
+    return { kept: true as const };
+  }
+  const read = resolveRefValue(value.$ref, scope);
+  if (read === null || read === undefined) {
+    return { kept: false as const, value: undefined };
+  }
+  return isString(read) || isNumber(read) || isBoolean(read)
+    ? { kept: false as const, value: read }
+    : { kept: true as const };
 }
 
 /** A child written inside a component instance, as {@link collectStyles} walks it. */
