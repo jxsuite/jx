@@ -1332,7 +1332,8 @@ describe("the Inspector's Page tab", () => {
   test("a grid's tab offers no title to type into", async () => {
     resetStudioState();
     const tab = resetWorkspaceWithTab(undefined, { documentPath: "stock.csv" });
-    tab.capabilities.modes = ["grid", "source"];
+    // A record opened from a CSV adds its entry view in front of the grid.
+    tab.capabilities.modes = ["entry", "grid", "source"];
     const body = await paint();
     expect(body.textContent).toContain(GRID_TAB_MESSAGE);
     expect(body.querySelector('[data-section="page"]')).toBeNull();

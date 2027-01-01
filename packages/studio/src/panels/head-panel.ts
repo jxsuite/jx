@@ -2066,7 +2066,7 @@ export function renderPageTab(): void {
   unmountEntryInspector(host);
   /* A grid tab holds rows, and a stub where a document would be: a title typed here would have no
      file to be saved to. */
-  if (tab.capabilities.modes[0] === "grid") {
+  if (tab.capabilities.modes.includes("grid")) {
     unmountPagePanelSurface(host);
     if (_host === host) {
       _host = null;
