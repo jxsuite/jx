@@ -528,6 +528,12 @@ export interface ShellState {
   paneSplit: number;
   focusRegion: FocusRegion;
   /**
+   * The region the person last pressed in, typed in or moved the keyboard to: where F6 steps from
+   * (§13.4). Apart from {@link focusRegion}, which a press hands back to the pane so the element
+   * chords are live again.
+   */
+  lastUsedRegion: FocusRegion;
+  /**
    * The workspace on screen — the top bar's selected tab, and the filter every pane's tab strip
    * applies. Written by {@link enterWorkspace} alone. Persisted per project root.
    */
@@ -776,6 +782,7 @@ function createShellState(): ShellState {
     bottomTab: isBottomTabId(saved.bottomTab) ? saved.bottomTab : DEFAULT_BOTTOM_TAB,
     docks,
     focusRegion: "pane",
+    lastUsedRegion: "pane",
     frameHidden: { left: false, right: false },
     paneSplit: clampPaneSplit(saved.paneSplit),
     git: freshGit(),
