@@ -429,7 +429,7 @@ export function schemaPresets(
   });
 }
 
-export interface BoundFields {
+interface BoundFields {
   title: string | null;
   image: string | null;
 }
@@ -438,7 +438,7 @@ export interface BoundFields {
  * The schema fields an entry page's heading and picture read. A collection need not spell them the
  * way the presets do: a menu item is called by its `name`, and its picture may be `image`.
  */
-export function boundFields(schema: ContentTypeSchema | null | undefined): BoundFields {
+function boundFields(schema: ContentTypeSchema | null | undefined): BoundFields {
   const properties = schema?.properties ?? {};
   const image = Object.hasOwn(properties, "cover")
     ? "cover"
