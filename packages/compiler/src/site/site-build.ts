@@ -3836,21 +3836,23 @@ function injectComponentScripts(
      is read from the definition (compiler.md §8.1), and each one found is asked in turn. */
   const fromModule = new Set<string>();
   const shipsModule = (tag: string) => inIsland(tag) || fromModule.has(tag) || !staticTags.has(tag);
-  /* A case's module imports what the case declares in its `$elements`, so the page loads no script
-     for those. It imports nothing else, so any other component the case draws is the page's. */
+  /* A case's module imports what the case declares in its `$elements`, and what those declare in
+     turn, so the page loads no script for a tag drawn only among them. It imports nothing else, so
+     any other component drawn there is the page's. */
   const asked = new Set([...direct].filter((tag) => shipsModule(tag)));
-  const importedWith = new Map<string, readonly string[]>();
   for (const tag of asked) {
-    const definition = definitions.get(tag);
-    // A component the case declares imports its own in turn, all of which the case's reach holds.
-    const imported = (cases.tags.has(tag) ? cases.reach.get(tag) : importedWith.get(tag)) ?? [];
-    for (const next of definition ? renderedComponentTags(definition, definitions) : []) {
-      asked.add(next);
-      if (imported.includes(next)) {
-        importedWith.set(next, imported);
-      } else {
-        fromModule.add(next);
-        direct.add(next);
+    const imported = (cases.tags.has(tag) ? cases.reach.get(tag) : undefined) ?? [];
+    const loadedTogether = new Set([tag]);
+    for (const member of loadedTogether) {
+      const definition = definitions.get(member);
+      for (const next of definition ? renderedComponentTags(definition, definitions) : []) {
+        if (imported.includes(next) && !cases.tags.has(next)) {
+          loadedTogether.add(next);
+        } else {
+          fromModule.add(next);
+          direct.add(next);
+          asked.add(next);
+        }
       }
     }
   }

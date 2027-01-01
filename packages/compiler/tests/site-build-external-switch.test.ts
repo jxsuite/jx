@@ -271,6 +271,24 @@ describe("buildSite — components an external case draws", () => {
       state: { view: "on" },
       title: "Shown",
     });
+    // The page draws the declared component itself, beside a case that may never be chosen.
+    writeJSON(TMP, "pages/both.json", {
+      children: [
+        ...view("./views/case.json").children,
+        { $prototype: "Array", items: { $ref: "#/state/rows" }, map: { tagName: "dr-outer" } },
+        { onclick: { $ref: "#/state/add" }, tagName: "button" },
+      ],
+      state: {
+        add: { $prototype: "Function", body: "state.rows.push(1);" },
+        rows: { default: [] },
+        view: "off",
+      },
+      title: "Both",
+    });
+    writeJSON(TMP, "components/dr-outer.json", {
+      children: [{ tagName: "dr-declared" }],
+      tagName: "dr-outer",
+    });
     writeJSON(TMP, "pages/live.json", { children: [{ tagName: "dr-list" }], title: "Live" });
     writeJSON(TMP, "pages/views/case.json", {
       $elements: [{ $ref: "./_declared.json" }],
@@ -329,4 +347,11 @@ describe("buildSite — components an external case draws", () => {
       expect(html).not.toContain('src="/components/jx-case-');
     });
   }
+
+  it("loads what a declared component draws when the page draws that component too", () => {
+    const html = read(TMP, "dist/both/index.html");
+    for (const tag of ["dr-outer", "dr-declared", "dr-nested", "dr-within", "dr-plain"]) {
+      expect(html).toContain(`src="/components/${tag}.js"`);
+    }
+  });
 });
