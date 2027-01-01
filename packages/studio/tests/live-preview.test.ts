@@ -89,6 +89,25 @@ describe("requestLivePreview", () => {
     expect(evalCalls).toHaveLength(0);
   });
 
+  test("drops the undefined a live assignment reports for itself", async () => {
+    const tab = freshTab();
+    evalAnswer = [
+      {
+        id: "0",
+        values: [
+          ["value", "1"],
+          ["", "undefined"],
+        ],
+      },
+    ];
+    const preview = await requestLivePreview(tab, {
+      operator: "+=",
+      target: { $ref: "#/state/count" },
+      value: 1,
+    });
+    expect([...preview!.values]).toEqual([["value", "1"]]);
+  });
+
   test("carries a live evaluation error through", async () => {
     const tab = freshTab();
     evalAnswer = [{ error: "boom", id: "0", values: [] }];
