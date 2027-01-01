@@ -324,6 +324,17 @@ describe("cell-editor gaps", () => {
     expect(outcome.success).toEqual([true]);
   });
 
+  test("date editor uses a date field for a date and a text field for other text", () => {
+    const column: GridColumn = { editable: true, field: "f", kind: "date", title: "F" };
+    expect(openEditor(column, "2026-03-04").host.querySelector("input")!.type).toBe("date");
+    expect(openEditor(column, null).host.querySelector("input")!.type).toBe("date");
+    for (const value of ["March 4, 2026", "2026-03-04T10:00:00Z"]) {
+      const input = openEditor(column, value).host.querySelector("input")!;
+      expect(input.type).toBe("text");
+      expect(input.value).toBe(value);
+    }
+  });
+
   test("select editor cancels on Escape, once", () => {
     const column: GridColumn = {
       editable: true,

@@ -106,14 +106,17 @@ function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: strin
         cancel();
       }
     };
-    const initial =
-      column.kind === "date"
-        ? cellToText(cell.getValue()).slice(0, 10)
-        : cellToText(cell.getValue());
+    const initial = cellToText(cell.getValue());
+    /* A date field shows nothing for text that is not `YYYY-MM-DD` and would commit that nothing, so
+       such a value (prose, or a date with a time) is edited as the text it is. */
+    const type =
+      inputType === "date" && initial !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(initial)
+        ? "text"
+        : inputType;
     render(
       html`<input
         class="jx-grid-input"
-        type=${inputType}
+        type=${type}
         .value=${live(initial)}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === "Enter") {

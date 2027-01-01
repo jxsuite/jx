@@ -307,8 +307,7 @@ function readRow(declared: TableDef | undefined, row: JsonObject): JsonObject {
 
 /**
  * Report a declared boolean or date column by its schema type. SQLite has neither, so introspection
- * calls them INTEGER and TEXT, and the grid would draw a number box where a checkbox belongs. A
- * date column holding anything but `YYYY-MM-DD` stays as it is: a date field would blank it.
+ * calls them INTEGER and TEXT, and the grid would draw a number box where a checkbox belongs.
  */
 function asDeclared(
   declared: TableDef | undefined,
@@ -321,13 +320,7 @@ function asDeclared(
     if (booleans.has(column.name)) {
       return { ...column, type: "boolean" };
     }
-    const dated =
-      dates.has(column.name) &&
-      rows.every((row) => {
-        const value = row[column.name];
-        return value === null || (isString(value) && /^\d{4}-\d{2}-\d{2}$/.test(value));
-      });
-    return dated ? { ...column, type: "date" } : column;
+    return dates.has(column.name) ? { ...column, type: "date" } : column;
   });
   return { columns: typed, rows: rows.map((row) => readRow(declared, row)) };
 }
