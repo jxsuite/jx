@@ -1323,7 +1323,8 @@ export function createDevServerPlatform() {
         params.set("orderBy", query.orderBy);
       }
       if (query.dir !== undefined) {
-        params.set("dir", query.dir);
+        // Not `dir`: on this wire that names the project root.
+        params.set("orderDir", query.dir);
       }
       const res = await fetch(`/__studio/data/rows?${params}`);
       const data = await readJson<DataRowsResult & ErrorBody>(res);

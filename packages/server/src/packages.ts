@@ -17,6 +17,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import Arborist from "@npmcli/arborist";
 import npa from "npm-package-arg";
+import { refusingLookupsDuring } from "@jxsuite/compiler/format-host";
 import { commitLockfile } from "@jxsuite/create/first-commit";
 import { isNumber, isString } from "@jxsuite/schema/guards";
 import type { PackageInfo, PackageOpResult, PackageVersionInfo } from "@jxsuite/protocol";
@@ -258,7 +259,8 @@ function reify(
         arboristOptions.cache = options.cache;
       }
       const arborist = new Arborist(arboristOptions);
-      await arborist.reify({ ...extra, save: true });
+      // A lookup answered from a half-written node_modules would stick until a restart.
+      await refusingLookupsDuring(root, () => arborist.reify({ ...extra, save: true }));
       if (hadBunLockOnly) {
         await rm(resolve(root, "bun.lock"), { force: true });
         lines.push("Replaced bun.lock with package-lock.json, which Studio installs from.");

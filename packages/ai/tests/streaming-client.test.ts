@@ -91,8 +91,7 @@ function failingReadResponse(error: Error): Response {
   };
   const response = { body: { getReader: () => reader }, ok: true, status: 200 };
   /* SAFETY: a streaming client reads only `ok` and `body.getReader()` of a 2xx response, and only
-     `read()` and `cancel()` of the reader, which are the members built above. A real stream that
-     errored would reject the client's `void reader.cancel()` with nobody to handle it. */
+     `read()` and `cancel()` of the reader, which are the members built above. */
   return response as Response;
 }
 
@@ -1332,5 +1331,29 @@ describe("createProxyStreamingClient on wire version 2", () => {
       REASONING_SIGNATURE: "reasoning_signature",
       STREAM_START: "stream_start",
     });
+  });
+});
+
+describe("createProxyStreamingClient: a stopped reply", () => {
+  it("leaves no unhandled rejection behind an aborted body", async () => {
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls === 1) {
+          controller.enqueue(new TextEncoder().encode(": open\n\n"));
+        } else {
+          controller.error(new DOMException("The connection was closed.", "AbortError"));
+        }
+      },
+    });
+    mockFetch(() => Promise.resolve(new Response(body, { status: 200 })));
+    const client = createProxyStreamingClient({ chatUrl: "http://proxy.invalid/chat", model: "m" });
+    const frames: StreamEvent[] = [];
+    for await (const frame of client.streamChat([], [], "", new AbortController().signal)) {
+      frames.push(frame);
+    }
+    await Bun.sleep(0);
+    expect(frames.at(-1)).toEqual({ stopReason: "cancelled", type: "done" });
   });
 });

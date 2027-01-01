@@ -50,7 +50,7 @@ Operators bring their own rows: the conditional shows **If** / **Then** / **Else
 
 Above the editor, the whole formula reads left to right as a strip of **chips**: the starting value first, then each operation applied to it, with nested branches shown as parenthesized groups. It's the "pipeline" view of the same tree: `$name › trim › toUpperCase`.
 
-Next to chips and operands, green monospace **badges** show live values. Each one is the actual result of that piece of the formula, evaluated against the running page's real data. The root's badge is the formula's final result, and if the formula can't evaluate, the error appears in red instead. Watching the badges while you edit is the fastest way to see where a formula goes wrong.
+Next to chips and operands, green monospace **badges** show live values. Each one is the actual result of that piece of the formula, evaluated against the running page's real data. The root's badge is the formula's final result (an assignment such as `+=` has none, so its chip shows no badge), and if the formula can't evaluate, the error appears in red instead. A formula you have only just started, with no **Target** picked yet, shows no error: there is nothing to evaluate until you choose one. Watching the badges while you edit is the fastest way to see where a formula goes wrong.
 
 In the compact inline editor the chips are a summary; clicking them to navigate is what the **[formula workspace](/docs/studio/logic/formula-workspace)** is for.
 

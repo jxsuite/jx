@@ -651,6 +651,7 @@ export interface DataRowsQuery {
   offset?: number;
   /** Column to order by (must exist on the table). */
   orderBy?: string;
+  /** Sort direction. Sent as `orderDir` on the HTTP route, where `dir` names the project root. */
   dir?: SortDirection;
 }
 
@@ -660,6 +661,8 @@ export interface DataColumnMeta {
   type: string;
   pk?: boolean;
   nullable?: boolean;
+  /** The table's declared schema lists this column in `required`. */
+  required?: boolean;
 }
 
 /** Result of the data-rows route. */

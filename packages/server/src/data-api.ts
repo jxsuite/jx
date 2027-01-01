@@ -160,6 +160,13 @@ function getRegistry(projectRoot: string, config: ProjectConfig): Promise<Extens
   const registry = buildProjectExtensionRegistry(projectRoot, config);
   if (stamp) {
     registryCache.set(projectRoot, { ...stamp, registry });
+    /* A failed build is not kept: the usual one is a project whose install has not finished, and
+       an install leaves `project.json` as it was. The caller still gets the rejection. */
+    void registry.catch(() => {
+      if (registryCache.get(projectRoot)?.registry === registry) {
+        registryCache.delete(projectRoot);
+      }
+    });
   }
   return registry;
 }
@@ -316,11 +323,26 @@ function asDeclared(
 ): Pick<DataRowsResult, "columns" | "rows"> {
   const booleans = declaredColumns(declared, "boolean");
   const dates = declaredColumns(declared, "string", "date");
+  // The connector creates every declared column nullable, so `required` lives only in the schema.
+  const schema: unknown = declared?.schema;
+  const properties = isJsonObject(schema) ? schema.properties : undefined;
+  const required = new Set(
+    isJsonObject(schema) && Array.isArray(schema.required)
+      ? schema.required
+          .filter(isString)
+          // A to-one reference is stored as `<name>_id`.
+          .map((name) => {
+            const property = isJsonObject(properties) ? properties[name] : undefined;
+            return isJsonObject(property) && isString(property.$ref) ? `${name}_id` : name;
+          })
+      : [],
+  );
   const typed = columns.map((column) => {
+    const out = required.has(column.name) ? { ...column, required: true } : column;
     if (booleans.has(column.name)) {
-      return { ...column, type: "boolean" };
+      return { ...out, type: "boolean" };
     }
-    return dates.has(column.name) ? { ...column, type: "date" } : column;
+    return dates.has(column.name) ? { ...out, type: "date" } : out;
   });
   return { columns: typed, rows: rows.map((row) => readRow(declared, row)) };
 }
@@ -953,7 +975,8 @@ export async function handleDataApi(
         if (orderBy) {
           query.orderBy = orderBy;
         }
-        if (url.searchParams.get("dir") === "desc") {
+        // `dir` on this route is the project root, so the sort direction travels as `orderDir`.
+        if (url.searchParams.get("orderDir") === "desc") {
           query.dir = "desc";
         }
         return Response.json(await queryDataRows(projectRoot, query));
