@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.9.8\
+**Version:** 0.9.14\
 **Status:** Implemented\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -999,6 +999,12 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.9.14** (2027-01-01) — §8.1: each hole of a row drawn in the browser is guarded on its own and warns once after pending lookups, and a component’s data handlers reach their row.
+- **0.9.13** (2027-01-01) — §2.3: converting the project root reports only the project file and documents.
+- **0.9.12** (2027-01-01) — §8.1: a component that declares formAssociated is never static, so its module loads and it joins the form.
+- **0.9.11** (2027-01-01) — §8.1: a repeater with a handler reading state.$map or a member write is left to the client, and row $map pointers are written into the page.
+- **0.9.10** (2027-01-01) — §8.1: a built page's bindings keep a single expression's type and catch their own throws, as spec.md §6.1 says.
+- **0.9.9** (2027-01-01) — §2.2 a template that reads the row of a list expanded at build time and finds nothing writes nothing.
 - **0.9.8** (2026-12-30) — §2.2 a template's result is never read as a template again in a text child, a style value or a component's prop, as in every other position.
 - **0.9.7** (2026-12-30) — §4.3: a text property bound to a $ref binds its reflected attribute, or its live value with an empty fallback, so a missing value writes nothing.
 - **0.9.6** (2026-12-30) — §4.7: a list row's attributes follow the §4.3 rule in both generated-module targets, so a bound value that resolves to nothing removes the attribute and a boolean is presence or text by its attribute's family.
@@ -1108,4 +1114,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.9.8_
+_`@jxsuite/compiler` Specification v0.9.14_

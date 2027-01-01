@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.42-draft\
+**Version:** 0.9.51-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -2566,6 +2566,15 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.51-draft** (2027-01-01) — §4.3: an unusable $ref data file is a build error naming the route.
+- **0.9.50-draft** (2027-01-01) — §3.1: url is read without a trailing slash.
+- **0.9.49-draft** (2027-01-01) — §12.2: the preview servers redirect a directory route to its trailing slash and serve <route>.html.
+- **0.9.48-draft** (2027-01-01) — §6.4: the repeater example names its array with items.
+- **0.9.47-draft** (2027-01-01) — §14.2: a flat page's script module is <name>.app.js, and the not-found page loads its module from the site root.
+- **0.9.46-draft** (2027-01-01) — §9.3: a media reference percent-encodes a name holding #, ? or %, and the build, usage count and rename read it.
+- **0.9.45-draft** (2027-01-01) — §7.2 is Implemented: the Content home has the grid's View panel, its Table follows the saved view's columns, sort and grouping, and §7.1 names the Content home in place of the Browse canvas.
+- **0.9.44-draft** (2027-01-01) — A directory content source naming no format is read file by file, by each file's extension.
+- **0.9.43-draft** (2027-01-01) — A folder source with no format that is not a folder fails the load; Studio's grid lists every file the loader reads.
 - **0.9.42-draft** (2026-12-30) — §9.2.8 an image in an external store gets its own focal point too.
 - **0.9.41-draft** (2026-12-30) — §8.3 the title is written as text, and no text can end a script or style entry early.
 - **0.9.40-draft** (2026-12-30) — §9.2.2 an image wrapped in a `<picture>` keeps its styles, class, id and focal point on the `<img>`, inside a component instance too.

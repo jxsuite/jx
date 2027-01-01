@@ -2,9 +2,9 @@
 
 ## Interface Elements Authored as Jx Documents
 
-**Version:** 0.1.87\
+**Version:** 0.1.92\
 **Status:** Implemented\
-**Updated:** 2026-12-22\
+**Updated:** 2027-01-01\
 **License:** MIT\
 **Applies to:** `packages/ui/`, `packages/studio/src/surfaces/`
 
@@ -516,6 +516,11 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.1.92** (2027-01-01) — jx-split takes valuetext, announced in place of the percentage.
+- **0.1.91** (2027-01-01) — A dirty jx-tab's accessible name ends with ", unsaved changes".
+- **0.1.90** (2027-01-01) — jx-color-field takes a placeholder, shown in its empty text field, and the Style tab's colour rows pass it the inherited or initial colour.
+- **0.1.89** (2027-01-01) — jx-color-field's text field takes any colour the platform reads and keeps it as written, refusing text left unclosed; the picker follows that colour, and format governs only what the picker and system doors write.
+- **0.1.88** (2027-01-01) — jx-number-field takes hint, its control's native title, and jx-dialog takes confirm-loading.
 - **0.1.87** (2026-12-22) — §5.3 jx-field's invalid takes the label from warning when a row carries both.
 - **0.1.86** (2026-12-11) — Studio's notification stack is a jx-toast-host of jx-toast elements, silent because notify() announces every record, with each toast's clock and close replacing the shell's own timers; the jx-popover row says a panel shown from a source is anchored to it, with measured coordinates as the fallback. The kit graduates to Implemented.
 - **0.1.85-draft** (2026-12-11) — §6 is implemented: jx-menu at every level and jx-dialog with its backdrop fade in and out through starting-style and allow-discrete transitions on display and overlay; a popover opened from a control inside an open jx-dialog renders in its overlay slot, found by overlaySlotFor and used by Studio's getLayerSlot, openMenu and openPopoverSurface; the text names the --show and --close commands jx-dialog answers.
@@ -607,4 +612,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx UI Kit Specification v0.1.87_
+_Jx UI Kit Specification v0.1.92_

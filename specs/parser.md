@@ -2,9 +2,9 @@
 
 ## Content Formats and the Reference Format-Extension Classes
 
-**Version:** 0.3.13-draft\
+**Version:** 0.4.0-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -365,6 +365,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.0-draft** (2027-01-01) — CSV keeps what is inside quotes, and a quote inside a bare value is text.
+- **0.3.15-draft** (2027-01-01) — An array cell of a CSV keeps the commas of an item wrapped in double quotes.
+- **0.3.14-draft** (2027-01-01) — §5 defers to jx-markdown.md §12.8 for what roundtrip serialization normalizes and refuses.
 - **0.3.13-draft** (2026-12-30) — §9.1 a content type that reads an external store has no asset mount.
 - **0.3.12-draft** (2026-12-04) — §3 and §10: the Markdown class's type is what every Jx server sends for .md once the parser is enabled, and the core table answers where no registry does.
 - **0.3.11-draft** (2026-12-04) — §10 describes mdast as a specification only the parser's own modules exchange, not a library, which is why it is not cited, and points at §1 for remark and unified.
@@ -401,4 +404,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/parser` Specification v0.3.13-draft_
+_`@jxsuite/parser` Specification v0.4.0-draft_

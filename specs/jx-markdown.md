@@ -1,8 +1,8 @@
 # Jx Markdown Specification
 
-**Version:** 0.1.18\
+**Version:** 0.2.4\
 **Status:** Implemented\
-**Updated:** 2026-12-31\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -512,6 +512,11 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.2.4** (2027-01-01) — §4.3: a text directive's name starts with an ASCII letter; a colon before anything else is text.
+- **0.2.3** (2027-01-01) — §12.8: frontmatter that names no document key (a comment, a list, a line of text, a shadowed children entry) is kept on save and sets nothing.
+- **0.2.2** (2027-01-01) — §12.8: a save keeps the empty paragraphs of a file that writes <p></p> itself.
+- **0.2.1** (2027-01-01) — §10: a save keeps HTML comments and declarations that stand on their own lines between top-level blocks.
+- **0.2.0** (2027-01-01) — A bare text directive that names neither a void nor a custom element is read as text.
 - **0.1.18** (2026-12-31) — §12.8: roundtrip serialization re-parses to the document it was given up to the normalizations it names, and refuses what no directive can carry; --id carries an element's ID annotation, and collapseDotPaths writes keyword segments unprefixed.
 - **0.1.17-draft** (2026-12-11) — §6.6: script and style code serializes as a textContent attribute and round-trips unchanged.
 - **0.1.16-draft** (2026-12-04) — A repeater round-trips whatever its map template is and wherever it sits: list items and table parts are written as directives, a leaf directive's label is its inline content, a list or table holding a repeater is written as directives, a bound textContent is written as a dot-path attribute, and the worked example parses as shown.

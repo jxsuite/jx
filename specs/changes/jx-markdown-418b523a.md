@@ -1,6 +1,0 @@
----
-spec: jx-markdown.md
-level: major
----
-
-A bare text directive that names neither a void nor a custom element is read as text
