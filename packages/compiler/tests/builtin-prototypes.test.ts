@@ -4,15 +4,17 @@
  * prove both targets link and render one.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import type { JxDocument, JxPrototypeDef } from "@jxsuite/schema/types";
 import { resolvePrototype } from "@jxsuite/runtime";
+import type { GetStore } from "@jxsuite/runtime/indexed-db";
 import type { JxScope, JxScopeValue } from "@jxsuite/runtime/types";
 import { computed, effect, isRef, reactive } from "@vue/reactivity";
+import { IDBFactory } from "fake-indexeddb";
 import { Window } from "happy-dom";
 import { IDB_HELPER, lowerBuiltInPrototype } from "../src/targets/builtin-prototypes";
 import { compileClient } from "../src/targets/compile-client";
@@ -153,98 +155,149 @@ describe("a compiled built-in agrees with the interpreter", () => {
   });
 });
 
-interface OpenEvent {
-  target: { result: object };
-}
-
-/** An `indexedDB` that records what is asked of it, whose one request the test settles. */
-function stubIndexedDB() {
-  const calls: unknown[][] = [];
-  const listeners: Record<string, (event: OpenEvent) => void> = {};
-  const db = {
-    createObjectStore: (...args: unknown[]) => {
-      calls.push(["createObjectStore", ...args]);
-      return { createIndex: (...index: unknown[]) => calls.push(["createIndex", ...index]) };
-    },
-    objectStoreNames: { contains: () => false },
-    transaction: (...args: unknown[]) => {
-      calls.push(["transaction", ...args]);
-      return { objectStore: (name: string) => `store ${name}` };
-    },
-  };
-  Object.defineProperty(globalThis, "indexedDB", {
-    configurable: true,
-    value: {
-      open: (...args: unknown[]) => {
-        calls.push(["open", ...args]);
-        return {
-          addEventListener: (type: string, listener: (event: OpenEvent) => void) => {
-            listeners[type] = listener;
-          },
-          error: { message: "refused" },
-        };
-      },
-    },
-  });
-  return { calls, fire: (type: string) => listeners[type]!({ target: { result: db } }) };
-}
-
 interface OpenedStore {
-  getStore: (mode?: string) => Promise<string>;
+  getStore: GetStore;
 }
 
-/** The value of an entry whose database has opened. */
-function openedStore(value: JxScopeValue): OpenedStore {
+/** The value of an entry, once its database has opened or been refused. */
+async function settled(state: JxScope): Promise<JxScopeValue> {
+  for (let turn = 0; turn < 200 && valueOf(state) === null; turn += 1) {
+    await Bun.sleep(1);
+  }
+  return valueOf(state);
+}
+
+/** The opened store an entry holds. */
+async function openedStore(state: JxScope): Promise<OpenedStore> {
   const isOpened = (entry: JxScopeValue): entry is JxScopeValue & OpenedStore =>
     isNonNullObject(entry) && "getStore" in entry && isFunction(entry.getStore);
+  const value = await settled(state);
   if (!isOpened(value)) {
-    throw new TypeError("Expected an opened store");
+    throw new TypeError(`Expected an opened store, got ${JSON.stringify(value)}`);
   }
   return value;
 }
 
-describe("a compiled IndexedDB entry agrees with the interpreter", () => {
-  afterAll(() => {
-    Reflect.deleteProperty(globalThis, "indexedDB");
-  });
+/** The result of one request on a store, in a transaction of its own. */
+async function ask<T>(
+  { getStore }: OpenedStore,
+  request: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const store = await getStore();
+  return done(request(store));
+}
 
-  for (const def of [
-    { $prototype: "IndexedDB", database: "d", store: "s" },
-    {
-      $prototype: "IndexedDB",
-      autoIncrement: false,
-      database: "d",
-      indexes: [
-        { keyPath: "at", name: "byAt" },
-        { keyPath: "n", name: "byN", unique: true },
-      ],
-      keyPath: "key",
-      store: "s",
-      version: 3,
-    },
-  ]) {
-    test(`opening, upgrading and reading at version ${def.version ?? 1}`, async () => {
-      const seen: unknown[] = [];
-      for (const resolveEntry of [compiled, interpreted]) {
-        const { calls, fire } = stubIndexedDB();
-        const state = await resolveEntry(def);
-        const before = valueOf(state);
-        fire("upgradeneeded");
-        fire("success");
-        const { getStore, ...ready } = openedStore(valueOf(state));
-        const stores = [await getStore(), await getStore("readonly")];
-        fire("error");
-        seen.push({ before, calls, failed: valueOf(state), ready, stores });
-      }
-      expect(seen[0]).toEqual(seen[1]);
-      expect(seen[0]).toMatchObject({
-        before: null,
-        failed: { error: "refused" },
-        ready: { database: "d", isReady: true, store: "s", version: def.version ?? 1 },
-      });
+/** The result of one request. */
+function done<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((settle, refuse) => {
+    request.addEventListener("success", () => settle(request.result));
+    request.addEventListener("error", () => refuse(request.error));
+  });
+}
+
+for (const [tier, fill] of [
+  ["compiled", compiled],
+  ["interpreted", interpreted],
+] as const) {
+  describe(`an IndexedDB entry, ${tier}`, () => {
+    beforeEach(() => {
+      globalThis.indexedDB = new IDBFactory();
     });
-  }
-});
+
+    afterAll(() => {
+      Reflect.deleteProperty(globalThis, "indexedDB");
+    });
+
+    const entry = (store: string, rest: Partial<JxPrototypeDef> = {}): JxPrototypeDef => ({
+      $prototype: "IndexedDB",
+      database: "d",
+      store,
+      ...rest,
+    });
+
+    test("holds null, then the store it declares", async () => {
+      const state = await fill(
+        entry("s", {
+          autoIncrement: false,
+          indexes: [
+            { keyPath: "at", name: "byAt" },
+            { keyPath: "n", name: "byN", unique: true },
+          ],
+          keyPath: "key",
+          version: 3,
+        }),
+      );
+      expect(valueOf(state)).toBeNull();
+      const opened = await openedStore(state);
+      expect(opened).toMatchObject({ database: "d", isReady: true, store: "s", version: 3 });
+      const store = await opened.getStore();
+      expect([store.keyPath, store.autoIncrement, store.transaction.mode]).toEqual([
+        "key",
+        false,
+        "readwrite",
+      ]);
+      expect([store.index("byAt").unique, store.index("byN").unique]).toEqual([false, true]);
+    });
+
+    test("defaults to an auto-incremented id, at version 1", async () => {
+      const opened = await openedStore(await fill(entry("s")));
+      expect(opened).toMatchObject({ version: 1 });
+      const key = await ask(opened, (store) => store.add({ text: "a" }));
+      expect(await ask(opened, (store) => store.get(key))).toEqual({ id: key, text: "a" });
+    });
+
+    test("getStore passes the transaction's mode and options on", async () => {
+      const opened = await openedStore(await fill(entry("s")));
+      const { transaction } = await opened.getStore("readonly", { durability: "strict" });
+      expect([transaction.mode, transaction.durability]).toEqual(["readonly", "strict"]);
+    });
+
+    test("entries share a database, each with its own store", async () => {
+      const opened = await Promise.all(
+        ["a", "b", "c"].map(async (name) => {
+          const state = await fill(entry(name));
+          return openedStore(state);
+        }),
+      );
+      for (const table of opened) {
+        await ask(table, (store) => store.put({ id: 1 }));
+      }
+      const counts = opened.map((table) => ask(table, (store) => store.count()));
+      expect(await Promise.all(counts)).toEqual([1, 1, 1]);
+    });
+
+    test("an entry added in a later release keeps what is stored", async () => {
+      const before = await openedStore(await fill(entry("a")));
+      await ask(before, (store) => store.put({ id: 1 }));
+      const added = await openedStore(await fill(entry("b")));
+      expect(await ask(added, (store) => store.count())).toBe(0);
+      // A page opened afterwards declares version 1 of a database that is now past it.
+      const after = await openedStore(await fill(entry("a")));
+      expect(await ask(after, (store) => store.count())).toBe(1);
+    });
+
+    test("opens again after another page deletes the database", async () => {
+      const opened = await openedStore(await fill(entry("a")));
+      await done(indexedDB.deleteDatabase("d"));
+      const stores = await Promise.all([opened.getStore(), opened.getStore()]);
+      expect(stores.map((store) => store.name)).toEqual(["a", "a"]);
+    });
+
+    test("holds the error when the browser refuses the database", async () => {
+      const state = await fill(entry("s", { version: -1 }));
+      expect(await settled(state)).toEqual({ error: expect.any(String) });
+    });
+
+    test("holds the error when the browser refuses by throwing", async () => {
+      // A sandboxed frame has an `indexedDB` whose `open` throws.
+      indexedDB.open = () => {
+        throw new DOMException("denied", "SecurityError");
+      };
+      const state = await fill(entry("s"));
+      expect(await settled(state)).toEqual({ error: "denied" });
+    });
+  });
+}
 
 describe("a compiled stored entry agrees with the interpreter", () => {
   /** Stand in for both stores, and answer what they hold. */
@@ -342,25 +395,6 @@ describe("a compiled stored entry agrees with the interpreter", () => {
   });
 });
 
-describe("a browser that refuses IndexedDB by throwing", () => {
-  afterAll(() => {
-    Reflect.deleteProperty(globalThis, "indexedDB");
-  });
-
-  test("leaves the error on the entry, and the module runs on", () => {
-    Object.defineProperty(globalThis, "indexedDB", {
-      configurable: true,
-      value: {
-        open: () => {
-          throw new DOMException("denied", "SecurityError");
-        },
-      },
-    });
-    const state = compiled({ $prototype: "IndexedDB", database: "d", store: "s" });
-    expect(valueOf(state)).toEqual({ error: "denied" });
-  });
-});
-
 const TMP = resolve(import.meta.dir, "__test-builtin-prototypes__");
 
 /**
@@ -412,7 +446,7 @@ describe("both targets", () => {
   /** Load a module whose document is on the page, then read the three values before and after. */
   async function drive(name: string, source: string): Promise<(string | undefined)[][]> {
     expect(source.split(`function ${IDB_HELPER}`).length).toBe(2);
-    stubIndexedDB();
+    globalThis.indexedDB = new IDBFactory();
     writeFileSync(resolve(TMP, name), source, "utf8");
     await import(resolve(TMP, name));
     const read = () =>

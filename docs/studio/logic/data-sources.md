@@ -55,7 +55,9 @@ For larger structured data the browser stores locally:
 
 - **Database**: the database name.
 - **Store**: the object store within it.
-- **Version**: the schema version number.
+- **Version**: the lowest version the database opens at. Leave it at 1: adding a store does not need a new version.
+
+Several entries can use the same database, each with its own store.
 
 ## FormData: the state of a form
 

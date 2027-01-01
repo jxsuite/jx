@@ -27,40 +27,55 @@ export interface LoweredBuiltIn {
 export const IDB_HELPER = "__jxIdbOpen";
 
 /**
- * The source of {@link IDB_HELPER}, which restates the runtime's `IndexedDB` case. It is inlined,
- * as the attribute rule is (`attrHelperSource`), because a built site's module loads without
- * `@jxsuite/runtime`. A browser may refuse by throwing, in a sandboxed frame for one; the entry
- * then holds the error, because a throw here would stop the whole page module or element.
+ * The source of {@link IDB_HELPER}, which restates the runtime's `openIndexedStore`
+ * (`indexed-db.ts`). It is inlined, as the attribute rule is (`attrHelperSource`), because a built
+ * site's module loads without `@jxsuite/runtime`.
  *
  * @returns {string}
  */
 export function idbHelperSource(): string {
   return `function ${IDB_HELPER}(o, set) {
-  let r;
-  try {
-    r = indexedDB.open(o.database, o.version);
-  } catch (e) {
-    set({ error: e.message });
-    return;
-  }
-  r.addEventListener('upgradeneeded', (e) => {
-    const db = e.target.result;
-    if (!db.objectStoreNames.contains(o.store)) {
-      const s = db.createObjectStore(o.store, { autoIncrement: o.autoIncrement, keyPath: o.keyPath });
-      for (const i of o.indexes) s.createIndex(i.name, i.keyPath, { unique: i.unique ?? false });
-    }
-  });
-  r.addEventListener('success', (e) => {
-    const db = e.target.result;
-    set({
-      database: o.database,
-      getStore: (mode = 'readwrite') => Promise.resolve(db.transaction(o.store, mode).objectStore(o.store)),
-      isReady: true,
-      store: o.store,
-      version: o.version,
+  const connect = (version) => new Promise((resolve, reject) => {
+    const r = indexedDB.open(o.database, version);
+    r.addEventListener('upgradeneeded', () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains(o.store)) {
+        const s = db.createObjectStore(o.store, { autoIncrement: o.autoIncrement, keyPath: o.keyPath });
+        for (const i of o.indexes) s.createIndex(i.name, i.keyPath, { unique: i.unique ?? false });
+      }
+    });
+    r.addEventListener('success', () => {
+      const db = r.result;
+      if (db.objectStoreNames.contains(o.store)) { resolve(db); return; }
+      db.close();
+      resolve(connect(db.version + 1));
+    });
+    r.addEventListener('error', () => {
+      if (r.error?.name === 'VersionError') resolve(connect());
+      else reject(r.error ?? new Error('The database could not be opened'));
     });
   });
-  r.addEventListener('error', () => set({ error: r.error?.message }));
+  let connection = null;
+  const forget = () => { connection = null; };
+  const open = async () => {
+    const db = await connect(o.version);
+    db.addEventListener('versionchange', () => { forget(); db.close(); });
+    db.addEventListener('close', forget);
+    return db;
+  };
+  const connected = () => {
+    if (!connection) {
+      connection = open();
+      connection.catch(forget);
+    }
+    return connection;
+  };
+  const getStore = async (mode = 'readwrite', options = {}) =>
+    (await connected()).transaction(o.store, mode, options).objectStore(o.store);
+  connected().then(
+    () => set({ database: o.database, getStore, isReady: true, store: o.store, version: o.version }),
+    (e) => set({ error: e.message }),
+  );
 }`;
 }
 

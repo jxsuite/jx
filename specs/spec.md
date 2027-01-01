@@ -1273,7 +1273,7 @@ Parameters are serialized in key order with `URLSearchParams` encoding. An array
 | `LocalStorage`    | Storage API  | **Implemented** — reactive read/write with persistence                                                                                                                                                                                                    |
 | `SessionStorage`  | Storage API  | **Implemented** — session-scoped reactive storage                                                                                                                                                                                                         |
 | `Cookie`          | Cookie API   | **Implemented** — maxAge, path, domain, secure, sameSite (see §11.2a)                                                                                                                                                                                     |
-| `IndexedDB`       | IDB API      | **Implemented** — store creation, indexes, `getStore`                                                                                                                                                                                                     |
+| `IndexedDB`       | IDB API      | **Implemented** — store creation, indexes, `getStore` (see §11.2b)                                                                                                                                                                                        |
 | `Array`           | —            | **Implemented** — dynamic mapped list (see §10)                                                                                                                                                                                                           |
 | `Set`             | —            | **Implemented** — `new Set(default)`                                                                                                                                                                                                                      |
 | `Map`             | —            | **Implemented** — `new Map(Object.entries(default))`                                                                                                                                                                                                      |
@@ -1302,6 +1302,16 @@ Two attributes are absent on purpose, and neither is a missing feature:
 The cookie **name is data, never pattern syntax**: the reader splits the cookie header rather than building a regular expression from an author-supplied name.
 
 The binding writes the cookie when the entry is created and again on every change, so a declared `default` reaches the server from the first load, in the interpreter and in compiled output alike. **Consent consequence:** a page with a `Cookie` entry sets that cookie on the visitor's first visit, before any interaction, in a built site as in the interpreter. A site that gates cookies on consent must not declare the entry until consent is given, or must treat it as a cookie it sets on load.
+
+#### 11.2b The `IndexedDB` prototype's database
+
+> **Status: Implemented.** The runtime opens an entry through `openIndexedStore` (`packages/runtime/src/indexed-db.ts`), and a built module through an inlined copy (`idbHelperSource()` in `packages/compiler/src/targets/builtin-prototypes.ts`). One set of tests runs over both.
+
+An entry is `null` until its database opens. It then holds `{ database, store, version, isReady: true, getStore }`, or `{ error }` with the reason when the browser refuses. `getStore(mode = "readwrite", options)` opens a transaction on the entry's store alone, with the [IndexedDB](https://w3c.github.io/IndexedDB/) transaction options, and resolves to the `IDBObjectStore`.
+
+**Entries may share a `database`.** An entry whose store the open database lacks opens it again one version up and creates the store, whatever the entry's order and whenever it was added, so every entry has its store and nothing stored is lost. The declared `version` is therefore the lowest version the database opens at, not the one it stays at: a database already past it opens as it is. `keyPath`, `autoIncrement` and `indexes` apply when the store is created, and changing them does not change a store that exists.
+
+**An entry's connection gives way to an upgrade.** It closes when another entry, tab or script asks to upgrade or delete the database, and the next `getStore` opens it again. A connection some other script holds open without doing the same delays the upgrade until it closes, and an entry waiting on that upgrade stays `null` until then.
 
 ### 11.3 Timing Values
 

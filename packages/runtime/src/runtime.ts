@@ -38,6 +38,7 @@ import {
   transposeCanvasOverlaySelector,
 } from "./css.ts";
 import type { CssBuildOptions, HostTree, ShadowSetting } from "./css.ts";
+import { openIndexedStore } from "./indexed-db.ts";
 import { requestUrl } from "./request-url.ts";
 import type { RequestUrlValue } from "./request-url.ts";
 import { associateForm } from "./form-association.ts";
@@ -4628,32 +4629,14 @@ export async function resolvePrototype(
       if (!database || !store) {
         throw new Error(`Jx: IndexedDB entry '${key}' requires database and store`);
       }
-      const req = indexedDB.open(database, version);
-      req.addEventListener("upgradeneeded", (e) => {
-        // SAFETY: an open request's events are dispatched at the request itself.
-        const db: IDBDatabase = (e.target as IDBOpenDBRequest).result;
-        if (!db.objectStoreNames.contains(store)) {
-          const os = db.createObjectStore(store, { autoIncrement, keyPath });
-          for (const i of indexes) {
-            os.createIndex(i.name, i.keyPath, { unique: i.unique ?? false });
-          }
-        }
-      });
-      req.addEventListener("success", (e) => {
-        // SAFETY: an open request's events are dispatched at the request itself.
-        const db: IDBDatabase = (e.target as IDBOpenDBRequest).result;
-        idbState.value = {
-          database,
-          getStore: (mode: IDBTransactionMode = "readwrite") =>
-            Promise.resolve(db.transaction(store, mode).objectStore(store)),
-          isReady: true,
-          store,
-          version,
-        };
-      });
-      req.addEventListener("error", () => {
-        idbState.value = { error: req.error?.message };
-      });
+      openIndexedStore({ autoIncrement, database, indexes, keyPath, store, version }).then(
+        (opened) => {
+          idbState.value = { ...opened };
+        },
+        (error: DOMException) => {
+          idbState.value = { error: error.message };
+        },
+      );
       return idbState;
     }
 
