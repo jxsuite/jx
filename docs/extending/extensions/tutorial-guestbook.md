@@ -56,7 +56,7 @@ The guestbook stores entries in an ordinary connector table instead of hand-roll
 "guestbook": { "table": "guestbook", "moderation": true }
 ```
 
-Because this is a standard table, `jx db push` creates it additively, the dev server's local SQLite stand-in serves it, and the Studio [data grid](/docs/studio/data/grid) doubles as your moderation console: tick `approved` there. The grid bypasses table permissions, while `/_jx/data/guestbook` refuses every visitor.
+Because this is a standard table, `jx db push` creates it additively, the dev server's local SQLite stand-in serves it, and the Studio [data grid](/docs/studio/data/grid) doubles as your moderation console: tick `approved` there. The grid bypasses table permissions, while `/_jx/data/guestbook` refuses every visitor. You should now see `jx db push` report one `create table` statement for `guestbook`.
 
 ## 3. The mount
 
@@ -68,7 +68,7 @@ Moderation needs server-side logic, so the class also declares a [server block](
 
 `module` is the package export the deployed worker imports `Guestbook` from, so list `./worker` in your `package.json` `exports`, pointing at the same file as the class's `$implementation`. Ship that file as JavaScript, or build it as the [TOML tutorial](/docs/extending/extensions/tutorial-toml-format) does. The dev server runs the class through `$implementation`, but `jx dev` builds the site before it serves, and that build stops without `module`, as `jx build` does.
 
-Order 30 places it after auth (10) and the data mount (20), so by the time your `mount(options, ctx)` runs, `ctx.auth` is published. The mount returns a fetch-style handler. It finds its table through `options.sections.guestbook`, opens a database from `options.sections.connections` with the matching provider in `options.connectors`, and answers two requests: `GET` returns the approved rows, and `POST` accepts an entry from a signed-in visitor (`ctx.auth.getSession`), stamping it unapproved when `moderation` is on. Because the mount queries the database itself, the table's closed permissions do not limit it, and every rule about who may do what lives in this handler. `Auth.mount` in `extensions/auth/src/worker.ts` is the pattern to copy: per-isolate state in the closure, the handler as the return value, secrets only ever read from `env`.
+Order 30 places it after auth (10) and the data mount (20), so by the time your `mount(options, ctx)` runs, `ctx.auth` is published. The mount returns a fetch-style handler. It finds its table through `options.sections.guestbook`. It opens a database from `options.sections.connections` with the matching provider in `options.connectors`, calling its `dialect` with `{ ...connection, $name: "main" }` so that it opens the same database as `jx db push`. It answers two requests. `GET` returns the approved rows. `POST` accepts an entry from a signed-in visitor (`ctx.auth.getSession`) and stamps it unapproved when `moderation` is on. Because the mount queries the database itself, the table's closed permissions do not limit it, and every rule about who may do what lives in this handler. `Auth.mount` in `extensions/auth/src/worker.ts` is the pattern to copy: per-isolate state in the closure, the handler as the return value, secrets only ever read from `env`.
 
 You should now see `jx dev` answering under `/_jx/guestbook`, with the same behavior the generated worker will have in production.
 
@@ -89,7 +89,7 @@ The visitor-facing page needs no extension-specific runtime. A `Request` state e
 }
 ```
 
-The `onsubmit` property goes on the `form` element. Each input writes its value into `state` with an `oninput` assignment, and a list maps over `state.entries`. The connector's `TableQuery` and `TableInsert` classes are the right tools for tables visitors may use directly. Here they would reach `/_jx/data`, which is closed.
+The `onsubmit` property goes on the `form` element. Each input writes its value into `state` with an `oninput` assignment, and a list maps over `state.entries`. You should now see a signed-out visitor told to sign in, and a signed-in visitor's entry appear in the list after you approve it in the data grid.
 
 ## 5. Ship it
 
@@ -99,17 +99,17 @@ A project adds the package and syncs:
 { "extensions": ["@jxsuite/parser", "@jxsuite/connector", "@jxsuite/auth", "@acme/jx-guestbook"] }
 ```
 
-Then `jx schema && jx db push`, with `BETTER_AUTH_SECRET` set in `.dev.vars` for auth. You should now have a moderated, auth-gated guestbook with validation in the project file, a Studio settings section, and dev-server parity. None of it required changes to any core package.
+Then `jx schema && bunx --bun jx db push`, with `BETTER_AUTH_SECRET` set in `.dev.vars` for auth. The local `sqlite` provider needs Bun, which is what `--bun` asks for. You should now have a moderated, auth-gated guestbook with validation in the project file, a Studio settings section, and dev-server parity. None of it required changes to any core package.
 
 ## What you built
 
-| Piece               | Mechanism                             | First-party reference                      |
-| ------------------- | ------------------------------------- | ------------------------------------------ |
-| `guestbook` section | `project` block + schema fragment     | `extensions/connector/src/Data.class.json` |
-| Settings form       | `$studio.settings` (`layout: "form"`) | `extensions/auth/src/Auth.class.json`      |
-| Entries table       | a `data` table closed to `/_jx/data`  | `extensions/connector/src/Data.class.json` |
-| `/_jx/guestbook`    | `server` block + `mount`, order 30    | `extensions/auth/src/worker.ts`            |
-| Page state          | `Request` entry and a form handler    | `extensions/connector/src/Data.class.json` |
+| Piece               | Mechanism                             | First-party reference                             |
+| ------------------- | ------------------------------------- | ------------------------------------------------- |
+| `guestbook` section | `project` block + schema fragment     | `extensions/connector/src/Data.class.json`        |
+| Settings form       | `$studio.settings` (`layout: "form"`) | `extensions/auth/src/Auth.class.json`             |
+| Entries table       | a `data` table closed to `/_jx/data`  | `extensions/connector/src/Data.class.json`        |
+| `/_jx/guestbook`    | `server` block + `mount`, order 30    | `extensions/auth/src/worker.ts`                   |
+| Page state          | `Request` entry and a form handler    | [Statements](/docs/framework/concepts/statements) |
 
 ## Next steps
 

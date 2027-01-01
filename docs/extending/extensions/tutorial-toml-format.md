@@ -196,7 +196,7 @@ export class Toml {
 
 Two shapes here are the host's, not yours to choose. `load` returns an array of content entries, each `{ id, data, body }`. In `resolve()`, `config.basePath` is the folder of the page that declares the state entry, so read `src` against it and not against the working directory.
 
-Run `bun run build` before you use the package.
+Run `bun run build` before you use the package. You should now see `dist/toml.js`.
 
 If you later want Studio saves or export sidecars for your format, add a `serialize` capability the same way. The parser's `Markdown.class.json` declares one; this example, like the spec's, elides it.
 

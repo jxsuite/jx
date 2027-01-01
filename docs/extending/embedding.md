@@ -18,7 +18,7 @@ Jx Studio is one web app that runs against whatever backend hosts it. The `@jxsu
 
 Studio's backend abstraction has two layers, and you implement exactly one of them:
 
-- **The platform adapter (PAL)** is an in-page JavaScript object implementing the `StudioPlatform` interface, registered via `registerPlatform()` before Studio boots. Studio's backend operations go through the current adapter. The one exception is previewing class-backed state on the canvas: if the adapter has no `resolveClass`, Studio posts to `/__jx_resolve__` on its own origin.
+- **The platform adapter (PAL)** is an in-page JavaScript object implementing the `StudioPlatform` interface, registered via `registerPlatform()` before Studio boots. Studio's backend operations go through the current adapter. The exceptions are canvas previews, which the runtime posts to Studio's own origin: class-backed state goes to `/__jx_resolve__` when the adapter has no `resolveClass`, and `timing: "server"` functions go to `/__jx_server__` unless the adapter has no `resolveClass` or sets `serverFunctions: false`.
 - **The backend protocol** is the wire contract behind the adapters, defined once in `@jxsuite/protocol`: a canonical route table plus the request/response types. The sub-path, method, and body shapes are the contract; the transport and path prefix are free.
 
 Every adapter ultimately speaks the protocol. The stock adapters differ only in transport: one speaks literal HTTP, one speaks native RPC, one speaks HTTP behind a session gateway.
