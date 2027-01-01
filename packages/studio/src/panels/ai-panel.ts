@@ -346,7 +346,11 @@ export function handleRestore(messageId: string): void {
      across documents it would bring back part of the turn. */
   const [only, ...rest] = restored;
   /* And not while that tab shows a grid: Redo would reach the cells, not the turn. */
-  const redoable = rest.length === 0 && only === activeTab.value && !getHistoryDelegate(only!);
+  const redoable =
+    rest.length === 0 &&
+    only !== undefined &&
+    only === activeTab.value &&
+    !getHistoryDelegate(only);
   const options: NotifyOptions = { source: "Assistant" };
   if (redoable) {
     options.action = "edit.redo";
