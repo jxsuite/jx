@@ -942,3 +942,41 @@ describe("Insert panel — the mount", () => {
     expect(handle.connected()).toBe(false);
   });
 });
+
+describe("Insert panel — arrow keys", () => {
+  const press = async (from: HTMLElement, key: string): Promise<Element | null> => {
+    from.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
+    await flush();
+    return document.activeElement;
+  };
+
+  test("walk the cards of open sections, and stop at either end", async () => {
+    const panel = await renderElements();
+    const shown = [...panel.querySelectorAll<HTMLElement>('[part="element-card"]')].filter(
+      (card) => card.closest("details")?.open !== false,
+    );
+    // SAFETY: the Text section alone draws more than two cards.
+    const [first, second] = shown as [HTMLElement, HTMLElement];
+    first.focus();
+    expect(await press(first, "ArrowDown")).toBe(second);
+    expect(await press(second, "ArrowUp")).toBe(first);
+    expect(await press(first, "ArrowUp")).toBe(first);
+    expect(await press(first, "End")).toBe(shown.at(-1)!);
+    expect(await press(shown.at(-1)!, "Home")).toBe(first);
+  });
+
+  test("leave a chord on a card alone", async () => {
+    const panel = await renderElements();
+    const card = panel.querySelector<HTMLElement>('[part="element-card"]')!;
+    card.focus();
+    const chord = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      key: "End",
+    });
+    card.dispatchEvent(chord);
+    expect(chord.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(card);
+  });
+});

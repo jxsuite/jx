@@ -105,3 +105,17 @@ describe("serializeCsv", () => {
     expect(serializeCsv(parseCsv(original))).toBe(original);
   });
 });
+
+describe("what a save must not lose", () => {
+  test("a byte-order mark before a quoted header", () => {
+    const text = '\uFEFF"Last, First",age\n"Doe, Jo",4\n';
+    expect(parseCsv(text).headers).toEqual(["Last, First", "age"]);
+    expect(serializeCsv(parseCsv(text))).toBe(text);
+  });
+
+  test('a one-column row holding ""', () => {
+    const text = 'note\n""\nb\n""';
+    expect(parseCsv(text).rows).toEqual([[""], ["b"], [""]]);
+    expect(serializeCsv(parseCsv(text))).toBe(text);
+  });
+});

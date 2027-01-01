@@ -25,7 +25,7 @@
 import type { LiveMessage } from "@jxsuite/ai/messages";
 import { createLedger } from "@jxsuite/ai/tools";
 import type { AiWrite, WriteLedger } from "@jxsuite/ai/tools";
-import { undo } from "../tabs/transact";
+import { undoDocument } from "../tabs/transact";
 import type { BatchReceipt } from "../tabs/transact";
 import type { Tab } from "../tabs/tab";
 
@@ -147,7 +147,7 @@ export function restoreTurn(id: string): string | Tab[] {
   }
   for (const [tab, receipts] of byTab) {
     for (const _ of receipts) {
-      undo(tab);
+      undoDocument(tab);
     }
   }
   return [...byTab.keys()];

@@ -151,13 +151,13 @@ The build checks each entry: a template naming anything else, or an argument in 
 
 ## Compiler
 
-`timing: "compiler"` resolves the entry during the build. The result is baked into the emitted HTML and the entry is stripped from the shipped state, so visitors download the finished value rather than the machinery that produced it. This is the natural timing for content that changes only when you rebuild, and the content prototypes (`MarkdownFile`, `MarkdownCollection`, `ContentCollection`) use it by design:
+`timing: "compiler"` resolves the entry during the build. The result is baked into the emitted HTML and the entry is stripped from the shipped state, so visitors download the finished value rather than the machinery that produced it. This is the natural timing for content that changes only when you rebuild, and the content prototypes (`Markdown`, `MarkdownCollection`, `ContentCollection`) use it by design:
 
 ```json
 {
   "posts": {
     "$prototype": "MarkdownCollection",
-    "src": "./content/posts/*.md",
+    "src": "../content/posts/*.md",
     "timing": "compiler"
   }
 }

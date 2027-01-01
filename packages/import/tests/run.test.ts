@@ -4,7 +4,7 @@
  * mocked; the pure transforms (convertToJx, style-diff, apply-styles, layout-detect) run for real.
  */
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JxElement } from "@jxsuite/schema/types";
@@ -267,6 +267,23 @@ describe("importSite — validation", () => {
 });
 
 describe("importSite — the seed", () => {
+  test("writes a .gitignore that a second run accepts, and refuses anyone else's", async () => {
+    const outDir = freshOutDir();
+    await importSite({ url: "https://site.example/", outDir, maxDepth: 0 });
+    expect(readFileSync(join(outDir, ".gitignore"), "utf8").split("\n")).toContain("node_modules");
+
+    const again = mkdtempSync(join(tmpdir(), "jx-run-ignore-"));
+    writeFileSync(join(again, "project.jxn"), "project x\n");
+    writeFileSync(join(again, ".gitignore"), readFileSync(join(outDir, ".gitignore")));
+    await importSite({ url: "https://site.example/", outDir: again, maxDepth: 0 });
+
+    writeFileSync(join(again, ".gitignore"), "mine\n");
+    // oxlint-disable-next-line typescript/await-thenable -- rejects.toThrow resolves a Promise at runtime.
+    await expect(importSite({ url: "https://site.example/", outDir: again })).rejects.toThrow(
+      "is not empty",
+    );
+  });
+
   test("creates the destination and announces the root before the browser launches", async () => {
     const events: ProgressEvent[] = [];
     const outDir = freshOutDir();

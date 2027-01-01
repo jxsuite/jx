@@ -57,6 +57,7 @@ import {
   workspaceOfTab,
   writesOnCanvas,
 } from "./tab-workspace";
+import { focusOpenedDocumentTab } from "../ui/keyboard-home";
 import type { WorkspaceDeps } from "../shell";
 import type { HomeWorkspaceId, WorkspaceId } from "./workspace-ids";
 import type { EffectScope } from "@vue/reactivity";
@@ -71,6 +72,8 @@ export interface WorkspaceSwitchDeps extends WorkspaceDeps {
   openStyles: () => void;
   /** Open (or activate) a generic home tab (`workspace/workspace-home.ts`). */
   openHome: (id: HomeWorkspaceId) => void;
+  /** Give the keyboard to a home in a workspace with no tab strip to hold it. */
+  focusHome?: (paneId: string, id: WorkspaceId) => void;
 }
 
 /** What the follow needs: the frame's deps, and the writers that keep a home within reach. */
@@ -233,9 +236,17 @@ function openHome(id: WorkspaceId, deps: WorkspaceSwitchDeps): boolean {
  * Show a workspace: enter its frame and put its tabs on screen.
  *
  * Idempotent. Showing the workspace already on screen re-activates its most recent tab, which is
- * the tab already showing, so a second ⌘2 changes nothing.
+ * the tab already showing, so a second ⌘2 changes nothing on screen. A keyboard left on nothing
+ * goes to the tab showing, or to the home where the workspace draws no tab strip.
  */
 export function switchWorkspace(id: WorkspaceId, deps: WorkspaceSwitchDeps): void {
+  /* What the keyboard is on inside a pane goes away with the workspace being left, some frames
+     later. It is let go of now, so the check below finds the keyboard on nothing. */
+  const held = document.activeElement;
+  if (shell.workspace !== id && held?.closest('[data-jx-region^="pane."]')) {
+    // SAFETY: `closest` matched, so it is an element, and one the keyboard is on has `blur`.
+    (held as HTMLElement).blur();
+  }
   /* The TAB first, the frame second. Activating the workspace's tab enters the workspace through
      the follow below, with that tab already active, which is what lets the preset's Inspector tab
      land on the document it is for: entering first would write Styles' "Style" tab onto whatever
@@ -251,6 +262,12 @@ export function switchWorkspace(id: WorkspaceId, deps: WorkspaceSwitchDeps): voi
   const tab = activeTab.value;
   const kept = tab && isTabInWorkspace(tab.id, id) ? (paneOfTab(tab.id)?.id ?? null) : null;
   alignPanes(id, kept);
+  // The switch can hide what held the keyboard, a canvas or a tab of the workspace left behind.
+  if (WORKSPACE_PRESETS[id].tabStrip) {
+    focusOpenedDocumentTab();
+  } else if (!document.activeElement || document.activeElement === document.body) {
+    deps.focusHome?.(workspace.activePaneId, id);
+  }
 }
 
 let _scope: EffectScope | null = null;

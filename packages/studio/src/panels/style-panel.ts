@@ -125,6 +125,7 @@ import {
 } from "./style-utils";
 import type { CssFontPreset, CssLonghand, CssMetaEntry } from "./style-utils";
 import { UNIT_RE } from "../ui/unit-selector";
+import { refusedNumber } from "../ui/schema-form";
 import { colorTokens, resolvedColor } from "../ui/color-selector";
 import { resolveTokenValue, toTokenRef, tokenRefName } from "../style/token-ref";
 import { PROJECT_VARIABLES_VIEW } from "../style/project-styles";
@@ -2234,9 +2235,9 @@ const ACTIONS: StylePanelActions = {
   addNested: () => _nestedAdd?.(),
   chipClick: (key) => rowActions(key)?.chip?.(),
   clearSection: (key) => _sectionClears.get(key)?.(),
-  commitText: (key, value) => {
+  commitText: (key, value, badInput) => {
     const actions = rowActions(key);
-    if (!actions) {
+    if (!actions || refusedNumber(badInput)) {
       return;
     }
     if (actions.debounceId) {

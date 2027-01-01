@@ -527,3 +527,45 @@ describe("the shell taking the handles down", () => {
     mountShell();
   });
 });
+
+describe("what a dock's handle is announced as", () => {
+  test("is the dock's width in pixels, through a command and through a gesture", () => {
+    setDockSize("left", 260);
+    expect(left.valuetext).toBe("260 pixels");
+    report(left, (DOCK_LEAD.left + 400) / APP_W);
+    expect(left.valuetext).toBe("400 pixels");
+  });
+});
+
+describe("a size that moved with no gesture on the handle", () => {
+  test("is read again when the keyboard arrives", () => {
+    let size = 200;
+    // SAFETY: assigned the five properties `SplitElement` adds; the kit is not registered here.
+    const handle = Object.assign(document.createElement("jx-split"), {
+      collapse: 0,
+      max: 1,
+      min: 0,
+      value: 0,
+      valuetext: "",
+    }) as SplitElement;
+    const row = document.createElement("div");
+    row.append(handle);
+    document.body.append(row);
+    stubRect(row, { height: 600, width: 1000 });
+    const unbind = bindSplit(handle, {
+      axis: "x",
+      max: () => 500,
+      min: () => 100,
+      read: () => size,
+      reset: () => 250,
+      scale: () => 1,
+      settle: () => {},
+      write: () => {},
+    });
+    size = 320;
+    handle.dispatchEvent(new FocusEvent("focus"));
+    expect(handle.valuetext).toBe("320 pixels");
+    unbind();
+    row.remove();
+  });
+});

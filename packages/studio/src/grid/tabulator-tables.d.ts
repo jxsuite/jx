@@ -65,6 +65,8 @@ declare module "tabulator-tables" {
     cssClass?: string | undefined;
     resizable?: boolean | string | undefined;
     headerSortTristate?: boolean | undefined;
+    /** The value a clipboard copy writes for a cell of this column. */
+    accessorClipboard?: ((value: Value) => string) | undefined;
   }
 
   /** Which table regions a clipboard copy includes. */
@@ -134,6 +136,7 @@ declare module "tabulator-tables" {
   export const MoveColumnsModule: unknown;
   export const FrozenColumnsModule: unknown;
   export const SelectRangeModule: unknown;
+  export const AccessorModule: unknown;
   export const ClipboardModule: unknown;
   export const ExportModule: unknown;
   export const KeybindingsModule: unknown;

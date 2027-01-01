@@ -888,12 +888,12 @@ export async function resolvePathEntries(
       // SAFETY: JSON.parse only ever yields JSON values; its `any` return type says nothing more.
       data = JSON.parse(readFileSync(filePath, "utf8")) as JsonValue;
     } catch (error) {
-      console.warn(`Warning: $paths.$ref could not load "${refPath}": ${errorMessage(error)}`);
-      return [];
+      throw new Error(`$paths.$ref could not load "${refPath}": ${errorMessage(error)}`, {
+        cause: error,
+      });
     }
     if (!Array.isArray(data)) {
-      console.warn(`Warning: $paths.$ref "${refPath}" must be a JSON array`);
-      return [];
+      throw new TypeError(`$paths.$ref "${refPath}" must be a JSON array`);
     }
     const param = isString($paths.param) ? $paths.param : "id";
     const field = isString($paths.field) ? $paths.field : "id";

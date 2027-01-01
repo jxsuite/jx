@@ -151,6 +151,11 @@ describe("coerceCellInput", () => {
     expect(coerceCellInput("yes", c)).toBeFalse();
   });
 
+  test("a list cell's text keeps an item holding a comma", () => {
+    expect(cellToText(["Smith, John", "news"])).toBe('"Smith, John", news');
+    expect(coerceCellInput('"Smith, John", news', col("array"))).toEqual(["Smith, John", "news"]);
+  });
+
   test("arrays comma-split strings and pass arrays through", () => {
     const c = col("array");
     expect(coerceCellInput("a, b ,,c", c)).toEqual(["a", "b", "c"]);

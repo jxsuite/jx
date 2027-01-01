@@ -73,8 +73,24 @@ function collectionRoots(config: ProjectConfig): string[] {
   });
 }
 
-/** Every convertible file a path names: itself, or what is under it. */
-function expand(path: string): string[] {
+/**
+ * Every file a path names that a conversion is about. The project root stands for the project file
+ * and the documents, so a `package.json` or a generated schema it passes is not mentioned. Any
+ * other path was named for what it holds, and each file in it that cannot convert says why.
+ */
+function documentsNamed(root: string, path: string): string[] {
+  if (relative(root, path) !== "") {
+    return expand(path);
+  }
+  const files = DOCUMENT_ROOTS.flatMap((prefix) => {
+    const folder = join(root, prefix);
+    return existsSync(folder) ? expand(folder) : [];
+  });
+  return [...expand(root, false).filter((file) => isProjectFileAt(root, file)), ...files];
+}
+
+/** Every `.json` and `.jxn` file under a directory, or the path itself. */
+function expand(path: string, deep = true): string[] {
   // A path that is not there comes through as itself, so `refusal` can say so.
   if (!existsSync(path) || !statSync(path).isDirectory()) {
     return [path];
@@ -82,7 +98,8 @@ function expand(path: string): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
     const child = join(path, entry.name);
     if (entry.isDirectory()) {
-      return expand(child);
+      // Installed packages hold no document of this project's.
+      return deep && entry.name !== "node_modules" ? expand(child) : [];
     }
     return /\.(?:json|jxn)$/iu.test(entry.name) ? [child] : [];
   });
@@ -189,7 +206,7 @@ export async function convertDocuments(
   const sources = collectionRoots(config);
   const { formats } = await buildProjectExtensionRegistry(root, config);
   const rows: ConvertRow[] = [];
-  for (const path of paths.flatMap((item) => expand(resolve(root, item)))) {
+  for (const path of paths.flatMap((item) => documentsNamed(root, resolve(root, item)))) {
     const from = relative(root, path);
     const target = targetOf(path, options.to);
     const row: ConvertRow = { from, references: 0, problem: null, to: relative(root, target) };
