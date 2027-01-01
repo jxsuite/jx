@@ -222,6 +222,20 @@ describe("the mounted tab", () => {
     expect(tab.doc.content.frontmatter.title).toBe("Spring planting");
   });
 
+  test("draws a field for each key the collection does not declare, typed by its value", async () => {
+    const tab = await openPost(
+      'title: Hello\nrank: 7\npinned: true\nnickname: Ace\ncities:\n  - York\nplace:\n  zip: "1"\n',
+    );
+    await mount(tab);
+    const control = (prop: string, kind: string) =>
+      host.querySelector(`[data-prop="${prop}"] [part="${kind}"]`);
+    expect(control("rank", "number")).not.toBeNull();
+    expect(control("nickname", "text")).not.toBeNull();
+    expect(host.querySelector('[data-prop="pinned"]')).not.toBeNull();
+    expect(host.querySelector('[data-prop="cities"]')).not.toBeNull();
+    expect(host.querySelector('[data-prop="place"]')).not.toBeNull();
+  });
+
   test("the hold switch writes the flag and the status follows", async () => {
     const tab = await openPost();
     await mount(tab);

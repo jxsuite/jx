@@ -50,6 +50,7 @@ import { mountEntryEditorSurface } from "../surfaces/entry-editor";
 import { paneRegion } from "../ui/regions";
 import { activateTab, workspace } from "../workspace/workspace";
 import { commitEntryFields, entryFields, mutateEntryField } from "./entry-fields";
+import type { JsonValue } from "../types";
 import type { EntryFields } from "./entry-fields";
 import { hasHold, holdMeaning, holdOf, holdStatus, holdSwitch } from "./hold-state";
 import { collectionOfPath, missingRequired, recordCollectionOfPath } from "./entry-model";
@@ -62,7 +63,7 @@ import type { JsonSchema, SchemaFormContext } from "../ui/schema-form";
 import type { Tab } from "../tabs/tab";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import type { ContentTypeSchema, JsonObject } from "@jxsuite/schema/types";
-import { isString } from "@jxsuite/schema/guards";
+import { isBoolean, isNonNullObject, isNumber, isString } from "@jxsuite/schema/guards";
 import { fieldTitle } from "../browse/library-source";
 import { shownWhen } from "../ui/surface-states";
 
@@ -243,6 +244,45 @@ export function titleFirst(
   return { ...form, properties: { [title]: held, ...properties } };
 }
 
+const ITEM_TYPES = [
+  ["string", isString],
+  ["number", isNumber],
+  ["boolean", isBoolean],
+] as const;
+
+/** The schema of a value no schema declares, read from the value itself. */
+function heldSchema(value: JsonValue): JsonSchema {
+  if (Array.isArray(value)) {
+    const single = ITEM_TYPES.find(([, is]) => value.length > 0 && value.every((item) => is(item)));
+    return single ? { items: { type: single[0] }, type: "array" } : { type: "array" };
+  }
+  if (isNonNullObject(value)) {
+    return { type: "object" };
+  }
+  return isNumber(value) ? { type: "number" } : { type: isBoolean(value) ? "boolean" : "string" };
+}
+
+/**
+ * The schema with a field for every key the entry holds and the schema does not declare, after the
+ * declared ones. Without it the form showed no sign of that part of the file. `$` keys are the
+ * document's own, as on the Page tab.
+ */
+export function withUndeclared(form: JsonSchema, fields: EntryFields): JsonSchema {
+  const properties = form.properties ?? {};
+  const held = Object.entries(fields).filter(
+    ([name, value]) =>
+      value !== undefined && !name.startsWith("$") && !Object.hasOwn(properties, name),
+  );
+  if (held.length === 0) {
+    return form;
+  }
+  /* SAFETY: an entry's fields are frontmatter or a JSON root, both parsed from YAML or JSON text. */
+  const extra = Object.fromEntries(
+    held.map(([name, value]) => [name, heldSchema(value as JsonValue)]),
+  );
+  return { ...form, properties: { ...properties, ...extra } };
+}
+
 /** What the document says when the file belongs to no collection: the reason, then the fix. */
 function emptyLine(tab: Tab): string {
   return `${tab.documentPath ?? "This document"} is not an entry of any content collection, so there is no schema to draw a form from.`;
@@ -367,7 +407,10 @@ export function renderEntryMode(surface: CanvasSurface, tab: Tab): void {
        JSON text, so every value is JSON; a key an editor cleared reads as absent either way. */
     const form = mountSchemaForm(
       `entry:${paneId}`,
-      titleFirst(collection.schema as JsonSchema, collection.schema, fields),
+      withUndeclared(
+        titleFirst(collection.schema as JsonSchema, collection.schema, fields),
+        fields,
+      ),
       fields as JsonObject,
       {
         context: formContext(tab),
