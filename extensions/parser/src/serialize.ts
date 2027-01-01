@@ -312,7 +312,7 @@ export function jxToMdast(
 ): MdastRoot {
   /* An empty paragraph has no Markdown spelling and would be deleted. A file that writes `<p></p>`
      itself keeps them that way; elsewhere a blank line typed in an editor adds no markup. */
-  const keepEmpty = opts.source !== undefined && /<p\s*>\s*<\/p>/i.test(bodyText(opts.source));
+  const keepEmpty = opts.source !== undefined && writesEmptyParagraph(bodyText(opts.source));
   const allowlist = normalizeAllowlist(opts.allowlist);
   const out: MdastNode[] = [];
   let run: ChildSlot[] = [];
@@ -343,6 +343,18 @@ function isEmptyParagraph(el: JxElement): boolean {
       (key === "tagName" && value === "p") ||
       (key === "textContent" && value === "") ||
       (key === "children" && Array.isArray(value) && value.length === 0),
+  );
+}
+
+/** Whether a body holds `<p></p>` as HTML of its own, not merely quoted in code or a comment. */
+function writesEmptyParagraph(body: string): boolean {
+  const tree = createProcessor()
+    .use(remarkParsePlugin)
+    .use(remarkGfm)
+    .use(remarkDirective)
+    .parse(body);
+  return (tree.children ?? []).some(
+    (node) => node.type === "html" && /^<p\s*>\s*<\/p>$/i.test((node.value ?? "").trim()),
   );
 }
 

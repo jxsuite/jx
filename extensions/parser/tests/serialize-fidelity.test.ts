@@ -222,6 +222,12 @@ describe("an empty paragraph", () => {
     expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
   });
 
+  test("is not taken from a file that only quotes the tag", () => {
+    const quoting = "Use `<p></p>` here.\n";
+    const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
+    expect(serializeJxMarkdown(doc, { source: quoting })).toBe("a\n");
+  });
+
   test("adds no markup to a file that writes none", () => {
     const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
     expect(serializeJxMarkdown(doc, { source: "a\n" })).toBe("a\n");
