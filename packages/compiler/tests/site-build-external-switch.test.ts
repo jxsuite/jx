@@ -250,3 +250,108 @@ describe("buildSite — a refused external $switch case", () => {
     }
   });
 });
+
+// ── What a case draws is the page's to load, unless the case imports it ──
+
+describe("buildSite — components an external case draws", () => {
+  const TMP = resolve(import.meta.dir, "__test-external-switch-drawn__");
+
+  beforeAll(async () => {
+    rmSync(TMP, { force: true, recursive: true });
+    writeJSON(TMP, "project.json", { build: { outDir: "./dist" }, name: "Drawn" });
+    const view = (path: string) => ({
+      children: [
+        { $switch: { $ref: "#/state/view" }, cases: { on: { $ref: path } }, tagName: "div" },
+      ],
+      state: { view: "off" },
+    });
+    writeJSON(TMP, "pages/direct.json", { ...view("./views/case.json"), title: "Direct" });
+    writeJSON(TMP, "pages/shown.json", {
+      ...view("./views/case.json"),
+      state: { view: "on" },
+      title: "Shown",
+    });
+    // The page draws the declared component itself, beside a case that may never be chosen.
+    writeJSON(TMP, "pages/both.json", {
+      children: [
+        ...view("./views/case.json").children,
+        { $prototype: "Array", items: { $ref: "#/state/rows" }, map: { tagName: "dr-outer" } },
+        { onclick: { $ref: "#/state/add" }, tagName: "button" },
+      ],
+      state: {
+        add: { $prototype: "Function", body: "state.rows.push(1);" },
+        rows: { default: [] },
+        view: "off",
+      },
+      title: "Both",
+    });
+    writeJSON(TMP, "components/dr-outer.json", {
+      children: [{ tagName: "dr-declared" }],
+      tagName: "dr-outer",
+    });
+    writeJSON(TMP, "pages/live.json", { children: [{ tagName: "dr-list" }], title: "Live" });
+    writeJSON(TMP, "pages/views/case.json", {
+      $elements: [{ $ref: "./_declared.json" }],
+      children: [{ tagName: "dr-declared" }, { tagName: "dr-plain" }],
+      tagName: "section",
+    });
+    writeJSON(TMP, "pages/views/_declared.json", {
+      $elements: [{ $ref: "./_nested.json" }],
+      children: [{ tagName: "dr-within" }, { tagName: "dr-nested" }],
+      style: { color: "tomato" },
+      tagName: "dr-declared",
+    });
+    writeJSON(TMP, "pages/views/_nested.json", { style: { color: "gold" }, tagName: "dr-nested" });
+    // The list starts empty, so its case is two modules away from anything the page holds.
+    writeJSON(TMP, "components/dr-list.json", {
+      children: [
+        { onclick: { $ref: "#/state/add" }, tagName: "button" },
+        { $prototype: "Array", items: { $ref: "#/state/rows" }, map: { tagName: "dr-row" } },
+      ],
+      state: {
+        add: { $prototype: "Function", body: "state.rows.push(1);" },
+        rows: { default: [] },
+      },
+      tagName: "dr-list",
+    });
+    writeJSON(TMP, "components/dr-row.json", {
+      ...view("../pages/views/case.json"),
+      tagName: "dr-row",
+    });
+    for (const [tagName, color] of [
+      ["dr-plain", "teal"],
+      ["dr-within", "navy"],
+    ] as const) {
+      writeJSON(TMP, `components/${tagName}.json`, { style: { color }, tagName });
+    }
+    const { errors } = await buildSite(TMP, { verbose: false });
+    expect(errors).toEqual([]);
+  });
+
+  afterAll(() => {
+    rmSync(TMP, { force: true, recursive: true });
+  });
+
+  for (const page of ["direct", "shown", "live"]) {
+    it(`loads what no module imports, and only that (${page})`, () => {
+      const html = read(TMP, `dist/${page}/index.html`);
+      for (const [tag, color, script] of [
+        ["dr-plain", "teal", true],
+        ["dr-within", "navy", true],
+        ["dr-declared", "tomato", false],
+        ["dr-nested", "gold", false],
+      ] as const) {
+        expect(html).toContain(`${tag} { display: block; color: ${color} }`);
+        expect(html.includes(`src="/components/${tag}.js"`)).toBe(script);
+      }
+      expect(html).not.toContain('src="/components/jx-case-');
+    });
+  }
+
+  it("loads what a declared component draws when the page draws that component too", () => {
+    const html = read(TMP, "dist/both/index.html");
+    for (const tag of ["dr-outer", "dr-declared", "dr-nested", "dr-within", "dr-plain"]) {
+      expect(html).toContain(`src="/components/${tag}.js"`);
+    }
+  });
+});
