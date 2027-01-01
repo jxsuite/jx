@@ -14,7 +14,7 @@ type Read = () => JsonValue | undefined;
 
 interface Guards {
   lookup: (lookup: Promise<void>) => void;
-  row: (read: Read, index: number) => JsonValue | symbol | undefined;
+  row: (read: Read, index: number, item?: string) => JsonValue | symbol | undefined;
 }
 
 function guards(warnings: string[]): Guards {
@@ -28,11 +28,11 @@ function guards(warnings: string[]): Guards {
 describe("a list row drawn in the browser", () => {
   it("reads every hole through the guard and leaves a listener as written", () => {
     expect(guardRowHoles('<li title="${item.a.b}" @click=${(e) => item}>x</li>')).toBe(
-      '<li title="${__jxRow(() => (item.a.b), index)}" @click=${(e) => item}>x</li>',
+      '<li title="${__jxRow(() => (item.a.b), index, item, noChange)}" @click=${(e) => item}>x</li>',
     );
   });
 
-  it("writes nothing for a hole that throws, and warns once for it", () => {
+  it("writes nothing for a hole that throws, and warns once for it", async () => {
     const warnings: string[] = [];
     const { row } = guards(warnings);
     const read = () => {
@@ -40,6 +40,7 @@ describe("a list row drawn in the browser", () => {
     };
     expect(row(read, 0)).toBe(NOTHING);
     expect(row(read, 1)).toBe(NOTHING);
+    await Bun.sleep(1);
     expect(warnings).toHaveLength(1);
   });
 
@@ -76,7 +77,7 @@ describe("a list row drawn in the browser", () => {
     const built = await compileElement({ ...doc, tagName: "x-rows" });
     const element = built.files[0]!.content;
     for (const code of [page, element]) {
-      expect(code).toContain("__jxRow(() => (item.name.first), index)");
+      expect(code).toContain("__jxRow(() => (item.name.first), index, item)");
       expect(code).toContain("__jxLookup(fetch(url");
     }
   });

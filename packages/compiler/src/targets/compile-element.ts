@@ -625,7 +625,7 @@ function emitElementModuleText(
     /* `nothing` is what REMOVES an attribute in a lit template, and it is the only way to express a
        false presence attribute: writing `open="false"` produces an OPEN <details>. See
        `attrHelperSource`. */
-    `import { render, html, nothing } from 'lit-html';`,
+    `import { render, html, nothing${lists.mapped ? ", noChange" : ""} } from 'lit-html';`,
     ...(lists.keyed ? KEYED_LIST_IMPORTS : []),
     attrHelperSource(),
     CASE_LOADER_MARKER.slice(1),
@@ -818,7 +818,7 @@ function emitElementModuleText(
         statePrefix: "s",
       });
       lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => { ${compiled}; };`,
+        `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => { ${bindRow(compiled, "s")}; };`,
       );
     } else if (hasStructuredBody(def)) {
       // Structured body (spec §20) — statements compiled against this.state; dispatch target is
@@ -840,7 +840,7 @@ function emitElementModuleText(
         lines.push(
           `    ${refAccessor("this.state", escapeToken(key))} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
           ...(lifecycle ? ["      const e = null;"] : []),
-          compiled,
+          bindRow(compiled, "this.state"),
           "    };",
         );
       }
@@ -1358,6 +1358,11 @@ interface HoistScope {
   byText: Map<string, string>;
 }
 
+/** A nested template of a list row guards its own holes, so one throw does not take all of it. */
+function guardInRow(markup: string, inMap: boolean): string {
+  return inMap ? guardRowHoles(markup) : markup;
+}
+
 function createHoistScope(): HoistScope {
   return { byText: new Map(), decls: [] };
 }
@@ -1504,7 +1509,7 @@ function emitLitNode(
         candidateTags.some((t) => t.includes("-")),
       );
       if (sharedInner.trim() !== "") {
-        innerRef = hoistSubtree(scope, sharedInner);
+        innerRef = hoistSubtree(scope, guardInRow(sharedInner, inMap));
       }
     }
     const rendered: [string | boolean, string][] = branches.map(([key, candidate]) => {
@@ -1512,8 +1517,8 @@ function emitLitNode(
       return [key, emitLitNode(asLiteral, `${indent}  `, preformatted, inMap, scope, innerRef)];
     });
     if (expression.operator === "?:") {
-      const [, yes] = rendered[0]!;
-      const [, no] = rendered[1]!;
+      const yes = guardInRow(rendered[0]![1], inMap);
+      const no = guardInRow(rendered[1]![1], inMap);
       return `${indent}\${${discriminant}
   ? html\`
 ${yes}
@@ -1523,12 +1528,14 @@ ${no}
   \`}`;
     }
     const entries = rendered.flatMap(([key, text]) =>
-      key === "__default__" ? [] : [`  ${JSON.stringify(key)}: html\`\n${text}\n  \``],
+      key === "__default__"
+        ? []
+        : [`  ${JSON.stringify(key)}: html\`\n${guardInRow(text, inMap)}\n  \``],
     );
     const [, fallback] = rendered.at(-1)!;
     return (
       `${indent}${"$"}{{\n${entries.join(",\n")}\n}` +
-      `[String(${discriminant})] ?? html\`\n${fallback}\n\`}`
+      `[String(${discriminant})] ?? html\`\n${guardInRow(fallback, inMap)}\n\`}`
     );
   }
 
@@ -1704,7 +1711,8 @@ function emitNodeInner(
       texts.filter((text, i) => texts.indexOf(text) !== i && text.trim() !== ""),
     );
     const caseEntries = rendered.map(([key, text]) => {
-      const body = scope && repeated.has(text) ? hoistSubtree(scope, text) : text;
+      const markup = guardInRow(text, inMap);
+      const body = scope && repeated.has(text) ? hoistSubtree(scope, markup) : markup;
       return `  ${JSON.stringify(key)}: html\`\n${body}\n  \``;
     });
     if (modules.length > 0 && caseState) {

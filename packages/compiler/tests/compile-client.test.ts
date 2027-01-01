@@ -505,7 +505,7 @@ describe("compileClient — mapped arrays", () => {
     };
     const { files } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
-    expect(js).toContain("import { html, nothing, render } from 'lit-html'");
+    expect(js).toContain("import { html, noChange, nothing, render } from 'lit-html'");
     expect(js).toContain(".map((item, index)");
   });
 
@@ -531,7 +531,7 @@ describe("compileClient — mapped arrays", () => {
     const { files, html } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
     // Whole children region rendered via one lit binding on the <ul>, no extra wrapper element.
-    expect(js).toContain("import { html, nothing, render } from 'lit-html'");
+    expect(js).toContain("import { html, noChange, nothing, render } from 'lit-html'");
     expect(js).toContain(".map((item, index)");
     expect(js).toContain("header");
     expect(js).toContain("footer");

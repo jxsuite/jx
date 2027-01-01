@@ -616,20 +616,40 @@ export function bindRow(code: string, statePrefix = "state"): string {
 
 /**
  * Guard each hole of a list row's lit template, so one that throws writes nothing and the row and
- * its neighbours still render (spec.md §6.1). A listener is left as written: making one cannot
+ * its neighbours still render (spec.md §6.1). Where the hole sits decides what "nothing" is: a
+ * child renders empty, and an attribute or property is left as it was (lit's `noChange`), which
+ * keeps the static half of a mixed attribute. A listener is left as written: making one cannot
  * throw.
  *
  * @param template - The row template, without the backticks of the literal
- * @returns The template with each expression read through `__jxRow`, which needs the row's `index`
- *   in scope
+ * @returns The template with each expression read through `__jxRow`, which needs the row's `item`
+ *   and `index` in scope.
  */
 export function guardRowHoles(template: string): string {
   let out = "";
   let from = 0;
+  const at = { inTag: false, quote: "" };
+  /* Only the text between holes is read, so a `<` or `>` inside an expression cannot mislead. */
+  const scan = (text: string) => {
+    for (const char of text) {
+      if (at.quote) {
+        at.quote = char === at.quote ? "" : at.quote;
+      } else if (at.inTag && (char === '"' || char === "'")) {
+        at.quote = char;
+      } else if (char === "<" || char === ">") {
+        at.inTag = char === "<";
+      }
+    }
+  };
   for (const { start, end, expr } of templateExpressions(template)) {
     const listener = /^(?:async )?\(e\) =>/u.test(expr);
-    out += template.slice(from, start);
-    out += listener ? template.slice(start, end) : `\${__jxRow(() => (${expr}), index)}`;
+    const before = template.slice(from, start);
+    scan(before);
+    out += before;
+    const miss = at.inTag ? ", noChange" : "";
+    out += listener
+      ? template.slice(start, end)
+      : `\${__jxRow(() => (${expr}), index, item${miss})}`;
     from = end;
   }
   return out + template.slice(from);
@@ -644,20 +664,30 @@ export function bindingGuardSource(): string {
   return [
     "const __jxWarned = new Set();",
     "const __jxHeld = new Map();",
-    "let __jxPending = 0;",
+    // One count for the page: a component waits on a Request its page is still making.
+    "const __jxLookups = (globalThis.__jxLookups ??= { pending: 0, flush: new Set() });",
+    "__jxLookups.flush.add(() => {",
+    "  for (const { e, key } of __jxHeld.values()) __jxWarn(key, e);",
+    "  __jxHeld.clear();",
+    "});",
+    // A task later, not now: a component renders as it is defined, before its page has passed it
+    // Anything or asked for anything.
+    "function __jxSettle() {",
+    "  setTimeout(() => {",
+    "    if (__jxLookups.pending === 0) for (const flush of __jxLookups.flush) flush();",
+    "  });",
+    "}",
     "function __jxWarn(key, e) {",
     "  if (!__jxWarned.has(key)) { __jxWarned.add(key); console.warn('Jx binding failed:', e); }",
     "}",
-    "function __jxFail(key, held, e) {",
-    "  if (__jxPending > 0) __jxHeld.set(held, { e, key });",
-    "  else __jxWarn(key, e);",
+    "function __jxFail(key, held, e, item) {",
+    "  __jxHeld.set(held, { e, item, key });",
+    "  if (__jxLookups.pending === 0) __jxSettle();",
     "}",
     "function __jxLookup(lookup) {",
-    "  __jxPending++;",
+    "  __jxLookups.pending++;",
     "  lookup.finally(() => {",
-    "    if (--__jxPending > 0) return;",
-    "    for (const { e, key } of __jxHeld.values()) __jxWarn(key, e);",
-    "    __jxHeld.clear();",
+    "    if (--__jxLookups.pending === 0) __jxSettle();",
     "  });",
     "}",
   ].join("\n");
@@ -669,16 +699,16 @@ export function bindingGuardSource(): string {
  */
 export function rowGuardSource(): string {
   return [
-    "function __jxRow(read, index) {",
+    "function __jxRow(read, index, item, miss = nothing) {",
     "  const key = String(read);",
     "  const held = key + ':' + index;",
     "  try {",
     "    const value = read();",
-    "    __jxHeld.delete(held);",
+    "    if (__jxHeld.get(held)?.item === item) __jxHeld.delete(held);",
     "    return value;",
     "  } catch (e) {",
-    "    __jxFail(key, held, e);",
-    "    return nothing;",
+    "    __jxFail(key, held, e, item);",
+    "    return miss;",
     "  }",
     "}",
   ].join("\n");

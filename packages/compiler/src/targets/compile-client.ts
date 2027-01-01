@@ -926,6 +926,8 @@ function emitSwitchLookup(
   node: JxMutableNode,
   discriminant: string,
   preformatted: boolean,
+  /** The switch sits in a list row, so each hole of a case is guarded on its own. */
+  inRow = false,
 ): string {
   const templates: string[] = [];
   const modules: string[] = [];
@@ -939,7 +941,8 @@ function emitSwitchLookup(
       warnExternalCase(key, caseDef.$ref);
       continue;
     }
-    templates.push(`${JSON.stringify(key)}: html\`${emitChildLit(caseDef, preformatted)}\``);
+    const markup = emitChildLit(caseDef, preformatted);
+    templates.push(`${JSON.stringify(key)}: html\`${inRow ? guardRowHoles(markup) : markup}\``);
     const specifier =
       isNonNullObject(caseDef) && isString(caseDef.tagName)
         ? caseState?.modules.get(caseDef.tagName)
@@ -1178,7 +1181,7 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
     const discriminant = isRefObject(def.$switch)
       ? mapRefToClientExpr(def.$switch.$ref)
       : `\`${mapRefsToLit(String(def.$switch))}\``;
-    inner = `\${${emitSwitchLookup(def, discriminant, inPre)}}`;
+    inner = `\${${emitSwitchLookup(def, discriminant, inPre, true)}}`;
   } else if (def.textContent !== undefined) {
     const tc = String(def.textContent);
     if (isTemplateString(tc)) {
@@ -1384,7 +1387,8 @@ function emitClientModule(
 
   // Lit-html imports (only when arrays are present)
   if (needsLit) {
-    lines.push("import { html, nothing, render } from 'lit-html';");
+    const held = lists.mapped ? "noChange, " : "";
+    lines.push(`import { html, ${held}nothing, render } from 'lit-html';`);
   }
   if (lists.keyed) {
     lines.push(...KEYED_LIST_IMPORTS);
