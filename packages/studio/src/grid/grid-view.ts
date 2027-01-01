@@ -311,7 +311,11 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       }
       const rows = table.getRows("active");
       const [start, end] = marks.map(({ at, field, key }) => {
-        const row = table.getRow(key) || rows[Math.min(at, rows.length - 1)];
+        // `getRow` also finds a row the filter has hidden, which has no place to select.
+        const shown = rows.some((candidate) => rowKeyOf(candidate) === key);
+        const row: RowComponent<GridCellValue> | undefined = shown
+          ? table.getRow(key) || undefined
+          : rows[Math.min(at, rows.length - 1)];
         return row?.getCells().find((cell) => cell.getField() === field);
       });
       if (start && end) {
