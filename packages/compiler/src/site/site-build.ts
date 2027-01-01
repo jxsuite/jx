@@ -32,6 +32,7 @@ import {
   isJsonObject,
   isMappedArray,
   isBoolean,
+  isFunction,
   isNonNullObject,
   isNumber,
   isPrototypeDef,
@@ -3094,7 +3095,7 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
             delete style[sk];
           } else {
             /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
-            style[sk] = bound.value as string;
+            style[sk] = inertValue(bound.value) as string;
           }
         } else if (isTemplateString(sv)) {
           const row = evaluateMapTemplate(sv, scope);
@@ -3176,7 +3177,7 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
       } else if (bound.value !== undefined) {
         /* SAFETY: a scalar read off the row takes the place of the pointer at the same key, as a
            row template's substitution does. */
-        node[k] = bound.value as JxElement[string];
+        node[k] = inertValue(bound.value) as JxElement[string];
       }
     }
   }
@@ -3526,9 +3527,22 @@ function handlersReadRow(node: JxDocumentValue, scope: JxScope): boolean {
     if (JSON.stringify(value).includes("$map")) {
       return true;
     }
-    const named = isRef(value) && value.$ref.startsWith("#/state/");
-    return named && String(scope[value.$ref.slice("#/state/".length)]).includes("$map");
+    const named =
+      isRef(value) && value.$ref.startsWith("#/state/")
+        ? scope[value.$ref.slice("#/state/".length)]
+        : undefined;
+    return isNonNullObject(named) && !isFunction(named)
+      ? JSON.stringify(named).includes("$map")
+      : anyFunctionReadsRow(scope);
   });
+}
+
+/**
+ * Whether any function of the page reads `$map`. A handler may reach the row through another
+ * function it calls, and which one it calls is not read off its body.
+ */
+function anyFunctionReadsRow(scope: JxScope): boolean {
+  return Object.values(scope).some((entry) => isFunction(entry) && String(entry).includes("$map"));
 }
 
 /**

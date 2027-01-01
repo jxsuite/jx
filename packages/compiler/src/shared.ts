@@ -1244,11 +1244,11 @@ export function isRuntimeOnlyRef(ref: string, scope: JxScope): boolean {
  * state entry. `===`/`!==`/`<=`/`>=` are excluded by the `(?!=)` guard and by the operator set.
  */
 const STATE_ASSIGNMENT_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[[^[\]]*\])*\])*\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
 
 /** `state.list.push(…)` and friends mutate in place without ever assigning to the entry. */
 const STATE_MUTATING_METHOD_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[[^[\]]*\])*\])*?\s*\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*?\s*\??\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
 
 /** A character that continues an identifier, or a `.` that makes `state` someone's member. */
 const JOINS_STATE = /[\w$.]/u;

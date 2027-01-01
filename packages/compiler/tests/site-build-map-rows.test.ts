@@ -79,6 +79,24 @@ describe("rows of a built list", () => {
         picked: "",
       },
     });
+    writeJson("pages/inert.json", {
+      children: list("#/state/rows", {
+        attributes: { title: { $ref: "$map/item" } },
+        innerHTML: { $ref: "$map/item" },
+        style: { content: { $ref: "$map/item" } },
+        tagName: "p",
+      }),
+      state: { rows: ["X${6*7}Y"] },
+    });
+    writeJson("pages/indirect.json", {
+      children: list("#/state/names", { onclick: { $ref: "#/state/outer" }, tagName: "li" }),
+      state: {
+        inner: { $prototype: "Function", body: "state.picked = state.$map.item" },
+        names: ["a"],
+        outer: { $prototype: "Function", body: "state.inner()" },
+        picked: "",
+      },
+    });
     await buildSite(TMP);
   });
 
@@ -92,6 +110,17 @@ describe("rows of a built list", () => {
     expect(html).toContain("<li>eggs</li>");
     expect(html).toContain('<li data-at="0">Bee</li>');
     expect(html).not.toContain("data-bind");
+  });
+
+  it("writes a row's text as text on every key, never as a template", () => {
+    const html = read("inert/index.html");
+    expect(html).not.toContain("X42Y");
+    expect(html).toContain("${6*7}".slice(1));
+    expect(read("inert/index.html")).not.toContain("() =>");
+  });
+
+  it("renders a list in the browser when a handler reaches the row through another", () => {
+    expect(read("indirect/app.js")).toContain("state.$map = { item, index }");
   });
 
   it("renders a list in the browser when a handler writes into it", () => {
