@@ -1194,6 +1194,20 @@ describe("collections", () => {
     chip.remove();
   });
 
+  test("a reader who has moved on keeps the keyboard where it is", async () => {
+    await mount();
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    openLibraryFile({ collection: null, path: "pages/about.json" });
+    elsewhere.focus();
+    await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
   test("the view switch is named View, not Layout, which in Jx means a template", async () => {
     await mount();
     // The group names itself to assistive technology from its `label`.
