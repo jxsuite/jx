@@ -95,6 +95,13 @@ import {
   templateValueSource,
 } from "../shared.ts";
 import {
+  childLitTag,
+  emitLitModule,
+  insideElement,
+  litTag,
+  litTagImports,
+} from "./lit-namespace.ts";
+import {
   hasStructuredBody,
   isExpressionDef,
   isBoolean,
@@ -112,13 +119,6 @@ import {
   isTagExpression,
 } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
-import {
-  childLitTag,
-  emitLitModule,
-  insideElement,
-  litTag,
-  litTagImports,
-} from "./lit-namespace.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
