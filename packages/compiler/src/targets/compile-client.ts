@@ -1369,7 +1369,7 @@ function emitClientModule(
     builtInHelpers?: ReadonlySet<string>;
     needsCookie?: boolean;
     needsRequestUrl?: boolean;
-  } = {},
+  },
 ) {
   const lines: string[] = [];
   const { needsLit, textParts } = counter;
