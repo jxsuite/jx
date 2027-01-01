@@ -1388,6 +1388,58 @@ describe("resolvePrototype", () => {
     }
   });
 
+  test("Cookie: a browser that refuses cookies leaves the default, and a write stays in memory", async () => {
+    const refused = mock(() => {
+      throw new DOMException("refused", "SecurityError");
+    });
+    Object.defineProperty(document, "cookie", { configurable: true, get: refused, set: refused });
+    try {
+      const def = { $prototype: "Cookie", default: "light", name: "theme" };
+      const result = await resolvePrototype(def, reactive<JxScope>({}), "theme");
+      if (!isRef(result)) {
+        throw new Error("expected a ref");
+      }
+      expect(result.value).toBe("light");
+      Reflect.set(result, "value", "dark");
+      expect(result.value).toBe("dark");
+      // The read, the write of the default and the write of the change.
+      expect(refused).toHaveBeenCalledTimes(3);
+    } finally {
+      Reflect.deleteProperty(document, "cookie");
+    }
+  });
+
+  test.each(["LocalStorage", "SessionStorage"])(
+    "%s: a browser that refuses storage leaves the default, and a write stays in memory",
+    async ($prototype) => {
+      const name = $prototype === "LocalStorage" ? "localStorage" : "sessionStorage";
+      const original = Object.getOwnPropertyDescriptor(globalThis, name);
+      const refused = mock(() => {
+        throw new DOMException("refused", "SecurityError");
+      });
+      Object.defineProperty(globalThis, name, { configurable: true, get: refused });
+      try {
+        const def = { $prototype, default: "light", key: "theme" };
+        const result = await resolvePrototype(def, reactive<JxScope>({}), "theme");
+        if (!isRef(result)) {
+          throw new Error("expected a ref");
+        }
+        expect(result.value).toBe("light");
+        Reflect.set(result, "value", "dark");
+        Reflect.set(result, "value", null);
+        expect(result.value).toBeNull();
+        // The read, the write of the default, the write of the change and the removal.
+        expect(refused).toHaveBeenCalledTimes(4);
+      } finally {
+        if (original) {
+          Object.defineProperty(globalThis, name, original);
+        } else {
+          Reflect.deleteProperty(globalThis, name);
+        }
+      }
+    },
+  );
+
   test("ReadableStream is not a built-in: warns and resolves to null", async () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {});
     const result = await resolvePrototype(
