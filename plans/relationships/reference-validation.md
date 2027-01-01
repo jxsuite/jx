@@ -19,7 +19,7 @@ size: M
 
 `specs/relationships.md` §4, line 65:
 
-> **Status: Partial.** The connector enforces the value shape on every `/_jx/data` write (`validateRow` in `extensions/connector/src/validate.ts`, called from `insertRow` and `updateRow` in `extensions/connector/src/worker.ts`), and the parser checks content existence at load time (`resolveContentTypeRefs`), but it reports a dangling id as a warning naming the entry, field and target and leaves the id in place, which is what site-architecture.md §6.4 specifies rather than the validation error the second bullet names. The parser reports a value or to-many element that is not a non-empty string as a content validation warning. Not built: those writes check the shape only, never that the referenced row or content entry exists.
+> **Status: Partial.** The connector enforces the value shape on every `/_jx/data` write (`validateRow` in `extensions/connector/src/validate.ts`, called from `insertRow` and `updateRow` in `extensions/connector/src/worker.ts`), and the parser checks content existence at load time (`resolveContentTypeRefs`), but it reports a dangling id as a warning naming the entry, field and target and leaves the id in place, which is what site-architecture.md §6.4 specifies rather than the validation error the second bullet names. The parser reports a value or to-many element that is not a non-empty string as a content validation warning. Not built: `/_jx/data` writes check the shape only, never that the referenced row or content entry exists.
 
 Verified against the code at `d4cecc34`, and re-read on 2026-09-27 against the two prerequisites' drafted designs:
 
