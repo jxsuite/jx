@@ -116,7 +116,7 @@ import { lowerBuiltInPrototype } from "./builtin-prototypes.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
-import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
+import { memberAccessor, objectKey } from "@jxsuite/runtime/pointer";
 import type {
   JsonPrimitive,
   JxDocument,
@@ -813,7 +813,7 @@ function emitElementModuleText(
   lines.push("    });");
   for (const [key, { computed, setup }] of builtIns) {
     if (computed !== undefined) {
-      lines.push(`    ${refAccessor("this.state", escapeToken(key))} = computed(${computed});`);
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(${computed});`);
     }
     if (setup !== undefined) {
       lines.push(`    ${setup}`);
@@ -828,9 +828,7 @@ function emitElementModuleText(
         eventParam: "e",
         statePrefix: "s",
       });
-      lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => { ${compiled}; };`,
-      );
+      lines.push(`    ${memberAccessor("this.state", key)} = (s, e) => { ${compiled}; };`);
     } else if (hasStructuredBody(def)) {
       // Structured body (spec §20) — statements compiled against this.state; dispatch target is
       // The component instance itself (WHATWG dispatchEvent on the custom element). A non-empty
@@ -843,13 +841,13 @@ function emitElementModuleText(
       });
       if (Array.isArray(def.parameters) && def.parameters.length > 0) {
         lines.push(
-          `    ${refAccessor("this.state", escapeToken(key))} = ${emitStatementsFn(def, compiled)};`,
+          `    ${memberAccessor("this.state", key)} = ${emitStatementsFn(def, compiled)};`,
         );
       } else {
         /* A lifecycle hook takes no event: the host the element passes second never reaches a verb. */
         const lifecycle = LIFECYCLE_KEYS.has(key);
         lines.push(
-          `    ${refAccessor("this.state", escapeToken(key))} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
+          `    ${memberAccessor("this.state", key)} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
           ...(lifecycle ? ["      const e = null;"] : []),
           compiled,
           "    };",
@@ -860,7 +858,7 @@ function emitElementModuleText(
          `s.fn(s, e)`, so a string body is built with `state` first and its other declared names after
          it, which binds `state` by name and the event by position. A `$src` entry is its import,
          called as its call site calls it. Nothing here maps a name onto an argument. */
-      const target = refAccessor("this.state", escapeToken(key));
+      const target = memberAccessor("this.state", key);
       if (def.$src) {
         lines.push(`    ${target} = ${key};`);
       } else {
@@ -881,9 +879,7 @@ function emitElementModuleText(
       eventParam: "e",
       statePrefix: "this.state",
     });
-    lines.push(
-      `    ${refAccessor("this.state", escapeToken(key))} = ${emitFormulaFn(def, compiled)};`,
-    );
+    lines.push(`    ${memberAccessor("this.state", key)} = ${emitFormulaFn(def, compiled)};`);
   }
 
   /* Emitted with the same `state.` → `this.state.` rewrite the inline-body path below uses. A
@@ -898,8 +894,8 @@ function emitElementModuleText(
     lines.push(
       "",
       holesReadBareState(rewritten)
-        ? `    ${refAccessor("this.state", escapeToken(key))} = computed(() => { const state = this.state; return ${value}; });`
-        : `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${value});`,
+        ? `    ${memberAccessor("this.state", key)} = computed(() => { const state = this.state; return ${value}; });`
+        : `    ${memberAccessor("this.state", key)} = computed(() => ${value});`,
     );
   }
 
@@ -911,17 +907,13 @@ function emitElementModuleText(
         eventParam: "e",
         statePrefix: "this.state",
       });
-      lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${compiled});`,
-      );
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(() => ${compiled});`);
     } else if (def.$src) {
-      lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${key}(this.state));`,
-      );
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(() => ${key}(this.state));`);
     } else {
       const body = rewriteState(isString(def.body) ? def.body : "", "this.state");
       lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(${asyncPrefix(body)}() => {`,
+        `    ${memberAccessor("this.state", key)} = computed(${asyncPrefix(body)}() => {`,
         `      ${body}`,
         "    });",
       );

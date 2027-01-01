@@ -4,6 +4,7 @@ import {
   escapeToken,
   objectKey,
   readPath,
+  memberAccessor,
   refAccessor,
   refBindingKey,
   refReader,
@@ -88,6 +89,15 @@ describe("readPath", () => {
     expect(readPath(root, "missing/deeper")).toBeUndefined();
     expect(readPath(null, "a")).toBeUndefined();
     expect(readPath(undefined, "a/b")).toBeUndefined();
+  });
+});
+
+describe("memberAccessor", () => {
+  test("names one member, whatever its key holds", () => {
+    expect(memberAccessor("s", "user")).toBe("s.user");
+    expect(memberAccessor("s", "a/b")).toBe('s["a/b"]');
+    expect(memberAccessor("s", "a~1b")).toBe('s["a~1b"]');
+    expect(memberAccessor("s", "")).toBe('s[""]');
   });
 });
 

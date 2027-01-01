@@ -1273,7 +1273,7 @@ Parameters are serialized in key order with `URLSearchParams` encoding. An array
 | `LocalStorage`    | Storage API  | **Partial** — reactive read/write with persistence; element target: `default` only                |
 | `SessionStorage`  | Storage API  | **Partial** — session-scoped reactive storage; element target: `default` only                     |
 | `Cookie`          | Cookie API   | **Partial** — maxAge, path, domain, secure, sameSite (see §11.2a); element target: `default` only |
-| `IndexedDB`       | IDB API      | **Implemented** — store creation, indexes, CRUD helper                                            |
+| `IndexedDB`       | IDB API      | **Implemented** — store creation, indexes, `getStore`                                             |
 | `Array`           | —            | **Implemented** — dynamic mapped list (see §10)                                                   |
 | `Set`             | —            | **Implemented** — `new Set(default)`                                                              |
 | `Map`             | —            | **Implemented** — `new Map(Object.entries(default))`                                              |

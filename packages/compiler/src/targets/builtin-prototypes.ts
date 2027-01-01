@@ -10,7 +10,7 @@
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JxPrototypeDef } from "@jxsuite/schema/types";
-import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
+import { memberAccessor, objectKey } from "@jxsuite/runtime/pointer";
 import { requestValueExpr } from "../shared.ts";
 
 /** How a generated module gives a built-in entry its value, once `state` exists. */
@@ -81,7 +81,7 @@ export function lowerBuiltInPrototype(
   def: JxPrototypeDef,
   statePrefix = "state",
 ): LoweredBuiltIn | null {
-  const target = refAccessor(statePrefix, escapeToken(key));
+  const target = memberAccessor(statePrefix, key);
   switch (def.$prototype) {
     case "URLSearchParams": {
       const params = Object.entries(def)
