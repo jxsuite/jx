@@ -912,18 +912,45 @@ describe("including what has not been shown", () => {
     expect(answers).toEqual([["a.json"], []]);
   });
 
-  test("a path that left the status is new again, and so is every path of another project", () => {
-    const changed = repo([{ path: "a.json", staged: false, status: "M" }]);
+  test("a path that left the status is new again, and so is every path of another project", async () => {
+    const changed = [{ path: "a.json", staged: false, status: "M" }];
+    let files = changed;
+    install({ gitStatus: async () => repo(files) });
     const answers: string[][] = [];
-    shell.git.status = changed;
-    answers.push(sc.unshownUnstagedChanges());
-    shell.git.status = repo([]);
-    answers.push(sc.unshownUnstagedChanges());
-    shell.git.status = changed;
-    answers.push(sc.unshownUnstagedChanges());
+    const show = async (next: typeof changed) => {
+      files = next;
+      await sc.refreshGitStatus();
+      answers.push(sc.unshownUnstagedChanges());
+    };
+    await show(changed);
+    await show([]);
+    await show(changed);
     resetStudioState({ name: "Other", projectRoot: "/q" });
-    answers.push(sc.unshownUnstagedChanges());
+    await show(changed);
     expect(answers).toEqual([["a.json"], [], ["a.json"], ["a.json"]]);
+  });
+
+  test("a change published while Review changes is off the stage is included when it changes again", async () => {
+    const page = { path: "pages/index.json", staged: false, status: "M" };
+    const left = { path: "pages/about.json", staged: false, status: "M" };
+    let files = [page, left];
+    install({
+      gitStage: logged("gitStage", async () => {}),
+      gitStatus: async () => repo(files),
+    });
+    await sc.refreshGitStatus();
+    await sc.includeNewChanges();
+    // The commit takes the page and leaves the other, which the author cleared. Nothing on screen
+    // Asks what is new until there is something to show again.
+    files = [left];
+    await sc.refreshGitStatus();
+    files = [page, left];
+    await sc.refreshGitStatus();
+    await sc.includeNewChanges();
+    expect(calls.filter(([name]) => name === "gitStage")).toEqual([
+      ["gitStage", ["pages/index.json", "pages/about.json"]],
+      ["gitStage", ["pages/index.json"]],
+    ]);
   });
 
   test("cleanup forgets what was shown", () => {
@@ -935,6 +962,7 @@ describe("including what has not been shown", () => {
 
   test("stages what is new, and waits out a read in flight or a project git does not track", async () => {
     const changed = [{ path: "a.json", staged: false, status: "M" }];
+    install({ gitStage: logged("gitStage", async () => {}), gitStatus: async () => repo(changed) });
     const staged = () => calls.filter(([name]) => name === "gitStage");
     const counts: number[] = [];
     shell.git.status = repo(changed);

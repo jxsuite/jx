@@ -24,7 +24,8 @@ export const CONFORMANCE_VOCAB = [
 export type Conformance = (typeof CONFORMANCE_VOCAB)[number];
 
 export function isConformance(word: string): word is Conformance {
-  return CONFORMANCE_VOCAB.some((conformance) => conformance === word);
+  const vocabulary: readonly string[] = CONFORMANCE_VOCAB;
+  return vocabulary.includes(word);
 }
 
 /**
@@ -231,7 +232,8 @@ export type Org = (typeof ORGS)[number];
 
 /** Whether `value` is an issuing body the catalog admits (the catalog is untyped JSON). */
 export function isOrg(value: string): value is Org {
-  return ORGS.some((org) => org === value);
+  const orgs: readonly string[] = ORGS;
+  return orgs.includes(value);
 }
 
 export interface CatalogEntry {
