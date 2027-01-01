@@ -216,17 +216,21 @@ describe("frontmatter", () => {
 });
 
 describe("a colon in prose", () => {
-  test.each(["note:this", "Meet at 10:30am, ratio a:b", "Ok :D and :🙂", "see a:b[x](/y)"])(
-    "%s saves as written",
-    (line) => {
-      const source = `${line}\n`;
-      const saved = roundtrip(source);
-      expect(transpileJxMarkdown(saved)).toEqual(transpileJxMarkdown(source));
-      if (!line.includes("[")) {
-        expect(saved).toBe(source);
-      }
-    },
-  );
+  test.each([
+    "note:this",
+    "Meet at 10:30am, ratio a:b",
+    "Open 9:30am-5pm",
+    "*Total*:12",
+    "Ok :D and :🙂",
+    "see a:b[x](/y)",
+  ])("%s saves as written", (line) => {
+    const source = `${line}\n`;
+    const saved = roundtrip(source);
+    expect(transpileJxMarkdown(saved)).toEqual(transpileJxMarkdown(source));
+    if (!line.includes("[")) {
+      expect(saved).toBe(source);
+    }
+  });
 
   test("is text on the page, not an element", () => {
     expect(transpileJxMarkdown("Meet at 10:30am\n").children).toEqual([
@@ -241,5 +245,12 @@ describe("a colon in prose", () => {
         tagName: "p",
       },
     ]);
+  });
+});
+
+describe("a colon after an underscore emphasis", () => {
+  test("is written as itself", () => {
+    const source = "a _b_:c and _Total_:12\n";
+    expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
   });
 });

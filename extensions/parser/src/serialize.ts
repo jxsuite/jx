@@ -824,32 +824,49 @@ function holdAddresses(node: MdastNode, inLabel = false) {
 }
 
 /* Remark escapes every colon that a letter or digit follows, because it could open a directive. One
-   that reads back as prose (see `isBareDirectiveElement`) is held so the author's `note:this`
-   and `10:30am` stay as written. */
-const HELD_COLON = "\uFDD7";
+   that reads back as prose (see `isBareDirectiveElement`) is written verbatim, so the author's
+   `note:this` and `10:30am` stay as written. A placeholder character would not do: the writer
+   takes one for a letter and encodes it beside an `_`. */
 const PROSE_COLON = /(?<!:):(?=([\p{L}\p{N}]+(?:[-_][\p{L}\p{N}]+)*))/gu;
 
-/** Holds every colon in the text under `node` that needs no escape. */
+/** `value` cut at every colon that needs no escape. */
+function splitProseColons(value: string, followed: boolean): MdastNode[] {
+  const out: MdastNode[] = [];
+  let done = 0;
+  for (const match of value.matchAll(PROSE_COLON)) {
+    const name = match[1]!;
+    const after = value[match.index + 1 + name.length];
+    // At the end of the run, a following `[` or `{` would be read as the directive's.
+    const open = after === undefined ? followed : "[{:_-".includes(after);
+    if (!open && !isBareDirectiveElement(name)) {
+      out.push(
+        { type: "text", value: value.slice(done, match.index) },
+        { type: "jxRaw", value: ":" },
+      );
+      done = match.index + 1;
+    }
+  }
+  out.push({ type: "text", value: value.slice(done) });
+  return out.filter((node) => node.value !== "");
+}
+
+/** Writes every colon in the text under `node` that needs no escape as it is. */
 function holdProseColons(node: MdastNode) {
-  const children = node.children ?? [];
-  for (const [index, child] of children.entries()) {
+  if (!node.children) {
+    return;
+  }
+  node.children = node.children.flatMap((child, index, all) => {
     if (child.type === "text") {
-      const value = child.value ?? "";
-      const followed = index < children.length - 1;
-      child.value = value.replaceAll(PROSE_COLON, (colon: string, name: string, at: number) => {
-        const after = value[at + 1 + name.length];
-        // At the end of the run, a following `[` or `{` would be read as the directive's.
-        const open = after === undefined ? followed : "[{:_-".includes(after);
-        return open || isBareDirectiveElement(name) ? colon : HELD_COLON;
-      });
+      return splitProseColons(child.value ?? "", index < all.length - 1);
     }
     holdProseColons(child);
-  }
+    return [child];
+  });
 }
 
 /** The held characters written back as the character references markdown reads. */
 function releaseHeld(markdown: string): string {
-  let text = markdown.replaceAll(HELD_COLON, ":");
+  let text = markdown;
   for (const [, held, entity] of [...LABEL_HELD, ...ADDRESS_HELD]) {
     text = text.replaceAll(held, entity);
   }

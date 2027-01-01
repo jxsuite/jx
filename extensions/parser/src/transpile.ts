@@ -702,12 +702,18 @@ const BARE_VOID_ELEMENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * HTML's custom element name: a lowercase letter first, a hyphen, no uppercase (`30am-5pm` is a
+ * time).
+ */
+const CUSTOM_ELEMENT_NAME = /^[a-z][^A-Z]*-/;
+
+/**
  * Whether a text directive written with no label and no attributes names an element: a void element
  * or a custom element. Anything else is a colon in prose (`note:this`, `10:30am`, `:D`), which read
  * as an element would drop the words from the page (jx-markdown.md §4.2).
  */
 export function isBareDirectiveElement(name: string): boolean {
-  return name.includes("-") || BARE_VOID_ELEMENTS.has(name);
+  return CUSTOM_ELEMENT_NAME.test(name) || BARE_VOID_ELEMENTS.has(name);
 }
 
 /** Whether `node` is a text directive that is really a colon and the word after it. */
@@ -732,7 +738,7 @@ function isProseColon(node: MdastNode): boolean {
 }
 
 /** Put every prose colon under `node` back into its text, joined to the text around it. */
-function restoreProseColons(node: MdastNode) {
+export function restoreProseColons(node: MdastNode) {
   if (!node.children) {
     return;
   }
