@@ -30,7 +30,7 @@
 import { onePerFile } from "./one-per-file";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isFunction } from "@jxsuite/schema/guards";
-import type { GitDiffState, GitFileStatus, StudioPlatform } from "../types";
+import type { GitDiffState, GitFileStatus, GitStatusResult, StudioPlatform } from "../types";
 import { getPlatform, hasPlatform } from "../platform";
 import { now } from "../services/clock";
 import { PAGES_COLLECTION, collectionKeyOfPath } from "../content/content-collections";
@@ -93,7 +93,7 @@ async function readStatusAndBranches(current: () => boolean): Promise<void> {
   if (!current()) {
     return;
   }
-  git.status = status;
+  setStatus(status);
   if (!status.isRepo) {
     git.branches = null;
     return;
@@ -106,6 +106,22 @@ async function readStatusAndBranches(current: () => boolean): Promise<void> {
   } catch (error) {
     if (current()) {
       git.error = errorMessage(error);
+    }
+  }
+}
+
+/**
+ * Draw a status just read, and forget the shown changes it no longer lists ({@link _shown}).
+ *
+ * Here, at the write, because a commit empties the change list and Review changes leaves the stage
+ * with it: nothing on screen is left to notice that the path went.
+ */
+function setStatus(status: GitStatusResult): void {
+  shell.git.status = status;
+  const listed = new Set(status.files.map((file) => file.path));
+  for (const path of _shown.paths) {
+    if (!listed.has(path)) {
+      _shown.paths.delete(path);
     }
   }
 }
@@ -130,14 +146,17 @@ let _scheduleTimer: ReturnType<typeof setTimeout> | null = null;
  * a second Publish or Pull from starting beside the first.
  */
 let _verbs = 0;
+/** How many of those are in a part that is not source control being busy ({@link whileNotBusy}). */
+let _idle = 0;
 
 /**
  * Run one git verb as the owner of `shell.git.loading`.
  *
  * The flag is raised for the whole verb. A status read asked for meanwhile is deferred rather than
  * run, because every verb ends in a refresh of its own; one asked for after that refresh began is
- * run once the verb ends. A verb may lower the flag itself on the way (a deploy is not source
- * control being busy), and it is lowered here when the last verb ends with no read in flight.
+ * run once the verb ends. A verb may lower the flag itself on the way ({@link whileNotBusy}), and
+ * it is lowered here when the last verb ends with no read in flight, or when every verb still
+ * running is one that had lowered it.
  *
  * @param run - The verb. Nested verbs (a refused push offering a branch) share the one ownership.
  */
@@ -159,7 +178,24 @@ export async function withGitVerb<T>(run: () => Promise<T>): Promise<T> {
       if (verbFailed()) {
         void checkRemote();
       }
+    } else if (_verbs > 0 && _verbs === _idle && _inFlight === 0) {
+      // A verb run beside a deploy hands the flag back as the deploy left it.
+      shell.git.loading = false;
     }
+  }
+}
+
+/**
+ * Run the part of a verb that is not source control being busy, which is a deploy: the flag is down
+ * for it, and a verb started meanwhile raises it only for as long as that verb runs.
+ */
+export async function whileNotBusy<T>(run: () => Promise<T>): Promise<T> {
+  _idle += 1;
+  shell.git.loading = false;
+  try {
+    return await run();
+  } finally {
+    _idle -= 1;
   }
 }
 
@@ -207,7 +243,7 @@ export async function refreshGitStatus(): Promise<void> {
     _inFlight -= 1;
     /* The latest read clears the flag; a superseded one leaves it to the read that superseded it.
        While a verb runs the flag is the verb's, and the verb lowers it ({@link withGitVerb}). */
-    if (_verbs === 0 && (current() || _inFlight === 0)) {
+    if (_verbs === _idle && (current() || _inFlight === 0)) {
       git.loading = false;
     }
     if (_verbs === 0 && _inFlight === 0 && takeTrailing()) {
@@ -672,8 +708,8 @@ export async function setAllIncluded(included: boolean): Promise<void> {
  * The changed paths Review changes has already shown, for the project it showed them in.
  *
  * Module state rather than a field of `shell.git`: it is read and written from inside an effect,
- * and it says nothing anybody draws. A path leaves it when it leaves the status (committed or
- * discarded), so its next change is new again.
+ * and it says nothing anybody draws. A path leaves it when it is committed ({@link noteCommitted})
+ * or leaves the status (discarded, or committed outside Studio), so its next change is new again.
  */
 interface ShownChanges {
   /** The project the paths belong to (`projectState.projectRoot`). */
@@ -682,6 +718,19 @@ interface ShownChanges {
 }
 
 let _shown: ShownChanges = { paths: new Set(), root: "" };
+
+/**
+ * A commit landed with `paths` in it. Each is done with, so its next change is new, one saved while
+ * the commit ran included. They leave the drawn status before it is read again, so a read that
+ * fails cannot leave them there to be marked shown a second time.
+ */
+export async function noteCommitted(paths: readonly string[]): Promise<void> {
+  const { status } = shell.git;
+  if (status) {
+    setStatus({ ...status, files: status.files.filter((file) => !paths.includes(file.path)) });
+  }
+  await refreshGitStatus();
+}
 
 /**
  * The changes Review changes has not shown before and git does not have staged: what an untouched
@@ -694,12 +743,6 @@ export function unshownUnstagedChanges(): string[] {
     _shown = { paths: new Set(), root };
   }
   const files = shell.git.status?.files ?? [];
-  const listed = new Set(files.map((file) => file.path));
-  for (const path of _shown.paths) {
-    if (!listed.has(path)) {
-      _shown.paths.delete(path);
-    }
-  }
   const fresh = files.filter((file) => !_shown.paths.has(file.path));
   for (const file of fresh) {
     _shown.paths.add(file.path);
@@ -945,7 +988,7 @@ export function checkRemote(): Promise<void> {
         requestGitRefresh();
       } else if (drawn?.behind !== after.behind || drawn.ahead !== after.ahead) {
         // Written directly: a full refresh would clear the error line a refused push just wrote.
-        shell.git.status = after;
+        setStatus(after);
       }
     } catch {
       _retryAfter = now() + REMOTE_RETRY_DELAY;
