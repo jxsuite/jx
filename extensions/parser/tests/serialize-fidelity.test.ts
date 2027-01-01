@@ -267,6 +267,20 @@ describe("frontmatter a document has no key for", () => {
     expect(serializeJxMarkdown(doc, { source })).toBe("Asher\n");
   });
 
+  test("a commented block outlives the removal of every key added beside it", () => {
+    const original = "---\n- a\n---\n\nbody\n";
+    const doc = transpileJxMarkdown(original);
+    doc.title = "T";
+    const titled = serializeJxMarkdown(doc, { source: original });
+    delete doc.title;
+    expect(serializeJxMarkdown(doc, { source: titled })).toBe("---\n# - a\n---\n\nbody\n");
+  });
+
+  test("a bracketed paragraph is a body, not a link definition", () => {
+    const original = "---\nchildren: Isaiah\n---\n\n[TODO]: call the school\n";
+    expect(resave(original)).toContain("children: Isaiah");
+  });
+
   test("keys the author deleted stay deleted", () => {
     const source = "---\ntitle: t\n---\n\na\n";
     const doc = transpileJxMarkdown(source);

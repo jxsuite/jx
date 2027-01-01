@@ -2583,6 +2583,8 @@ function serializeRoundtrip<ScopeValue>(
       lines.push("---", ...commentedOut(unread?.block), written, "---", "");
     } else if (unread?.block) {
       lines.push(unread.block, "");
+    } else if (unread && unread.comments.length > 0) {
+      lines.push("---", ...unread.comments, "---", "");
     }
   }
 
@@ -2629,8 +2631,12 @@ function commentedOut(block: string | null | undefined): string[] {
 
 /** Whether the body of `source` holds more than comments and link definitions. */
 function hasContent(source: string | undefined): boolean {
-  const body = bodyText(source ?? "");
-  return body.replaceAll(/<!--[\s\S]*?-->|^ {0,3}\[[^\]]+\]:.*$/gm, "").trim() !== "";
+  const tree = createProcessor()
+    .use(remarkParsePlugin)
+    .use(remarkGfm)
+    .use(remarkDirective)
+    .parse(bodyText(source ?? ""));
+  return (tree.children ?? []).some((node) => node.type !== "definition" && node.type !== "html");
 }
 
 /** The markers the body of `source` was written with (`source-style.ts`). */
