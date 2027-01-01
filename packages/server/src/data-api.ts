@@ -160,6 +160,13 @@ function getRegistry(projectRoot: string, config: ProjectConfig): Promise<Extens
   const registry = buildProjectExtensionRegistry(projectRoot, config);
   if (stamp) {
     registryCache.set(projectRoot, { ...stamp, registry });
+    /* A failed build is not kept: the usual one is a project whose install has not finished, and
+       an install leaves `project.json` as it was. The caller still gets the rejection. */
+    void registry.catch(() => {
+      if (registryCache.get(projectRoot)?.registry === registry) {
+        registryCache.delete(projectRoot);
+      }
+    });
   }
   return registry;
 }

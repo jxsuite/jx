@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { resolveFromProject } from "@jxsuite/compiler/format-host";
 import { createFirstCommit } from "@jxsuite/create/first-commit";
 import {
   addPackage,
@@ -278,5 +279,35 @@ describe("add refuses what is not a registry package, before installing anything
     expect(result.ok).toBe(false);
     expect(result.log).toContain("registry");
     expect(registry.requests.length).toBe(before);
+  });
+});
+
+describe("while an install is writing", () => {
+  test("nothing is looked up in the node_modules it writes", async () => {
+    manifest({ dependencies: { alpha: "^1.0.0" } });
+    await installDependencies(root, options);
+    const resolves = (): boolean => {
+      try {
+        resolveFromProject(root, "alpha/package.json");
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(resolves()).toBe(true);
+
+    const install = { done: false };
+    let refused = false;
+    const adding = addPackage(root, "beta", false, options).finally(() => {
+      install.done = true;
+    });
+    while (!install.done) {
+      refused ||= !resolves();
+      await Bun.sleep(0);
+    }
+
+    expect(await adding).toMatchObject({ ok: true });
+    expect(refused).toBe(true);
+    expect(resolves()).toBe(true);
   });
 });

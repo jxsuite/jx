@@ -7,9 +7,18 @@
  * connector-specific code in the server.
  */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { handleJxMounts, resetJxMounts } from "../src/jx-mounts";
 import { loadDevVars, parseDevVars, projectDevEnv, projectEnvValues } from "../src/dev-vars";
 import { isString } from "@jxsuite/schema/guards";
@@ -707,6 +716,52 @@ describe("a mount that serves state entries (extensions.md §11.2)", () => {
       expect(pinged).toEqual(["https://ping.test/"]);
     } finally {
       globalThis.fetch = realFetch;
+    }
+  });
+});
+
+describe("a request made before the extension is installed", () => {
+  test("does not leave the mounts off once it is", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-late-mount-"));
+    const warned = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      writeFileSync(join(root, "package.json"), "{}");
+      writeFileSync(join(root, "project.json"), JSON.stringify({ extensions: ["@late/echo"] }));
+      const url = new URL("http://x/_jx/late/ping");
+      expect(await handleJxMounts(new Request(url), url, root)).toBeNull();
+
+      const pkg = join(root, "node_modules", "@late", "echo");
+      mkdirSync(pkg, { recursive: true });
+      const files = {
+        "Late.class.json": JSON.stringify({
+          $defs: {
+            methods: {
+              mount: { identifier: "mount", role: "mount", scope: "static", timing: ["server"] },
+            },
+          },
+          $implementation: "./late.js",
+          server: { basePath: "/_jx/late", order: 5 },
+          title: "Late",
+        }),
+        "jx-extension.json": JSON.stringify({
+          classes: { Late: "./Late.class.json" },
+          name: "@late/echo",
+        }),
+        "late.ts": `export const Late = { mount: () => async () => new Response("mounted") };\n`,
+        "package.json": JSON.stringify({
+          exports: { "./jx-extension.json": "./jx-extension.json" },
+          name: "@late/echo",
+        }),
+      };
+      for (const [name, text] of Object.entries(files)) {
+        writeFileSync(join(pkg, name), text);
+      }
+
+      const response = await handleJxMounts(new Request(url), url, root);
+      expect(await response?.text()).toBe("mounted");
+    } finally {
+      warned.mockRestore();
+      rmSync(root, { force: true, recursive: true });
     }
   });
 });
