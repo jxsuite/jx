@@ -651,6 +651,7 @@ export interface DataRowsQuery {
   offset?: number;
   /** Column to order by (must exist on the table). */
   orderBy?: string;
+  /** Sort direction. Sent as `orderDir` on the HTTP route, where `dir` names the project root. */
   dir?: SortDirection;
 }
 
