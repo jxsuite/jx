@@ -31,7 +31,8 @@ export const DATE_FORMATS = ["date", "date-time"] as const;
 export type DateFormat = (typeof DATE_FORMATS)[number];
 
 export function isDateFormat(format: unknown): format is DateFormat {
-  return DATE_FORMATS.some((candidate) => candidate === format);
+  const formats: readonly unknown[] = DATE_FORMATS;
+  return formats.includes(format);
 }
 
 /** `YYYY-MM-DD`, with no time part. */
