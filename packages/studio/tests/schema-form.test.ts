@@ -312,7 +312,10 @@ describe("a number cell that cannot read its text", () => {
     const m = await mountForm(
       {
         properties: {
-          sizes: { items: { properties: { qty: { type: "number" } } }, type: "array" },
+          sizes: {
+            items: { properties: { qty: { type: "number" } }, type: "object" },
+            type: "array",
+          },
         },
       },
       { sizes: [{ qty: 3 }] },
