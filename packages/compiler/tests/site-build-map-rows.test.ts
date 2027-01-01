@@ -111,6 +111,16 @@ describe("rows of a built list", () => {
         names: ["a"],
       },
     });
+    writeJson("pages/gaps.json", {
+      children: list("#/state/rows", {
+        attributes: { "data-none": { $ref: "$map/item/none" } },
+        style: { color: { $ref: "$map/item/color" }, width: { $ref: "$map/item/none" } },
+        tagName: "p",
+        textContent: { $ref: "$map/item/text" },
+        title: { $ref: "$map/item/none" },
+      }),
+      state: { rows: [{ color: "red", text: "${6*7}" }] },
+    });
     await buildSite(TMP);
   });
 
@@ -141,6 +151,15 @@ describe("rows of a built list", () => {
     const code = read("push/app.js");
     expect(code).toContain("const _item = state.$map?.item");
     expect(code).toContain("state.$map = { item, index }");
+  });
+
+  it("omits what a row lacks and leaves a value that is not text as written", () => {
+    const html = read("gaps/index.html");
+    expect(html).toContain("color: red");
+    expect(html).not.toContain("width:");
+    expect(html).not.toContain("title=");
+    expect(html).not.toContain("data-none");
+    expect(html).toContain("${");
   });
 
   it("renders a list in the browser when a handler writes into it", () => {
