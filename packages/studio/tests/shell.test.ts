@@ -27,6 +27,8 @@ import {
   toggleDock,
   unmountShell,
 } from "../src/shell";
+import { activateTab, openTab } from "../src/workspace/workspace";
+import { resetStudioState } from "./harness";
 
 function mountApp(): HTMLElement {
   const app = document.createElement("div");
@@ -99,6 +101,23 @@ describe("mountShell", () => {
     unmountShell();
     shell.docks.left.collapsed = true;
     expect(app.dataset.leftCollapsed !== undefined).toBe(false);
+  });
+});
+
+describe("a layout selection", () => {
+  test("goes when another document comes forward", () => {
+    mountApp();
+    resetStudioState();
+    openTab({ document: { tagName: "div" }, id: "one" });
+    openTab({ document: { tagName: "div" }, id: "two" });
+    mountShell();
+    // SAFETY: the effect under test only replaces the field; nothing reads the hit.
+    setLayoutSelection({ layoutPath: "layouts/base.json", tagName: "h1" } as never);
+    expect(shell.layoutSelection).not.toBeNull();
+
+    activateTab("one");
+
+    expect(shell.layoutSelection).toBeNull();
   });
 });
 

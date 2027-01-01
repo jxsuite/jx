@@ -1312,6 +1312,18 @@ export function mountShell(): void {
         persistProjectShell();
       }
     });
+    /*
+     * A layout selection names an element of the canvas it was clicked in, so it goes when another
+     * document comes forward. Left standing, the Inspector described the previous page's layout.
+     */
+    let shownTab = workspace.activeTabId;
+    effect(() => {
+      const { activeTabId } = workspace;
+      if (activeTabId !== shownTab) {
+        shownTab = activeTabId;
+        shell.layoutSelection = null;
+      }
+    });
   });
 }
 
