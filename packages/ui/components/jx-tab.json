@@ -48,7 +48,7 @@
       "type": "boolean",
       "default": false,
       "attribute": "dirty",
-      "description": "Marks the tab as holding unsaved work. Purely visual, and hidden from assistive technology: a reader is told about unsaved work by the page, not by a dot."
+      "description": "Marks the tab as holding unsaved work. The dot is drawn and hidden from assistive technology; the tab's accessible name carries the same fact as \", unsaved changes\"."
     },
     "onClick": {
       "$prototype": "Function",
@@ -104,7 +104,7 @@
   "attributes": {
     "role": "tab",
     "tabindex": "-1",
-    "aria-label": "${state.label || null}",
+    "aria-label": "${state.label ? state.label + (state.dirty ? ', unsaved changes' : '') : null}",
     "aria-selected": "${state.selected ? 'true' : 'false'}",
     "aria-controls": "${state.panel || null}"
   },
