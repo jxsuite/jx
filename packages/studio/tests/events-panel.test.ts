@@ -1556,6 +1556,7 @@ describe("Logic tab — adding an event when every common name is taken", () => 
     for (const name of EVENT_NAMES) {
       full[name] = handler;
     }
+    const before = structuredClone(full);
     const c = await logic({ children: [full], tagName: "div" });
     resetNotifications();
     press(c.querySelector('[part="add-event"]'));
@@ -1563,7 +1564,7 @@ describe("Logic tab — adding an event when every common name is taken", () => 
     expect([...toasts, ...problems].map((n) => n.message)).toContain(
       "Every common event is already bound here. Pick Other name on a binding instead.",
     );
-    expect(getNodeAtPath(activeTab.value!.doc.document, ["children", 0])).toEqual(full);
+    expect(getNodeAtPath(activeTab.value!.doc.document, ["children", 0])).toEqual(before);
   });
 });
 

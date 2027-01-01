@@ -2477,8 +2477,10 @@ describe("custom attributes section", () => {
     const c = await renderPanel();
     action(section(c, "__custom")!, "+ Add attribute")!.click();
     await flush();
-    await answerPromptDialog("1x");
-    expect(document.body.textContent).toContain("Start with a letter");
+    for (const refused of ["1x", "-x"]) {
+      await answerPromptDialog(refused);
+      expect(document.body.textContent).toContain("Start with a letter");
+    }
     await answerPromptDialog("Data-X");
     expect(document.body.textContent).toContain("This element already has data-x.");
     expect(firstChild().attributes).toEqual({ "data-x": "1" });
