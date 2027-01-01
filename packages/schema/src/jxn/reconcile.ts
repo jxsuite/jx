@@ -51,6 +51,21 @@ function isAbsent(key: string, value: JsonValue | undefined): boolean {
   );
 }
 
+/** `value` without the keys that hold `undefined`, which no saved document has. */
+export function withoutUndefined(value: JsonValue): JsonValue {
+  if (Array.isArray(value)) {
+    return value.map((item) => withoutUndefined(item));
+  }
+  if (!isJsonObject(value)) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries<JsonValue | undefined>(value).flatMap(([key, held]) =>
+      held === undefined ? [] : [[key, withoutUndefined(held)]],
+    ),
+  );
+}
+
 /**
  * A value as text, equal only for values that mean the same. Key order means nothing except inside
  * `style`, where source order is the cascade. With `cascade` off, not even there.

@@ -9,7 +9,7 @@ import type { JsonObject, JsonValue, JxDocument } from "../../types.ts";
 import { isJsonObject, isNumber, isString } from "../guards.ts";
 import { JxnError } from "./errors.ts";
 import { parseJxnWithSpans } from "./parse.ts";
-import { assertReadsBack, reconcileJxn } from "./reconcile.ts";
+import { assertReadsBack, reconcileJxn, withoutUndefined } from "./reconcile.ts";
 import type { JxnReading } from "./reconcile.ts";
 
 export const INDENT = "    ";
@@ -580,21 +580,6 @@ export function writeHeadBlock(head: JsonValue[], indent: string): string[] {
 function readDocument(text: string): JxnReading {
   const { document, spans } = parseJxnWithSpans(text);
   return { document: isJsonObject(document) ? document : null, spans };
-}
-
-/** `value` without the keys that hold `undefined`, which no saved document has. */
-function withoutUndefined(value: JsonValue): JsonValue {
-  if (Array.isArray(value)) {
-    return value.map((item) => withoutUndefined(item));
-  }
-  if (!isJsonObject(value)) {
-    return value;
-  }
-  return Object.fromEntries(
-    Object.entries<JsonValue | undefined>(value).flatMap(([key, held]) =>
-      held === undefined ? [] : [[key, withoutUndefined(held)]],
-    ),
-  );
 }
 
 /**

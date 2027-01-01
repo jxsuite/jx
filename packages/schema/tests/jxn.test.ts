@@ -16,6 +16,7 @@ import {
   parseJxn,
   parseJxnWithSpans,
   serializeJxn,
+  serializeProject,
 } from "../src/jxn/index.ts";
 import { EVENT_HANDLER_NAMES } from "../src/jxn/event-handlers.ts";
 import { moduleScriptElement } from "../src/document-scripts.ts";
@@ -1131,5 +1132,10 @@ describe("a key holding undefined", () => {
     const document = { tagName: "div", id: undefined, style: { color: undefined } };
     // SAFETY: the type forbids the `undefined` values this is about.
     expect(serializeJxn(document as never)).toBe(serializeJxn({ tagName: "div", style: {} }));
+  });
+
+  test("is left out of a project file", () => {
+    // SAFETY: the type forbids the `undefined` value this is about.
+    expect(serializeProject({ name: "p", url: undefined } as never)).not.toContain("url");
   });
 });

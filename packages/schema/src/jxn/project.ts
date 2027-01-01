@@ -33,7 +33,7 @@ import {
   token,
 } from "./parse.ts";
 import type { Reader } from "./parse.ts";
-import { assertReadsBack, reconcileJxn } from "./reconcile.ts";
+import { assertReadsBack, reconcileJxn, withoutUndefined } from "./reconcile.ts";
 import type { JxnReading } from "./reconcile.ts";
 import { INDENT, down, isRef, scalar, writeHeadBlock, writeName, writeValue } from "./serialize.ts";
 
@@ -213,7 +213,9 @@ function readForReconcile(text: string): JxnReading {
  * @throws {JxnError} When it holds what Jx Notation cannot spell, naming the JSON Pointer.
  */
 export function serializeProject(config: ProjectConfig, previous?: string): string {
-  const canonical = writeCanonical(previous === undefined ? config : inOrderOf(config, previous));
+  // SAFETY: only keys JSON would not write are removed, so it is the same configuration.
+  const held = withoutUndefined(config as JsonValue) as ProjectConfig;
+  const canonical = writeCanonical(previous === undefined ? held : inOrderOf(held, previous));
   assertReadsBack(canonical, readForReconcile);
   return previous === undefined ? canonical : reconcileJxn(previous, canonical, readForReconcile);
 }

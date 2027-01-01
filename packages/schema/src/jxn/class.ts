@@ -41,7 +41,7 @@ import {
   token,
 } from "./parse.ts";
 import type { JxnTokens, Reader } from "./parse.ts";
-import { assertReadsBack, reconcileJxn } from "./reconcile.ts";
+import { assertReadsBack, reconcileJxn, withoutUndefined } from "./reconcile.ts";
 import type { JxnReading } from "./reconcile.ts";
 import { down, scalar, writeElement, writeName, writeValue } from "./serialize.ts";
 
@@ -279,7 +279,9 @@ function readForReconcile(text: string): JxnReading {
  * @throws {JxnError} When it holds what Jx Notation cannot spell, naming the JSON Pointer.
  */
 export function serializeClass(def: JxClassDef, previous?: string): string {
-  const canonical = writeCanonical(def);
+  // SAFETY: only keys JSON would not write are removed, so it is the same descriptor.
+  const held = withoutUndefined(def as JsonValue) as JxClassDef;
+  const canonical = writeCanonical(held);
   assertReadsBack(canonical, readForReconcile);
   return previous === undefined ? canonical : reconcileJxn(previous, canonical, readForReconcile);
 }
