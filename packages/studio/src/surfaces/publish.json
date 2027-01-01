@@ -952,7 +952,7 @@
                     "true": {
                       "tagName": "span",
                       "children": [
-                        " — if the Cloudflare Pages GitHub App is not installed on the repository, ",
+                        " — if the Cloudflare Workers and Pages GitHub App is not installed on the repository, ",
                         {
                           "tagName": "a",
                           "attributes": {

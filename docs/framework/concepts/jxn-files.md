@@ -54,6 +54,8 @@ my-counter {
 }
 ```
 
+Studio never overwrites a `.jxn` file with text it cannot read back. If a document holds something the notation cannot spell, the save fails with a message and the file stays as it was.
+
 ## How it reads
 
 | You write                                | It means                                                   |

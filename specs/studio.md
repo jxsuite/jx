@@ -643,7 +643,7 @@ One list of the open document's state entries: **how each is defined, and what i
 
 Each row carries the category badge, the entry name and one summary slot. The slot shows the definition hint until the canvas reports a scope, and what the entry resolved to once it has — because a panel opened before the canvas has rendered knows nothing about any entry, and labelling the whole list "pending" there would be a fact about the panel dressed up as a fact about the data. A 240px Navigator does not fit both summaries beside the name without eliding all three.
 
-**An entry that cannot hold a value never gets the value slot.** A function, and an expression whose operator is an assignment, are things the page _does_; they are absent from the resolved scope for that reason, and labelling them `pending` reads as "still loading" for something that will never load. Those rows keep their definition hint permanently.
+**An entry that cannot hold a value never gets the value slot.** A function, and an expression whose operator is an assignment, are things the page _does_, and an expression that declares parameters has a value only when something calls it; labelling any of them `pending` reads as "still loading" for something that will never load. Those rows keep their definition hint permanently.
 
 Expanding a row opens the entry's editor — name, type, prototype fields, expression or function body — with the resolved value rendered underneath it as a tree. Expansion is recorded per tab (`ui.dataRows`), and any number of rows may be open at once: comparing two entries means seeing both, and coming back to a tab means finding it as you left it.
 

@@ -70,6 +70,7 @@ import { mountStatementEditor } from "./statement-editor";
 import { notify } from "../services/notify";
 import { inspectorStatementsRegion } from "../ui/regions";
 import { livePreviewExpression } from "../services/live-preview";
+import { trackLivePreviews } from "../services/live-preview-revision";
 import {
   effectiveSlotMode,
   hasStashedSlotValue,
@@ -1311,6 +1312,8 @@ function watch(): void {
         void tab.session.ui.inspectorSections;
         void tab.session.canvas.scope;
       }
+      // A live formula result lands after the paint that asked for it.
+      trackLivePreviews();
       renderLogicPanel();
     });
   });

@@ -80,6 +80,7 @@ import {
   isTemplateString,
   tagNameCandidates,
   maskCode,
+  templateExpressions,
 } from "@jxsuite/schema/guards";
 import type { TagNameSlot } from "@jxsuite/schema/guards";
 import { isRunnableScript } from "@jxsuite/schema/document-scripts";
@@ -521,9 +522,9 @@ function requestParamsExpr(p: JxPrototypeDef["urlParams"], statePrefix: string):
 export function emitRequestFetch(
   key: string,
   def: JxPrototypeDef,
-  opts: { statePrefix?: string; indent?: string; collect?: string } = {},
+  opts: { statePrefix?: string; indent?: string; collect?: string; track?: boolean } = {},
 ) {
-  const { statePrefix = "state", indent = "", collect } = opts;
+  const { statePrefix = "state", indent = "", collect, track = false } = opts;
   const { url } = def;
   const isTemplateUrl = isTemplateString(url);
   const usesHelper = requestNeedsUrlHelper(def);
@@ -578,10 +579,10 @@ export function emitRequestFetch(
   fetchOpts.push("signal: _ac.signal");
 
   const chain = [
-    `fetch(url, { ${fetchOpts.join(", ")} })`,
+    `${track ? "__jxLookup(" : ""}fetch(url, { ${fetchOpts.join(", ")} })`,
     "  .then(r => r.ok ? r.json() : Promise.reject(r.statusText))",
     `  .then(d => { ${statePrefix}.${key} = d; })`,
-    `  .catch(e => { if (e?.name !== "AbortError") ${statePrefix}.${key} = { error: String(e) }; });`,
+    `  .catch(e => { if (e?.name !== "AbortError") ${statePrefix}.${key} = { error: String(e) }; })${track ? ")" : ""};`,
   ];
 
   if (debounceMs > 0) {
@@ -597,6 +598,120 @@ export function emitRequestFetch(
   lines.push(collect ? "}));" : "});");
 
   return lines.map((line) => `${indent}${line}`).join("\n");
+}
+
+/**
+ * A handler compiled from data names its row `_item` and `_index`, as an aggregate names the
+ * element it folds. Outside an aggregate they are the repeater's row, read off state (spec.md
+ * §10.2).
+ *
+ * @param code - The compiled handler statements
+ * @param statePrefix - The expression the scope is reached through
+ */
+export function bindRow(code: string, statePrefix = "state"): string {
+  return /\b_(?:item|index)\b/.test(code)
+    ? `const _item = ${statePrefix}.$map?.item, _index = ${statePrefix}.$map?.index; ${code}`
+    : code;
+}
+
+/**
+ * Guard each hole of a list row's lit template, so one that throws writes nothing and the row and
+ * its neighbours still render (spec.md §6.1). Where the hole sits decides what "nothing" is: a
+ * child renders empty, and an attribute or property is left as it was (lit's `noChange`), which
+ * keeps the static half of a mixed attribute. A listener is left as written: making one cannot
+ * throw.
+ *
+ * @param template - The row template, without the backticks of the literal
+ * @returns The template with each expression read through `__jxRow`, which needs the row's `item`
+ *   and `index` in scope.
+ */
+export function guardRowHoles(template: string): string {
+  let out = "";
+  let from = 0;
+  const at = { inTag: false, quote: "" };
+  /* Only the text between holes is read, so a `<` or `>` inside an expression cannot mislead. */
+  const scan = (text: string) => {
+    for (const char of text) {
+      if (at.quote) {
+        at.quote = char === at.quote ? "" : at.quote;
+      } else if (at.inTag && (char === '"' || char === "'")) {
+        at.quote = char;
+      } else if (char === "<" || char === ">") {
+        at.inTag = char === "<";
+      }
+    }
+  };
+  for (const { start, end, expr } of templateExpressions(template)) {
+    const listener = /^(?:async )?\(e\) =>/u.test(expr);
+    const before = template.slice(from, start);
+    scan(before);
+    out += before;
+    const miss = at.inTag ? ", noChange" : "";
+    out += listener
+      ? template.slice(start, end)
+      : `\${__jxRow(() => (${expr}), index, item${miss})}`;
+    from = end;
+  }
+  return out + template.slice(from);
+}
+
+/**
+ * What a generated module needs to survive a throwing binding (spec.md §6.1): each is warned once,
+ * and the warning waits while a lookup the module started is in flight, so a binding that only
+ * needed the answer is never reported.
+ */
+export function bindingGuardSource(): string {
+  return [
+    "const __jxWarned = new Set();",
+    "const __jxHeld = new Map();",
+    // One count for the page: a component waits on a Request its page is still making.
+    "const __jxLookups = (globalThis.__jxLookups ??= { pending: 0, flush: new Set() });",
+    "__jxLookups.flush.add(() => {",
+    "  for (const { e, key } of __jxHeld.values()) __jxWarn(key, e);",
+    "  __jxHeld.clear();",
+    "});",
+    // A task later, not now: a component renders as it is defined, before its page has passed it
+    // Anything or asked for anything.
+    "function __jxSettle() {",
+    "  setTimeout(() => {",
+    "    if (__jxLookups.pending === 0) for (const flush of __jxLookups.flush) flush();",
+    "  });",
+    "}",
+    "function __jxWarn(key, e) {",
+    "  if (!__jxWarned.has(key)) { __jxWarned.add(key); console.warn('Jx binding failed:', e); }",
+    "}",
+    "function __jxFail(key, held, e, item) {",
+    "  __jxHeld.set(held, { e, item, key });",
+    "  if (__jxLookups.pending === 0) __jxSettle();",
+    "}",
+    "function __jxLookup(lookup) {",
+    "  __jxLookups.pending++;",
+    "  lookup.finally(() => {",
+    "    if (--__jxLookups.pending === 0) __jxSettle();",
+    "  });",
+    "}",
+  ].join("\n");
+}
+
+/**
+ * The row half of {@link bindingGuardSource}, for a module whose document holds a list: `__jxRow`
+ * reads a row's expression and answers lit's `nothing` for one that throws.
+ */
+export function rowGuardSource(): string {
+  return [
+    "function __jxRow(read, index, item, miss = nothing) {",
+    "  const key = String(read);",
+    "  const held = key + ':' + index;",
+    "  try {",
+    "    const value = read();",
+    "    if (__jxHeld.get(held)?.item === item) __jxHeld.delete(held);",
+    "    return value;",
+    "  } catch (e) {",
+    "    __jxFail(key, held, e, item);",
+    "    return miss;",
+    "  }",
+    "}",
+  ].join("\n");
 }
 
 /**
@@ -632,9 +747,16 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
 export function emitServerCall(
   key: string,
   def: JxServerFnDef | JxServerRequestDef,
-  opts: { statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string } = {},
+  opts: {
+    statePrefix?: string;
+    indent?: string;
+    collect?: string;
+    serverBaseUrl?: string;
+    track?: boolean;
+  } = {},
 ): string {
   const { statePrefix = "state", indent = "", collect, serverBaseUrl = "/_jx/server" } = opts;
+  const [open, close] = opts.track ? ["__jxLookup(", ")"] : ["", ""];
   const isRequest = isServerRequestDef(def);
   const route = isRequest ? key : def.$export;
   const label = isRequest ? `server request ${key}` : `server function ${def.$export}`;
@@ -666,17 +788,17 @@ export function emitServerCall(
         "  let _jxSeq = 0;",
         collect ? `  ${collect}.push(effect(() => {` : "  effect(() => {",
         "    const _seq = ++_jxSeq;",
-        `    ${call}`,
+        `    ${open}${call}`,
         `      .then((d) => { if (_seq === _jxSeq) ${target} = d; })`,
-        `      .catch((e) => { if (_seq === _jxSeq) ${failed}; });`,
+        `      .catch((e) => { if (_seq === _jxSeq) ${failed}; })${close};`,
         collect ? "  }));" : "  });",
         "}",
       ]
     : [
         `// ${key}: ${label}, called once`,
-        call,
+        `${open}${call}`,
         `  .then((d) => { ${target} = d; })`,
-        `  .catch((e) => { ${failed}; });`,
+        `  .catch((e) => { ${failed}; })${close};`,
       ];
   return lines.map((line) => `${indent}${line}`).join("\n");
 }
@@ -2963,6 +3085,8 @@ export interface MappedArrayFeatures {
   arranged: boolean;
   /** Some list declares a `key`, so the module carries the keyed-list directive. */
   keyed: boolean;
+  /** There is a list at all, so the module carries the row guard. */
+  mapped: boolean;
 }
 
 /**
@@ -2974,10 +3098,11 @@ export interface MappedArrayFeatures {
  * @returns {MappedArrayFeatures}
  */
 export function mappedArrayFeatures(doc: JxElement | JxMutableNode): MappedArrayFeatures {
-  const features: MappedArrayFeatures = { keyed: false, arranged: false };
+  const features: MappedArrayFeatures = { arranged: false, keyed: false, mapped: false };
   const visit = (children: SlotChildren): void => {
     for (const child of slotChildList(children)) {
       if (isMappedArray(child)) {
+        features.mapped = true;
         features.arranged ||= isRef(child.filter) || isRef(child.sort);
         features.keyed ||= isRef(child.key);
         visit(child.map ? [child.map] : []);
