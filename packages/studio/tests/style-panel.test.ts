@@ -22,7 +22,7 @@ import {
   topDialog,
 } from "./harness";
 import { readFileSync } from "node:fs";
-import { printedOf } from "./kit-readers";
+import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as storeActual from "../src/store";
 import { activateTab, activeTab, closeAllTabs, openTab } from "../src/workspace/workspace";
@@ -672,6 +672,14 @@ describe("the Value Source ladder", () => {
     const c = await renderPanel();
     await pickFrom(sourceChip(row(c, "display")), "template");
     expect(selectedNode().style?.display).toBe("${state.mode}");
+  });
+
+  test("each value-source control is named with the property it belongs to", async () => {
+    setupTab({ display: "flex" });
+    const c = await renderPanel();
+    expect(hintOf(row(c, "display")!.querySelector('[part="source"]')!)).toBe(
+      "Value source for Display: Fixed value — click to change",
+    );
   });
 
   test("a template value draws a monospaced field that commits when it is LEFT", async () => {

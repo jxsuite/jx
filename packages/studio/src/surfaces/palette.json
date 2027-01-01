@@ -296,21 +296,12 @@
                               "preventDefault": true
                             },
                             {
-                              "operator": "call",
-                              "target": {
-                                "$ref": "#/state/activate"
-                              },
-                              "value": []
-                            }
-                          ],
-                          "Escape": [
-                            {
-                              "preventDefault": true
+                              "stopPropagation": true
                             },
                             {
                               "operator": "call",
                               "target": {
-                                "$ref": "#/state/close"
+                                "$ref": "#/state/activate"
                               },
                               "value": []
                             }
