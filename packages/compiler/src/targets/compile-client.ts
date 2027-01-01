@@ -344,7 +344,9 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
             eventParam: "e",
             statePrefix: "state",
           });
-          initBlocks.push(`state[${JSON.stringify(key)}] = ${emitStatementsFn(def, compiled)};`);
+          initBlocks.push(
+            `state[${JSON.stringify(key)}] = ${emitStatementsFn(def, bindRow(compiled))};`,
+          );
         } else {
           const compiled = compileStatements(body, { eventParam: "e", statePrefix: "state" });
           onEntries.push([key, { args: ["state", "e"], async: true, body: bindRow(compiled) }]);

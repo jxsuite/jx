@@ -3542,7 +3542,10 @@ function handlersReadRow(node: JxDocumentValue, scope: JxScope): boolean {
  * function it calls, and which one it calls is not read off its body.
  */
 function anyFunctionReadsRow(scope: JxScope): boolean {
-  return Object.values(scope).some((entry) => isFunction(entry) && String(entry).includes("$map"));
+  /* Descriptors, not values: a computed entry is a getter, and reading it here would run it. */
+  return Object.values(Object.getOwnPropertyDescriptors(scope)).some(
+    ({ value }) => isFunction(value) && String(value).includes("$map"),
+  );
 }
 
 /**

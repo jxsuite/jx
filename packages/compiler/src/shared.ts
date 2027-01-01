@@ -1560,6 +1560,14 @@ export interface BuildScopeOptions {
 }
 
 /**
+ * A scope function that wraps authored data answers `String()` with that data, as a function built
+ * from source text does, so a reader asking what it mentions finds out.
+ */
+function readingAs<Fn extends object>(source: string, fn: Fn): Fn {
+  return Object.defineProperty(fn, "toString", { value: () => source });
+}
+
+/**
  * The build-time scope of a `state` block: what each entry holds before any handler has run.
  *
  * @param {Record<string, JxStateDefinition>} [defs]
@@ -1568,14 +1576,6 @@ export interface BuildScopeOptions {
  * @returns {JxScope}
  * @docs framework/build
  */
-/**
- * A scope function that wraps authored data answers `String()` with that data, as a function built
- * from source text does, so a reader asking what it mentions finds out.
- */
-function readingAs<Fn extends object>(source: string, fn: Fn): Fn {
-  return Object.defineProperty(fn, "toString", { value: () => source });
-}
-
 export function buildInitialScope(
   defs: Record<string, JxStateDefinition> = {},
   parentScope: JxScope | null = null,
@@ -1694,8 +1694,12 @@ export function buildInitialScope(
           // A non-empty `parameters` list makes a positional callable (spec.md §20.3). No dispatch
           // Target: the build has no DOM.
           const params: readonly FormulaParameter[] = def.parameters;
-          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) =>
-            runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (...argValues: JxScope[string][]) =>
+              runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+            ),
           );
         } else {
           setOwnScopeValue(
