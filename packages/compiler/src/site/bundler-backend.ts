@@ -81,5 +81,5 @@ export interface BackendSplitBuild extends Omit<BackendBuild, "entry"> {
   outdir: string;
 }
 
-/** Basename prefix of the throwaway entry the Bun backend writes for a source entry. */
+/** Basename prefix of the throwaway entry either backend bundles for a source entry. */
 export const TRANSIENT_ENTRY_PREFIX = ".jx-entry-";
