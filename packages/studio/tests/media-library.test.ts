@@ -2058,6 +2058,18 @@ describe("a file's own alt text and tags", () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
+  test("removing a tag with its own button leaves the keyboard on the field that adds one", async () => {
+    describedProject();
+    await mountHome();
+    pointer(tileOf("public/hero.jpg"), "click");
+    await settle();
+    const remove = part("tag-remove").querySelector("button")!;
+    remove.focus();
+    pointer(remove, "click");
+    await settle(30);
+    expect(document.activeElement).toBe(part("tag-add").querySelector("input"));
+  });
+
   test("a second edit while the first is writing waits for it", async () => {
     describedProject();
     await mountHome();
