@@ -1574,3 +1574,23 @@ describe("a verb run from the Publish keyboard", () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe("a reader who moves on by keyboard", () => {
+  test("focus landing outside Publish ends the claim on the keyboard", async () => {
+    shell.publish.tab = "branches";
+    await draw();
+    await flush(6);
+    const button = host.querySelector<HTMLElement>('[part="switch"] button')!;
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    button.focus();
+    button.click();
+    elsewhere.focus();
+    elsewhere.remove();
+    await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(document.body);
+  });
+});

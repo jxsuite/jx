@@ -660,20 +660,32 @@ const BUSY_REASON = "Wait for the current git operation to finish.";
 const _started = reactive(new Set<string>());
 
 /**
- * Whether a verb run from the keyboard's place here is still owed a home for it. A pointer press
- * ends that: a reader who has clicked elsewhere is not to be pulled back.
+ * Whether a verb run from the keyboard's place here is still owed a home for it. Moving on ends
+ * that (a pointer press, or focus landing outside Publish and its dialogs): such a reader is not to
+ * be pulled back.
  */
 let _holding = false;
 
 function release(): void {
   _holding = false;
+  document.removeEventListener("pointerdown", release, true);
+  document.removeEventListener("focusin", releaseOutside, true);
+}
+
+function releaseOutside(event: Event): void {
+  // SAFETY: a focus event inside a document is dispatched at an element.
+  const target = event.target as Element;
+  if (!target.closest('jx-dialog, [data-jx-region$="/publish"], [part="publish-region"]')) {
+    release();
+  }
 }
 
 /** Name a control that spins until its own `work` settles. */
 function start(id: string, work: Promise<unknown>): void {
   if (document.activeElement !== document.body) {
     _holding = true;
-    document.addEventListener("pointerdown", release, { capture: true, once: true });
+    document.addEventListener("pointerdown", release, true);
+    document.addEventListener("focusin", releaseOutside, true);
   }
   _started.add(id);
   void work.finally(() => {
@@ -980,7 +992,7 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       );
     },
     discard: (path) => {
-      void runActiveReported("git.discard", { path }, "Publish");
+      start(`git.discard:${path}`, runActiveReported("git.discard", { path }, "Publish"));
     },
     editSummary: (value) => {
       shell.git.commitMessage = value;
