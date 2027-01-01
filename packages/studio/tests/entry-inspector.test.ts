@@ -236,6 +236,16 @@ describe("the mounted tab", () => {
     expect(host.querySelector('[data-prop="place"]')).not.toBeNull();
   });
 
+  test("an undeclared field stays in the form after its value is cleared", async () => {
+    const tab = await openPost("title: Hello\nrank: 7\n");
+    await mount(tab);
+    const rank = () => host.querySelector('[data-prop="rank"] [part="number"]');
+    expect(rank()).not.toBeNull();
+    delete tab.doc.content.frontmatter.rank;
+    await mount(tab);
+    expect(rank()).not.toBeNull();
+  });
+
   test("the hold switch writes the flag and the status follows", async () => {
     const tab = await openPost();
     await mount(tab);

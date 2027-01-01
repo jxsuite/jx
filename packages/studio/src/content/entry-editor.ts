@@ -54,7 +54,7 @@ import type { JsonValue } from "../types";
 import type { EntryFields } from "./entry-fields";
 import { hasHold, holdMeaning, holdOf, holdStatus, holdSwitch } from "./hold-state";
 import { collectionOfPath, missingRequired, recordCollectionOfPath } from "./entry-model";
-import { ENTRY_MODE, isRecordTab, recordPlace, showRecord } from "./record-entry";
+import { ENTRY_MODE, isRecordTab, recordColumns, recordPlace, showRecord } from "./record-entry";
 import { requestGridReveal } from "../grid/grid-reveal";
 import { titleFieldOf } from "./entry-title";
 import type { EntryCollection } from "./entry-model";
@@ -253,34 +253,53 @@ const ITEM_TYPES = [
 /** The schema of a value no schema declares, read from the value itself. */
 function heldSchema(value: JsonValue): JsonSchema {
   if (Array.isArray(value)) {
-    const single = ITEM_TYPES.find(([, is]) => value.length > 0 && value.every((item) => is(item)));
+    // An empty list is one of strings, the commonest kind, and gets rows rather than raw JSON.
+    const single = ITEM_TYPES.find(([, is]) => value.every((item) => is(item)));
     return single ? { items: { type: single[0] }, type: "array" } : { type: "array" };
   }
   if (isNonNullObject(value)) {
     return { type: "object" };
   }
+  if (isString(value) && value.includes("\n")) {
+    // A one-line box drops the line breaks of what is typed over, so this is edited as JSON.
+    return { type: ["string", "object"] };
+  }
   return isNumber(value) ? { type: "number" } : { type: isBoolean(value) ? "boolean" : "string" };
 }
+
+/* What each undeclared key was first drawn as, for as long as its tab lives. Read from the value
+   alone, a field would vanish the moment it was cleared and change its control as it was typed. */
+const heldKinds = new WeakMap<Tab, Map<string, JsonSchema>>();
 
 /**
  * The schema with a field for every key the entry holds and the schema does not declare, after the
  * declared ones. Without it the form showed no sign of that part of the file. `$` keys are the
  * document's own, as on the Page tab.
  */
-export function withUndeclared(form: JsonSchema, fields: EntryFields): JsonSchema {
+export function withUndeclared(form: JsonSchema, tab: Tab, fields: EntryFields): JsonSchema {
   const properties = form.properties ?? {};
-  const held = Object.entries(fields).filter(
-    ([name, value]) =>
-      value !== undefined && !name.startsWith("$") && !Object.hasOwn(properties, name),
+  const kinds = heldKinds.get(tab) ?? new Map<string, JsonSchema>();
+  heldKinds.set(tab, kinds);
+  // A record's empty cells are absent from its fields, but its columns are still there.
+  for (const name of isRecordTab(tab) ? recordColumns(tab) : []) {
+    if (!kinds.has(name) && fields[name] === undefined) {
+      kinds.set(name, { type: "string" });
+    }
+  }
+  for (const [name, value] of Object.entries(fields)) {
+    if (value !== undefined && !kinds.has(name)) {
+      /* SAFETY: an entry's fields are frontmatter or a JSON root, both parsed from YAML or JSON
+         text. */
+      kinds.set(name, heldSchema(value as JsonValue));
+    }
+  }
+  const extra = [...kinds].filter(
+    ([name]) => !name.startsWith("$") && !Object.hasOwn(properties, name),
   );
-  if (held.length === 0) {
+  if (extra.length === 0) {
     return form;
   }
-  /* SAFETY: an entry's fields are frontmatter or a JSON root, both parsed from YAML or JSON text. */
-  const extra = Object.fromEntries(
-    held.map(([name, value]) => [name, heldSchema(value as JsonValue)]),
-  );
-  return { ...form, properties: { ...properties, ...extra } };
+  return { ...form, properties: { ...properties, ...Object.fromEntries(extra) } };
 }
 
 /** What the document says when the file belongs to no collection: the reason, then the fix. */
@@ -407,8 +426,9 @@ export function renderEntryMode(surface: CanvasSurface, tab: Tab): void {
        JSON text, so every value is JSON; a key an editor cleared reads as absent either way. */
     const form = mountSchemaForm(
       `entry:${paneId}`,
-      withUndeclared(
-        titleFirst(collection.schema as JsonSchema, collection.schema, fields),
+      titleFirst(
+        withUndeclared(collection.schema as JsonSchema, tab, fields),
+        collection.schema,
         fields,
       ),
       fields as JsonObject,
