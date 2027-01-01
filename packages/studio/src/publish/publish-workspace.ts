@@ -668,6 +668,30 @@ function start(id: string, work: Promise<unknown>): void {
 }
 
 /**
+ * Start a branch verb, and give a keyboard it loses to the Branches tab: the row's Switch goes once
+ * the branch is current, and Create Branch… is off whenever git is working, which can be again
+ * after the verb has settled.
+ */
+function startBranch(id: string, work: Promise<unknown>): void {
+  const held = document.activeElement !== document.body;
+  start(id, work);
+  if (held) {
+    void work.finally(() => {
+      requestAnimationFrame(() => setTimeout(keepBranchKeyboard, 0));
+    });
+  }
+}
+
+function keepBranchKeyboard(): void {
+  const active = document.activeElement;
+  if (!active || active === document.body || !active.isConnected) {
+    document
+      .querySelector<HTMLElement>('jx-tabs[part="tabs"] jx-tab[data-tab="branches"]')
+      ?.focus();
+  }
+}
+
+/**
  * Every source-control control, projected from its record.
  *
  * Read inside the mount's effect, so the registry holder (a `shallowRef`) and the gates (which read
@@ -926,7 +950,10 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       renderEnvironmentSection(element);
     },
     checkout: (name) => {
-      start(`git.checkout:${name}`, runActiveReported("git.checkout", { branch: name }, "Publish"));
+      startBranch(
+        `git.checkout:${name}`,
+        runActiveReported("git.checkout", { branch: name }, "Publish"),
+      );
     },
     clone: () => {
       start("git.clone", runActiveReported("git.clone", undefined, "Publish"));
@@ -956,7 +983,7 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       start("git.init", runActiveReported("git.init", undefined, "Publish"));
     },
     newBranch: () => {
-      start("git.createBranch", runActiveReported("git.createBranch", undefined, "Publish"));
+      startBranch("git.createBranch", runActiveReported("git.createBranch", undefined, "Publish"));
     },
     openUrl: (url) => {
       if (url) {

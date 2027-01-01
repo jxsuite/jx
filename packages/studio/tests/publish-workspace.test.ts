@@ -1515,3 +1515,21 @@ describe("the Publish tabs from the keyboard", () => {
     expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="deploys"]'));
   });
 });
+
+describe("the Branches tab from the keyboard", () => {
+  test("a switch that takes its own button away leaves the keyboard on the Branches tab", async () => {
+    shell.publish.tab = "branches";
+    await draw();
+    await flush(6);
+    const button = host.querySelector<HTMLElement>('[part="switch"] button')!;
+    button.focus();
+    button.click();
+    // A browser drops focus from a control that is disabled or removed; happy-dom does not.
+    button.blur();
+    await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="branches"]'));
+  });
+});
