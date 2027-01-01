@@ -78,13 +78,13 @@ Right-click a tile to select it and reach the same actions without moving to the
 
 **Duplicate** makes a copy beside the original and selects it: `hero.jpg` becomes `hero-copy.jpg`, then `hero-copy-1.jpg`, and it never overwrites anything. Nothing refers to the copy yet, so it starts out **Unused**. It copies the file as it is on disk: a pending image edit stays with its own tab until you save it. A host that cannot read a file's raw bytes doesn't offer Duplicate.
 
-**Delete** asks first, and says what it would break (see [Deleting media](#deleting-media) below). Deleting the last file in `public/media/`, or in a collection's `images/` folder, removes that folder too: Studio made it for your uploads, so it does not leave it behind empty. A folder you made yourself stays.
+**Delete** asks first, and says what it would break (see [Deleting media](#deleting-media) below). The keyboard goes back to the grid afterwards. Deleting the last file in `public/media/`, or in a collection's `images/` folder, removes that folder too: Studio made it for your uploads, so it does not leave it behind empty. A folder you made yourself stays.
 
 ### Alt text and tags
 
 A picture's alt text and tags are kept **inside the picture file**, in the standard metadata fields photo tools already use: alt text in the IPTC **Alt Text (Accessibility)** field and tags as its **Keywords** (`dc:subject`). Nothing is stored beside the file, so a picture keeps its description when you rename it, move it, copy it into another project or open it in another program, and alt text and keywords written by a photo tool such as Lightroom show up here too.
 
-Type in **Alt text** and press :kbd[Tab] or click away to save it. Type a tag in **Add a tag** and press :kbd[Enter], or pick one other files already carry; the **×** on a tag removes it. Each change rewrites the file at the same address, so the pages that use it are untouched. Everything else in the file's metadata is kept: a camera's settings, a copyright notice, a translation of the alt text into another language.
+Type in **Alt text** and press :kbd[Tab] or click away to save it. Type a tag in **Add a tag** and press :kbd[Enter], or pick one other files already carry; the **×** on a tag removes it. Each change rewrites the file at the same address, so the pages that use it are untouched, and the keyboard stays on the field you moved to. Everything else in the file's metadata is kept: a camera's settings, a copyright notice, a translation of the alt text into another language.
 
 JPEG, PNG, WebP and SVG files can carry alt text and tags. Other formats (GIF and AVIF, for instance) cannot, and the details pane says so instead of offering fields. **Missing alt text** lists only pictures you can fix here, so a GIF is never counted, and neither is a file whose metadata could not be read: Studio says why and leaves that file alone rather than writing over something it did not understand.
 
@@ -193,6 +193,8 @@ Beside the file, the same three things the Media workspace's details pane shows:
 - **What it is**: its kind, its pixel dimensions once the image has loaded, its size on disk, and when it was last modified. Anything Studio hasn't been told is left out rather than shown as a zero.
 - **How to reference it**: the URL a document actually writes for this file, with a **Copy** button. This is worth having in front of you, because a file at `public/hero.jpg` is referenced `/hero.jpg`, a string that shares no part of its path, and writing the path instead is the commonest way an image goes missing from a page.
 - **Used by**: every document that references it, with a count each. Click one to open it.
+
+The keyboard moves to the file as it opens, and a screen reader reads its name.
 
 The viewer is read-only. [Editing an image](#edit-an-image) is the **Image** editor beside it; renaming, duplicating, replacing and deleting a file are in the Media workspace's details pane; revealing one belongs to the Files panel, where you already do it for everything else.
 

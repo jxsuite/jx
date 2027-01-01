@@ -1515,7 +1515,19 @@ describe("Delete", () => {
     topDialog()!.dispatchEvent(new Event("confirm"));
     await settle();
     expect(state.calls).toContainEqual(["deleted", "public/hero.jpg"]);
-    expect(selectedFile()).toBeNull();
+    expect(selectedFile()).not.toBe("public/hero.jpg");
+  });
+
+  test("the keyboard goes back to the grid once the file and its button are gone", async () => {
+    await mountHome();
+    pointer(tileOf("public/hero.jpg"), "click");
+    await settle();
+    pointer(part("delete"), "click");
+    await settle(12);
+    topDialog()!.dispatchEvent(new Event("confirm"));
+    await settle(12);
+    // SAFETY: something in the body is focused once the delete has landed.
+    expect(tiles()).toContain(document.activeElement as HTMLElement);
   });
 
   test("a delete closes the file's viewer tab, which holds nothing to lose", async () => {
@@ -2002,6 +2014,32 @@ describe("a file's own alt text and tags", () => {
     );
     expect(problem?.detail).toBe("disk full");
     expect(recordIn("public/hero.jpg").alt).toBe("A hero image");
+  });
+
+  test("the field the keyboard was on gets it back once the write is done", async () => {
+    describedProject();
+    await mountHome();
+    pointer(tileOf("public/hero.jpg"), "click");
+    await settle();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const upload = getPlatform().uploadFile;
+    getPlatform().uploadFile = async (path, body) => {
+      await gate;
+      return upload(path, body);
+    };
+    const tag = part("tag-add").querySelector("input")!;
+    commit(part("alt-field"), "First");
+    // Where Tab lands after the field that was committed.
+    tag.focus();
+    await settle();
+    // A browser drops focus from a control that is disabled; happy-dom does not.
+    tag.blur();
+    release();
+    await settle(12);
+    expect(document.activeElement).toBe(tag);
   });
 
   test("a second edit while the first is writing waits for it", async () => {
