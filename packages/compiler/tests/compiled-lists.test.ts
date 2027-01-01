@@ -8,6 +8,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { unguarded } from "./unguarded";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { JsonValue, JxDocument, JxElement } from "@jxsuite/schema/types";
@@ -111,8 +112,9 @@ describe("the element target", () => {
         },
       }),
     );
-    expect(source).toContain('.title="${item?.name}"');
-    expect(source).toContain('.label="${item?.name}"');
+    const plain = unguarded(source);
+    expect(plain).toContain('.title="${item?.name}"');
+    expect(plain).toContain('.label="${item?.name}"');
     expect(source).not.toContain('["#"]');
   });
 
@@ -160,7 +162,7 @@ describe("the client target", () => {
     ]);
     expect(among).toContain("${__jxListItems(state.rows, state.keep, state.order).map(");
     // A nested list reads its items off the row, not off a flattened state member.
-    expect(among).toContain("${(item?.kids ?? []).map((item, index) =>");
+    expect(unguarded(among)).toContain("${(item?.kids ?? []).map((item, index) =>");
   });
 
   test("items at a nested path read state.user.posts", () => {
@@ -179,7 +181,7 @@ describe("the client target", () => {
         },
       }),
     ]);
-    expect(source).toContain(
+    expect(unguarded(source)).toContain(
       "<li data-id=\"${__jxAttrText('data-id', item?.id) ?? nothing}\">${item?.name}</li>",
     );
     expect(source).not.toContain("$map_item");
@@ -203,7 +205,7 @@ describe("the client target", () => {
     const source = page([
       list({ map: { $props: { label: { $ref: "#/$map/item/name" } }, tagName: "x-chip" } }),
     ]);
-    expect(source).toContain('.label="${item?.name}"');
+    expect(unguarded(source)).toContain('.label="${item?.name}"');
   });
 
   test("a template string as items is refused", () => {

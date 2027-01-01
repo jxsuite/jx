@@ -160,6 +160,7 @@ describe("what a document's lists need", () => {
     expect(mappedArrayFeatures({ children: [list({})], tagName: "ul" })).toEqual({
       arranged: false,
       keyed: false,
+      mapped: true,
     });
     // The whole `children` value.
     expect(
@@ -172,7 +173,7 @@ describe("what a document's lists need", () => {
         },
         tagName: "ul",
       }),
-    ).toEqual({ arranged: true, keyed: false });
+    ).toEqual({ arranged: true, keyed: false, mapped: true });
     // Inside a row of another list.
     const sorted = list({ sort: { $ref: "#/state/s" } });
     const inRow = list({ map: { children: [sorted] } });
@@ -191,7 +192,7 @@ describe("what a document's lists need", () => {
           "text",
         ],
       }),
-    ).toEqual({ arranged: false, keyed: true });
+    ).toEqual({ arranged: false, keyed: true, mapped: true });
     // A filter that is not a `$ref` is ignored in every tier, so it asks for nothing.
     expect(mappedArrayFeatures({ children: [list({ filter: "nope" })] }).arranged).toBe(false);
   });

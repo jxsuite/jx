@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { unguarded } from "./unguarded";
 import { compileClient } from "../src/targets/compile-client";
 import { cookieHelperSource } from "../src/shared";
 import type {
@@ -504,7 +505,7 @@ describe("compileClient — mapped arrays", () => {
     };
     const { files } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
-    expect(js).toContain("import { html, nothing, render } from 'lit-html'");
+    expect(js).toContain("import { html, noChange, nothing, render } from 'lit-html'");
     expect(js).toContain(".map((item, index)");
   });
 
@@ -530,7 +531,7 @@ describe("compileClient — mapped arrays", () => {
     const { files, html } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
     // Whole children region rendered via one lit binding on the <ul>, no extra wrapper element.
-    expect(js).toContain("import { html, nothing, render } from 'lit-html'");
+    expect(js).toContain("import { html, noChange, nothing, render } from 'lit-html'");
     expect(js).toContain(".map((item, index)");
     expect(js).toContain("header");
     expect(js).toContain("footer");
@@ -1058,7 +1059,7 @@ describe("compileClient — mapped array advanced features", () => {
     const { files } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
     // Bound as the property, as every other row property is (spec.md §8.1).
-    expect(js).toContain('.contentEditable="${"true"}"');
+    expect(unguarded(js)).toContain('.contentEditable="${"true"}"');
     expect(js).not.toContain("contenteditable=");
   });
 
@@ -1085,9 +1086,10 @@ describe("compileClient — mapped array advanced features", () => {
     };
     const { files } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
-    expect(js).toContain('.value="${item.v}"');
-    expect(js).toContain('.title="${"t"}"');
-    expect(js).toContain('label="${item?.l ?? nothing}"');
+    const plain = unguarded(js);
+    expect(plain).toContain('.value="${item.v}"');
+    expect(plain).toContain('.title="${"t"}"');
+    expect(plain).toContain('label="${item?.l ?? nothing}"');
   });
 
   test("a literal row property is bound", () => {
@@ -1106,7 +1108,7 @@ describe("compileClient — mapped array advanced features", () => {
       tagName: "div",
     };
     const { files } = compileClient(doc, { title: "Test" });
-    expect(files[0]!.content).toContain('.disabled="${true}"');
+    expect(unguarded(files[0]!.content)).toContain('.disabled="${true}"');
   });
 
   test("a static element keeps its href in the prerendered HTML", () => {
@@ -1300,7 +1302,7 @@ describe("compileClient — $props in a map template", () => {
     const js = result.files[0]!.content;
     // $props was not handled at all here, so a component in a list received none of its per-item
     // Props — it upgraded and rendered its defaults forever.
-    expect(js).toContain('.label="${item.name}"');
+    expect(unguarded(js)).toContain('.label="${item.name}"');
   });
 
   test("a binding among an instance's children in a repeater row is followed by a guard", () => {
@@ -1321,7 +1323,7 @@ describe("compileClient — $props in a map template", () => {
       {},
     );
     // The row's children are distributed into its slots, so the text part must not end at a sibling.
-    expect(result.files[0]!.content).toContain("${item.name}<!---->");
+    expect(unguarded(result.files[0]!.content)).toContain("${item.name}<!---->");
   });
 
   test("lowers every $ref form to a real expression", () => {
@@ -1345,15 +1347,15 @@ describe("compileClient — $props in a map template", () => {
 
     // The bind-KEY generator flattens `/` to `_`, which is meaningless as an expression
     // (`state.$map_item`). These need the map callback's own parameters and real member paths.
-    expect(propFor("$map/item")).toBe('.p="${item}"');
-    expect(propFor("$map/item/name")).toBe('.p="${item?.name}"');
-    expect(propFor("$map/index")).toBe('.p="${index}"');
-    expect(propFor("#/state/n")).toBe('.p="${state.n}"');
-    expect(propFor("#/state/a/b")).toBe('.p="${state.a?.b}"');
-    expect(propFor("loose")).toBe('.p="${state.loose}"');
-    expect(propFor("parent#/a")).toBe('.p="${state.a}"');
-    expect(propFor("window#/x/y")).toBe('.p="${window.x?.y}"');
-    expect(propFor("document#/title")).toBe('.p="${document.title}"');
+    expect(unguarded(propFor("$map/item") ?? "")).toBe('.p="${item}"');
+    expect(unguarded(propFor("$map/item/name") ?? "")).toBe('.p="${item?.name}"');
+    expect(unguarded(propFor("$map/index") ?? "")).toBe('.p="${index}"');
+    expect(unguarded(propFor("#/state/n") ?? "")).toBe('.p="${state.n}"');
+    expect(unguarded(propFor("#/state/a/b") ?? "")).toBe('.p="${state.a?.b}"');
+    expect(unguarded(propFor("loose") ?? "")).toBe('.p="${state.loose}"');
+    expect(unguarded(propFor("parent#/a") ?? "")).toBe('.p="${state.a}"');
+    expect(unguarded(propFor("window#/x/y") ?? "")).toBe('.p="${window.x?.y}"');
+    expect(unguarded(propFor("document#/title") ?? "")).toBe('.p="${document.title}"');
   });
 
   test("emits a static $prop as a literal", () => {
@@ -1371,7 +1373,7 @@ describe("compileClient — $props in a map template", () => {
       {},
     );
 
-    expect(result.files[0]!.content).toContain('.k="${"static"}"');
+    expect(unguarded(result.files[0]!.content)).toContain('.k="${"static"}"');
   });
 
   test("a map body without $props is unchanged", () => {
@@ -2017,7 +2019,7 @@ describe("compileClient — style handles (spec.md §9.2)", () => {
     expect(html).toContain(".jx-0 { color: red }");
     expect(html).toContain(".jx-0:hover { color: blue }");
     const js = files[0]!.content;
-    expect(js).toContain('<li class="jx-0" style="width: ${item.w}">');
+    expect(unguarded(js)).toContain('<li class="jx-0" style="width: ${item.w}">');
     expect(js).not.toContain("color: red");
   });
 
@@ -2026,7 +2028,7 @@ describe("compileClient — style handles (spec.md §9.2)", () => {
       list({ className: { $ref: "$map/item/cls" }, style: { color: "red" }, tagName: "li" }),
       {},
     );
-    expect(files[0]!.content).toContain('class="${item?.cls ?? ""} jx-0"');
+    expect(unguarded(files[0]!.content)).toContain('class="${item?.cls ?? ""} jx-0"');
   });
 
   test("a row writes one class attribute: attributes.class, then the handle", () => {
