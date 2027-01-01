@@ -116,6 +116,13 @@ import { resolveShadowMode } from "../shadow.ts";
 import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
+import {
+  childLitTag,
+  emitLitModule,
+  insideElement,
+  litTag,
+  litTagImports,
+} from "./lit-namespace.ts";
 import type {
   JsonPrimitive,
   JxDocument,
@@ -514,18 +521,22 @@ export function emitElementModule(
   const previous = caseState;
   caseState = { modules: caseModules ?? new Map(), needsLoader: false, warned: new Set() };
   try {
-    const text = emitElementModuleText(
-      doc,
-      className,
-      elementImports,
-      rewriteSrc,
-      shadow,
-      serverBaseUrl,
-      inherited,
-      resolveClass,
-      stylesheetHref,
-      caseHost,
-    );
+    const text = emitLitModule(() => {
+      const emitted = emitElementModuleText(
+        doc,
+        className,
+        elementImports,
+        rewriteSrc,
+        shadow,
+        serverBaseUrl,
+        inherited,
+        resolveClass,
+        stylesheetHref,
+        caseHost,
+      );
+      const lit = ["render", ...litTagImports(), "nothing"].join(", ");
+      return emitted.replace(LIT_IMPORT_MARKER, `import { ${lit} } from 'lit-html';`);
+    });
     return text.replace(CASE_LOADER_MARKER, caseState.needsLoader ? `\n${caseLoaderSource()}` : "");
   } finally {
     caseState = previous;
@@ -534,6 +545,9 @@ export function emitElementModule(
 
 /** Where a module that holds a lowered `$switch` case gets `_jxSwitch`, before any class uses it. */
 const CASE_LOADER_MARKER = "\n// @jx-case-loader";
+
+/** Where a module imports lit's tags: which ones it needs is known once its template is written. */
+const LIT_IMPORT_MARKER = "// @jx-lit-import";
 
 /**
  * The external-case state of the module being emitted. `emitNodeInner` is reached through helpers
@@ -621,7 +635,7 @@ function emitElementModuleText(
     /* `nothing` is what REMOVES an attribute in a lit template, and it is the only way to express a
        false presence attribute: writing `open="false"` produces an OPEN <details>. See
        `attrHelperSource`. */
-    `import { render, html, nothing } from 'lit-html';`,
+    LIT_IMPORT_MARKER,
     ...(lists.keyed ? KEYED_LIST_IMPORTS : []),
     attrHelperSource(),
     CASE_LOADER_MARKER.slice(1),
@@ -1362,14 +1376,16 @@ function createHoistScope(): HoistScope {
  * @returns {string}
  */
 function hoistSubtree(scope: HoistScope, text: string): string {
-  const existing = scope.byText.get(text);
+  // The same text is another template in another namespace.
+  const template = `${litTag()}\`\n${text}\n    \``;
+  const existing = scope.byText.get(template);
   if (existing) {
     return existing;
   }
   const name = `_c${scope.decls.length}`;
-  scope.decls.push(`    const ${name} = html\`\n${text}\n    \`;`);
+  scope.decls.push(`    const ${name} = ${template};`);
   const ref = `\${${name}}`;
-  scope.byText.set(text, ref);
+  scope.byText.set(template, ref);
   return ref;
 }
 
@@ -1485,18 +1501,21 @@ function emitLitNode(
     const candidateTags = branches.map(([, candidate]) => candidate);
     const sharedPre = candidateTags.map((t) => preformatted || PREFORMATTED_TAGS.has(t));
     let innerRef: string | null = null;
-    if (scope && sharedPre.every((p) => p === sharedPre[0])) {
-      const sharedInner = emitNodeInner(
-        def,
-        `${indent}  `,
-        sharedPre[0] === true,
-        inMap,
-        scope,
-        candidateTags.some((t) => t.includes("-")),
-      );
-      if (sharedInner.trim() !== "") {
-        innerRef = hoistSubtree(scope, sharedInner);
-      }
+    const [firstTag = "div"] = candidateTags;
+    // Nor is it shared when they disagree about the namespace it is in.
+    const sameNamespace = candidateTags.every((t) => childLitTag(t) === childLitTag(firstTag));
+    if (scope && sameNamespace && sharedPre.every((p) => p === sharedPre[0])) {
+      innerRef = insideElement(firstTag, () => {
+        const sharedInner = emitNodeInner(
+          def,
+          `${indent}  `,
+          sharedPre[0] === true,
+          inMap,
+          scope,
+          candidateTags.some((t) => t.includes("-")),
+        );
+        return sharedInner.trim() === "" ? null : hoistSubtree(scope, sharedInner);
+      });
     }
     const rendered: [string | boolean, string][] = branches.map(([key, candidate]) => {
       const asLiteral = { ...def, tagName: candidate };
@@ -1506,20 +1525,20 @@ function emitLitNode(
       const [, yes] = rendered[0]!;
       const [, no] = rendered[1]!;
       return `${indent}\${${discriminant}
-  ? html\`
+  ? ${litTag()}\`
 ${yes}
   \`
-  : html\`
+  : ${litTag()}\`
 ${no}
   \`}`;
     }
     const entries = rendered.flatMap(([key, text]) =>
-      key === "__default__" ? [] : [`  ${JSON.stringify(key)}: html\`\n${text}\n  \``],
+      key === "__default__" ? [] : [`  ${JSON.stringify(key)}: ${litTag()}\`\n${text}\n  \``],
     );
     const [, fallback] = rendered.at(-1)!;
     return (
       `${indent}${"$"}{{\n${entries.join(",\n")}\n}` +
-      `[String(${discriminant})] ?? html\`\n${fallback}\n\`}`
+      `[String(${discriminant})] ?? ${litTag()}\`\n${fallback}\n\`}`
     );
   }
 
@@ -1617,7 +1636,9 @@ ${no}
   }
 
   // A custom element's children are distributed into its slots, so their parts need guards.
-  const inner = innerOverride ?? emitNodeInner(def, indent, inPre, inMap, scope, tag.includes("-"));
+  const inner =
+    innerOverride ??
+    insideElement(tag, () => emitNodeInner(def, indent, inPre, inMap, scope, tag.includes("-")));
 
   /* A `<slot>` is replaced after the first render, so no part may end at it or at its last child:
      one guard before the slot (where an adjacent part ends) and one before `</slot>` (where a last
@@ -1696,7 +1717,7 @@ function emitNodeInner(
     );
     const caseEntries = rendered.map(([key, text]) => {
       const body = scope && repeated.has(text) ? hoistSubtree(scope, text) : text;
-      return `  ${JSON.stringify(key)}: html\`\n${body}\n  \``;
+      return `  ${JSON.stringify(key)}: ${litTag()}\`\n${body}\n  \``;
     });
     if (modules.length > 0 && caseState) {
       caseState.needsLoader = true;
@@ -1845,13 +1866,16 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
   if (mapDef.textContent !== undefined) {
     inner = toLitTextContent(mapDef.textContent);
   } else if (mapDef.children) {
+    const { children } = mapDef;
     inner = padChildren(
-      emitLitChildren(mapDef.children, null, `${indent}      `, false, true, mapScope),
+      insideElement(String(tag), () =>
+        emitLitChildren(children, null, `${indent}      `, false, true, mapScope),
+      ),
       { close: `\n${indent}    `, lead: `${indent}      `, open: "\n" },
     );
   }
 
-  const body = `html\`\n${indent}  <${tag}${attrsStr}\n${indent}  >${inner}</${tag}>\n${indent}\``;
+  const body = `${litTag()}\`\n${indent}  <${tag}${attrsStr}\n${indent}  >${inner}</${tag}>\n${indent}\``;
 
   // `${$map.item…}` and `${$map.index}` are spec-sanctioned template forms: spec.md §6.6 names
   // `$map` alongside `item`/`index` as an iteration binding, and the interpreter passes it into the

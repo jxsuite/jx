@@ -118,6 +118,7 @@ import {
   refReader,
   refSegments,
 } from "@jxsuite/runtime/pointer";
+import { emitLitModule, insideElement, litTag, litTagImports } from "./lit-namespace.ts";
 import type {
   JsonObject,
   JsonPrimitive,
@@ -235,7 +236,7 @@ export function compileClient(raw: JxDocument, opts: CompileClientOptions = {}) 
   const previous = caseState;
   caseState = { modules: opts.caseModules ?? new Map(), needsLoader: false, warned: new Set() };
   try {
-    return compileClientDocument(raw, opts);
+    return emitLitModule(() => compileClientDocument(raw, opts));
   } finally {
     caseState = previous;
   }
@@ -526,7 +527,7 @@ function buildClientNode(
   bindings: Map<string, string>,
   handlers: Map<string, HandlerDef>,
   counter: ClientCounter,
-) {
+): string {
   // String children are text nodes
   if (isString(def)) {
     if (!isTemplateString(def)) {
@@ -577,6 +578,22 @@ function buildClientNode(
     );
   }
   const tag = def.tagName ?? "div";
+  // Every template written from here on renders into this element, so it takes its namespace.
+  return insideElement(tag, () =>
+    buildClientElement(def, tag, nextContext, context, bindings, handlers, counter),
+  );
+}
+
+/** {@link buildClientNode} for an element with a literal tag, its own context already made. */
+function buildClientElement(
+  def: JxMutableNode,
+  tag: string,
+  nextContext: CompileContext,
+  context: CompileContext,
+  bindings: Map<string, string>,
+  handlers: Map<string, HandlerDef>,
+  counter: ClientCounter,
+): string {
   // `white-space` inherits, so once inside a <pre> the whole subtree stays whitespace-significant.
   nextContext.preformatted = context.preformatted === true || PREFORMATTED_TAGS.has(tag);
   const bindAttrs = [];
@@ -870,8 +887,8 @@ function buildClientNode(
     bindings.set(
       listKey,
       nextContext.preformatted
-        ? `() => html\`${childrenTpl}\``
-        : `() => html\`\n      ${childrenTpl}\n    \``,
+        ? `() => ${litTag()}\`${childrenTpl}\``
+        : `() => ${litTag()}\`\n      ${childrenTpl}\n    \``,
     );
     bindAttrs.push(`:render="${listKey}"`);
     needsBind = true;
@@ -927,7 +944,7 @@ function emitSwitchLookup(
       warnExternalCase(key, caseDef.$ref);
       continue;
     }
-    templates.push(`${JSON.stringify(key)}: html\`${emitChildLit(caseDef, preformatted)}\``);
+    templates.push(`${JSON.stringify(key)}: ${litTag()}\`${emitChildLit(caseDef, preformatted)}\``);
     const specifier =
       isNonNullObject(caseDef) && isString(caseDef.tagName)
         ? caseState?.modules.get(caseDef.tagName)
@@ -939,9 +956,9 @@ function emitSwitchLookup(
   const lookup = `({${templates.join(", ")}})`;
   if (modules.length > 0 && caseState) {
     caseState.needsLoader = true;
-    return `_jxSwitch(${lookup}, {${modules.join(", ")}}, String(${discriminant})) ?? html\`\``;
+    return `_jxSwitch(${lookup}, {${modules.join(", ")}}, String(${discriminant})) ?? ${litTag()}\`\``;
   }
-  return `${lookup}[String(${discriminant})] ?? html\`\``;
+  return `${lookup}[String(${discriminant})] ?? ${litTag()}\`\``;
 }
 
 /** Warn, once per compilation, that an external case reached a target outside a site build. */
@@ -967,7 +984,7 @@ function warnExternalCase(key: string, ref: string): void {
  * @param {boolean} [preformatted]
  * @returns {string}
  */
-function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted = false) {
+function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted = false): string {
   if (!def) {
     return "";
   }
@@ -981,6 +998,11 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
     );
   }
   const tag = def.tagName ?? "div";
+  return insideElement(tag, () => emitLitElement(def, tag, preformatted));
+}
+
+/** {@link emitLitMapTemplate} for an element with a literal tag. */
+function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean): string {
   // `white-space` inherits, so once inside a <pre> the whole subtree stays whitespace-significant.
   const inPre = preformatted || PREFORMATTED_TAGS.has(tag);
   let attrs = "";
@@ -1276,7 +1298,7 @@ function emitClientList(arrayDef: RepeaterSlot): string {
   }
   const filterExpr = isRefObject(filter) ? listSourceRead(filter.$ref) : "undefined";
   const sortExpr = isRefObject(sort) ? listSourceRead(sort.$ref) : "undefined";
-  const row = `(item, index) => html\`${emitLitMapTemplate(arrayDef.map)}\``;
+  const row = `(item, index) => ${litTag()}\`${emitLitMapTemplate(arrayDef.map)}\``;
   if (keyed) {
     const pointer = key.$ref;
     const args = [
@@ -1372,7 +1394,9 @@ function emitClientModule(
 
   // Lit-html imports (only when arrays are present)
   if (needsLit) {
-    lines.push("import { html, nothing, render } from 'lit-html';");
+    lines.push(
+      `import { ${[...litTagImports(), "nothing", "render"].join(", ")} } from 'lit-html';`,
+    );
   }
   if (lists.keyed) {
     lines.push(...KEYED_LIST_IMPORTS);
