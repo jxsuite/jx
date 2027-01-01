@@ -18,6 +18,7 @@ import { DEFAULT_PANE_SPLIT, resetShellSurfaces, shell } from "../src/shell";
 import { surfaceForPane } from "../src/canvas/surface-registry";
 import { PANE_SELECTOR, STAGE_SELECTOR } from "../src/surfaces/pane-grid";
 import { cellForPane, mount, paneGridReady, reconcile, unmount } from "../src/panels/pane-grid";
+import * as tabStrip from "../src/panels/tab-strip";
 
 /**
  * The pane grid, as DOM.
@@ -686,5 +687,22 @@ describe("a pointer in a cell moves the keyboard into it", () => {
     down(primary.stage);
     expect(workspace.activePaneId).toBe(PRIMARY_PANE);
     expect(workspace.mruOrder).toEqual(["right", "left"]);
+  });
+});
+
+describe("the strips of a real grid", () => {
+  test("a split draws each pane's documents in that pane's own strip", async () => {
+    const primaryStrip = cellForPane(PRIMARY_PANE)!.strip!;
+    tabStrip.mount(primaryStrip);
+    resetWorkspaceWithTab({ tagName: "div" }, { id: "only" });
+    await flush();
+
+    splitRight();
+    await flush();
+
+    const sideStrip = resolveRegion("pane.secondary/tabs")!;
+    expect(sideStrip.querySelectorAll('[part="tab"]')).toHaveLength(1);
+    expect(primaryStrip.querySelectorAll('[part="tab"]')).toHaveLength(0);
+    tabStrip.unmount();
   });
 });
