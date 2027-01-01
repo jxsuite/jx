@@ -36,7 +36,7 @@ $element .title="Expositions — Atrium" .description="La programmation en cours
                 $array items=(ref)"#/state/shows" {
                     mu-exhibition-row {
                         $props {
-                            index "0${item.data.order}"
+                            index "${item.data.order ? '0' + item.data.order : ''}"
                             title "${item.data.title}"
                             description "${item.data.description}"
                             gallery "${item.data.gallery}"
