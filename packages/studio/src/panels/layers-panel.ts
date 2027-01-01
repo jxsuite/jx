@@ -815,6 +815,15 @@ function editInput(text: string): void {
   }
 }
 
+/**
+ * Whether the keyboard is inside `key`'s row. Asked before the rename field goes away: a removed
+ * field drops focus on `<body>`, and a reader who pressed Enter or Escape belongs back on the row.
+ * A field left by clicking elsewhere answers no, so the click keeps the keyboard.
+ */
+function rowHoldsKeyboard(key: string): boolean {
+  return rowElementFor(key)?.contains(document.activeElement) ?? false;
+}
+
 /** Write the typed title (or clear it) and end the rename. Idempotent — a blur follows an Enter. */
 function editCommit(): void {
   const session = _editing;
@@ -822,6 +831,7 @@ function editCommit(): void {
   if (!session) {
     return;
   }
+  const hadKeyboard = rowHoldsKeyboard(session.key);
   _editing = null;
   const value = session.text.trim();
   if (tab) {
@@ -831,6 +841,9 @@ function editCommit(): void {
   }
   session.rerender();
   redrawOutline();
+  if (hadKeyboard) {
+    rowElementFor(session.key)?.focus();
+  }
 }
 
 /** End the rename without writing anything. */
@@ -839,9 +852,13 @@ function editCancel(): void {
   if (!session) {
     return;
   }
+  const hadKeyboard = rowHoldsKeyboard(session.key);
   _editing = null;
   session.rerender();
   redrawOutline();
+  if (hadKeyboard) {
+    rowElementFor(session.key)?.focus();
+  }
 }
 
 // ─── The rows, and the window ────────────────────────────────────────────────
