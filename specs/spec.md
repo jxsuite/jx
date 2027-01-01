@@ -1309,7 +1309,7 @@ An entry is `null` until its database opens. It then holds `{ database, store, v
 
 **Entries may share a `database`.** An entry whose store the open database lacks opens it again one version up and creates the store, whatever the entry's order and whenever it was added, so every entry has its store and nothing stored is lost. The declared `version` is therefore the lowest version the database opens at, not the one it stays at: a database already past it opens as it is. `keyPath`, `autoIncrement` and `indexes` apply when the store is created, and changing them does not change a store that exists.
 
-**A connection never blocks an upgrade.** It closes when another entry, tab or script asks to upgrade or delete the database, and the next `getStore` opens it again.
+**An entry's connection gives way to an upgrade.** It closes when another entry, tab or script asks to upgrade or delete the database, and the next `getStore` opens it again. A connection some other script holds open without doing the same delays the upgrade until it closes, and an entry waiting on that upgrade stays `null` until then.
 
 ### 11.3 Timing Values
 
