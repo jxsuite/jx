@@ -10,11 +10,11 @@
     "display": "flex",
     "flexDirection": "column",
     "gap": "var(--jx-space-3)",
-    "minWidth": "0",
     "fontFamily": "var(--jx-font-sans)",
     "fontSize": "var(--jx-text-md)",
     "color": "var(--fg)",
     "& [part=\"group-title\"]": {
+      "overflowWrap": "anywhere",
       "margin": "0",
       "fontSize": "var(--jx-heading-size)",
       "fontWeight": "var(--jx-heading-weight)",
@@ -29,6 +29,7 @@
       "marginTop": "var(--jx-space-1)"
     },
     "& [part=\"source\"]": {
+      "overflowWrap": "anywhere",
       "textAlign": "left",
       "background": "none",
       "border": "none",
