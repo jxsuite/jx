@@ -44,6 +44,17 @@ Once connected, the panel offers to create a Pages project tied to your reposito
 
 Studio creates the Pages project (or reuses one with that name if it already exists) and configures it to build and publish your site on every push. If Cloudflare reports it can't see the repository, the error includes a link to install the **Cloudflare Pages** GitHub App. Install it on the repository and try again.
 
+### Connect GitHub to Cloudflare the first time
+
+A Cloudflare account that has never been connected to GitHub has to be connected once, in Cloudflare's dashboard. Until then, **Create & Connect** fails and says there is no GitHub installation for your owner name.
+
+1. In the Cloudflare dashboard, go to **Workers & Pages** and choose **Create application**.
+2. Choose the Pages option (the link at the bottom reads **Get started** or **Continue to Pages**), then **Import an existing Git repository**.
+3. Connect **GitHub**. When GitHub asks which repositories the **Cloudflare Workers and Pages** app may use, **Only select repositories** is enough: pick your site's repository.
+4. Go back to Studio and click **Create & Connect** again. Studio creates the project, so you don't need to finish the dashboard's setup.
+
+Cloudflare advises connecting a GitHub account to only one Cloudflare account. If yours is already connected to a different one, publish with that account. **[Cloudflare's GitHub integration guide](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)** covers changing or removing the app.
+
 ### Preview deployments skip image optimization
 
 Cloudflare builds a preview for every branch other than the production one. Those builds are for looking a change over, so Studio sets the variable `JX_IMAGES_OPTIMIZE` to `false` on the Pages project's **Preview** environment when it connects, whether it created the project or reused it. A preview then publishes your images as they are and finishes much sooner. Production builds are not affected.
