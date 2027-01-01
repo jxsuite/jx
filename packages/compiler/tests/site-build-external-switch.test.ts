@@ -266,6 +266,11 @@ describe("buildSite — components an external case draws", () => {
       state: { view: "off" },
     });
     writeJSON(TMP, "pages/direct.json", { ...view("./views/case.json"), title: "Direct" });
+    writeJSON(TMP, "pages/shown.json", {
+      ...view("./views/case.json"),
+      state: { view: "on" },
+      title: "Shown",
+    });
     writeJSON(TMP, "pages/live.json", { children: [{ tagName: "dr-list" }], title: "Live" });
     writeJSON(TMP, "pages/views/case.json", {
       $elements: [{ $ref: "./_declared.json" }],
@@ -273,10 +278,12 @@ describe("buildSite — components an external case draws", () => {
       tagName: "section",
     });
     writeJSON(TMP, "pages/views/_declared.json", {
-      children: [{ tagName: "dr-within" }],
+      $elements: [{ $ref: "./_nested.json" }],
+      children: [{ tagName: "dr-within" }, { tagName: "dr-nested" }],
       style: { color: "tomato" },
       tagName: "dr-declared",
     });
+    writeJSON(TMP, "pages/views/_nested.json", { style: { color: "gold" }, tagName: "dr-nested" });
     // The list starts empty, so its case is two modules away from anything the page holds.
     writeJSON(TMP, "components/dr-list.json", {
       children: [
@@ -307,13 +314,14 @@ describe("buildSite — components an external case draws", () => {
     rmSync(TMP, { force: true, recursive: true });
   });
 
-  for (const page of ["direct", "live"]) {
+  for (const page of ["direct", "shown", "live"]) {
     it(`loads what no module imports, and only that (${page})`, () => {
       const html = read(TMP, `dist/${page}/index.html`);
       for (const [tag, color, script] of [
         ["dr-plain", "teal", true],
         ["dr-within", "navy", true],
         ["dr-declared", "tomato", false],
+        ["dr-nested", "gold", false],
       ] as const) {
         expect(html).toContain(`${tag} { display: block; color: ${color} }`);
         expect(html.includes(`src="/components/${tag}.js"`)).toBe(script);

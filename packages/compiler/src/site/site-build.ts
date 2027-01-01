@@ -3838,13 +3838,17 @@ function injectComponentScripts(
   const shipsModule = (tag: string) => inIsland(tag) || fromModule.has(tag) || !staticTags.has(tag);
   /* A case's module imports what the case declares in its `$elements`, so the page loads no script
      for those. It imports nothing else, so any other component the case draws is the page's. */
-  const asked = new Set([...direct].filter((tag) => cases.tags.has(tag) || shipsModule(tag)));
+  const asked = new Set([...direct].filter((tag) => shipsModule(tag)));
+  const importedWith = new Map<string, readonly string[]>();
   for (const tag of asked) {
     const definition = definitions.get(tag);
-    const imported = cases.tags.has(tag) ? cases.reach.get(tag) : undefined;
+    // A component the case declares imports its own in turn, all of which the case's reach holds.
+    const imported = (cases.tags.has(tag) ? cases.reach.get(tag) : importedWith.get(tag)) ?? [];
     for (const next of definition ? renderedComponentTags(definition, definitions) : []) {
       asked.add(next);
-      if (!imported?.includes(next)) {
+      if (imported.includes(next)) {
+        importedWith.set(next, imported);
+      } else {
         fromModule.add(next);
         direct.add(next);
       }
