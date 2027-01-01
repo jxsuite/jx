@@ -2,7 +2,11 @@
  * A colon directly before anything but an ASCII letter is prose. remark-directive also reads a name
  * that opens with a digit or a non-ASCII letter, which no element can have: `10:30am[^1]` became an
  * element that swallowed the footnote, and an image's `alt` lost the rest of a time.
+ *
+ * @docs framework/site/jx-markdown
  */
+
+import remarkDirective from "remark-directive";
 
 /** The part of a micromark tokenizer's effects this construct drives. */
 interface Effects {
@@ -39,11 +43,21 @@ interface ProcessorData {
   micromarkExtensions?: object[];
 }
 
-function proseColonPlugin(this: { data: () => ProcessorData }) {
+/** The part of a unified processor a plugin is called on. */
+interface Processor {
+  data: () => ProcessorData;
+}
+
+function proseColonPlugin(this: Processor) {
+  // SAFETY: remark-directive is a unified attacher; it reads only the processor it is used on.
+  (remarkDirective as (this: Processor) => void).call(this);
   const data = this.data();
   data.micromarkExtensions ??= [];
   data.micromarkExtensions.push({ text: { [COLON]: { name: "proseColon", tokenize } } });
 }
 
-/** Use after `remark-directive`, so this construct is tried first. */
-export const remarkProseColon = proseColonPlugin;
+/**
+ * `remark-directive` with this construct tried ahead of it: the syntax every reader and writer
+ * uses.
+ */
+export const remarkJxDirective = proseColonPlugin;

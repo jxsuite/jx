@@ -19,7 +19,7 @@
  * @license MIT
  */
 
-import { remarkProseColon } from "./prose-colon.ts";
+import { remarkJxDirective } from "./prose-colon.ts";
 import { unified } from "unified";
 import {
   isJsonObject,
@@ -34,7 +34,6 @@ import {
 import type { TagNameSlot } from "@jxsuite/schema/guards";
 import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
-import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import { stringify } from "yaml";
 import {
@@ -2652,8 +2651,7 @@ function serializeRoundtrip<ScopeValue>(
         : sourceMarkers(opts.source);
     const processor = createProcessor()
       .use(remarkGfm)
-      .use(remarkDirective)
-      .use(remarkProseColon)
+      .use(remarkJxDirective)
       .use(remarkStringifyPlugin, {
         ...markers,
         handlers: { jxRaw: (node: MdastNode) => node.value ?? "" },
@@ -2685,8 +2683,7 @@ function sourceMarkers(source: string): MarkdownMarkers {
   const tree = createProcessor()
     .use(remarkParsePlugin)
     .use(remarkGfm)
-    .use(remarkDirective)
-    .use(remarkProseColon)
+    .use(remarkJxDirective)
     .parse(body);
   return markdownMarkers(tree, body);
 }

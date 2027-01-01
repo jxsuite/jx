@@ -13,6 +13,7 @@ code:
   - extensions/parser/src/highlight.ts
   - extensions/parser/src/alerts.ts
   - extensions/parser/src/inert.ts
+  - extensions/parser/src/prose-colon.ts
   - extensions/parser/src/grammars/caddyfile.ts
 ---
 

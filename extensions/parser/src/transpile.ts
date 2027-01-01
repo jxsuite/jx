@@ -11,13 +11,12 @@
  * @license MIT
  */
 
-import { remarkProseColon } from "./prose-colon.ts";
+import { remarkJxDirective } from "./prose-colon.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParseFrontmatter from "remark-parse-frontmatter";
 import remarkGfm from "remark-gfm";
-import remarkDirective from "remark-directive";
 import { htmlToJx } from "@jxsuite/markup/html-to-jx";
 import {
   isBoolean,
@@ -1232,8 +1231,7 @@ export function transpileJxMarkdown(source: string) {
     .use(remarkFrontmatter as UnifiedPlugin, ["yaml"])
     .use(remarkParseFrontmatter as UnifiedPlugin)
     .use(remarkGfm)
-    .use(remarkDirective)
-    .use(remarkProseColon);
+    .use(remarkJxDirective);
 
   const tree = processor.parse(source);
   const vfile: UnifiedFile = { data: {} };

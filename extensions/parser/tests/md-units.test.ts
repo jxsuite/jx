@@ -16,6 +16,13 @@ function idOf(node: JxElement | string | undefined): JxElement["id"] {
 // ─── processMarkdown ──────────────────────────────────────────────────────────
 
 describe("processMarkdown", () => {
+  test("reads a time before a footnote as text with directives on", () => {
+    const { $children } = processMarkdown("10:30am[^1]\n\n[^1]: note\n", "/x.md", {
+      directives: true,
+    });
+    expect(JSON.stringify($children)).toContain('"10:30am"');
+  });
+
   test("parses frontmatter and strips the yaml node from $children", () => {
     const source = ["---", "title: Hello", "date: 2026-01-02", "---", "", "Body text."].join("\n");
     const result = processMarkdown(source, "/posts/hello.md");

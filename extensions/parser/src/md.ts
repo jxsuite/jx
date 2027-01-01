@@ -12,13 +12,12 @@
  * @license MIT
  */
 
-import { remarkProseColon } from "./prose-colon.ts";
+import { remarkJxDirective } from "./prose-colon.ts";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkParseFrontmatter from "remark-parse-frontmatter";
 import remarkGfm from "remark-gfm";
-import remarkDirective from "remark-directive";
 import { readFileSync } from "node:fs";
 import { DEFAULT_FORMAT_LOCALE } from "@jxsuite/schema/intl";
 import { basename, extname, relative, resolve } from "node:path";
@@ -283,7 +282,7 @@ export function processMarkdown(
     .use(remarkGfm);
 
   if (config.directives || config.directiveOptions) {
-    processor = processor.use(remarkDirective).use(remarkProseColon);
+    processor = processor.use(remarkJxDirective);
   }
 
   const tree = processor.parse(source);
