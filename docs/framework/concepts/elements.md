@@ -3,8 +3,10 @@ title: "Elements"
 description: "How element objects map to the DOM: direct property names, the attributes object, children arrays, text nodes, and protected properties."
 spec:
   - spec.md#8
+  - compiler.md#4.3 # a template inside svg or math is parsed in that namespace
 code:
   - packages/compiler/src/shared.ts
+  - packages/compiler/src/targets/lit-namespace.ts
   - packages/runtime/src/dom-properties.ts
   - packages/runtime/src/runtime.ts
 ---
@@ -47,6 +49,8 @@ A page the build prerenders is HTML, which has attributes rather than properties
 A property bound with a `$ref` can have nothing to read yet, for example while a request is loading. A text or number property then writes nothing: the element has no `href` or `title`, and an input's `value` is empty. The attribute appears when the value arrives and goes away if the value does.
 
 Some properties have no attribute at all, such as `indeterminate` on a checkbox or `scrollTop`. The build cannot write those, so they take effect only where the runtime renders the element. A custom element's own properties are the same: pass them as [props](/docs/framework/concepts/props-and-scope). Write an SVG element's attributes under `attributes`.
+
+Inside `<svg>` and `<math>`, the rows of a [list](/docs/framework/concepts/lists), the cases of a [`$switch`](/docs/framework/concepts/switching) and an element whose tag an expression chooses are drawn as SVG or MathML, in Studio and in a built page alike. The children of a `foreignObject` are ordinary HTML.
 
 Set each attribute one way. If a property and `attributes` both set one, `attributes` wins, except for a form control's live value, `checked` and `selected`.
 
