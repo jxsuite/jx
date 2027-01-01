@@ -106,6 +106,24 @@ describe("generateProject — starter clone", () => {
     expect(existsSync(join(TMP, "package-lock.json"))).toBe(false);
   });
 
+  // A starter installed from the registry arrives without one: npm never packs a .gitignore.
+  test("gives a starter that has no .gitignore one that leaves node_modules out", async () => {
+    await generateProject(TMP, { name: "Ignored", starter: "fixture" });
+
+    expect(readFileSync(join(TMP, ".gitignore"), "utf8").split("\n")).toContain("node_modules");
+  });
+
+  test("keeps the .gitignore a starter brings with it", async () => {
+    writeFileSync(join(FIXTURE, ".gitignore"), "own-output\n");
+    try {
+      await generateProject(TMP, { name: "Kept", starter: "fixture" });
+
+      expect(readFileSync(join(TMP, ".gitignore"), "utf8")).toBe("own-output\n");
+    } finally {
+      rmSync(join(FIXTURE, ".gitignore"));
+    }
+  });
+
   test("records build.adapter and writes wrangler.jsonc for a cloudflare adapter", async () => {
     await generateProject(TMP, {
       adapter: "cloudflare-pages",
