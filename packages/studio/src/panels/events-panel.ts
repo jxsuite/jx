@@ -35,8 +35,8 @@
  * - **The sections would not stay shut.** Repeating list, Condition and Events were rendered with a
  *   hard-coded `open`, so collapsing one lasted until the next repaint. They persist through
  *   `inspectorSections` like every other section in the dock.
- * - **The event NAME is free-form without being a bespoke combobox.** It was a `jx-value-selector` —
- *   a LitElement over Spectrum, dual-mode, with its own popover — for a field that needs a short
+ * - **The event NAME is free-form without being a bespoke combobox.** It was a `jx-value-selector`
+ *   — a LitElement over Spectrum, dual-mode, with its own popover — for a field that needs a short
  *   list of suggestions and the ability to refuse none of them. It is the kit's menu plus the one
  *   prompt dialog Studio already has.
  *
@@ -188,12 +188,12 @@ function seedForHandlerMode(
  *
  * Wiring splits in two, and a multi-selection treats the halves differently:
  *
- * - **Which events exist, and how each is produced** — the event key, its Value Source rung, and its
- *   removal — is a property of the BATCH. Binding one handler to six buttons, or clearing it off
- *   all six, is a single decision, so those three controls write to every selected element inside
- *   one transaction and one undo step.
- * - **What a handler CONTAINS** — a function body, an expression's operands, a repeater's source and
- *   template — is the PRIMARY's. Six elements do not share one handler body; broadcasting a
+ * - **Which events exist, and how each is produced** — the event key, its Value Source rung, and
+ *   its removal — is a property of the BATCH. Binding one handler to six buttons, or clearing it
+ *   off all six, is a single decision, so those three controls write to every selected element
+ *   inside one transaction and one undo step.
+ * - **What a handler CONTAINS** — a function body, an expression's operands, a repeater's source
+ *   and template — is the PRIMARY's. Six elements do not share one handler body; broadcasting a
  *   keystroke into six different bodies would destroy five of them, and showing one body while
  *   claiming to edit six is the lie the Mixed chip exists to prevent.
  *
@@ -304,17 +304,17 @@ function canMove(mode: SlotMode, offered: readonly SlotMode[]): boolean {
 }
 
 /** The Value Source chip's accessible name — and whether the position offers a choice at all. */
-function sourceHint(mode: SlotMode, offered: readonly SlotMode[]): string {
+function sourceHint(mode: SlotMode, offered: readonly SlotMode[], field: string): string {
   const label = VALUE_SOURCE_LABELS[mode];
   return canMove(mode, offered)
-    ? `Value source: ${label} — click to change`
-    : `Value source: ${label} (no other source available here)`;
+    ? `Value source for ${field}: ${label} — click to change`
+    : `Value source for ${field}: ${label} (no other source available here)`;
 }
 
 /** The chip's tooltip: its name while it can open, else the one source there is. */
-function sourceTip(mode: SlotMode, offered: readonly SlotMode[]): string {
+function sourceTip(mode: SlotMode, offered: readonly SlotMode[], field: string): string {
   if (canMove(mode, offered)) {
-    return sourceHint(mode, offered);
+    return sourceHint(mode, offered, field);
   }
   const [only] = offered;
   return only === undefined
@@ -363,10 +363,10 @@ function fieldView(key: string, prop: string, plan: FieldPlan): LogicFieldView {
     placeholder: plan.mode === "template" ? "${state.…}" : "",
     prop,
     source: plan.mode,
-    sourceHint: sourceHint(plan.mode, plan.offered),
+    sourceHint: sourceHint(plan.mode, plan.offered, plan.label),
     sourceLabel: VALUE_SOURCE_LABELS[plan.mode],
     sourceLocked: !canMove(plan.mode, plan.offered),
-    sourceTip: sourceTip(plan.mode, plan.offered),
+    sourceTip: sourceTip(plan.mode, plan.offered, plan.label),
     sourceOpen: openRowMenus.has(`source:${key}`),
     tone: "",
     value: literal
@@ -883,7 +883,7 @@ function bindingView(
     refValue: isRef(evVal) ? evVal.$ref : "",
     showToggle: Boolean(fn),
     source: mode,
-    sourceHint: sourceHint(mode, HANDLER_MODES),
+    sourceHint: sourceHint(mode, HANDLER_MODES, evKey),
     sourceLabel: VALUE_SOURCE_LABELS[mode],
     statementsChecked: ariaBoolean(body === "statements"),
     tone: mixed ? "warning" : "",

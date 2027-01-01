@@ -1144,8 +1144,8 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
     row.source = mode === "literal" ? "fixed" : "bound";
     row.sourceLocked = !offered.some((m) => m !== mode);
     row.sourceName = row.sourceLocked
-      ? `Value source: ${row.sourceLabel} (no other source available here)`
-      : `Value source: ${row.sourceLabel} — click to change`;
+      ? `Value source for ${row.label}: ${row.sourceLabel} (no other source available here)`
+      : `Value source for ${row.label}: ${row.sourceLabel} — click to change`;
     if (mode === "ref") {
       plan.commit = "ref";
       plan.debounceMs = 0;

@@ -6,12 +6,12 @@
  * HTML attributes, its link target, its custom attributes, its component props and its media. Three
  * things left, and each left for a place that already had a better claim on it:
  *
- * - **Repeater · Switch · Observed Attributes · CSS Properties · CSS Parts → the Logic tab.** Wiring
- *   a `$switch` and wiring a click handler are the same task (`panels/events-panel.ts`).
+ * - **Repeater · Switch · Observed Attributes · CSS Properties · CSS Parts → the Logic tab.**
+ *   Wiring a `$switch` and wiring a click handler are the same task (`panels/events-panel.ts`).
  * - **The Page section → the Inspector's Page tab.** `panels/head-panel.ts` owns the one layout
  *   picker; this panel drew a second one that could disagree with it.
- * - **Media breakpoint DEFINITIONS → Project Settings › Contexts** (§17.1). Nothing remains here: the
- *   only reason adding a breakpoint used to cost you your element selection.
+ * - **Media breakpoint DEFINITIONS → Project Settings › Contexts** (§17.1). Nothing remains here:
+ *   the only reason adding a breakpoint used to cost you your element selection.
  *
  * **This module decides; `surfaces/properties-panel.json` draws.** Every question with an answer —
  * which attributes apply to this tag, which cascade a value came from, which rungs of the value
@@ -1139,8 +1139,8 @@ function applyLadder(row: ContentRowView, plan: RowPlan, opts: LadderOpts): void
   row.sourceLabel = label;
   row.sourceLocked = locked;
   row.sourceName = locked
-    ? `Value source: ${label} (no other source available here)`
-    : `Value source: ${label} — click to change`;
+    ? `Value source for ${row.label}: ${label} (no other source available here)`
+    : `Value source for ${row.label}: ${label} — click to change`;
   const [only] = offered;
   row.sourceHint = locked
     ? only === undefined
