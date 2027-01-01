@@ -268,6 +268,12 @@ describe("colons the writer must leave to remark", () => {
     // A letter outside the basic plane, and a combining mark: both are part of the name.
     "a\\:x\u{20BB7}\\{.c}",
     "a\\:xe\u0301\\{.c}",
+    // A trailing `_` is written escaped, so the name stops short of it.
+    String.raw`see \:br_ here`,
+    // The parser counts an emoji as part of a name, or as the start of one.
+    "x \\:abc\u{1F600}-d y",
+    "\\:\u{1F600}\\{a}",
+    String.raw`w \~\:é{.z}`,
     String.raw`w \_\:é{.z}`,
     String.raw`w \*\:1{.z}`,
     String.raw`w \*\:é{.z}`,

@@ -828,28 +828,35 @@ function holdAddresses(node: MdastNode, inLabel = false) {
    `note:this` and `10:30am` stay as written. A placeholder character would not do: the writer
    takes one for a letter and encodes it beside an `_`. */
 // The name is the parser's: no whitespace, punctuation or symbol, save `-` and `_` past the first.
-const PROSE_COLON = /(?<![:\\]):(?=([^\s\p{P}\p{S}](?:[^\s\p{P}\p{S}]|[-_])*))/gu;
+// It reads UTF-16 units, so everything outside the basic plane counts, emoji included.
+const NAME_CHAR = String.raw`[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]`;
+const PROSE_COLON = new RegExp(
+  String.raw`(?<![:\\]):(?=((?:${NAME_CHAR})(?:${NAME_CHAR}|[-_])*))`,
+  "gu",
+);
 
-/* After a `*` or `_` that gets escaped, remark skips its own colon rule, so `\*:é` or `\_:1` would
-   open a directive. */
-const NAME_AFTER_ESCAPE = /^[0-9\u0080-\uFFFF]/;
-
-/** `value` cut at every colon that needs no escape. */
+/** `value` cut at every colon that remark must not be left to write. */
 function splitProseColons(value: string, followed: boolean): MdastNode[] {
   const out: MdastNode[] = [];
   let done = 0;
   for (const match of value.matchAll(PROSE_COLON)) {
-    const escaped =
-      "*_".includes(value[match.index - 1] ?? " ") &&
-      NAME_AFTER_ESCAPE.test(value.slice(match.index + 1));
     const name = match[1]!;
     const after = value[match.index + 1 + name.length];
     // At the end of the run, a following `[` or `{` would be read as the directive's.
     const open = after === undefined ? followed : "[{:".includes(after);
-    if (escaped || (!open && !isBareDirectiveElement(name))) {
+    // A trailing `_` is written escaped, which ends the name before it.
+    const bare = isBareDirectiveElement(name) || isBareDirectiveElement(name.replace(/[-_]+$/, ""));
+    let written: string | undefined;
+    if (!open && !bare) {
+      written = ":";
+    } else if (!/^[A-Za-z]/.test(name) && (bare || after !== ":")) {
+      // Remark escapes a colon only before an ASCII letter.
+      written = String.raw`\:`;
+    }
+    if (written !== undefined) {
       out.push(
         { type: "text", value: value.slice(done, match.index) },
-        { type: "jxRaw", value: escaped ? String.raw`\:` : ":" },
+        { type: "jxRaw", value: written },
       );
       done = match.index + 1;
     }
