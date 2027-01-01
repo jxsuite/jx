@@ -288,8 +288,8 @@ export async function bundleToString(entryPath: string, opts: BundleOptions): Pr
  *
  * A resolver hook needs it to tell the entry's OWN import apart from the imports of whatever that
  * import pulled in — the two want opposite answers, and only the importer distinguishes them.
- * esbuild bundles the string from stdin and names it `<stdin>`; Bun has no stdin input and writes a
- * real file.
+ * esbuild bundles the string from stdin under a {@link TRANSIENT_ENTRY_PREFIX} name (or `<stdin>`
+ * where none is given); Bun has no stdin input and writes a real file.
  */
 export function isTransientEntry(importer: string): boolean {
   return importer === "<stdin>" || basename(importer).startsWith(TRANSIENT_ENTRY_PREFIX);

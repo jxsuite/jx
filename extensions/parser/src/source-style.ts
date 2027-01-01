@@ -234,7 +234,7 @@ interface StartPosition {
 }
 
 /** The source offset a parsed mdast node starts at, when the parser recorded one. */
-function startOffset(node: MdastNode): number | null {
+export function startOffset(node: MdastNode): number | null {
   /* SAFETY: remark-parse gives every node it parses a unist `Position`, whose `start` is a point
      carrying an `offset`; a hand-built node has none, and every read below is optional. */
   const position = node.position as StartPosition | undefined;
@@ -267,4 +267,10 @@ export function markdownMarkers(tree: MdastNode, source: string): MarkdownMarker
   };
   visit(tree);
   return markers;
+}
+
+/** Whether most of `source`'s lines end in CRLF: one stray CRLF does not make a CRLF file. */
+export function usesCrlf(source: string): boolean {
+  const crlf = source.match(/\r\n/g)?.length ?? 0;
+  return crlf > (source.match(/\n/g)?.length ?? 0) - crlf;
 }

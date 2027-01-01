@@ -39,7 +39,7 @@ For a content page that belongs to a collection (a blog post, a product, a listi
 - A list editor for list fields: one row per item, with **Add** below and a remove button beside each (a list of pictures gets the media picker on every row)
 - An entry picker for a field that points at another collection, so you choose an existing entry instead of typing its id from memory
 
-Any extra field already present in the file appears too, even if the collection doesn't define it. Clearing a field removes it from the file entirely. Collections and their fields are defined in **[Content types](/docs/studio/projects/content-types)**.
+Any extra field already present in the file appears too, even if the collection doesn't define it. On a page, an extra list is one line with commas between the items; an item with a comma of its own is in double quotes, as in `"Smith, John", Jane`. Clearing a field removes it from the file entirely. Collections and their fields are defined in **[Content types](/docs/studio/projects/content-types)**.
 
 ### Page
 

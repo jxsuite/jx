@@ -139,6 +139,7 @@ import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import type { DirEntry, RenameResult } from "../types";
 import type { ListWindowWatch } from "../ui/virtual-window";
 import { shownWhen } from "../ui/surface-states";
+import { focusOpenedDocumentTab } from "../ui/keyboard-home";
 
 // ─── File management ──────────────────────────────────────────────────────────
 
@@ -396,6 +397,7 @@ export async function openProject({
 
     opening?.step("Open the home page");
     await openLastSessionOrHome();
+    focusOpenedDocumentTab();
     void maybePromptJxsuiteUpdate(requireProjectState().projectRoot);
     return true;
   } catch (error) {
@@ -1951,17 +1953,17 @@ function initialPickFor(choice: PickerChoice, rows: ChoiceOption[], suggested: s
  *
  * Three behaviours the callers used to disagree about, settled here:
  *
- * - **The extension is CHOSEN, not typed.** The project's format registry is what the picker is built
- *   from, so a project that installs a markdown extension offers markdown here with no edit to this
- *   file — and one that installs nothing offers `JSON` and `Other…`, which is the truth. `Other…`
- *   restores the verbatim field for everything that is not a Jx document.
+ * - **The extension is CHOSEN, not typed.** The project's format registry is what the picker is
+ *   built from, so a project that installs a markdown extension offers markdown here with no edit
+ *   to this file — and one that installs nothing offers `JSON` and `Other…`, which is the truth.
+ *   `Other…` restores the verbatim field for everything that is not a Jx document.
  * - **A name that is already taken is refused in the FIELD**, not discovered afterwards. Both
  *   predecessors called `writeFile` straight onto the composed path, so creating `about.md` in a
  *   directory that had one silently replaced it — with no undo, because the file was never open.
  *   The destination is listed once before the prompt so `validate` can say so while it can still be
  *   fixed. The comparison is case-INSENSITIVE, because APFS and NTFS are and the write clobbers.
- * - **A failure is a Problem carrying the path**, not a toast that scrolls away, since the thing the
- *   author must do next is about that path.
+ * - **A failure is a Problem carrying the path**, not a toast that scrolls away, since the thing
+ *   the author must do next is about that path.
  *
  * @returns The created path, or `null` when the author cancelled or the write failed.
  */
@@ -2096,10 +2098,10 @@ export async function writeNewFile(
  *
  * Four answers, and the difference between them is what feature 3 is:
  *
- * - A **content collection's own source root** routes to `content/entry-commands.ts`'s `createEntry`,
- *   which supplies the collection's extension AND a body seeded from its schema, then opens the
- *   entry form. Reimplementing any of that here would be a second seeder drifting from the one the
- *   Library and the palette already use;
+ * - A **content collection's own source root** routes to `content/entry-commands.ts`'s
+ *   `createEntry`, which supplies the collection's extension AND a body seeded from its schema,
+ *   then opens the entry form. Reimplementing any of that here would be a second seeder drifting
+ *   from the one the Library and the palette already use;
  * - A **subdirectory** of a collection, or a collection with no `schema`, is CONSTRAINED but not
  *   rerouted. Discovery is recursive so a document there really is an entry, but co-located media
  *   lives there too (`site-architecture.md` §6.5) and `createEntry` writes to ONE directory — so

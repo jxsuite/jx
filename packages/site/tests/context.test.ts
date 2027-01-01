@@ -45,6 +45,9 @@ describe("injectContext", () => {
     const doc: JxDocument = {};
     injectContext(doc, baseProject, baseRoute);
     expect(doc.state?.$site).toEqual({ name: "Test Site", url: "https://example.com" });
+    const slashed: typeof doc = { tagName: "div" };
+    injectContext(slashed, { ...baseProject, url: "https://example.com/" }, { urlPattern: "/" });
+    expect(slashed.state?.$site).toMatchObject({ url: "https://example.com" });
   });
 
   test("injects $page context into state", () => {

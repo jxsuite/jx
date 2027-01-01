@@ -179,6 +179,19 @@ describe("editorForColumn", () => {
     expect(blur.outcome.success).toEqual(["world"]);
   });
 
+  test("pill editor keeps a comma typed inside quotes as part of the item", async () => {
+    const { host, outcome } = openEditor(col("array"), []);
+    await flush();
+    const input = host.querySelector("input")!;
+    input.value = '"Smith';
+    keydown(input, ",");
+    expect(host.querySelectorAll(".jx-grid-chip")).toHaveLength(0);
+    input.value = '"Smith, John"';
+    keydown(input, "Enter");
+    keydown(host.querySelector("input")!, "Enter");
+    expect(outcome.success).toEqual([["Smith, John"]]);
+  });
+
   test("pill editor renders chips, adds on Enter/comma, commits on empty Enter", async () => {
     const { host, outcome } = openEditor(col("array"), ["a", "b"]);
     await flush();

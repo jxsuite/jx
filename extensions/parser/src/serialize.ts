@@ -45,7 +45,9 @@ import {
   PHRASING_ELEMENTS,
   PROTOTYPE_DIRECTIVE_NAMES,
   styleAttributeName,
+  isBareDirectiveElement,
 } from "./transpile.ts";
+import { keepInertBlocks } from "./inert-blocks.ts";
 import {
   bodyText,
   frontmatterText,
@@ -53,6 +55,7 @@ import {
   spliceFrontmatter,
   sameValue,
   unreadFrontmatter,
+  usesCrlf,
 } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
 import type {
@@ -275,7 +278,8 @@ export interface SerializeOptions<ScopeValue = JxDocumentValue> {
   /**
    * Roundtrip mode: the text the document was read from. Every frontmatter key whose value is
    * unchanged keeps its own spelling (quotes, wrapping, block style, comments), and the body is
-   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`).
+   * written with the emphasis, strong and bullet markers the source used (`source-style.ts`). An
+   * HTML comment or declaration standing on its own lines is put back (`inert-blocks.ts`).
    */
   source?: string;
 }
@@ -315,8 +319,11 @@ export function mdastToJx(mdast: MdastNode) {
  */
 export function jxToMdast(
   jx: JxElement,
-  opts: Pick<SerializeOptions, "allowlist"> = {},
+  opts: Pick<SerializeOptions, "allowlist" | "source"> = {},
 ): MdastRoot {
+  /* An empty paragraph has no Markdown spelling and would be deleted. A file that writes `<p></p>`
+     itself keeps them that way; elsewhere a blank line typed in an editor adds no markup. */
+  const keepEmpty = opts.source !== undefined && writesEmptyParagraph(bodyText(opts.source));
   const allowlist = normalizeAllowlist(opts.allowlist);
   const out: MdastNode[] = [];
   let run: ChildSlot[] = [];
@@ -329,12 +336,41 @@ export function jxToMdast(
     if (section && isFootnoteSection(section)) {
       flush();
       out.push(...footnoteDefinitions(section, (kids) => convertJxChildren(kids, true, allowlist)));
+    } else if (keepEmpty && section && isEmptyParagraph(section)) {
+      flush();
+      out.push({ type: "html", value: "<p></p>" });
     } else {
       run.push(child);
     }
   }
   flush();
   return { children: guardTextDirectives(out), type: "root" };
+}
+
+/** A `p` holding nothing at all: no text, children or attribute. */
+function isEmptyParagraph(el: JxElement): boolean {
+  return Object.entries(el).every(
+    ([key, value]) =>
+      (key === "tagName" && value === "p") ||
+      (key === "textContent" && value === "") ||
+      (key === "children" && Array.isArray(value) && value.length === 0),
+  );
+}
+
+const EMPTY_PARAGRAPHS =
+  /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)*(?:\s*<p\s*>\s*<\/p>(?:\s*<!--(?:(?!-->)[\s\S])*-->)*)+\s*$/i;
+
+/** Whether a body holds `<p></p>` as HTML of its own, not merely quoted in code or a comment. */
+function writesEmptyParagraph(body: string): boolean {
+  const tree = createProcessor()
+    .use(remarkParsePlugin)
+    .use(remarkGfm)
+    .use(remarkDirective)
+    .parse(body);
+  return (tree.children ?? []).some(
+    // Adjacent ones, and comments among them, arrive as one block.
+    (node) => node.type === "html" && EMPTY_PARAGRAPHS.test(node.value ?? ""),
+  );
 }
 
 /** Convert Jx children to mdast, dropping the ones with no mdast form. */
@@ -829,6 +865,85 @@ function holdAddresses(node: MdastNode, inLabel = false) {
   }
 }
 
+/* Remark escapes every colon that a letter or digit follows, because it could open a directive. The
+   author's `note:this` and `9:30am-5pm` read back as prose (see `isBareDirectiveElement`), so they are
+   written as typed. Only in a plain word: beside anything else remark writes (an escape, an address,
+   a held character) a bare colon can read as something new, and remark's own spelling is safe. A
+   placeholder character would not do: the writer takes one for a letter and encodes it beside an
+   `_`. */
+const PROSE_COLON = /(?<![:\\]):/g;
+
+const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*/;
+
+/* Remark's colon rule is skipped after an escaped character, and its repeat for that case looks for an
+   ASCII letter. So a name starting with a digit or a non-ASCII character, then `[` or `{`, needs
+   the escape written here. */
+const UNESCAPED_DIRECTIVE =
+  /^(?:[0-9]|[\u{80}-\u{10FFFF}])(?:[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]|[-_])*[[{]/u;
+
+/** A word with nothing in it that is escaped, encoded or linked when written. */
+const PLAIN_WORD = /^[A-Za-z0-9:.,;!?'"()-]*$/;
+
+/** `value` cut at every colon that is written here rather than by remark. */
+function splitProseColons(value: string, followed: boolean): MdastNode[] {
+  const out: MdastNode[] = [];
+  let done = 0;
+  for (const { index } of value.matchAll(PROSE_COLON)) {
+    const rest = value.slice(index + 1);
+    const name = PLAIN_NAME.exec(rest)?.[0];
+    const word = value.slice(0, index).split(/\s/).at(-1)! + value.slice(index).split(/\s/)[0]!;
+    let written: string | undefined;
+    if (UNESCAPED_DIRECTIVE.test(rest)) {
+      written = String.raw`\:`;
+    } else if (
+      name !== undefined &&
+      // At the end of the run, whatever follows would be read with the name.
+      (name.length === rest.length ? !followed : rest[name.length] !== ":") &&
+      PLAIN_WORD.test(word) &&
+      !/www\./i.test(word) &&
+      !isBareDirectiveElement(name.replace(/-+$/, ""))
+    ) {
+      written = ":";
+    }
+    if (written !== undefined) {
+      out.push(
+        { type: "text", value: value.slice(done, index) },
+        { type: "jxRaw", value: written },
+      );
+      done = index + 1;
+    }
+  }
+  // Untouched text stays, empty or not: an empty label is what writes `:span[]`.
+  if (done === 0) {
+    return [{ type: "text", value }];
+  }
+  out.push({ type: "text", value: value.slice(done) });
+  return out.filter((node) => node.value !== "");
+}
+
+/** Writes bare the colons of plain words, and escapes those remark would leave open. */
+function holdProseColons(node: MdastNode) {
+  if (!node.children) {
+    return;
+  }
+  node.children = node.children.flatMap((child, index, all) => {
+    if (child.type === "text") {
+      return splitProseColons(child.value ?? "", index < all.length - 1);
+    }
+    // An address that is its own text is written `<…>`, which splitting its colons would undo.
+    const [only, ...rest] = child.children ?? [];
+    const autolink =
+      child.type === "link" &&
+      rest.length === 0 &&
+      only?.type === "text" &&
+      (child.url === only.value || child.url === `mailto:${only.value}`);
+    if (!autolink) {
+      holdProseColons(child);
+    }
+    return [child];
+  });
+}
+
 /** The held characters written back as the character references markdown reads. */
 function releaseHeld(markdown: string): string {
   let text = markdown;
@@ -1034,7 +1149,8 @@ function footnoteDefinitions(
     const kids = withoutBacklinks(childList(li));
     const lastIndex = kids.length - 1;
     const last = asElement(kids[lastIndex]);
-    if (last?.tagName === "p") {
+    // A note nothing cites has no backlinks, and its paragraph may hold `textContent` only.
+    if (last?.tagName === "p" && Array.isArray(last.children)) {
       kids[lastIndex] = withContent(last, withoutBacklinks(childList(last)));
     }
     return { children: convert(kids), identifier: id, label: id, type: "footnoteDefinition" };
@@ -2588,6 +2704,7 @@ function serializeRoundtrip<ScopeValue>(
     }
   }
 
+  let body = "";
   if (hasChildren && !(ownsChildren && opts.frontmatter !== false)) {
     const mdast = jxToMdast(doc, opts);
     const markers =
@@ -2604,10 +2721,19 @@ function serializeRoundtrip<ScopeValue>(
       });
     // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
     holdAddresses(mdast);
-    lines.push(releaseHeld(processor.stringify(mdast)));
+    holdProseColons(mdast);
+    body = releaseHeld(processor.stringify(mdast));
   }
+  if (opts.source !== undefined) {
+    body = keepInertBlocks(body, bodyText(opts.source), parseMarkdown);
+  }
+  lines.push(body);
 
-  return `${lines.join("\n").trim()}\n`;
+  const text = `${lines.join("\n").trim()}\n`;
+  // A file written with CRLF stays one: the writer emits LF, and soft breaks carry the source's CR.
+  return opts.source !== undefined && usesCrlf(opts.source)
+    ? text.replaceAll(/\r?\n/g, "\r\n")
+    : text;
 }
 
 /**
@@ -2650,12 +2776,12 @@ function hasContent(source: string | undefined): boolean {
 /** The markers the body of `source` was written with (`source-style.ts`). */
 function sourceMarkers(source: string): MarkdownMarkers {
   const body = bodyText(source);
-  const tree = createProcessor()
-    .use(remarkParsePlugin)
-    .use(remarkGfm)
-    .use(remarkDirective)
-    .parse(body);
-  return markdownMarkers(tree, body);
+  return markdownMarkers(parseMarkdown(body), body);
+}
+
+/** The mdast tree of a Markdown body, with the syntax this module writes. */
+function parseMarkdown(body: string): MdastNode {
+  return createProcessor().use(remarkParsePlugin).use(remarkGfm).use(remarkDirective).parse(body);
 }
 
 function stringifyFrontmatter(frontmatter: DirectiveProps): string {

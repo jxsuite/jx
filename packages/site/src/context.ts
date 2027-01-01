@@ -12,11 +12,11 @@
  * - `$page.url`, `$page.params`: the current page's URL path and dynamic route parameters.
  * - `$page.title`, `$page.description`: the page's own title (else `$site.name`) and the content of
  *   its own description meta, absent when it declares none (§5.5).
- * - `$page.locale`, `$page.dir`: the page's own `$lang`, else the route's, and its writing direction
- *   (§13.4).
+ * - `$page.locale`, `$page.dir`: the page's own `$lang`, else the route's, and its writing
+ *   direction (§13.4).
  * - `$page.alternates`: this page in every language it exists in (§13.5).
- * - Under `origin` routing, `$site.url` is the page's own locale's origin and every URL above is the
- *   published one rather than the route table's (§13.8).
+ * - Under `origin` routing, `$site.url` is the page's own locale's origin and every URL above is
+ *   the published one rather than the route table's (§13.8).
  * - `$page.pagination`: where a paged route's page sits in its list (§4.3).
  *
  * The page's own facts come from the caller ({@link PageFacts}), read from the page before a layout
@@ -155,7 +155,8 @@ export function injectSiteContext(
       Object.entries(projectConfig.state ?? {}).filter(([key]) => !SITE_CONTEXT_KEYS.has(key)),
     ),
     name: projectConfig.name ?? "Jx Site",
-    url: projectConfig.url ?? "",
+    // A template appends a root-relative path to it (site-architecture.md §3.1).
+    url: (projectConfig.url ?? "").replace(/\/+$/u, ""),
     ...localeFields,
   };
 
