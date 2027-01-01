@@ -115,7 +115,7 @@ export async function serveSiteOutput(
   }
   // `trailingSlash: "never"` writes `<route>.html` beside its siblings.
   const asHtml = `${direct}.html`;
-  if (rel !== "" && !rel.endsWith("/") && existsSync(asHtml)) {
+  if (rel !== "" && !rel.endsWith("/") && !rel.endsWith("/index") && existsSync(asHtml)) {
     return serveContained(asHtml, outDir);
   }
   return null;

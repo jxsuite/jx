@@ -139,6 +139,10 @@ describe("serveSiteOutput", () => {
     expect(await serveSiteOutput("/about/", SITE)).toBeNull();
   });
 
+  test("a directory page does not answer at <dir>/index", async () => {
+    expect(await serveSiteOutput("/basics/counter/index", SITE)).toBeNull();
+  });
+
   test("a route with no output is null, not an empty page", async () => {
     expect(await serveSiteOutput("/nothing/here", SITE)).toBeNull();
   });

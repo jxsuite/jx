@@ -85,6 +85,10 @@ describe("startPreviewServer", () => {
     expect(await res.text()).toBe("<h1>Home</h1>");
   });
 
+  test("does not serve a directory page at <dir>/index, where its module would not resolve", () => {
+    expect(resolvePreviewFile(TMP, "/about/index")).toBeNull();
+  });
+
   test("serves <route>.html, which a trailingSlash never build writes", async () => {
     const res = await fetch(`${base}/flat`, { redirect: "manual" });
     expect(res.status).toBe(200);

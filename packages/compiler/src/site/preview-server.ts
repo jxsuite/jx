@@ -68,9 +68,13 @@ export function resolvePreviewFile(distDir: string, pathname: string): string | 
   if (existsSync(index)) {
     return index;
   }
-  // `trailingSlash: "never"` writes `<route>.html` beside its siblings.
+  // A flat build (`trailingSlash: "never"`) writes `<route>.html` beside its siblings.
+  // Excluded is `<dir>/index`, which would serve the directory's own page at a URL its relative
+  // Module path does not resolve from.
   const flat = `${candidate}.html`;
-  return candidate !== distDir && !pathname.endsWith("/") && existsSync(flat) ? flat : null;
+  const nestedIndex = basename(candidate) === "index" && dirname(candidate) !== distDir;
+  const isRoute = candidate !== distDir && !pathname.endsWith("/") && !nestedIndex;
+  return isRoute && existsSync(flat) ? flat : null;
 }
 
 /**
