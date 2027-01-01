@@ -122,6 +122,24 @@ export function createComposer(opts: ComposerOptions): Composer {
 
   // ── Context attach ────────────────────────────────────────────────────
 
+  /**
+   * The words an element shows. Text is written either as `textContent` or as string children, and
+   * inline marks nest the latter.
+   */
+  function writtenText(node: ReturnType<typeof getNodeAtPath>): string {
+    if (isString(node)) {
+      return node;
+    }
+    if (!isNodeObject(node)) {
+      return "";
+    }
+    const { children, textContent } = node;
+    if (isString(textContent)) {
+      return textContent;
+    }
+    return Array.isArray(children) ? children.map((child) => writtenText(child)).join("") : "";
+  }
+
   /** Snapshot the current page / selected element into chip candidates. */
   function contextCandidates() {
     const tab = activeTab.value;
@@ -135,8 +153,7 @@ export function createComposer(opts: ComposerOptions): Composer {
       const found = getNodeAtPath(tab.doc.document, selection);
       const node = isNodeObject(found) ? found : undefined;
       const tag = displayTagName(node?.tagName) || "element";
-      const textContent = node?.textContent;
-      const text = isString(textContent) ? textContent.slice(0, 40) : "";
+      const text = writtenText(found).slice(0, 40);
       selectionChip = {
         detail: `Selected element at ${JSON.stringify(selection)}: <${tag}>${text ? ` "${text}"` : ""}`,
         kind: "selection",
