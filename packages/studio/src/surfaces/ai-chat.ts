@@ -403,6 +403,8 @@ export function mountAiChatSurface(
   let composerEl: HTMLElement | null = null;
   /** Whether the reader is still at the newest message. */
   let following = true;
+  /** Where the transcript was last pinned or scrolled, to tell the reader's scroll from growth. */
+  let lastTop = 0;
   /** The markdown islands, by row key, with the markup each was last given. */
   const islands = new Map<string, { node: HTMLElement; html: string }>();
   /** The import logs, by chip key. */
@@ -413,9 +415,12 @@ export function mountAiChatSurface(
     ...actions,
     scrolled: () => {
       if (messagesEl) {
-        following =
-          messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight <
-          STICK_THRESHOLD;
+        const top = messagesEl.scrollTop;
+        const atEnd = messagesEl.scrollHeight - top - messagesEl.clientHeight < STICK_THRESHOLD;
+        /* A card can grow after the transcript was pinned and before its scroll event lands, so
+           only an upward move means the reader has left the end. */
+        following = atEnd || (following && top >= lastTop);
+        lastTop = top;
       }
     },
   });
@@ -515,6 +520,7 @@ export function mountAiChatSurface(
   function maintain(): void {
     if (messagesEl && following) {
       messagesEl.scrollTop = messagesEl.scrollHeight;
+      lastTop = messagesEl.scrollTop;
     }
     for (const [key, node] of logs) {
       if (!node.isConnected) {
@@ -550,6 +556,12 @@ export function mountAiChatSurface(
         if (!disposed) {
           syncIslands();
           maintain();
+          /* A card's buttons lay out after the rows do, so follow once more on the next frame. */
+          requestAnimationFrame(() => {
+            if (!disposed) {
+              maintain();
+            }
+          });
         }
       });
     },

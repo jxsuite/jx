@@ -628,6 +628,9 @@ describe("ai-panel", () => {
     Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 400 });
     Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 100 });
 
+    pushMessage("assistant", "first");
+    await flush(3);
+
     // User scrolls up → auto-follow disengages; new messages don't yank the view down.
     scroller.scrollTop = 100;
     scroller.dispatchEvent(new Event("scroll"));
@@ -641,6 +644,22 @@ describe("ai-panel", () => {
     pushMessage("assistant", "caught up");
     await flush(3);
     expect(scroller.scrollTop).toBe(400);
+  });
+
+  test("keeps following when a card grows before the pinned scroll event lands", async () => {
+    const scroller = q('[part="messages"]')!;
+    let height = 400;
+    Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 100 });
+    scroller.scrollTop = 300;
+    scroller.dispatchEvent(new Event("scroll"));
+
+    // The card's buttons lay out after the pin: same position, now well short of the end.
+    height = 470;
+    scroller.dispatchEvent(new Event("scroll"));
+    pushMessage("assistant", "after the card");
+    await flush(3);
+    expect(scroller.scrollTop).toBe(470);
   });
 
   test("renderAiPanel re-projects into the standing document rather than repainting it", async () => {
