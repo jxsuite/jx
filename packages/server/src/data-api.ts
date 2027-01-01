@@ -295,7 +295,7 @@ function asDeclared(
   const booleans: string[] = [];
   const typed = columns.map((column) => {
     const field = properties[column.name];
-    if (!isNonNullObject(field)) {
+    if (!isJsonObject(field)) {
       return column;
     }
     if (field.type === "boolean") {
