@@ -1118,3 +1118,10 @@ describe("a document the notation cannot spell", () => {
     expect(() => serializeJxn(document as JxDocument)).toThrow(JxnError);
   });
 });
+
+describe("an empty attributes object", () => {
+  test("is dropped, not refused", () => {
+    const text = serializeJxn({ tagName: "div", attributes: {} });
+    expect(parseJxn(text)).toEqual({ tagName: "div" });
+  });
+});

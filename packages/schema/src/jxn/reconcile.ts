@@ -43,6 +43,14 @@ interface Merge {
   previous: Side;
 }
 
+/** A key that says nothing: `undefined`, or an `attributes` object with none in it. */
+function isAbsent(key: string, value: JsonValue | undefined): boolean {
+  return (
+    value === undefined ||
+    (key === "attributes" && isJsonObject(value) && Object.keys(value).length === 0)
+  );
+}
+
 /**
  * A value as text, equal only for values that mean the same. Key order means nothing except inside
  * `style`, where source order is the cascade. With `cascade` off, not even there.
@@ -55,7 +63,7 @@ function fingerprint(value: JsonValue | undefined, ordered = false, cascade = tr
     return value === undefined ? "null" : JSON.stringify(value);
   }
   // A key holding `undefined` is one JSON does not have.
-  const held = Object.keys(value).filter((key) => value[key] !== undefined);
+  const held = Object.keys(value).filter((key) => !isAbsent(key, value[key]));
   const keys = ordered ? held : held.toSorted();
   const fields = keys.map(
     (key) =>
