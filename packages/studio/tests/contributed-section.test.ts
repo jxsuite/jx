@@ -56,7 +56,7 @@ const {
   routeDiagnostics,
 } = await import("../src/settings/contributed-section");
 const { mountContributedSurface } = await import("../src/surfaces/settings-contributed");
-const { problems, resetNotifications } = await import("../src/services/notify");
+const { problems, resetNotifications, toasts } = await import("../src/services/notify");
 
 /**
  * Let the document catch up.
@@ -489,6 +489,41 @@ describe("map layout", () => {
     renderContributedSection(container, mapContribution);
     await settle();
     expect(shows(part(container, "new-field"))).toBe("part-typ");
+  });
+
+  test("entry names are spelled in ASCII, and a name with none says why", async () => {
+    config().connections = {};
+    renderContributedSection(container, mapContribution);
+    await settle();
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "Café & Menu!", "input");
+    await settle();
+    key(control(part(container, "new-field")), "Enter");
+    await settle();
+    expect(Object.keys(connections())).toEqual(["cafe-and-menu"]);
+
+    renderContributedSection(container, { ...mapContribution, key: "content" });
+    await settle();
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "Straße", "input");
+    await settle();
+    key(control(part(container, "new-field")), "Enter");
+    await settle();
+    expect(config()).toMatchObject({ content: { strasse: {} } });
+
+    resetNotifications();
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "Новости", "input");
+    await settle();
+    key(control(part(container, "new-field")), "Enter");
+    await settle();
+    expect(Object.keys(config().content ?? {})).toEqual(["strasse"]);
+    expect(toasts.map((toast) => toast.message)).toEqual([
+      "“Новости” has no Latin letter or number, so it cannot be a name.",
+    ]);
   });
 
   test("renames slugify, preserve entry order, and skip collisions", async () => {

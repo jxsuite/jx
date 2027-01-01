@@ -10,14 +10,14 @@ import {
   extensionOfName,
   OTHER_FORMAT,
   renameRefusal,
-  slugify,
   validateNewFileName,
 } from "../src/files/new-file-name";
+import { slugifyFileName } from "@jxsuite/schema/slug";
 
-describe("slugify and extensionOfName", () => {
+describe("slugifyFileName and extensionOfName", () => {
   test("a display name becomes a lower-case stem", () => {
-    expect(slugify("  About Us! ")).toBe("about-us");
-    expect(slugify("[slug]")).toBe("slug");
+    expect(slugifyFileName("  About Us! ")).toBe("about-us");
+    expect(slugifyFileName("[slug]")).toBe("slug");
   });
 
   test("an extension is the last dot's, and a leading dot is not one", () => {
