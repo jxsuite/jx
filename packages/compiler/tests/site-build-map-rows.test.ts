@@ -1,0 +1,104 @@
+/**
+ * The two list examples of `docs/framework/concepts/lists.md`: a row bound to its item by `$ref` is
+ * written into the page, and a handler that reads `state.$map` is given the row it ran for (spec.md
+ * §10.2).
+ */
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import type { JsonValue } from "@jxsuite/schema/types";
+import { buildSite } from "../src/site/site-build";
+
+const TMP = resolve(import.meta.dir, "__test-site-map-rows__");
+
+function writeJson(path: string, value: JsonValue) {
+  const file = resolve(TMP, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+const read = (path: string) => readFileSync(resolve(TMP, "dist", path), "utf8");
+
+const list = (items: string, map: JsonValue): JsonValue => ({
+  $prototype: "Array",
+  items: { $ref: items },
+  map,
+});
+
+describe("rows of a built list", () => {
+  beforeAll(async () => {
+    rmSync(TMP, { force: true, recursive: true });
+    writeJson("project.json", { name: "Rows", url: "https://example.com" });
+    writeJson("pages/refs.json", {
+      children: [
+        {
+          children: [
+            list("#/state/todoList", { tagName: "li", textContent: { $ref: "$map/item" } }),
+          ],
+          tagName: "ul",
+        },
+        {
+          children: [
+            list("#/state/posts", {
+              attributes: { "data-at": { $ref: "$map/index" } },
+              tagName: "li",
+              textContent: { $ref: "$map/item/title" },
+            }),
+          ],
+          tagName: "ol",
+        },
+      ],
+      state: { posts: [{ title: "Bee" }], todoList: ["milk", "eggs"] },
+    });
+    // A handler that writes into a member of the list it repeats.
+    writeJson("pages/toggle.json", {
+      children: list("#/state/items", {
+        children: [{ onclick: { $ref: "#/state/toggle" }, tagName: "button" }],
+        tagName: "li",
+      }),
+      state: {
+        items: [{ done: false }],
+        toggle: {
+          $prototype: "Function",
+          body: "state.items[state.$map.index].done = !state.items[state.$map.index].done",
+        },
+      },
+    });
+    // A handler that only reads the row.
+    writeJson("pages/pick.json", {
+      children: [
+        {
+          children: [list("#/state/names", { onclick: { $ref: "#/state/pick" }, tagName: "li" })],
+          tagName: "ul",
+        },
+        { tagName: "p", textContent: "${state.picked}" },
+      ],
+      state: {
+        names: ["a"],
+        pick: { $prototype: "Function", body: "state.picked = state.$map.item" },
+        picked: "",
+      },
+    });
+    await buildSite(TMP);
+  });
+
+  afterAll(() => {
+    rmSync(TMP, { force: true, recursive: true });
+  });
+
+  it("writes a row's `$ref` into the page", () => {
+    const html = read("refs/index.html");
+    expect(html).toContain("<li>milk</li>");
+    expect(html).toContain("<li>eggs</li>");
+    expect(html).toContain('<li data-at="0">Bee</li>');
+    expect(html).not.toContain("data-bind");
+  });
+
+  it("renders a list in the browser when a handler writes into it", () => {
+    expect(read("toggle/app.js")).toContain("state.$map = { item, index }");
+  });
+
+  it("renders a list in the browser when a row's handler reads the row", () => {
+    expect(read("pick/app.js")).toContain("state.$map = { item, index }");
+  });
+});
