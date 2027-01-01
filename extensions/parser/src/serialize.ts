@@ -346,6 +346,9 @@ function isEmptyParagraph(el: JxElement): boolean {
   );
 }
 
+const EMPTY_PARAGRAPHS =
+  /^(?:\s*<!--(?:(?!-->)[\s\S])*-->)*(?:\s*<p\s*>\s*<\/p>(?:\s*<!--(?:(?!-->)[\s\S])*-->)*)+\s*$/i;
+
 /** Whether a body holds `<p></p>` as HTML of its own, not merely quoted in code or a comment. */
 function writesEmptyParagraph(body: string): boolean {
   const tree = createProcessor()
@@ -354,7 +357,8 @@ function writesEmptyParagraph(body: string): boolean {
     .use(remarkDirective)
     .parse(body);
   return (tree.children ?? []).some(
-    (node) => node.type === "html" && /^<p\s*>\s*<\/p>$/i.test((node.value ?? "").trim()),
+    // Adjacent ones, and comments among them, arrive as one block.
+    (node) => node.type === "html" && EMPTY_PARAGRAPHS.test(node.value ?? ""),
   );
 }
 

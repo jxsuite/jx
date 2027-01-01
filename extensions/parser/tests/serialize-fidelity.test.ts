@@ -222,6 +222,16 @@ describe("an empty paragraph", () => {
     expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
   });
 
+  test.each(["<p></p>\n<p></p>", "<p></p><p></p>", "<p></p>\n<!-- c -->"])(
+    "is kept when written as %j",
+    (block) => {
+      const written = `a\n\n${block}\n\nb\n`;
+      const saved = serializeJxMarkdown(transpileJxMarkdown(written), { source: written });
+      expect(saved).toContain("<p></p>");
+      expect(transpileJxMarkdown(saved).children).toEqual(transpileJxMarkdown(written).children);
+    },
+  );
+
   test("is not taken from a file that only quotes the tag", () => {
     const quoting = "Use `<p></p>` here.\n";
     const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
