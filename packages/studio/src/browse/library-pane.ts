@@ -172,6 +172,7 @@ import type {
 } from "../surfaces/library-pane";
 import type { WindowRange } from "../ui/virtual-window";
 import type { Tab } from "../tabs/tab";
+import { tabOfPane } from "../canvas/canvas-surface";
 import type { CanvasSurface } from "../canvas/canvas-surface";
 import { ariaBoolean, shownWhen } from "../ui/surface-states";
 
@@ -743,14 +744,34 @@ function scheduleSettle(panel: ActiveLibraryPane): void {
  * Design's, and activating it enters Design (§22.1).
  */
 export function openLibraryFile(file: Pick<LibraryFile, "path" | "collection" | "record">): void {
+  void open(file).then(() => {
+    // The row or card that was activated is gone with the home it stood on.
+    setTimeout(focusOpenedTab, 0);
+  });
+}
+
+/** Give a keyboard left on the page to the tab of the document that just opened. */
+function focusOpenedTab(): void {
+  const active = document.activeElement;
+  if (active && active !== document.body && active.isConnected) {
+    return;
+  }
+  const id = tabOfPane(workspace.activePaneId)?.id;
+  const strip = [...document.querySelectorAll<HTMLElement>('jx-tab[part="tab"]')].find(
+    (each) => each.dataset.tab === id,
+  );
+  strip?.focus();
+}
+
+async function open(file: Pick<LibraryFile, "path" | "collection" | "record">): Promise<void> {
   if (file.record) {
     /* A record of a file-backed collection opens in its entry form: that one row's fields, typed
        by the collection's schema, kept in its file's grid (`content/record-entry.ts`). */
-    void openRecordEntry(file.record.source, file.record.row);
+    await openRecordEntry(file.record.source, file.record.row);
   } else if (file.collection === null || file.collection === PAGES_COLLECTION) {
-    void openFileInTab(file.path);
+    await openFileInTab(file.path);
   } else {
-    void openEntry(file.path);
+    await openEntry(file.path);
   }
 }
 
