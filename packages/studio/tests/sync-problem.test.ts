@@ -85,6 +85,63 @@ describe("a sync that failed on open", () => {
     expect(listed()).not.toContain(UNSYNCED);
   });
 
+  /** Switch branches while the push or the pull is running. */
+  const checkingOut = (next: string): Partial<StudioPlatform> => ({
+    gitPull: async () => {
+      branch = next;
+    },
+    gitPush: async () => {
+      branch = next;
+    },
+  });
+
+  test.each([
+    ["Push", pushCurrentBranch],
+    ["Commit and push", () => publishChanges("live")],
+    ["a deploy's push", () => runDeploy()],
+    ["Pull Updates", pullRemote],
+  ])("…and %s clears the branch it ran on, whatever is checked out by then", async (_verb, run) => {
+    install(checkingOut("elsewhere"));
+    await run();
+    expect(listed()).not.toContain(UNSYNCED);
+  });
+
+  test.each([
+    ["Push", pushCurrentBranch],
+    ["Pull Updates", pullRemote],
+  ])(
+    "stays listed when %s runs on another branch and main is checked out meanwhile",
+    async (_verb, run) => {
+      branch = "studio/other";
+      install(checkingOut("main"));
+      await run();
+      expect(listed()).toContain(UNSYNCED);
+    },
+  );
+
+  test("is no longer a Problem once a later sync on open gets through", async () => {
+    pullFailure = null;
+    await autoSyncProjectOnOpen();
+    expect(listed()).not.toContain(UNSYNCED);
+  });
+
+  test("belongs to the project that was syncing, though another is opened during the pull", async () => {
+    resetNotifications();
+    const here = { name: "Demo", projectConfig: { name: "Demo" }, projectRoot: "/p" };
+    install({
+      gitPull: async () => {
+        resetStudioState({ ...here, projectRoot: "/q" });
+        throw new Error("no tracking information");
+      },
+    });
+    await autoSyncProjectOnOpen();
+    resetStudioState(here);
+    install();
+    expect(listed()).toEqual([UNSYNCED]);
+    await pushCurrentBranch();
+    expect(listed()).not.toContain(UNSYNCED);
+  });
+
   test("…nor once a publish to a new branch has pulled this one up to date", async () => {
     install({
       gitCommitBranch: async (opts) => ({ branch: opts.branch, kept: [], moved: [], sha: "c9" }),

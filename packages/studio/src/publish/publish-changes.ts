@@ -54,7 +54,7 @@ import {
   refreshGitStatus,
   withGitVerb,
 } from "./source-control";
-import { clearSyncProblem } from "./sync-problem";
+import { noteSyncBranch } from "./sync-problem";
 import type { FsEvent, GitFileStatus, StudioPlatform } from "../types";
 import type { PublishDestination } from "./publish-ids";
 import type { AriaBoolean } from "../ui/surface-states";
@@ -519,9 +519,10 @@ export async function publishChanges(
              did. */
           shipped = await runDeploy({ summary: message });
         } else if (!platformHostsGit() && firstRemote() !== "") {
+          const synced = await noteSyncBranch();
           await plat.gitPush();
           clearRefusedPush();
-          await clearSyncProblem();
+          synced();
         }
       }
       await refreshGitStatus();
@@ -638,8 +639,9 @@ export async function publishAsBranch(
          pull that still cannot (another collaborator's edit overlaps too) is not this publish's
          failure: the status says the branch is behind, and Pull says why. */
       try {
+        const synced = await noteSyncBranch();
         await plat.gitPull();
-        await clearSyncProblem();
+        synced();
       } catch {
         // Reported by the next Pull, where it can be acted on.
       }

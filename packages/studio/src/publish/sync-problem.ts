@@ -11,17 +11,29 @@ import { clearProblems } from "../services/notify";
 import { projectState } from "../store";
 
 /** One per project and branch: publishing some other branch says nothing about this one. */
-export function syncProblemKey(branch: string): string {
-  return `project.sync:${projectState?.projectRoot ?? ""}:${branch}`;
+export function syncProblemKey(root: string, branch: string): string {
+  return `project.sync:${root}:${branch}`;
 }
 
-/** The checked out branch was just pushed or pulled, so a failed sync of it is over. */
-export async function clearSyncProblem(): Promise<void> {
+/** The sync this key names got through, so its Problem is over. */
+export function clearSyncProblem(key: string): void {
+  clearProblems((record) => record.key === key);
+}
+
+/**
+ * Note which project and branch are checked out, before a push or a pull: the author can open
+ * another project or switch branches while it runs, and neither of those is what got through.
+ *
+ * @returns What to call once it has got through.
+ */
+export async function noteSyncBranch(): Promise<() => void> {
+  const root = projectState?.projectRoot ?? "";
+  let key = "";
   try {
     const { branch } = await getPlatform().gitStatus();
-    const key = syncProblemKey(branch);
-    clearProblems((record) => record.key === key);
+    key = syncProblemKey(root, branch);
   } catch {
-    // Intentionally ignored: the Problem stays listed, and the next push or pull asks again.
+    // Intentionally ignored: with no branch read nothing is cleared, and the next one asks again.
   }
+  return () => clearSyncProblem(key);
 }
