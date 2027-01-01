@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.4](https://github.com/jxsuite/jx/compare/content-mapper-v0.2.3...content-mapper-v0.2.4) (2027-01-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.4.0
+
 ## [0.2.3](https://github.com/jxsuite/jx/compare/content-mapper-v0.2.2...content-mapper-v0.2.3) (2026-12-30)
 
 

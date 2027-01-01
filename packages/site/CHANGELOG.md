@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.1.1](https://github.com/jxsuite/jx/compare/site-v5.1.0...site-v5.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **compiler:** read the project url without a trailing slash ([#1178](https://github.com/jxsuite/jx/issues/1178)) ([6833410](https://github.com/jxsuite/jx/commit/6833410c0d831f919844945fc4304e885d8f8040))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.3.0
+    * @jxsuite/schema bumped to 9.4.0
+
 ## [5.1.0](https://github.com/jxsuite/jx/compare/site-v5.0.2...site-v5.1.0) (2026-12-30)
 
 

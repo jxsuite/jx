@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.2.0](https://github.com/jxsuite/jx/compare/create-v2.1.2...create-v2.2.0) (2027-01-01)
+
+
+### Features
+
+* **studio:** give a new project a first commit ([#1060](https://github.com/jxsuite/jx/issues/1060)) ([33307c5](https://github.com/jxsuite/jx/commit/33307c5705a140460ec542967617097edd023936))
+
+
+### Bug Fixes
+
+* **create:** give a starter project a .gitignore when it arrives without one ([#1158](https://github.com/jxsuite/jx/issues/1158)) ([719b92e](https://github.com/jxsuite/jx/commit/719b92e0704bfc66eea0bd325f614e65e1739116))
+* **studio:** keep accents and symbols readable in slugs and names ([#1077](https://github.com/jxsuite/jx/issues/1077)) ([3e6d8a4](https://github.com/jxsuite/jx/commit/3e6d8a4962743b2b108eb846e517f64ed3b324fa))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.4.0
+    * @jxsuite/starters bumped to 6.3.1
+
 ## [2.1.2](https://github.com/jxsuite/jx/compare/create-v2.1.1...create-v2.1.2) (2026-12-30)
 
 

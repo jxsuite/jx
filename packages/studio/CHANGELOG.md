@@ -1,5 +1,105 @@
 # Changelog
 
+## [15.4.0](https://github.com/jxsuite/jx/compare/studio-v15.3.0...studio-v15.4.0) (2027-01-01)
+
+
+### Features
+
+* **runtime:** let a function body await, and read a canvas binding's state from its code (JTC.3) ([#1046](https://github.com/jxsuite/jx/issues/1046)) ([5ed81fb](https://github.com/jxsuite/jx/commit/5ed81fbe186afb2677be25af221e2fa81fad6a8d))
+* **studio:** arrow keys move among the Insert panel's cards ([#1154](https://github.com/jxsuite/jx/issues/1154)) ([79c5e74](https://github.com/jxsuite/jx/commit/79c5e74edb1ad40d3c4fdc9c7106c781ac826e42))
+* **studio:** F2 puts a caret in the selected block ([#1157](https://github.com/jxsuite/jx/issues/1157)) ([d76670f](https://github.com/jxsuite/jx/commit/d76670f8dd4a8b2ded4b151a350a12548a8f576b))
+* **studio:** saved views in the Content home ([#1045](https://github.com/jxsuite/jx/issues/1045)) ([2f0cf04](https://github.com/jxsuite/jx/commit/2f0cf042cd3ba5aa7a7453b5e600953b966af2d3))
+* **ui:** number field hint and dialog confirm spinner ([#1043](https://github.com/jxsuite/jx/issues/1043)) ([b75eeac](https://github.com/jxsuite/jx/commit/b75eeac4920a096e801adab86679d87a4e313894))
+
+
+### Bug Fixes
+
+* **desktop:** switch to remote-only branches with a tracking branch ([#1034](https://github.com/jxsuite/jx/issues/1034)) ([6871ffb](https://github.com/jxsuite/jx/commit/6871ffb7d24031d84267aa18b81d92fc63f14235))
+* **parser:** read a content folder with no format by each file's extension ([#1063](https://github.com/jxsuite/jx/issues/1063)) ([cfc86c8](https://github.com/jxsuite/jx/commit/cfc86c881b1ceb76c8cbc915c8adbac64fe99757))
+* **studio,parser:** keep a list item that holds a comma as one item ([#1166](https://github.com/jxsuite/jx/issues/1166)) ([27d3ec0](https://github.com/jxsuite/jx/commit/27d3ec0f116190e1f2e994399bea9934b7e4da17))
+* **studio:** a click gives the canvas keys back after Show Outline ([#1029](https://github.com/jxsuite/jx/issues/1029)) ([4e18af2](https://github.com/jxsuite/jx/commit/4e18af2d55f1e972e161522cb9e05a7907e15f57))
+* **studio:** a repeater's Filter and Sort take a typed function name ([#1061](https://github.com/jxsuite/jx/issues/1061)) ([c0d96a8](https://github.com/jxsuite/jx/commit/c0d96a8804814921ae95b94dd4528ab334c88f0c))
+* **studio:** accept any CSS color in color fields and keep what you type ([#1079](https://github.com/jxsuite/jx/issues/1079)) ([af91e37](https://github.com/jxsuite/jx/commit/af91e37913f9597ebdda812e378ff01274ad299f))
+* **studio:** ask which grid view to apply or delete from the Command Bar ([#1038](https://github.com/jxsuite/jx/issues/1038)) ([1bb05ba](https://github.com/jxsuite/jx/commit/1bb05ba4aae09427584ae2308bee1ad42d91a3ea))
+* **studio:** block a database row that misses a required field ([#1119](https://github.com/jxsuite/jx/issues/1119)) ([530221c](https://github.com/jxsuite/jx/commit/530221cf0a7515f20dfc0eaab935f0953fe0a435))
+* **studio:** clear package Problems once the change succeeds ([#1087](https://github.com/jxsuite/jx/issues/1087)) ([db6a62f](https://github.com/jxsuite/jx/commit/db6a62f3666fe121a51bc4f39e080ae5db0e4bfc))
+* **studio:** clear the failed-sync Problem once its branch is pushed or pulled ([#1090](https://github.com/jxsuite/jx/issues/1090)) ([9467e0e](https://github.com/jxsuite/jx/commit/9467e0e961692391ed982a7571b1f3fa0c77c5a4))
+* **studio:** controls say whether their popup is open and why they are disabled ([#1032](https://github.com/jxsuite/jx/issues/1032)) ([4f0cea3](https://github.com/jxsuite/jx/commit/4f0cea32235443c658e3a9fcbab7281f96dcc950))
+* **studio:** Delete and Duplicate work with the keyboard in the Outline ([#1059](https://github.com/jxsuite/jx/issues/1059)) ([1c13786](https://github.com/jxsuite/jx/commit/1c137868a0e698cd0d5c8327879d7a4b9acdabd5))
+* **studio:** Discard goes back to the last commit ([#1026](https://github.com/jxsuite/jx/issues/1026)) ([a753c09](https://github.com/jxsuite/jx/commit/a753c0957d7d40cd538efd8f331c2bfa6d20d305))
+* **studio:** Discard restores a renamed file under its old name ([#1064](https://github.com/jxsuite/jx/issues/1064)) ([364e773](https://github.com/jxsuite/jx/commit/364e773661f6d01b30efbc2660dc07f368703cb7))
+* **studio:** draw checkboxes and date fields for sqlite columns in the data grid ([#1096](https://github.com/jxsuite/jx/issues/1096)) ([a940851](https://github.com/jxsuite/jx/commit/a9408515179212bc03e8d096cb4ca1d5dbc603cc))
+* **studio:** draw the Discard button in Review changes ([#1086](https://github.com/jxsuite/jx/issues/1086)) ([0506f89](https://github.com/jxsuite/jx/commit/0506f89de2239cfd4e77fbec37d55419a5acae21))
+* **studio:** drop a passed build check once a file is written ([#1030](https://github.com/jxsuite/jx/issues/1030)) ([990fd32](https://github.com/jxsuite/jx/commit/990fd324743da44a7de77c796f143f541ef4be25))
+* **studio:** empty the grid's filter box when the view is reset ([#1136](https://github.com/jxsuite/jx/issues/1136)) ([a788423](https://github.com/jxsuite/jx/commit/a788423136754c7d9d593268be101356ea3a937f))
+* **studio:** F6 continues from the area last clicked or typed in ([#1084](https://github.com/jxsuite/jx/issues/1084)) ([88b221c](https://github.com/jxsuite/jx/commit/88b221c81cec7aa012d5b3c3606d2b0d0b7dda2f))
+* **studio:** fill down with Ctrl+D or Cmd+D in the grid ([#1037](https://github.com/jxsuite/jx/issues/1037)) ([574911b](https://github.com/jxsuite/jx/commit/574911bb06ff3560c7fea7cbca6f2bee9319149d))
+* **studio:** five small editor fixes (placeholders, defaults, alt text, Add new, insert) ([#1081](https://github.com/jxsuite/jx/issues/1081)) ([47681ba](https://github.com/jxsuite/jx/commit/47681ba094f14fb3f828ea2316b1df5f1c860855))
+* **studio:** give a field to each key an entry holds that its type does not declare ([#1167](https://github.com/jxsuite/jx/issues/1167)) ([3d4d48d](https://github.com/jxsuite/jx/commit/3d4d48d75cd4d7a059ac33c15bff2236af52098c))
+* **studio:** give a link swapped into an empty block its address ([#1039](https://github.com/jxsuite/jx/issues/1039)) ([7559566](https://github.com/jxsuite/jx/commit/755956652aeae8caba662734be4aa085cb5cd356))
+* **studio:** give a slash-inserted list an item to type into ([#1023](https://github.com/jxsuite/jx/issues/1023)) ([d4d4d93](https://github.com/jxsuite/jx/commit/d4d4d936a7048ff1c817ad290b0c7dedc20dbedc))
+* **studio:** handle #, ? and % in media file names ([#1078](https://github.com/jxsuite/jx/issues/1078)) ([e7fe304](https://github.com/jxsuite/jx/commit/e7fe30449cb12a3c613513f466cc66a75f66da3b))
+* **studio:** include a published file again when it changes ([#1089](https://github.com/jxsuite/jx/issues/1089)) ([ddaeb14](https://github.com/jxsuite/jx/commit/ddaeb14f2c080c66dc607c8cefa44c4b22185015))
+* **studio:** keep a CSV's byte-order mark and quoted empty rows ([#1101](https://github.com/jxsuite/jx/issues/1101)) ([b98b413](https://github.com/jxsuite/jx/commit/b98b4130319c4489fd21ee41504346042c35f303))
+* **studio:** keep a dialog button gone when its label is cleared ([#1091](https://github.com/jxsuite/jx/issues/1091)) ([acdbb11](https://github.com/jxsuite/jx/commit/acdbb11b8af575e111895a7de3188e3ffda220e6))
+* **studio:** keep a form's number when its field holds unreadable text ([#1135](https://github.com/jxsuite/jx/issues/1135)) ([89be249](https://github.com/jxsuite/jx/commit/89be249851da59bc04ff4760a966d82d1baacb95))
+* **studio:** keep a frontmatter number when its field holds unreadable text ([#1149](https://github.com/jxsuite/jx/issues/1149)) ([8026ff0](https://github.com/jxsuite/jx/commit/8026ff0dd1eb3ab6b71e9f96e97c4825cca2fadb))
+* **studio:** keep a redrawn block in a component's slot editable ([#1021](https://github.com/jxsuite/jx/issues/1021)) ([28a21cc](https://github.com/jxsuite/jx/commit/28a21cc3d3e9c94ebcbb3fb4a56daada6806ff4b))
+* **studio:** keep a refused push in Problems until a push gets through ([#1033](https://github.com/jxsuite/jx/issues/1033)) ([d54c286](https://github.com/jxsuite/jx/commit/d54c2869304855941d4bec8e774613bbbd998a82))
+* **studio:** keep a style number when its field holds unreadable text ([#1155](https://github.com/jxsuite/jx/issues/1155)) ([e8d1a9c](https://github.com/jxsuite/jx/commit/e8d1a9c82846b167309cff8494ca7b5730215236))
+* **studio:** keep accents and symbols readable in slugs and names ([#1077](https://github.com/jxsuite/jx/issues/1077)) ([3e6d8a4](https://github.com/jxsuite/jx/commit/3e6d8a4962743b2b108eb846e517f64ed3b324fa))
+* **studio:** keep accents in variable names and don't overwrite or save bad values ([#1080](https://github.com/jxsuite/jx/issues/1080)) ([76bc7e4](https://github.com/jxsuite/jx/commit/76bc7e456ed14b62f499699209ed936e5cc1572c))
+* **studio:** keep the assistant's approval buttons in view ([#1108](https://github.com/jxsuite/jx/issues/1108)) ([259dd9f](https://github.com/jxsuite/jx/commit/259dd9fa189fa67e107d5789bcc4e8a2389373fa))
+* **studio:** keep the grid's selection so a second delete hits the same row ([#1134](https://github.com/jxsuite/jx/issues/1134)) ([0c75d0f](https://github.com/jxsuite/jx/commit/0c75d0f2866cb235eb84331af009f6f858e0f6fd))
+* **studio:** keep the keyboard in the command palette and give it back ([#1097](https://github.com/jxsuite/jx/issues/1097)) ([9345882](https://github.com/jxsuite/jx/commit/9345882113acfe4e5a8fc94d6722ce2b52f936c3))
+* **studio:** keep the keyboard in the Media workspace ([#1132](https://github.com/jxsuite/jx/issues/1132)) ([caf1c8d](https://github.com/jxsuite/jx/commit/caf1c8def324b22c4a7d7d79b5c2a2fc03015d72))
+* **studio:** keep the keyboard on an Outline row after renaming it ([#1095](https://github.com/jxsuite/jx/issues/1095)) ([6ded89a](https://github.com/jxsuite/jx/commit/6ded89a9013ef024aea9d0e0df097fd3580525cd))
+* **studio:** keep the keyboard on the page tab after a project opens ([#1150](https://github.com/jxsuite/jx/issues/1150)) ([900a6f3](https://github.com/jxsuite/jx/commit/900a6f3ebd7978dd4f8110ec459ec28fd38826ac))
+* **studio:** keep the keyboard on the Publish tabs ([#1142](https://github.com/jxsuite/jx/issues/1142)) ([74aed53](https://github.com/jxsuite/jx/commit/74aed539551bf82d9fad07349f5cdb3ef93ad120))
+* **studio:** keep the keyboard somewhere on a workspace switch ([#1170](https://github.com/jxsuite/jx/issues/1170)) ([2f54c64](https://github.com/jxsuite/jx/commit/2f54c6423f43c1d4b642adc31fe264e17747e912))
+* **studio:** leave a slash-inserted text block empty to type into ([#1022](https://github.com/jxsuite/jx/issues/1022)) ([5e0d7ac](https://github.com/jxsuite/jx/commit/5e0d7aced3ae30e2c701aacdcade995e7ec0d17b))
+* **studio:** let Enter press a focused button instead of editing the page ([#1094](https://github.com/jxsuite/jx/issues/1094)) ([dc8f52a](https://github.com/jxsuite/jx/commit/dc8f52ae0c5000738298585cf467502a0d3ead80))
+* **studio:** live formula results and values the Data panel cannot show ([#1199](https://github.com/jxsuite/jx/issues/1199)) ([177d3fc](https://github.com/jxsuite/jx/commit/177d3fc23eec56be47188fc7ed4953ca0d425ad0))
+* **studio:** make Insert panel cards work from the keyboard ([#1104](https://github.com/jxsuite/jx/issues/1104)) ([d95461d](https://github.com/jxsuite/jx/commit/d95461d0f9e4d2680abd93f19b5c571cabcc7a02))
+* **studio:** make the Content home usable from the keyboard ([#1141](https://github.com/jxsuite/jx/issues/1141)) ([6a7bcbc](https://github.com/jxsuite/jx/commit/6a7bcbce49113cd6a684edc1587da8ecf2ac66ea))
+* **studio:** make Undo and Redo work on grid edits ([#1118](https://github.com/jxsuite/jx/issues/1118)) ([f1281a2](https://github.com/jxsuite/jx/commit/f1281a284f869fe1aa1712ec7e6d59ea9c0b525a))
+* **studio:** name each value-source control with its field ([#1112](https://github.com/jxsuite/jx/issues/1112)) ([74e2aa4](https://github.com/jxsuite/jx/commit/74e2aa4821bb6077a06de54453d5368e1f47cf92))
+* **studio:** no raw error or undefined badge while writing a formula ([#1083](https://github.com/jxsuite/jx/issues/1083)) ([77e5136](https://github.com/jxsuite/jx/commit/77e5136040740bb2207f5fc9d97fb99940b56be2))
+* **studio:** offer no page fields on a grid's tab ([#1133](https://github.com/jxsuite/jx/issues/1133)) ([ffc77f7](https://github.com/jxsuite/jx/commit/ffc77f74c7d24245b7fc0e56675c35b576a9e711))
+* **studio:** open Project settings with Ctrl+Shift+, on a real keyboard ([#1076](https://github.com/jxsuite/jx/issues/1076)) ([2dd4be3](https://github.com/jxsuite/jx/commit/2dd4be3afcc90a4aa6ad02486e6567d7a57c452c))
+* **studio:** publish an included file as it is now ([#1027](https://github.com/jxsuite/jx/issues/1027)) ([416d013](https://github.com/jxsuite/jx/commit/416d0133b07f2565aa4b85b17d84eff592def1e1))
+* **studio:** put a clicked Insert card beside a paragraph, not inside it ([#1056](https://github.com/jxsuite/jx/issues/1056)) ([cf2300e](https://github.com/jxsuite/jx/commit/cf2300e6e65f84f9adbfe707585cc95011fc3c3f))
+* **studio:** put the keyboard in the link popover's address field ([#1053](https://github.com/jxsuite/jx/issues/1053)) ([9c5311d](https://github.com/jxsuite/jx/commit/9c5311dd71c54661c94bac4c627f93d1611771ab))
+* **studio:** quote an attached element's text when it is written as children ([#1140](https://github.com/jxsuite/jx/issues/1140)) ([796dce1](https://github.com/jxsuite/jx/commit/796dce14dd4eeb5587029e684d3ffdee6ef35b41))
+* **studio:** refuse text in a number cell instead of saving it as empty ([#1121](https://github.com/jxsuite/jx/issues/1121)) ([1cd0ed1](https://github.com/jxsuite/jx/commit/1cd0ed138cdee6bce5f505c26f04284ba5077e14))
+* **studio:** report only the deployment this push started ([#1031](https://github.com/jxsuite/jx/issues/1031)) ([7b70adb](https://github.com/jxsuite/jx/commit/7b70adb942acc324e57649e904de69826d537b95))
+* **studio:** save a picked preset font to the project ([#1048](https://github.com/jxsuite/jx/issues/1048)) ([95dff3f](https://github.com/jxsuite/jx/commit/95dff3f61e54a9b33226bd4b6c7e367a6db4819f))
+* **studio:** save formatting applied on the canvas without further typing ([#1052](https://github.com/jxsuite/jx/issues/1052)) ([35da5e3](https://github.com/jxsuite/jx/commit/35da5e3480eabf07489079fcd0851dab453c349e))
+* **studio:** say why a package could not be added or removed ([#1028](https://github.com/jxsuite/jx/issues/1028)) ([682ed4e](https://github.com/jxsuite/jx/commit/682ed4e2b5ddd95a6a6e8ee26504983a58f9ea84))
+* **studio:** show a frontmatter number or list that no schema declares ([#1156](https://github.com/jxsuite/jx/issues/1156)) ([433753b](https://github.com/jxsuite/jx/commit/433753bb1abb91a988f133203dc5c1a227b3c760))
+* **studio:** show the inherited color dimmed in the color field ([#1082](https://github.com/jxsuite/jx/issues/1082)) ([c9dbf5a](https://github.com/jxsuite/jx/commit/c9dbf5a056772054cc33e3a95a073b4585fce611))
+* **studio:** sort a database grid without losing the project folder ([#1116](https://github.com/jxsuite/jx/issues/1116)) ([75f6211](https://github.com/jxsuite/jx/commit/75f6211e5f0149a256823e1e74c3e9a4c5b17022))
+* **studio:** stop the Open Grid picker scrolling sideways ([#1111](https://github.com/jxsuite/jx/issues/1111)) ([873892a](https://github.com/jxsuite/jx/commit/873892ae617cb95393995e27d2765a9e1199674c))
+* **studio:** working Cloudflare GitHub App link and first-time connection steps ([#1198](https://github.com/jxsuite/jx/issues/1198)) ([318228e](https://github.com/jxsuite/jx/commit/318228e1adfe6aa7950ea0d7df8f8412ed094654))
+* **ui,studio:** announce resize handles in pixels ([#1153](https://github.com/jxsuite/jx/issues/1153)) ([efd4a49](https://github.com/jxsuite/jx/commit/efd4a4956ef3b86f5f90ffb433d5240055b6ad98))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.4
+    * @jxsuite/collab bumped to 1.0.4
+    * @jxsuite/create bumped to 2.2.0
+    * @jxsuite/erase bumped to 0.4.4
+    * @jxsuite/formulas bumped to 0.0.49
+    * @jxsuite/markup bumped to 2.0.4
+    * @jxsuite/protocol bumped to 8.3.1
+    * @jxsuite/runtime bumped to 10.3.0
+    * @jxsuite/schema bumped to 9.4.0
+    * @jxsuite/site bumped to 5.1.1
+    * @jxsuite/ui bumped to 0.25.0
+
 ## [15.3.0](https://github.com/jxsuite/jx/compare/studio-v15.2.0...studio-v15.3.0) (2026-12-30)
 
 
