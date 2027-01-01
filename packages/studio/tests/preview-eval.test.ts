@@ -42,6 +42,14 @@ describe("previewExpression", () => {
     expect(scope.items).toEqual([1, 2]);
   });
 
+  test("an assignment has no value of its own, so its root reports none", () => {
+    const preview = previewExpression(
+      { operator: "+=", target: ref("#/state/count"), value: 1 },
+      { count: 0 },
+    );
+    expect([...preview!.values]).toEqual([["value", "1"]]);
+  });
+
   test("badge strings are captured at report time, before later mutation", () => {
     const preview = previewExpression(
       { operator: "push", target: ref("#/state/items"), value: 9 },
@@ -54,6 +62,66 @@ describe("previewExpression", () => {
   test("evaluation errors surface as a message, not a throw", () => {
     const preview = previewExpression({ operator: "bogus", target: 1 }, { a: 1 });
     expect(preview!.error).toContain("unknown operator");
+  });
+
+  test("a formula whose target is not picked yet is unfinished, not an error", () => {
+    const scope = { count: 0 };
+    for (const node of [
+      { operator: "=", target: null },
+      { operator: "push", target: ref(""), value: null },
+      { operator: "call", target: ref(""), value: [] },
+      { operator: "+", target: 1, value: { operator: "map", target: ref(""), value: null } },
+    ]) {
+      expect(previewExpression(node, scope)!.error).toBeNull();
+    }
+  });
+
+  test("a picked target that does not fit the operator is still reported", () => {
+    const preview = previewExpression(
+      { operator: "push", target: ref("#/state/count"), value: 1 },
+      { count: 0 },
+    );
+    expect(preview!.error).toContain("push");
+  });
+
+  test("an unfinished branch does not hide the real error of another", () => {
+    const preview = previewExpression(
+      {
+        initial: { operator: "map", target: ref("#/state/count"), value: null },
+        operator: "?:",
+        target: true,
+        value: { operator: "map", target: ref(""), value: null },
+      },
+      { count: 0 },
+    );
+    expect(preview!.error).toContain("map");
+  });
+
+  test("a chain over an unfinished step is unfinished too", () => {
+    const preview = previewExpression(
+      {
+        operator: "map",
+        target: { operator: "filter", target: ref(""), value: null },
+        value: { operator: "!", target: null },
+      },
+      {},
+    );
+    expect(preview!.error).toBeNull();
+    expect([...preview!.values]).toEqual([]);
+  });
+
+  test("an assignment inside a branch reports no value either", () => {
+    const preview = previewExpression(
+      {
+        cases: { on: { operator: "=", target: ref("#/state/count"), value: 2 } },
+        default: "idle",
+        operator: "switch",
+        target: "off",
+      },
+      { count: 0 },
+    );
+    expect(preview!.values.has("cases/on")).toBe(false);
+    expect(preview!.values.get("cases/on/value")).toBe("2");
   });
 
   test("switch previews every branch", () => {
@@ -165,6 +233,16 @@ describe("the editor draws a preview's live values", () => {
     expect(host.textContent).toContain("If");
     expect(host.textContent).toContain("Then");
     expect(host.textContent).toContain("Else");
+  });
+
+  test("an assignment's chip carries no badge rather than reading undefined", async () => {
+    const node = { operator: "+=", target: ref("#/state/count"), value: 1 };
+    const host = await mount(node, {
+      preview: previewExpression(node, { count: 0 }),
+      stateDefs: ["count"],
+    });
+    const chips = [...host.querySelectorAll('[part="chip"]')].map((c) => c.textContent.trim());
+    expect(chips).toEqual(["count", "+="]);
   });
 
   test("renders without badges when preview is null", async () => {

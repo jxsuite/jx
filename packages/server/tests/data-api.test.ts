@@ -7,9 +7,12 @@
  * secrets surface over .dev.vars, and the path-traversal/missing-project error paths.
  */
 
+import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { installWorkspaceExtension } from "@jxsuite/test-support/install-extension";
+import { join, resolve } from "node:path";
 import {
   classifyStatement,
   deleteDataRow,
@@ -93,6 +96,7 @@ beforeAll(() => {
         indexes: ["title"],
         schema: {
           properties: {
+            day: { format: "date", type: "string" },
             meta: { type: "object" },
             published: { type: "boolean" },
             tags: { items: { $ref: "#/data/tags" }, type: "array" },
@@ -114,7 +118,11 @@ beforeAll(() => {
       },
       notes: {
         connection: "main",
-        schema: { properties: { body: { type: "string" } }, type: "object" },
+        schema: {
+          properties: { body: { type: "string" }, topic: { $ref: "#/data/tags" } },
+          required: ["topic"],
+          type: "object",
+        },
         timestamps: false,
       },
     },
@@ -356,7 +364,7 @@ describe("rows", () => {
     expect(row.id).toBeString();
     expect(row.id).toHaveLength(36);
     expect(row.views).toBe(3);
-    expect(row.published).toBe(1);
+    expect(row.published).toBe(true);
     expect(row.meta).toBe(JSON.stringify({ a: 1 }));
     expect(row.created_at).toBeTruthy();
     expect(row.updated_at).toBeTruthy();
@@ -367,6 +375,54 @@ describe("rows", () => {
       body: { table: "posts", values: { nope: "x" } },
     });
     expect(res!.status).toBe(400);
+  });
+
+  test("a required reference marks the key column it is stored in", async () => {
+    const page = await json<DataRowsResult>(
+      await call("GET", "/__studio/data/rows", { params: { dir: ".", table: "notes" } }),
+    );
+    expect(page.columns.filter((c) => c.required).map((c) => c.name)).toEqual(["topic_id"]);
+  });
+
+  test("a declared boolean or date column is reported as its schema type", async () => {
+    await insertDataRow(TMP, {
+      table: "posts",
+      values: { day: "2026-03-04", published: false, title: "Typed" },
+    });
+    const page = await json<DataRowsResult>(
+      await call("GET", "/__studio/data/rows", {
+        params: { dir: ".", orderBy: "title", table: "posts" },
+      }),
+    );
+    const typeOf = (name: string) => page.columns.find((c) => c.name === name)?.type;
+    expect(typeOf("published")).toBe("boolean");
+    expect(typeOf("day")).toBe("date");
+    // The schema's `required` is not a database constraint, so the console has to be told.
+    const requiredNames = page.columns.filter((c) => c.required).map((c) => c.name);
+    expect(requiredNames).toEqual(["title"]);
+    const typed = page.rows.find((r) => r.title === "Typed")!;
+    expect(typed.published).toBe(false);
+    expect(typed.day).toBe("2026-03-04");
+    await deleteDataRow(TMP, { pk: String(typed.id), table: "posts" });
+  });
+
+  test("a boolean declared over a text column reads back the stored 1", async () => {
+    const db = new Database(resolve(TMP, ".jx/data/main.sqlite"));
+    db.run('CREATE TABLE "user" (id text primary key, "emailVerified" text)');
+    db.run(`INSERT INTO "user" VALUES ('a', '1'), ('b', '0'), ('c', NULL)`);
+    db.close();
+    const page = await queryDataRows(TMP, { orderBy: "id", table: "user" });
+    expect(page.columns.find((c) => c.name === "emailVerified")?.type).toBe("boolean");
+    expect(page.rows.map((r) => r.emailVerified)).toEqual([true, false, null]);
+    const { row } = await updateDataRow(TMP, {
+      pk: "c",
+      set: { emailVerified: true },
+      table: "user",
+    });
+    expect(row.emailVerified).toBe(true);
+    const drop = new Database(resolve(TMP, ".jx/data/main.sqlite"));
+    drop.run('DROP TABLE "user"');
+    drop.close();
   });
 
   test("lists rows with columns metadata, total, ordering, and paging", async () => {
@@ -384,7 +440,11 @@ describe("rows", () => {
     expect(id?.pk).toBe(true);
     expect(page.columns.map((c) => c.name)).toContain("created_at");
 
-    const desc = await queryDataRows(TMP, { dir: "desc", orderBy: "title", table: "posts" });
+    const desc = await json<DataRowsResult>(
+      await call("GET", "/__studio/data/rows", {
+        params: { dir: ".", orderBy: "title", orderDir: "desc", table: "posts" },
+      }),
+    );
     expect(desc.rows[0]!.title).toBe("Zebra");
     const last = await queryDataRows(TMP, {
       limit: 0,
@@ -476,7 +536,6 @@ describe("rows", () => {
     ).toEqual(["posts_id", "tags_id"]);
 
     // A pk-less table (no pragma pk rows) falls back to the id convention: no column flagged.
-    const { Database } = await import("bun:sqlite");
     const db = new Database(resolve(TMP, ".jx/data/main.sqlite"));
     db.run("create table if not exists syslog (msg text)");
     db.close();
@@ -685,5 +744,29 @@ describe("push with a non-auth section owner (warnings and failures)", () => {
     const result = await pushDataSchema(resolve(TMP, "ledgerfail"), {});
     expect(result.errors).toEqual(["ledger: ledger exploded"]);
     expect(result.applied).toBe(false);
+  });
+});
+
+describe("a console call made before the extension is installed", () => {
+  test("does not keep failing once it is", async () => {
+    const root = mkdtempSync(join(tmpdir(), "jx-late-data-"));
+    try {
+      writeFileSync(join(root, "package.json"), "{}");
+      writeFileSync(
+        join(root, "project.json"),
+        JSON.stringify({
+          connections: { main: { provider: "sqlite" } },
+          extensions: ["@jxsuite/connector"],
+        }),
+      );
+      await expect(listDataConnections(root)).rejects.toThrow("@jxsuite/connector");
+
+      installWorkspaceExtension(root, "@jxsuite/connector");
+
+      const { connections } = await listDataConnections(root);
+      expect(connections.map((connection) => connection.name)).toEqual(["main"]);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 });

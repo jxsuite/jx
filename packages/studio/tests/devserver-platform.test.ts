@@ -1757,7 +1757,10 @@ describe("data surface + secrets", () => {
     expect(call!.search.get("limit")).toBe("50");
     expect(call!.search.get("offset")).toBe("100");
     expect(call!.search.get("orderBy")).toBe("title");
-    expect(call!.search.get("dir")).toBe("desc");
+    expect(call!.search.get("orderDir")).toBe("desc");
+    // `dir` stays the project root: a sort must not replace it.
+    expect(call!.search.getAll("dir")).not.toContain("desc");
+    expect(call!.search.get("dir")).not.toBeNull();
   });
 
   test("dataRows throws the backend error", async () => {

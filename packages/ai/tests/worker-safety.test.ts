@@ -124,6 +124,7 @@ const FROZEN_GRAPHS = new Map<string, readonly string[]>([
     "./gateway",
     [
       "packages/ai/src/cache-hints.ts",
+      "packages/ai/src/cancel-reader.ts",
       "packages/ai/src/gateway/anthropic.ts",
       "packages/ai/src/gateway/chat.ts",
       "packages/ai/src/gateway/index.ts",
@@ -194,6 +195,7 @@ const FROZEN_GRAPHS = new Map<string, readonly string[]>([
     "./providers",
     [
       "packages/ai/src/cache-hints.ts",
+      "packages/ai/src/cancel-reader.ts",
       "packages/ai/src/gateway/anthropic.ts",
       "packages/ai/src/gateway/normalize.ts",
       "packages/ai/src/gateway/problem.ts",
@@ -222,6 +224,7 @@ const FROZEN_GRAPHS = new Map<string, readonly string[]>([
     "./streaming-client",
     [
       "packages/ai/src/cache-hints.ts",
+      "packages/ai/src/cancel-reader.ts",
       "packages/ai/src/gateway/normalize.ts",
       "packages/ai/src/gateway/problem.ts",
       "packages/ai/src/gateway/upstream-error.ts",
@@ -827,6 +830,7 @@ describe("canary builds trip the gate", () => {
     expect(graph.modules).toEqual([
       "packages/ai/src/__worker_gate_canary__.ts",
       "packages/ai/src/cache-hints.ts",
+      "packages/ai/src/cancel-reader.ts",
       "packages/ai/src/gateway/normalize.ts",
       "packages/ai/src/gateway/problem.ts",
       "packages/ai/src/gateway/upstream-error.ts",
