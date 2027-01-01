@@ -142,6 +142,11 @@ const HANDLES: { selector: string; dock: DockId; axis: Axis; grow: 1 | -1 }[] = 
   { axis: "y", dock: "bottom", grow: -1, selector: "#resize-bottom" },
 ];
 
+/** A size as a reader hears it. */
+function pixels(size: number): string {
+  return `${Math.round(size)} pixels`;
+}
+
 /** Bound, snap, bound again — see {@link ResizeTarget.snap} for why the second one is not spare. */
 function resolveValue(target: ResizeTarget, wanted: number, modifiers: SplitModifiers): number {
   const bound = (v: number) => Math.min(target.max(), Math.max(target.min(), v));
@@ -158,6 +163,8 @@ export interface SplitElement extends HTMLElement {
   min: number;
   max: number;
   collapse: number;
+  /** What the value is announced as: the target's own size, since a share means nothing to a reader. */
+  valuetext: string;
 }
 
 /**
@@ -222,6 +229,7 @@ export function bindSplit(handle: SplitElement, target: ResizeTarget): () => voi
     handle.max = Math.max(lo, hi);
     handle.collapse = shareOf(target, target.reset(), track);
     handle.value = shareOf(target, target.read(), track);
+    handle.valuetext = pixels(target.read());
   };
   const onInput = (event: Event): void => {
     const track = trackOf(handle, target.axis === "x");
@@ -234,6 +242,7 @@ export function bindSplit(handle: SplitElement, target: ResizeTarget): () => voi
     /* A snap or a clamp moved the pixels; say so back to the element, or its announced share and
        the drawn track disagree until the next gesture. An equal write is skipped by the runtime. */
     handle.value = shareOf(target, value, track);
+    handle.valuetext = pixels(value);
   };
   const onChange = (): void => {
     target.settle();
@@ -242,6 +251,8 @@ export function bindSplit(handle: SplitElement, target: ResizeTarget): () => voi
   handle.addEventListener("change", onChange);
   handle.addEventListener("pointerdown", sync, true);
   handle.addEventListener("keydown", sync, true);
+  // A size can move with no gesture here (a breakpoint, the pane split): read it on arrival.
+  handle.addEventListener("focus", sync);
   globalThis.addEventListener("resize", sync);
   sync();
   bound.set(handle, sync);
@@ -250,6 +261,7 @@ export function bindSplit(handle: SplitElement, target: ResizeTarget): () => voi
     handle.removeEventListener("change", onChange);
     handle.removeEventListener("pointerdown", sync, true);
     handle.removeEventListener("keydown", sync, true);
+    handle.removeEventListener("focus", sync);
     globalThis.removeEventListener("resize", sync);
     bound.delete(handle);
   };

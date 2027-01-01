@@ -267,6 +267,24 @@ describe("mounting", () => {
     expect(mediaPaneMounted("primary", tab)).toBe(false);
   });
 
+  test("takes the keyboard when nothing else holds it, named by its file", async () => {
+    const { el } = await open("public/hero.png");
+    await flush(4);
+    const viewer = el.querySelector<HTMLElement>('[part="viewer"]')!;
+    expect(document.activeElement).toBe(viewer);
+    expect(viewer.getAttribute("role")).toBe("region");
+    expect(viewer.getAttribute("aria-label")).toBe("hero.png");
+  });
+
+  test("leaves the keyboard where it is when something holds it", async () => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    button.focus();
+    await open("public/hero.png");
+    await flush(4);
+    expect(document.activeElement).toBe(button);
+  });
+
   test("re-rendering the same tab into the same pane leaves the mount alone", async () => {
     /* The fast path in `canvas-render.ts` relies on this: the viewer owns its own effect, so a
        repaint that reached the canvas pipeline would tear it down and rebuild it. */

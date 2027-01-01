@@ -1,3 +1,4 @@
+import { parseListLine } from "@jxsuite/schema/list-line";
 /**
  * Grid cell editors and formatters — the lit → Tabulator bridge.
  *
@@ -278,7 +279,7 @@ function pillEditor(makeHost: HostFactory, column: GridColumn): CellEditorFn {
       if (text === "") {
         return false;
       }
-      chips.push(text);
+      chips.push(...parseListLine(text));
       input.value = "";
       return true;
     };
@@ -307,7 +308,12 @@ function pillEditor(makeHost: HostFactory, column: GridColumn): CellEditorFn {
             placeholder=${chips.length === 0 ? "add…" : ""}
             @keydown=${(e: KeyboardEvent) => {
               const input = inputOf(e);
-              if (e.key === "Enter" || e.key === ",") {
+              // A comma typed inside an opening quote is part of the item.
+              const quoting =
+                e.key === "," &&
+                input.value.trimStart().startsWith('"') &&
+                input.value.split('"').length % 2 === 0;
+              if (e.key === "Enter" || (e.key === "," && !quoting)) {
                 e.preventDefault();
                 if (addFromInput(input)) {
                   doRender();

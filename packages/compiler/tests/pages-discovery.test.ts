@@ -398,7 +398,7 @@ describe("expandDynamicRoutes", () => {
     cleanup();
   });
 
-  test("handles missing $ref data file gracefully", async () => {
+  test("reports a $ref data file it cannot read as that route's error", async () => {
     setup();
     const pagePath = join(FIXTURES, "ref-missing.json");
     writeFileSync(
@@ -419,12 +419,23 @@ describe("expandDynamicRoutes", () => {
         urlPattern: "/x/:id",
       },
     ];
-    const result = await expandDynamicRoutes(routes, FIXTURES);
+    const errors: string[] = [];
+    const result = await expandDynamicRoutes(
+      routes,
+      FIXTURES,
+      {},
+      undefined,
+      undefined,
+      undefined,
+      { errors },
+    );
     expect(result.length).toBe(0);
+    expect(errors).toEqual([expect.stringContaining("Dynamic route /x/:id: ")]);
+    expect(errors[0]).toContain('$paths.$ref could not load "./no-such-file.json"');
     cleanup();
   });
 
-  test("handles non-array $ref data gracefully", async () => {
+  test("reports $ref data that is not an array as that route's error", async () => {
     setup();
     writeFileSync(join(FIXTURES, "obj-data.json"), JSON.stringify({ not: "an array" }));
     const pagePath = join(FIXTURES, "obj-ref.json");
@@ -446,8 +457,19 @@ describe("expandDynamicRoutes", () => {
         urlPattern: "/x/:id",
       },
     ];
-    const result = await expandDynamicRoutes(routes, FIXTURES);
+    const errors: string[] = [];
+    const result = await expandDynamicRoutes(
+      routes,
+      FIXTURES,
+      {},
+      undefined,
+      undefined,
+      undefined,
+      { errors },
+    );
     expect(result.length).toBe(0);
+    expect(errors).toEqual([expect.stringContaining("Dynamic route /x/:id: ")]);
+    expect(errors[0]).toContain('$paths.$ref "./obj-data.json" must be a JSON array');
     cleanup();
   });
 

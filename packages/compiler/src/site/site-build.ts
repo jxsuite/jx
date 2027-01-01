@@ -23,13 +23,16 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import type * as Esbuild from "esbuild";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
-  isBoolean,
   isJsonObject,
   isMappedArray,
+  isBoolean,
+  isFunction,
   isNonNullObject,
   isNumber,
   isPrototypeDef,
@@ -236,6 +239,7 @@ import type {
   JxDocument,
   JxElement,
   JxHeadEntry,
+  JxDocumentValue,
   JxMappedArray,
   JxPrototypeDef,
   JxStateDefinition,
@@ -1331,6 +1335,7 @@ export async function buildSite(
         pageCaseModules(outPath, siteRoot),
         requestCache,
         storeScope(route.sourcePath),
+        pageModuleNames(outPath, isNotFoundRoute(servedPath)),
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -2186,6 +2191,8 @@ async function compilePage(
   requestCache: BuildRequestCache,
   /** The project's external stores, and this page's name in an error (storage.md §7). */
   stores: StoreScope | null,
+  /** The page module's file name and URL, unless it is the default `app.js`. */
+  pageModule: PageModuleNames,
 ) {
   /* Derived rather than passed as one more parameter: it is a pure function of
      `projectConfig.url`, which is already here, so the two cannot disagree. */
@@ -2596,7 +2603,7 @@ async function compilePage(
     prePaintScheme: false, // Injected via the merged <head> above, not the target template
     projectStyle: projectConfig.style ?? null,
     /*
-     * The page's own module (`app.js`) is JavaScript the page loads, like a component: the page
+     * The page's own module is JavaScript the page loads, like a component: the page
      * rewrite does not read it, so its `/assets/` imports are re-rooted on the site base here.
      */
     /* A `timing: "client"` external class the page still holds after resolution and lowering: its
@@ -2613,6 +2620,7 @@ async function compilePage(
      * the pages that write their own map (site-architecture.md §8.7).
      */
     runtimeImports,
+    ...pageModule,
     // The page's own module calls the worker's routes, under the same base the worker registers.
     serverBaseUrl: serverRoutePrefix(basePath),
     title,
@@ -3069,9 +3077,11 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     if (k === "children" && Array.isArray(template.children)) {
       node.children = template.children.flatMap((child) => {
         if (isString(child)) {
-          const text = isTemplateString(child)
-            ? textChildValue(evaluateMapTemplate(child, scope))
-            : null;
+          const row = isTemplateString(child) ? evaluateMapTemplate(child, scope) : null;
+          if (row?.absent) {
+            return [];
+          }
+          const text = row ? textChildValue(row.value) : null;
           // The text is data, so a `${` in it is not a template (compiler.md §2.2).
           return text === null ? [child] : markLiteral([text]);
         }
@@ -3080,10 +3090,24 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     } else if (k === "style" && isNonNullObject(template.style)) {
       const style: JxStyle = { ...template.style };
       for (const [sk, sv] of Object.entries(style)) {
-        if (isTemplateString(sv)) {
+        /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+        const bound = readRowRef(sv as JxDocumentValue, scope);
+        if (!bound.kept) {
+          if (bound.value === undefined) {
+            delete style[sk];
+          } else {
+            /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+            style[sk] = inertValue(bound.value) as string;
+          }
+        } else if (isTemplateString(sv)) {
+          const row = evaluateMapTemplate(sv, scope);
+          if (row.absent) {
+            delete style[sk];
+            continue;
+          }
           /* SAFETY: template evaluation yields a substituted scalar for the declaration it was
              written as, and the style compilers interpolate declaration values into CSS text. */
-          const resolved = evaluateMapTemplate(sv, scope) as string | number | undefined;
+          const resolved = row.value as string | number | undefined;
           style[sk] = inertValue(resolved) ?? sv;
         }
       }
@@ -3091,10 +3115,23 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     } else if (k === "attributes" && isNonNullObject(template.attributes)) {
       const attrs = { ...template.attributes };
       for (const [ak, av] of Object.entries(attrs)) {
-        if (isTemplateString(av)) {
+        /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+        const bound = readRowRef(av as JxDocumentValue, scope);
+        if (!bound.kept) {
+          if (bound.value === undefined) {
+            delete attrs[ak];
+          } else {
+            attrs[ak] = inertValue(bound.value);
+          }
+        } else if (isTemplateString(av)) {
+          const row = evaluateMapTemplate(av, scope);
+          if (row.absent) {
+            delete attrs[ak];
+            continue;
+          }
           /* SAFETY: the result replaces the attribute value it was written as, and the compile
              targets write attribute values into markup as their string form. */
-          const resolved = evaluateMapTemplate(av, scope) as JxAttributeValue | undefined;
+          const resolved = row.value as JxAttributeValue | undefined;
           attrs[ak] = inertValue(resolved) ?? av;
         }
       }
@@ -3107,18 +3144,22 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
           /* SAFETY: as below, a prop leaves the build only as JSON, so the row value is one. */
           props[pk] = (cloneValue(resolveRefValue(pv.$ref, scope)) ?? null) as JsonValue;
         } else if (isTemplateString(pv)) {
+          const row = evaluateMapTemplate(pv, scope);
           /* SAFETY: props leave the build only as JSON (`expandComponents` writes them into
              `data-jx-props` with JSON.stringify), so a result is serialized exactly as a value
              authored at that prop would be. */
-          const resolved = evaluateMapTemplate(pv, scope) as JsonValue | undefined;
-          // Null = evaluation error → keep template string; undefined = missing data → use null
-          props[pk] = resolved !== null ? (inertValue(resolved) ?? null) : pv;
+          const resolved = row.value as JsonValue | undefined;
+          // A template that threw is kept; one that finds nothing passes null.
+          props[pk] = row.absent || resolved === undefined ? null : (inertValue(resolved) ?? pv);
         }
       }
       node.$props = props;
     } else if (isTemplateString(v) && !(k === "textContent" && scriptCode(template) !== null)) {
       // A script's code is not a template (spec.md §23.2), so it is copied as it stands.
-      const resolved = evaluateMapTemplate(v, scope);
+      const { absent, value: resolved } = evaluateMapTemplate(v, scope);
+      if (absent) {
+        continue;
+      }
       if (k === "textContent" && isString(resolved) && resolved.includes("${")) {
         node.innerHTML = inertTextHtml(resolved);
       } else {
@@ -3128,34 +3169,87 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
         node[k] = (resolved ?? v) as JxElement[string];
       }
     } else {
-      node[k] = v;
+      const bound =
+        /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+        k === "$switch" ? { kept: true as const } : readRowRef(v as JxDocumentValue, scope);
+      if (bound.kept) {
+        node[k] = v;
+      } else if (k === "textContent" && isString(bound.value) && bound.value.includes("${")) {
+        node.innerHTML = inertTextHtml(bound.value);
+      } else if (bound.value !== undefined) {
+        /* SAFETY: a scalar read off the row takes the place of the pointer at the same key, as a
+           row template's substitution does. */
+        node[k] = inertValue(bound.value) as JxElement[string];
+      }
     }
   }
   return node;
+}
+
+/** What one row template came to: its value, and whether the row lacks what it reads. */
+interface RowRead {
+  absent: boolean;
+  value: JxScope[string];
+}
+
+/** Stands for a row name in {@link namesRow}; the spelling is one no document would write. */
+const ROW_MARK = "__jxRowRead";
+
+/** Every row of a list runs the same bodies, and one transform costs about half a millisecond. */
+const rowNaming = new Map<string, boolean>();
+
+/**
+ * Whether an expression names the row anywhere, in a branch taken or not. esbuild's `define`
+ * replaces only unbound references, so a string's words and a callback's own `item` are left out.
+ *
+ * @param body - A `return` statement, as the evaluator compiles it
+ */
+function namesRow(body: string): boolean {
+  const known = rowNaming.get(body);
+  if (known !== undefined) {
+    return known;
+  }
+  /* SAFETY: the module `require` returns is the package the type import names. It is loaded here,
+     not at the top, so a build with no row template never loads esbuild's native binary. */
+  const { transformSync } = createRequire(import.meta.url)("esbuild") as typeof Esbuild;
+  const { code } = transformSync(`function row() { ${body} }`, {
+    define: { $map: ROW_MARK, index: ROW_MARK, item: ROW_MARK, "state.$map": ROW_MARK },
+  });
+  const named = code.includes(ROW_MARK);
+  rowNaming.set(body, named);
+  return named;
 }
 
 /**
  * Evaluate a template string in the context of a mapped array item. Exposes `item`, `index`,
  * `state`, and `$map` as local variables.
  *
+ * `absent` says the template names the row and came to nothing. The page's module never has a row
+ * of a list the build expanded, so leaving that template in place would throw when it ran; the
+ * caller writes nothing. A template that throws, or names only state, is not absent.
+ *
  * @param {string} str
  * @param {JxScope} scope
- * @returns {JxScope[string]} Whatever the expression yields, or null when it throws
+ * @returns The value (null when the expression throws) and whether the row lacks it
  */
-function evaluateMapTemplate(str: string, scope: JxScope): JxScope[string] {
+function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
+  const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
   try {
-    const frame = scope.$map;
-    const item = isNonNullObject(frame) && "item" in frame ? frame.item : undefined;
-    const index = isNonNullObject(frame) && "index" in frame ? frame.index : undefined;
-    const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
     /* SAFETY: `new Function` compiles exactly the four named parameters, and its body returns one
        expression's value, which may be any scope value. */
-    const fn = new Function("state", "$map", "item", "index", body) as (
+    const fn = new Function("state", "$map", "index", "item", body) as (
       ...args: JxScope[string][]
     ) => JxScope[string];
-    return fn(scope, frame, item, index);
+    const frame = scope.$map;
+    const value = fn(
+      scope,
+      frame,
+      isNonNullObject(frame) && "index" in frame ? frame.index : undefined,
+      isNonNullObject(frame) && "item" in frame ? frame.item : undefined,
+    );
+    return { absent: (value === null || value === undefined) && namesRow(body), value };
   } catch {
-    return null;
+    return { absent: false, value: null };
   }
 }
 
@@ -3391,7 +3485,7 @@ function expandMappedArrayStatic(
      hydration, was baked: the page shipped its first rows and a module with no binding to change
      them. A list nested in the template is asked too, because a row left unexpanded inside an
      expanded one would lose the `$map` it reads. */
-  if (!mapTemplate || !listSettled(arrayDef, scope)) {
+  if (!mapTemplate || !listSettled(arrayDef, scope) || handlersReadRow(mapTemplate, scope)) {
     return null;
   }
   // `items` filtered, then sorted, or null when it is not an array or a read threw.
@@ -3413,6 +3507,55 @@ function expandMappedArrayStatic(
     resolveDocTemplates(expanded, childScope, buildResolved);
     return expanded;
   });
+}
+
+/**
+ * Whether a handler anywhere in a row template reads the row it ran for. Only the page's module
+ * publishes `state.$map` (spec.md §10.2), so rows written into the page would hand it nothing. A
+ * `$src` handler's body is a file the build does not open, and is not seen.
+ */
+function handlersReadRow(node: JxDocumentValue, scope: JxScope): boolean {
+  if (Array.isArray(node)) {
+    return node.some((entry) => handlersReadRow(entry, scope));
+  }
+  if (!isNonNullObject(node)) {
+    return false;
+  }
+  return Object.entries(node).some(([key, value]) => {
+    if (!key.startsWith("on") || !isNonNullObject(value)) {
+      /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
+      return handlersReadRow(value as JxDocumentValue, scope);
+    }
+    return JSON.stringify(value).includes("$map") || anyFunctionReadsRow(scope);
+  });
+}
+
+/**
+ * Whether any function of the page reads `$map`. A handler may reach the row through another
+ * function it calls, and which one it calls is not read off its body.
+ */
+function anyFunctionReadsRow(scope: JxScope): boolean {
+  /* Descriptors, not values: a computed entry is a getter, and reading it here would run it. */
+  return Object.values(Object.getOwnPropertyDescriptors(scope)).some(
+    ({ value }) => isFunction(value) && String(value).includes("$map"),
+  );
+}
+
+/**
+ * What a `$map/` pointer written on a row comes to. Only text, numbers and booleans can be written
+ * into the page; `kept` leaves anything else as the author wrote it.
+ */
+function readRowRef(value: JxDocumentValue, scope: JxScope) {
+  if (!isRef(value) || !value.$ref.startsWith("$map/")) {
+    return { kept: true as const };
+  }
+  const read = resolveRefValue(value.$ref, scope);
+  if (read === null || read === undefined) {
+    return { kept: false as const, value: undefined };
+  }
+  return isString(read) || isNumber(read) || isBoolean(read)
+    ? { kept: false as const, value: read }
+    : { kept: true as const };
 }
 
 /** A child written inside a component instance, as {@link collectStyles} walks it. */
@@ -3926,6 +4069,30 @@ function routeToOutputPath(urlPattern: string, outDir: string, trailingSlash: st
 
   // TrailingSlash: "never" or default
   return join(outDir, `${segments}.html`);
+}
+
+/** Where a page's own module is written and how the page loads it; empty for the default `app.js`. */
+interface PageModuleNames {
+  modulePath?: string;
+  moduleSrc?: string;
+}
+
+/**
+ * An `index.html` page has its directory to itself and keeps `app.js`. A flat `<name>.html` shares
+ * its directory with its siblings, so its module is `<name>.app.js`. The not-found page is served
+ * at whatever URL was mistyped, so it names its module from the site root (re-rooted on the base
+ * path with the rest of the page's URLs).
+ */
+function pageModuleNames(outPath: string, isNotFound: boolean): PageModuleNames {
+  const name = basename(outPath, ".html");
+  if (name === "index") {
+    return {};
+  }
+  const modulePath = `${name}.app.js`;
+  return {
+    modulePath,
+    moduleSrc: isNotFound ? `/${modulePath}` : `./${encodeURIComponent(modulePath)}`,
+  };
 }
 
 /**

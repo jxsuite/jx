@@ -1497,3 +1497,100 @@ describe("Review changes keeps its centre on a change", () => {
     expect(modes.at(-1)).toBe("git-diff");
   });
 });
+
+describe("the Publish tabs from the keyboard", () => {
+  test("leaving Review changes, whose header goes with it, leaves the keyboard on the new tab", async () => {
+    shell.publish.tab = "review";
+    await drawReview();
+    const review = host.querySelector<HTMLElement>('[part="tab"][data-tab="review"]')!;
+    review.focus();
+    const strip = review.closest("jx-tabs")!;
+    strip.dispatchEvent(new CustomEvent("change", { bubbles: true, detail: "deploys" }));
+    // The canvas swaps the stage regions for the pane's own stage.
+    host.remove();
+    await draw();
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="deploys"]'));
+  });
+});
+
+describe("the Branches tab from the keyboard", () => {
+  test("a switch that takes its own button away leaves the keyboard on the Branches tab", async () => {
+    shell.publish.tab = "branches";
+    await draw();
+    await flush(6);
+    const button = host.querySelector<HTMLElement>('[part="switch"] button')!;
+    button.focus();
+    button.click();
+    // A browser drops focus from a control that is disabled or removed; happy-dom does not.
+    button.blur();
+    await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="branches"]'));
+  });
+});
+
+describe("a verb run from the Publish keyboard", () => {
+  const frame = () =>
+    new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+
+  async function switchButton(): Promise<HTMLElement> {
+    shell.publish.tab = "branches";
+    await draw();
+    await flush(6);
+    return host.querySelector<HTMLElement>('[part="switch"] button')!;
+  }
+
+  test("a commit puts the keyboard back on the Review changes tab", async () => {
+    shell.publish.tab = "review";
+    shell.git.commitMessage = "from the keyboard";
+    await drawReview();
+    await flush(6);
+    const commit = host.querySelector<HTMLElement>('[part="publish-button"] button')!;
+    commit.focus();
+    commit.click();
+    // A browser drops focus from a control that is disabled or removed; happy-dom does not.
+    commit.blur();
+    await flush(20);
+    await frame();
+    expect(asked()).toContain("gitCommit");
+    expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="review"]'));
+  });
+
+  test("a reader who pressed the pointer elsewhere is not pulled back", async () => {
+    const button = await switchButton();
+    button.focus();
+    button.click();
+    button.blur();
+    document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await flush(12);
+    await frame();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("a reader who moves on by keyboard", () => {
+  test("focus landing outside Publish ends the claim on the keyboard", async () => {
+    shell.publish.tab = "branches";
+    await draw();
+    await flush(6);
+    const button = host.querySelector<HTMLElement>('[part="switch"] button')!;
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    button.focus();
+    button.click();
+    elsewhere.focus();
+    elsewhere.remove();
+    await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(document.body);
+  });
+});

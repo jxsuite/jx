@@ -1033,6 +1033,22 @@ describe("the Assistant command family", () => {
     expect(chip.getAttribute("title")).toContain('Selected element at ["children",0]');
   });
 
+  test("an attached element quotes the text its children spell", async () => {
+    const tab = resetWorkspaceWithTab({
+      children: [
+        { children: ["Meet ", { children: ["the"], tagName: "em" }, " Team"], tagName: "h1" },
+      ],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    selectionCount = 1;
+
+    await registry.run("assistant.attachSelection");
+    await flush(4);
+
+    expect(q('[part="composer-chip"]')!.getAttribute("title")).toContain('<h1> "Meet the Team"');
+  });
+
   test("with nothing selected it is refused, and refuses again if called anyway", async () => {
     resetWorkspaceWithTab();
     selectionCount = 0;

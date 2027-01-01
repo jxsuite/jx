@@ -354,6 +354,12 @@
       "overflow": "hidden",
       "textOverflow": "ellipsis"
     },
+    "& [part=\"list-open\"]": {
+      "$description": "The item's control: a list item cannot be a button and stay an item of its list.",
+      "display": "block",
+      "overflow": "hidden",
+      "textOverflow": "ellipsis"
+    },
     "& [part=\"list-item\"]:hover": {
       "background": "var(--hover-bg)"
     },
@@ -378,7 +384,7 @@
     "& [part=\"design-page\"], & [part=\"add-page\"]": {
       "marginLeft": "auto"
     },
-    "& [part=\"card\"]:focus-visible, & [part=\"table-row\"]:focus-visible, & [part=\"list-item\"]:focus-visible": {
+    "& [part=\"card\"]:focus-visible, & [part=\"table-row\"]:focus-visible, & [part=\"list-open\"]:focus-visible": {
       "$description": "Rows and cards open on Enter or Space as well as a click, so the keyboard reaches an entry; the ring says which one it is on.",
       "outline": "var(--jx-focus-ring)",
       "outlineOffset": "-2px"
@@ -1481,6 +1487,7 @@
                       "part": "table-row",
                       "role": "row",
                       "aria-rowindex": "${$map.item.rowIndex}",
+                      "aria-label": "${$map.item.name}",
                       "data-path": "${$map.item.path}",
                       "tabindex": "0"
                     },
@@ -1928,10 +1935,19 @@
                               "attributes": {
                                 "part": "list-item",
                                 "data-path": "${$map.item.path}",
-                                "title": "${$map.item.path}",
-                                "tabindex": "0"
+                                "title": "${$map.item.path}"
                               },
-                              "textContent": "${$map.item.name}",
+                              "children": [
+                                {
+                                  "tagName": "span",
+                                  "attributes": {
+                                    "part": "list-open",
+                                    "role": "button",
+                                    "tabindex": "0"
+                                  },
+                                  "textContent": "${$map.item.name}"
+                                }
+                              ],
                               "onclick": {
                                 "$prototype": "Function",
                                 "body": [
@@ -2106,10 +2122,19 @@
                               "attributes": {
                                 "part": "list-item",
                                 "data-path": "${$map.item.path}",
-                                "title": "${$map.item.path}",
-                                "tabindex": "0"
+                                "title": "${$map.item.path}"
                               },
-                              "textContent": "${$map.item.name}",
+                              "children": [
+                                {
+                                  "tagName": "span",
+                                  "attributes": {
+                                    "part": "list-open",
+                                    "role": "button",
+                                    "tabindex": "0"
+                                  },
+                                  "textContent": "${$map.item.name}"
+                                }
+                              ],
                               "onclick": {
                                 "$prototype": "Function",
                                 "body": [

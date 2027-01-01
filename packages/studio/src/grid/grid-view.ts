@@ -9,6 +9,7 @@
  * (replaceData under a suppress guard).
  */
 import {
+  AccessorModule,
   ClipboardModule,
   EditModule,
   ExportModule,
@@ -90,6 +91,7 @@ function ensureModules() {
     return;
   }
   Tabulator.registerModule([
+    AccessorModule,
     ClipboardModule,
     EditModule,
     ExportModule,
@@ -179,6 +181,8 @@ export function createGridView(host: HTMLElement, controller: GridController): G
   const columnDefs: ColumnDefinition<GridCellValue>[] = columns.map((column) => {
     const baseFormatter = formatterForColumn(column, makeHost);
     return {
+      // Tabulator would copy a list as JSON, which pastes back split at every comma.
+      accessorClipboard: column.kind === "array" ? cellToText : undefined,
       editable: (cell: CellComponent<GridCellValue>) =>
         cellEditable(column, rowKeyOf(cell.getRow())),
       // Image/reference cells edit through an anchored popover (dblclick), not an editor session.
@@ -285,12 +289,44 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       return;
     }
     suppress = true;
+    /* Replacing the data drops the selection back to the first cell, so a second Delete Rows
+       would mark row 1. Note where it was and put it back. */
+    const keepSelection = rememberSelection();
     void table
       .replaceData(controller.effectiveRows())
+      .then(keepSelection)
       .catch(() => {})
       .finally(() => {
         suppress = false;
       });
+  };
+
+  /** A function that draws the selected range again; a row that has gone hands over to its place. */
+  const rememberSelection = () => {
+    const cells = table.getRanges()[0]?.getCells() ?? [];
+    const order = table.getRows("active").map((row) => rowKeyOf(row));
+    const marks = [cells[0]?.[0], cells.at(-1)?.at(-1)].map((cell) => {
+      const key = cell ? rowKeyOf(cell.getRow()) : "";
+      return { at: order.indexOf(key), field: cell?.getField() ?? "", key };
+    });
+    return () => {
+      // A row the filter already hid has no place to go back to: the table's default stands.
+      if (cells.length === 0 || marks.some(({ at }) => at === -1)) {
+        return;
+      }
+      const rows = table.getRows("active");
+      const [start, end] = marks.map(({ at, field, key }) => {
+        // `getRow` also finds a row the filter has hidden, which has no place to select.
+        const shown = rows.some((candidate) => rowKeyOf(candidate) === key);
+        const row: RowComponent<GridCellValue> | undefined = shown
+          ? table.getRow(key) || undefined
+          : rows[Math.min(at, rows.length - 1)];
+        return row?.getCells().find((cell) => cell.getField() === field);
+      });
+      if (start && end) {
+        table.addRange(start, end);
+      }
+    };
   };
 
   controller.bindView({ refreshData });

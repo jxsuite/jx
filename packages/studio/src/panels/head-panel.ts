@@ -40,6 +40,7 @@ import { clearProblems, notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { mutateUpdateFrontmatter, transact, transactDoc } from "../tabs/transact";
 import { collectFmFields, projectFmField } from "./frontmatter-fields";
+import { refusedNumber } from "../ui/schema-form";
 import { isGoogleFontEntry, isGoogleFontPreconnect } from "../utils/google-fonts";
 import { getEffectiveLayoutPath, invalidateLayoutCache, resolveLayoutDoc } from "../site-context";
 import { getPlatform } from "../platform";
@@ -1917,7 +1918,11 @@ const ACTIONS: PagePanelActions = {
   },
   setBoolean: (key, checked) => commitNow(key, checked),
   setChoice: (key, value) => commitNow(key, value),
-  setNumber: (key, value) => commitNow(key, value),
+  setNumber: (key, value, badInput) => {
+    if (!refusedNumber(badInput)) {
+      commitNow(key, value);
+    }
+  },
   upload: (key) => {
     flushPending(key);
     void mediaPicker().then((m) => {
@@ -2008,6 +2013,10 @@ export function componentTabSpec(tab: Tab): EmptyStateSpec {
 /** The sentence the Page tab shows with no document open. */
 export const PAGE_TAB_EMPTY = "Open a page to edit its title, description and social preview.";
 
+/** The sentence the Page tab shows on a grid's tab. */
+export const GRID_TAB_MESSAGE =
+  "A grid has no page settings of its own. Open a page to edit its title, description and social preview.";
+
 /** The Inspector's Page body host, handed over once by the dock. */
 let _tabHost: HTMLElement | null = null;
 
@@ -2060,6 +2069,20 @@ export function renderPageTab(): void {
     return;
   }
   unmountEntryInspector(host);
+  /* A grid tab holds rows, and a stub where a document would be: a title typed here would have no
+     file to be saved to. */
+  if (tab.capabilities.modes.includes("grid")) {
+    unmountPagePanelSurface(host);
+    if (_host === host) {
+      _host = null;
+      _ctx = null;
+    }
+    const state = emptyState(host, { message: GRID_TAB_MESSAGE });
+    if (host.firstChild !== state || host.childNodes.length !== 1) {
+      host.replaceChildren(state);
+    }
+    return;
+  }
   /* A component is not a page: it has no title, no head and no social card of its own — the pages
      that use it do. Its own settings (its tag, the props it takes and their defaults) are its ROOT
      element's, edited in Element › Content, so the tab says that and goes there. */

@@ -341,6 +341,32 @@ describe("package subpaths (site-architecture.md §8.7)", () => {
     }
   });
 
+  /* The published compiler runs under Node, where the entry is esbuild's stdin: a subpath whose own
+     entry was externalised imports itself, and a keyed list died on a missing export. */
+  test("the esbuild backend emits the subpath's real API too", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "jx-subpath-"));
+    const { JX_BUNDLER: prev } = process.env;
+    process.env.JX_BUNDLER = "esbuild";
+    try {
+      await Bun.write(join(dir, "assets", "b.js"), 'import "lit-html/directives/class-map.js";\n');
+      await writeRuntimeSubpaths(dir);
+      await Bun.write(
+        join(dir, "assets", "lit-html", "lit-html.js"),
+        'export const noChange = Symbol("noChange");\n',
+      );
+      const emitted = await import(join(dir, "assets", "lit-html", "directives", "class-map.js"));
+
+      expect(emitted.classMap).toBeFunction();
+    } finally {
+      if (prev === undefined) {
+        delete process.env.JX_BUNDLER;
+      } else {
+        process.env.JX_BUNDLER = prev;
+      }
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
   /*
    * The core stays shared. A package imports its own core by RELATIVE path from inside itself, and
    * a bundler keeps an external's specifier exactly as the source wrote it — so the shared copy is
