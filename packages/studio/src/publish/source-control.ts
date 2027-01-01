@@ -145,14 +145,17 @@ let _scheduleTimer: ReturnType<typeof setTimeout> | null = null;
  * a second Publish or Pull from starting beside the first.
  */
 let _verbs = 0;
+/** How many of those are in a part that is not source control being busy ({@link whileNotBusy}). */
+let _idle = 0;
 
 /**
  * Run one git verb as the owner of `shell.git.loading`.
  *
  * The flag is raised for the whole verb. A status read asked for meanwhile is deferred rather than
  * run, because every verb ends in a refresh of its own; one asked for after that refresh began is
- * run once the verb ends. A verb may lower the flag itself on the way (a deploy is not source
- * control being busy), and it is lowered here when the last verb ends with no read in flight.
+ * run once the verb ends. A verb may lower the flag itself on the way ({@link whileNotBusy}), and
+ * it is lowered here when the last verb ends with no read in flight, or when every verb still
+ * running is one that had lowered it.
  *
  * @param run - The verb. Nested verbs (a refused push offering a branch) share the one ownership.
  */
@@ -174,7 +177,24 @@ export async function withGitVerb<T>(run: () => Promise<T>): Promise<T> {
       if (verbFailed()) {
         void checkRemote();
       }
+    } else if (_verbs > 0 && _verbs === _idle && _inFlight === 0) {
+      // A verb run beside a deploy hands the flag back as the deploy left it.
+      shell.git.loading = false;
     }
+  }
+}
+
+/**
+ * Run the part of a verb that is not source control being busy, which is a deploy: the flag is down
+ * for it, and a verb started meanwhile raises it only for as long as that verb runs.
+ */
+export async function whileNotBusy<T>(run: () => Promise<T>): Promise<T> {
+  _idle += 1;
+  shell.git.loading = false;
+  try {
+    return await run();
+  } finally {
+    _idle -= 1;
   }
 }
 
@@ -222,7 +242,7 @@ export async function refreshGitStatus(): Promise<void> {
     _inFlight -= 1;
     /* The latest read clears the flag; a superseded one leaves it to the read that superseded it.
        While a verb runs the flag is the verb's, and the verb lowers it ({@link withGitVerb}). */
-    if (_verbs === 0 && (current() || _inFlight === 0)) {
+    if (_verbs === _idle && (current() || _inFlight === 0)) {
       git.loading = false;
     }
     if (_verbs === 0 && _inFlight === 0 && takeTrailing()) {

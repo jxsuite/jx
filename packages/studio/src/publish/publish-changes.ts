@@ -53,6 +53,7 @@ import {
   platformOpensPullRequests,
   noteCommitted,
   refreshGitStatus,
+  whileNotBusy,
   withGitVerb,
 } from "./source-control";
 import type { FsEvent, GitFileStatus, StudioPlatform } from "../types";
@@ -518,14 +519,13 @@ export async function publishChanges(
         await noteCommitted(taken);
         if (deployReady()) {
           /* The deploy is an Activity with its own steps, log and failure report (§16.4), and it
-             pushes with an upstream itself, so it runs after the loading flag is down: a running
-             deploy is not source control being busy. */
-          shell.git.loading = false;
+             pushes with an upstream itself, so it runs with the loading flag down: a running deploy
+             is not source control being busy. */
           /* `false` is a push that failed, a Cloudflare that did not answer, or a cancel; the
              Activity has already said which. The commit landed either way, so the summary stays
              cleared, but the change set did not reach the live site and the caller must not say it
              did. */
-          shipped = await runDeploy({ summary: message });
+          shipped = await whileNotBusy(() => runDeploy({ summary: message }));
         } else if (!platformHostsGit() && firstRemote() !== "") {
           await plat.gitPush();
           clearRefusedPush();

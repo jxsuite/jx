@@ -29,11 +29,11 @@ void mock.module("../src/ui/layers.js", () => ({
 
 let deploys = 0;
 let deployResult = true;
-let onDeploy = () => {};
+let onDeploy: () => Promise<void> | void = () => {};
 void mock.module("../src/publish/publish-commands.js", () => ({
   runDeploy: async () => {
     deploys += 1;
-    onDeploy();
+    await onDeploy();
     return deployResult;
   },
 }));
@@ -50,7 +50,8 @@ const { installMockPlatform, resetStudioState } = await import("./harness");
 const { resetProjectShell, shell } = await import("../src/shell.js");
 const { setProjectState } = await import("../src/state.js");
 const pc = await import("../src/publish/publish-changes.js");
-const { unshownUnstagedChanges } = await import("../src/publish/source-control.js");
+const { includeNewChanges, refreshGitStatus, unshownUnstagedChanges } =
+  await import("../src/publish/source-control.js");
 const { createMockCollabHub, HELLO_DOC, waitForCollab } = await import("./collab-mock");
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace.js");
 const { resetCollabForTests } = await import("../src/collab/collab-session.js");
@@ -411,6 +412,32 @@ describe("publishChanges", () => {
   });
 
   type Verb = "commit" | "push";
+
+  test.each([
+    ["the new change is included", () => includeNewChanges()],
+    ["the status is read again", () => refreshGitStatus()],
+  ])("…a deploy is not source control being busy after %s during it", async (_what, during) => {
+    const file = { path: "a.json", staged: false, status: "M" };
+    let files = [{ ...file, staged: true }];
+    install({
+      cfApi: async () => null,
+      // Saved while the commit ran, so it is new as soon as the deploy starts.
+      gitCommit: async () => {
+        files = [file];
+      },
+      gitStatus: async () => ({ ...emptyStatus(), files, isRepo: true, remotes: ["origin"] }),
+    });
+    resetStudioState({ projectConfig: { build: { deploy: DEPLOY }, name: "Demo" } });
+    status(files);
+    const busy: boolean[] = [];
+    onDeploy = async () => {
+      await during();
+      busy.push(shell.git.loading);
+    };
+    shell.git.commitMessage = "Fix the header";
+    expect(await pc.publishChanges("live")).toBe(true);
+    expect(busy).toEqual([false]);
+  });
 
   /**
    * Publish with one file included and one left out, both already shown by Review changes, saving
