@@ -18,15 +18,15 @@ describe("comments and declarations survive a save", () => {
     "<!DOCTYPE html>\n\na\n",
     "<![CDATA[a b]]>\n\na\n",
     "<?php echo 1 ?>\n\na\n",
-    "<!-- one\n\ntwo -->\n<!-- three -->\n\na\n",
-    "- a\n\n<!-- between -->\n\n- b\n",
+    "<!-- one\n\ntwo -->\n\n<!-- three -->\n\na\n",
     "---\ntitle: t\n---\n\n<!-- more -->\n\na\n",
   ])("%j is unchanged", (source) => {
-    const saved = resave(source);
-    expect(resave(saved)).toBe(saved);
-    for (const comment of source.match(/<[!?][\s\S]*?>(?=\n)/g) ?? []) {
-      expect(saved).toContain(comment);
-    }
+    expect(resave(source)).toBe(source);
+  });
+
+  test("between two lists keeps them apart", () => {
+    // The second list takes the other bullet, which is how Markdown keeps two lists two.
+    expect(resave("- a\n\n<!-- between -->\n\n- b\n")).toBe("- a\n\n<!-- between -->\n\n* b\n");
   });
 
   test("does not repeat text that a comment line also holds", () => {

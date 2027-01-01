@@ -2,6 +2,8 @@
  * Raw HTML that builds no element (a comment, declaration, CDATA section or processing instruction)
  * has no Jx node, so a save would delete it. Where it stands on its own lines in the text a
  * document was read from, it is put back beside the same neighbouring block.
+ *
+ * @docs framework/site/jx-markdown
  */
 import type { JsonValue } from "@jxsuite/schema/types";
 import { startOffset } from "./source-style.ts";
