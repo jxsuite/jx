@@ -91,8 +91,7 @@ function failingReadResponse(error: Error): Response {
   };
   const response = { body: { getReader: () => reader }, ok: true, status: 200 };
   /* SAFETY: a streaming client reads only `ok` and `body.getReader()` of a 2xx response, and only
-     `read()` and `cancel()` of the reader, which are the members built above. A real stream that
-     errored would reject the client's `void reader.cancel()` with nobody to handle it. */
+     `read()` and `cancel()` of the reader, which are the members built above. */
   return response as Response;
 }
 
