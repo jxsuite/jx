@@ -37,11 +37,12 @@ import {
   REWRITE,
   configFromRules,
   parseRedirectImport,
+  DEFAULT_REDIRECT_STATUS,
   rulesFromConfig,
   validateRedirects,
 } from "./redirects";
 import { optionalStringArg, stringProperty } from "../commands/command-args";
-import { GRID_STUB_DOCUMENT } from "./grid-source";
+import { GRID_STUB_DOCUMENT, REDIRECTS_TAB_ID } from "./grid-source";
 import type { RedirectConfig, RedirectRule, RedirectTarget } from "./redirects";
 import type {
   CommitResult,
@@ -56,14 +57,7 @@ import type { GridController } from "./grid-controller";
 import type { ProjectConfig } from "@jxsuite/schema/types";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 
-/**
- * The redirect table's tab id.
- *
- * A `grid://` id, in the space `grid-source.ts` owns — but NOT yet one of its `GridTabRef` kinds,
- * which is a one-line union member plus three switch cases in a file this workstream does not own.
- * Until that lands `gridTabLabel()` cannot name the tab and the strip falls back to "Untitled".
- */
-export const REDIRECTS_TAB_ID = "grid://redirects";
+export { REDIRECTS_TAB_ID } from "./grid-source";
 
 /** Who the Problems list attributes a redirect finding to. Also the key it clears them by. */
 export const REDIRECTS_PROBLEM_SOURCE = "Redirects";
@@ -132,6 +126,10 @@ function currentConfig(): RedirectConfig | undefined {
  */
 function parseTarget(raw: string): RedirectTarget {
   const trimmed = raw.trim();
+  // A new row's Status starts empty, and a rule with none is a permanent redirect.
+  if (trimmed === "") {
+    return DEFAULT_REDIRECT_STATUS;
+  }
   if (trimmed.toLowerCase() === REWRITE) {
     return REWRITE;
   }

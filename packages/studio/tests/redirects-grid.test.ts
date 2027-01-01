@@ -195,6 +195,16 @@ describe("commit", () => {
     expect(writtenRedirects(state)).toBeUndefined();
   });
 
+  test("a new rule with no status is a permanent redirect", async () => {
+    const state = setup({});
+    const result = await createRedirectsSource().commit({
+      ...emptyBatch(),
+      inserts: [{ cells: { destination: "/b", source: "/a" }, tempKey: "t1" }],
+    });
+    expect(result.inserts).toEqual([{ ok: true, tempKey: "t1" }]);
+    expect(writtenRedirects(state)).toEqual({ "/a": "/b" });
+  });
+
   test("a blank source, a blank destination, a bad status and a duplicate are all refused", async () => {
     const cases: [Record<string, string>, string][] = [
       [{ destination: "/b", source: "", status: "301" }, "A source path is required."],
