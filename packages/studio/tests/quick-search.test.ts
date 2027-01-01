@@ -428,7 +428,8 @@ describe("open and close", () => {
   });
 
   test("closing hands the keyboard back to what opened it", async () => {
-    const opener = document.body.append(document.createElement("button"));
+    const opener = document.createElement("button");
+    document.body.append(opener);
     opener.focus();
     await open("commands");
     expect(document.activeElement).toBe(element('[part="input"]'));
@@ -458,6 +459,39 @@ describe("open and close", () => {
       new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
     );
     expect(overlay()).toBeNull();
+  });
+
+  test("a key the palette answers goes no further", async () => {
+    const heard: string[] = [];
+    const listen = (event: KeyboardEvent) => heard.push(event.key);
+    document.addEventListener("keydown", listen);
+    await open("commands");
+    keydown("Enter");
+    await open("commands");
+    keydown("Escape");
+    document.removeEventListener("keydown", listen);
+    expect(heard).toEqual([]);
+  });
+
+  test("with focus fallen to the body, Escape still closes", async () => {
+    await open("commands");
+    element('[part="input"]').blur();
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+    );
+    expect(overlay()).toBeNull();
+  });
+
+  test("removing the mode chip leaves the keyboard in the field", async () => {
+    await open("commands");
+    const remove = element('[part="chip-remove"] [part="control"]');
+    remove.focus();
+    remove.click();
+    await flush();
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(document.activeElement).toBe(element('[part="input"]'));
   });
 
   test("the footer teaches the palette's own prefixes", async () => {

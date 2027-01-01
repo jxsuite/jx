@@ -426,7 +426,7 @@ export function openQuickSearch(mode: PaletteMode = "files") {
   // Asking again while open switches mode, and the first opener still stands.
   if (!_open) {
     _opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    getContainer().addEventListener("keydown", holdKeyboard);
+    document.addEventListener("keydown", holdKeyboard, true);
   }
   _open = true;
   _requested = mode;
@@ -446,7 +446,7 @@ export function closeQuickSearch() {
   const held = _open && (focused === document.body || container.contains(focused));
   _open = false;
   _pending = null;
-  container.removeEventListener("keydown", holdKeyboard);
+  document.removeEventListener("keydown", holdKeyboard, true);
   renderOverlay();
   if (held && _opener?.isConnected) {
     _opener.focus();
@@ -455,26 +455,25 @@ export function closeQuickSearch() {
 }
 
 /**
- * The palette is over the whole window, so Tab stays inside it: between the field and the mode
- * chip's remove button, never to a control behind the overlay. Escape closes from either.
+ * The palette is over the whole window, so while it is open Escape closes it and Tab stays inside
+ * it, between the field and the mode chip's remove button. On the document, in capture, because a
+ * click on the panel's padding leaves focus on the body and the key still has to arrive here.
  */
-function holdKeyboard(event: Event) {
-  // SAFETY: registered for "keydown" only, so every event here is a KeyboardEvent.
-  const { key, target } = event as KeyboardEvent;
-  if (key === "Escape" && !event.defaultPrevented) {
-    event.preventDefault();
-    closeQuickSearch();
-    return;
-  }
-  if (key !== "Tab") {
+function holdKeyboard(event: KeyboardEvent) {
+  if (event.key !== "Escape" && event.key !== "Tab") {
     return;
   }
   event.preventDefault();
+  // Closing moves focus, and the shortcut dispatcher would read the key against the new owner.
+  event.stopPropagation();
+  if (event.key === "Escape") {
+    closeQuickSearch();
+    return;
+  }
   const container = getContainer();
   const input = container.querySelector<HTMLInputElement>('[part="input"]');
-  const chip = container.querySelector<HTMLElement>('[part="chip-remove"]');
-  const next = target === input && chip ? (chip.querySelector("button") ?? chip) : input;
-  next?.focus();
+  const remove = container.querySelector<HTMLElement>('[part="chip-remove"] [part="control"]');
+  (event.target === input && remove ? remove : input)?.focus();
 }
 
 /** Whether the palette is on screen — the fact the Command Bar's ⌘K affordance reflects. */
@@ -728,6 +727,8 @@ function clearMode() {
   _pending = null;
   _selectedIndex = 0;
   renderOverlay();
+  // The button that was pressed has just gone, and took the keyboard with it.
+  focusInput();
 }
 
 function enterMode(mode: PaletteMode) {
