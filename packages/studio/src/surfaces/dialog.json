@@ -25,9 +25,9 @@
   },
   "attributes": {
     "headline": "${state.headline}",
-    "confirm-label": "${state.confirmLabel || null}",
+    "confirm-label": "${state.confirmLabel}",
     "secondary-label": "${state.secondaryLabel || null}",
-    "cancel-label": "${state.cancelLabel || null}",
+    "cancel-label": "${state.cancelLabel}",
     "part": "dialog-host"
   },
   "onconfirm": {

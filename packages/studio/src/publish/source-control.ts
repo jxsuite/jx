@@ -56,6 +56,7 @@ import {
   offerBranchForRefusedPush,
   restateRefusedPush,
 } from "./protected-branch";
+import { noteSyncBranch } from "./sync-problem";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import {
   argsSchema,
@@ -588,8 +589,10 @@ export async function pushCurrentBranch(): Promise<void> {
   const plat = getPlatform();
   await withGitVerb(async () => {
     try {
+      const synced = await noteSyncBranch();
       await plat.gitPush();
       clearRefusedPush();
+      await synced();
       await refreshGitStatus();
     } catch (error) {
       shell.git.loading = false;
@@ -642,7 +645,9 @@ export async function pullRemote(): Promise<void> {
     await _checking;
     await withGitVerb(async () => {
       try {
+        const synced = await noteSyncBranch();
         await pullWithPackageSync();
+        await synced();
         await refreshGitStatus();
         notify.success("Pulled the latest changes.", { key: "git.pull" });
       } catch (error) {

@@ -15,8 +15,13 @@ void mock.module("../src/panels/stylebook-panel", () => ({
   renderComponentPreview: async () => document.createElement("div"),
 }));
 
-const { AUTO_SCROLL_BAND, computeDropInstruction, resolveBlankCanvasDrop, scrollDirection } =
-  await import("../src/canvas/iframe-drop");
+const {
+  AUTO_SCROLL_BAND,
+  computeDropInstruction,
+  resolveBlankCanvasDrop,
+  scrollDirection,
+  takesNoBlock,
+} = await import("../src/canvas/iframe-drop");
 const { applyDropInstruction } = await import("../src/panels/dnd");
 const { serializeJxPath } = await import("../src/canvas/path-mapping");
 const { getNodeAtPath } = await import("../src/state");
@@ -65,6 +70,20 @@ beforeEach(() => {
 
 afterEach(() => {
   closeAllTabs();
+});
+
+describe("takesNoBlock", () => {
+  test("text, text-level and void elements take no block; containers and components do", () => {
+    expect(["p", "H1", "button", "strong", "img", "input"].map((tag) => takesNoBlock(tag))).toEqual(
+      [true, true, true, true, true, true],
+    );
+    expect(["div", "section", "ul", "my-card"].map((tag) => takesNoBlock(tag))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
 });
 
 describe("computeDropInstruction — leaf", () => {

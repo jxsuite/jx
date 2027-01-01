@@ -18,34 +18,12 @@
 
 import { isBoolean, isNumber, isString } from "@jxsuite/schema/guards";
 import type { ContentFieldValue, ContentLoaderEntry, JsonValue } from "@jxsuite/schema/types";
+import { slugifySegment } from "@jxsuite/schema/slug";
 import { readField } from "./content-rules.ts";
 
 // ─── slugs ──────────────────────────────────────────────────────────────────
 
-/**
- * Turn text into one URL path segment: Latin diacritics folded away, `&` read as "and", apostrophes
- * dropped, everything that is not a letter or digit collapsed to single hyphens.
- *
- * Letters and digits of every script are kept, so a Japanese or Cyrillic title still yields a slug
- * made of its own words. Diacritics are folded only on a Latin base letter, because in Devanagari
- * or Thai the same Unicode category carries vowels, and folding those would spell a different word.
- * `&` becoming `and` is deliberate: `Git & Dev Tools` should read `git-and-dev-tools`, which is
- * what a person writes by hand, instead of the `git-dev-tools` a plain strip would produce.
- *
- * @param {string} text
- * @returns {string} The slug, or `""` when the text holds no letter or digit
- */
-export function slugifySegment(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replaceAll(/(?<=\p{Script=Latin})\p{M}+/gu, "")
-    .normalize("NFC")
-    .replaceAll("&", " and ")
-    .replaceAll(/['’]/g, "")
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, "-")
-    .replaceAll(/^-+|-+$/g, "");
-}
+export { slugifySegment } from "@jxsuite/schema/slug";
 
 /** {@link slugifySegment} applied to each `/`-separated part, so a path-shaped id keeps its depth. */
 export function slugifyPath(text: string): string {

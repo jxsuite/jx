@@ -40,6 +40,7 @@ import {
   formatHex,
   formatOklch,
   hsvToRgb,
+  isSelfContained,
   parseColor,
   preferredInk,
   rgbToHsv,
@@ -158,6 +159,93 @@ function currentRgb(state: ColorFieldState): Rgb {
   });
 }
 
+/**
+ * Whether the engine reads `text` as a colour. Asked of the platform, so a named colour, an
+ * `hsl()`, a `color-mix()` or a `var()` is a colour without this kit keeping a table of them.
+ */
+function isCssColor(text: string): boolean {
+  return typeof CSS !== "undefined" && CSS.supports("color", text);
+}
+
+/** Keywords a detached canvas answers with a colour of its own rather than the page's. */
+const PAGE_KEYWORDS = /currentcolor|light-dark\(/i;
+
+/** The numbers of a colour this module cannot take apart itself, asked of a canvas. */
+function paintedColor(colour: string): Rgb | null {
+  if (typeof OffscreenCanvas === "undefined" || PAGE_KEYWORDS.test(colour)) {
+    return null;
+  }
+  const context = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+  if (!context) {
+    return null;
+  }
+  /* A canvas ignores a colour it cannot read, so one it did read answers alike over two starts. */
+  const over = (start: string) => {
+    context.fillStyle = start;
+    context.fillStyle = colour;
+    return String(context.fillStyle);
+  };
+  const style = over("#000000");
+  if (style !== over("#ffffff")) {
+    return null;
+  }
+  const spelled = parseColor(style);
+  if (spelled) {
+    return spelled;
+  }
+  /* A `color()`, `lab()` or mix keeps its own space, so it is drawn and the sRGB pixel read. */
+  context.clearRect(0, 0, 1, 1);
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+  return { a: Number(a) / 255, b: Number(b), g: Number(g), r: Number(r) };
+}
+
+/**
+ * The numbers behind a colour as written, or null where only the page could say. Hex, `rgb()` and
+ * `oklch()` are read here and a canvas reads the rest of what the platform knows. A canvas holds no
+ * custom properties, so a `var()` stays unread.
+ *
+ * @param text - The colour as written.
+ * @returns The colour, or null.
+ */
+export function readColor(text: string): Rgb | null {
+  const written = text.trim();
+  return isSelfContained(written) ? (parseColor(written) ?? paintedColor(written)) : null;
+}
+
+/**
+ * Commit what the reader typed. Text the engine reads as a colour becomes the value in their own
+ * spelling. Anything else is written out in `format` when this module can still read it, which is a
+ * hex typed without its `#`, and so is a translucent colour in a field that offers no alpha.
+ *
+ * @param state - The element's reactive scope.
+ * @param typed - The text field's content.
+ * @returns Whether it was a colour, and so whether the value was written.
+ */
+function commitText(state: ColorFieldState, typed: string): boolean {
+  const written = typed.trim();
+  if (!isSelfContained(written)) {
+    return false;
+  }
+  const parsed = parseColor(written);
+  const translucent = state.alpha !== true && parsed !== null && parsed.a < 1;
+  if (isCssColor(written) && !translucent) {
+    /* `resolved` answered for the value being replaced, not for this one. */
+    if (written !== state.value) {
+      state.resolved = "";
+    }
+    state.value = written;
+    syncFromValue(state);
+    return true;
+  }
+  if (!parsed) {
+    return false;
+  }
+  applyRgb(state, parsed);
+  compose(state);
+  return true;
+}
+
 /** Say the value moved, from the HOST, in the platform's own names. */
 function announce(host: HTMLElement, ...names: string[]): void {
   for (const name of names) {
@@ -224,10 +312,14 @@ export function syncFromValue(state: ColorFieldState): void {
    * and the text field is moved onto the value: it is the truth even when it is a truth this
    * module cannot read.
    */
-  const parsed = parseColor(String(state.value ?? "")) ?? parseColor(String(state.resolved ?? ""));
+  const parsed = readColor(String(state.value ?? "")) ?? readColor(String(state.resolved ?? ""));
   state.invalid = false;
   state.text = String(state.value ?? "");
   if (!parsed) {
+    /* The drawing and the opacity belonged to the colour this one replaced. */
+    state.opacity = 100;
+    state.solid = "";
+    state.ink = "";
     return;
   }
   /* The drawing is refreshed even when the channels are already right, because this is also the
@@ -306,18 +398,15 @@ function route(state: ColorFieldState, event: Event, name: ValueEventType): void
   if (channel === "text") {
     const typed = targetValue(event);
     state.text = typed;
-    const parsed = parseColor(typed);
     if (name === "input") {
       /* Half a hex is not a colour and not an error either: the refusal waits for the commit. */
       state.invalid = false;
       return;
     }
-    if (!parsed) {
+    if (!commitText(state, typed)) {
       state.invalid = typed !== "";
       return;
     }
-    applyRgb(state, parsed);
-    compose(state);
     announce(host, "input", "change");
     return;
   }
@@ -339,6 +428,11 @@ function route(state: ColorFieldState, event: Event, name: ValueEventType): void
     state.hue = Number(source.value);
   } else if (channel === "opacity") {
     state.opacity = Number(source.value);
+    /* Opacity changes the colour in force. Over one nothing here can read there are only the last
+       colour's numbers, and writing those would replace what the reader typed. */
+    if (state.value && !readColor(state.value) && !readColor(state.resolved ?? "")) {
+      return;
+    }
   } else {
     return;
   }

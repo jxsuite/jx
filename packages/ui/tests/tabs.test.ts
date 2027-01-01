@@ -665,6 +665,15 @@ describe("jx-tab", () => {
     expect(reach).toContain("inset-inline: -4px");
   });
 
+  test("unsaved work is part of the tab's name, not only a dot", async () => {
+    const { rows } = await render(
+      strip({ tabs: [tab("index", "index.page.json", { closable: true, dirty: true })] }),
+    );
+    const row = rows[0]!;
+    expect(row.getAttribute("aria-label")).toBe("index.page.json, unsaved changes");
+    expect(closeOf(row).getAttribute("aria-label")).toBe("Close index.page.json");
+  });
+
   test("a plain tab draws no dot, no close button, and pays nothing for their absence", async () => {
     const { rows } = await render(strip());
     const row = rows[0]!;

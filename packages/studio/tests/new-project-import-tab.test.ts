@@ -368,7 +368,7 @@ describe("Import — the brief the form hands over", () => {
     npPress("Confirm");
     await flush(2);
     expect(pendingImportBrief()).toMatchObject({
-      directory: "/home/dev/Sites/coffee-cream",
+      directory: "/home/dev/Sites/coffee-and-cream",
       name: "Coffee & Cream",
     });
   });

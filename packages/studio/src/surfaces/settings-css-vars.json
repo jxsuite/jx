@@ -152,8 +152,9 @@
       "width": "auto"
     },
     "& [part=\"add\"]": {
+      "$description": "Aligned to the top, so a refusal drawn under the name field leaves the value field and Add where they were.",
       "display": "flex",
-      "alignItems": "center",
+      "alignItems": "flex-start",
       "gap": "8px",
       "padding": "8px 0",
       "marginTop": "8px",
@@ -999,21 +1000,14 @@
                             ]
                           },
                           {
-                            "tagName": "jx-color-field",
+                            "$description": "The listener is on this wrapper and not on the field. jx-color-field stops its inner controls' events at its root and re-says `change` from itself, so an ancestor hears one per accepted colour, while a listener on the field hears the text box's raw `change` as well: a refused word was saved, and a good one saved twice.",
+                            "tagName": "div",
                             "attributes": {
-                              "part": "detail-color"
+                              "part": "detail-color-host",
+                              "role": "none"
                             },
-                            "$props": {
-                              "label": {
-                                "$ref": "#/state/detail/fieldLabel"
-                              },
-                              "value": {
-                                "$ref": "#/state/detail/value"
-                              },
-                              "resolved": {
-                                "$ref": "#/state/detail/resolved"
-                              },
-                              "alpha": true
+                            "style": {
+                              "display": "contents"
                             },
                             "onchange": {
                               "$prototype": "Function",
@@ -1033,7 +1027,27 @@
                                   ]
                                 }
                               ]
-                            }
+                            },
+                            "children": [
+                              {
+                                "tagName": "jx-color-field",
+                                "attributes": {
+                                  "part": "detail-color"
+                                },
+                                "$props": {
+                                  "label": {
+                                    "$ref": "#/state/detail/fieldLabel"
+                                  },
+                                  "value": {
+                                    "$ref": "#/state/detail/value"
+                                  },
+                                  "resolved": {
+                                    "$ref": "#/state/detail/resolved"
+                                  },
+                                  "alpha": true
+                                }
+                              }
+                            ]
                           },
                           {
                             "tagName": "p",
@@ -1347,6 +1361,55 @@
             "attributes": {
               "part": "add"
             },
+            "$description": "Enter anywhere in the row is Add. The handler sits here, where both fields' keys bubble, so there is one. An input method's Enter accepts a candidate and is left alone.",
+            "onkeydown": {
+              "$prototype": "Function",
+              "body": [
+                {
+                  "$switch": {
+                    "$ref": "event#/key"
+                  },
+                  "cases": {
+                    "Enter": [
+                      {
+                        "if": {
+                          "operator": "&&",
+                          "target": {
+                            "operator": "!",
+                            "target": {
+                              "$ref": "event#/isComposing"
+                            }
+                          },
+                          "value": {
+                            "operator": "!==",
+                            "target": {
+                              "$ref": "event#/keyCode"
+                            },
+                            "value": 229
+                          }
+                        },
+                        "then": [
+                          {
+                            "preventDefault": true
+                          },
+                          {
+                            "operator": "call",
+                            "target": {
+                              "$ref": "#/state/addToken"
+                            },
+                            "value": [
+                              {
+                                "$ref": "$map/item/id"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
             "children": [
               {
                 "tagName": "jx-textfield",
@@ -1362,6 +1425,12 @@
                   },
                   "value": {
                     "$ref": "$map/item/addName"
+                  },
+                  "invalid": {
+                    "$ref": "$map/item/addInvalid"
+                  },
+                  "error": {
+                    "$ref": "$map/item/addError"
                   },
                   "size": "sm"
                 },

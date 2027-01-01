@@ -26,6 +26,7 @@ import { destinationPath } from "./location-fields";
 import type { CreateProjectDestination, ImportBreakpointPolicy } from "../types";
 
 import { IMPORT_MAX_BREAKPOINTS } from "@jxsuite/protocol";
+import { projectSlug } from "@jxsuite/schema/slug";
 
 import { MAX_IMPORT_DEPTH, setPendingImportBrief } from "../services/import-seed";
 import type { ImportBrief } from "../services/import-seed";
@@ -199,13 +200,6 @@ export function breakpointPolicyFromForm(): ImportBreakpointPolicy {
  */
 function canVerify(): boolean {
   return getPlatform().createDestination !== "repo";
-}
-
-function slugOf(name: string): string {
-  return name
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-|-$/g, "");
 }
 
 /**
@@ -405,7 +399,7 @@ export function setImportUrl(ctx: ImportTabCtx, value: string): void {
     if (host) {
       ctx.form.name = host;
       if (!_dirManual) {
-        ctx.form.directory = slugOf(host);
+        ctx.form.directory = projectSlug(host);
       }
     }
   } catch {
