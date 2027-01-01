@@ -17,16 +17,18 @@ size: M
 
 `specs/spec.md` §11.2, line 1192:
 
-> **Status: Partial.** The interpreter's `resolvePrototype` handles every Web API row but `ReadableStream`, whose case returns `null`; the `Array` row is the §10 children node, not a state prototype. The client target (`compile-client.ts`) lowers `LocalStorage`, `SessionStorage`, `Request` and `Cookie`; the element target (`compile-element.ts`), which compiles every site component, lowers only `Request` and turns a storage or cookie entry into a plain initial value (its `default`), with no read and no persistence. `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` reach a built page as the literal definition object in both targets, and the compiled `Request` (`emitRequestFetch` in `packages/compiler/src/shared.ts`) has no debounce or abort. Each cell below that reads Partial names its compiled gap.
+> **Status: Partial.** The interpreter's `resolvePrototype` handles every Web API row but `ReadableStream`, whose case returns `null`; the `Array` row is the §10 children node, not a state prototype. The client target (`compile-client.ts`) lowers `LocalStorage`, `SessionStorage`, `Request` and `Cookie`; the element target (`compile-element.ts`), which compiles every site component, lowers only `Request` and turns a storage or cookie entry into a plain initial value (its `default`), with no read and no persistence. Both targets lower `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` through one emitter, `lowerBuiltInPrototype` (`packages/compiler/src/targets/builtin-prototypes.ts`), which `builtin-prototypes.test.ts` holds to the interpreter's result. Each cell below that reads Partial names its compiled gap.
 
-The table (lines 1196–1207): ten `**Partial**` cells naming a compiled gap, `ReadableStream` `**Pending** — stub returns null`, `Array` `**Implemented**`.
+The table (lines 1196–1207): three `**Partial**` cells naming an element-target gap, `ReadableStream` `**Pending** — stub returns null`, `Array` `**Implemented**`.
+
+**Already built:** `packages/compiler/src/targets/builtin-prototypes.ts` with `lowerBuiltInPrototype(key, def, statePrefix)`, which both targets call for `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob`, its tests, and those rows of the table. The emitter takes the state prefix alone, and it takes `urlParams`' own value lowering (`requestValueExpr`) rather than `compileOperandSource`. What is left here is the storage and `Cookie` work, whose element-target form waits on the Open below: where a step or a test below names one of the six built types, it is done.
 
 The stub held four pieces of work. Two now belong to enabling plans this plan requires, and each narrows the marker when it lands:
 
 - spec.md §11.2 (the landed compiled Request fetch): the marker's last clause and the `Request` cell (debounce and abort in `emitRequestFetch`).
 - `plan:spec/web-api-prototype-parity-readable-stream`: the `ReadableStream` clause and row, split out because its disposition (recommended: remove) differs from this plan's and it touches no compiler code.
 
-This plan closes the rest: the element target's storage and cookie lowering, and compiled lowering for `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` in both targets. The final flip of the section stays here.
+This plan closes the rest: the element target's storage and cookie lowering. The final flip of the section stays here.
 
 **The interpreter** (`resolvePrototype`, `packages/runtime/src/runtime.ts:2810`), re-verified:
 

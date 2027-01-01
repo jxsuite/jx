@@ -459,8 +459,8 @@ function refReadExpr(ref: string, statePrefix: string): string {
   return fallback ? `(${read} ?? null)` : read;
 }
 
-/** One `urlParams` value lowered to an expression. */
-function requestValueExpr(v: JsonValue | JxRef, statePrefix: string): string {
+/** One query parameter's value, in a `urlParams` or a `URLSearchParams` entry, as an expression. */
+export function requestValueExpr(v: JxDocumentValue | undefined, statePrefix: string): string {
   if (isRef(v)) {
     return refReadExpr(v.$ref, statePrefix);
   }
@@ -828,12 +828,12 @@ export { isPureNamedFormula } from "@jxsuite/runtime/expression";
  * component reads is merged, so a component that calls no project formula is byte-for-byte what it
  * was, and each formula it does call is written once, into that component's own module:
  *
- * - A formula is read when the document names it ({@link referencesStateKey}), or when another merged
- *   formula's body calls it.
- * - An entry the component declares is never replaced. That includes one a merged formula calls: the
- *   call resolves in the component's scope, so it reaches the component's entry.
- * - While the component declares a `$src` Function every inheritable formula is merged, because that
- *   module's reads cannot be seen (the rule compiler.md §3 states for a page).
+ * - A formula is read when the document names it ({@link referencesStateKey}), or when another
+ *   merged formula's body calls it.
+ * - An entry the component declares is never replaced. That includes one a merged formula calls:
+ *   the call resolves in the component's scope, so it reaches the component's entry.
+ * - While the component declares a `$src` Function every inheritable formula is merged, because
+ *   that module's reads cannot be seen (the rule compiler.md §3 states for a page).
  *
  * @param {T} doc - The component definition
  * @param {Record<string, JxStateDefinition> | null | undefined} projectState - `project.json`
@@ -2118,8 +2118,8 @@ export function inlineStyleDeclarations(
  * - `null`, `undefined` and anything that is not a string, number or boolean write nothing.
  * - A `text` row writes the value's string form, the empty string included (`alt=""` and `value=""`
  *   mean something).
- * - A `boolean` row applies ToBoolean, then writes its keyword (`translate` is `yes` or `no`) or what
- *   `booleanAttrValue` gives the attribute: `""` for presence, a word for an enumerated one.
+ * - A `boolean` row applies ToBoolean, then writes its keyword (`translate` is `yes` or `no`) or
+ *   what `booleanAttrValue` gives the attribute: `""` for presence, a word for an enumerated one.
  * - `hidden` keeps the `until-found` keyword and otherwise follows truthiness.
  *
  * @param {Reflection} reflection - The row `reflectedAttribute` returned for the property
@@ -2172,7 +2172,8 @@ function valueReflects(def: JxMutableNode): boolean {
  *
  * - `attribute`: it reflects, so the attribute is bound and a missing value removes it;
  * - `text`: it is live text, or `attributes` names the same attribute, so a missing value is `""`;
- * - `property`: anything else is assigned as it is. A custom element's properties are props (§13.2).
+ * - `property`: anything else is assigned as it is. A custom element's properties are props
+ *   (§13.2).
  *
  * @param {JxMutableNode} def - The element
  * @param {string} key - The DOM property name
@@ -3130,8 +3131,8 @@ export const KEYED_LIST_IMPORTS: readonly string[] = [
  *   live array would reconcile against an array that is half of each state and tear down the row
  *   whose key exists to keep it. The directive's effect runs on one microtask per burst, as
  *   `renderMappedArrayInto`'s does, and only then hands the host a new snapshot.
- * - **A plain copy.** The snapshot is `Array.from` of the arranged list, taken inside that effect, so
- *   the host render never iterates the reactive source and is not re-run per index.
+ * - **A plain copy.** The snapshot is `Array.from` of the arranged list, taken inside that effect,
+ *   so the host render never iterates the reactive source and is not re-run per index.
  *
  * Row templates stay in the host's render: `row(item, index)` is called by `repeat()` there, so a
  * row's own bindings update synchronously with the rest of the template.
@@ -4908,10 +4909,10 @@ export function renderStaticNode(
  * Render one component instance met inside a definition, with everything the page walk gives a
  * page-level instance — the expansion is the same in both places, so the pieces are shared.
  *
- * - Props: `props.*` attributes lifted, then `$props`; a template value resolves against the PARENT's
- *   scope, which is what `resolveDocTemplates` does for a page-level instance before the page walk
- *   reaches it. Beneath them, the instance's observed attributes, coerced (spec.md §16.5), which
- *   feed the scope and the path but never `data-jx-props`.
+ * - Props: `props.*` attributes lifted, then `$props`; a template value resolves against the
+ *   PARENT's scope, which is what `resolveDocTemplates` does for a page-level instance before the
+ *   page walk reaches it. Beneath them, the instance's observed attributes, coerced (spec.md
+ *   §16.5), which feed the scope and the path but never `data-jx-props`.
  * - Slot content: the instance's own children, rendered in the parent's scope and with the parent's
  *   fill, so a `<slot>` written among them passes the grandparent's group of that name through, and
  *   placed in the definition's slots by name (`createSlotFill`, spec.md §8.5). A live instance
@@ -4921,8 +4922,8 @@ export function renderStaticNode(
  * - Host style: the definition's template-string entries resolved against the INSTANCE, written on
  *   the element — the page walk's `resolvedStyle` in inline form, since there is no page stylesheet
  *   to append a class rule to from here.
- * - `data-jx-props` when the instance is not static, so the props survive the element's re-render on
- *   upgrade (compiler.md §4.4); `data-jx-static` / `data-jx-prerendered` by the same predicate.
+ * - `data-jx-props` when the instance is not static, so the props survive the element's re-render
+ *   on upgrade (compiler.md §4.4); `data-jx-static` / `data-jx-prerendered` by the same predicate.
  *
  * Termination: a frame equal to one already on the path — same tag, same props — is the instance
  * rendering itself, and a path at the cap is recursion that never settled. Both are the author's

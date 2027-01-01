@@ -108,6 +108,7 @@ import {
   tagNameCandidates,
 } from "@jxsuite/schema/guards";
 import { blockChildren, joinChildren } from "../child-separator.ts";
+import { lowerBuiltInPrototype } from "./builtin-prototypes.ts";
 import type { ClientClasses, CompileContext, MappedArrayFeatures, SrcImports } from "../shared.ts";
 import {
   canonicalMapRef,
@@ -281,6 +282,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   const stateCallables = new Set<string>(); // String-body callables also assigned to `state[key]`
   let needsRequestUrl = false; // A Request that reads urlParams or a $ref url carries the URL helper
   let needsCookie = false; // A Cookie entry makes the module carry the cookie helper
+  const builtInHelpers = new Set<string>(); // What the lowered built-ins call, each source once
   const serverCalls: string[] = []; // One block per `timing: "server"` entry, after the computed block
 
   const defs = raw.state ?? {};
@@ -409,6 +411,21 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
         continue;
       }
 
+      const builtIn = lowerBuiltInPrototype(key, def);
+      if (builtIn) {
+        stateEntries.push([key, null]);
+        if (builtIn.computed !== undefined) {
+          computedEntries.push([key, builtIn.computed]);
+        }
+        if (builtIn.setup !== undefined) {
+          initBlocks.push(builtIn.setup);
+        }
+        for (const helper of builtIn.helpers) {
+          builtInHelpers.add(helper);
+        }
+        continue;
+      }
+
       if (isClientExternalClass(def)) {
         stateEntries.push([key, null]);
         continue;
@@ -475,7 +492,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     clientClasses,
     mappedArrayFeatures(raw),
     autoFetch,
-    { needsCookie, needsRequestUrl },
+    { builtInHelpers, needsCookie, needsRequestUrl },
   );
 
   // The page's import map: lit-html always, since compiled custom elements need it.
@@ -1348,7 +1365,11 @@ function emitClientModule(
   clientClasses: ClientClasses,
   lists: MappedArrayFeatures,
   needsEffectCleanup: boolean,
-  features: { needsCookie?: boolean; needsRequestUrl?: boolean } = {},
+  features: {
+    builtInHelpers?: ReadonlySet<string>;
+    needsCookie?: boolean;
+    needsRequestUrl?: boolean;
+  } = {},
 ) {
   const lines: string[] = [];
   const { needsLit, textParts } = counter;
@@ -1398,6 +1419,7 @@ function emitClientModule(
   if (features.needsCookie) {
     lines.push(cookieHelperSource());
   }
+  lines.push(...(features.builtInHelpers ?? []));
   /* The list rules (compiler.md §4.7), carried only by a module whose document filters, sorts or
      keys a list. */
   if (lists.arranged || lists.keyed) {

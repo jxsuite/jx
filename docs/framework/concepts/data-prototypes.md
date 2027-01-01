@@ -5,6 +5,7 @@ spec:
   - spec.md#11
   - spec.md#12
 code:
+  - packages/compiler/src/targets/builtin-prototypes.ts
   - packages/runtime/src/request-url.ts
 ---
 

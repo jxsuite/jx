@@ -112,6 +112,7 @@ import {
   isTagExpression,
 } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
+import { lowerBuiltInPrototype } from "./builtin-prototypes.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
@@ -630,6 +631,15 @@ function emitElementModuleText(
   if (requestEntries.some(([, d]) => requestNeedsUrlHelper(d))) {
     lines.push(requestUrlHelperSource());
   }
+  /* The built-in data prototypes (spec.md §11.2): each starts as `null` in the state literal and the
+     constructor gives it its value, once per instance, as the interpreter's scope does. */
+  const builtIns = new Map(
+    Object.entries(defs).flatMap(([key, def]) => {
+      const lowered = isPrototypeDef(def) ? lowerBuiltInPrototype(key, def, "this.state") : null;
+      return lowered ? [[key, lowered] as const] : [];
+    }),
+  );
+  lines.push(...new Set([...builtIns.values()].flatMap((lowered) => lowered.helpers)));
   if (hasCallableEntries(defs)) {
     lines.push(formulaGuardSource());
   }
@@ -784,7 +794,7 @@ function emitElementModuleText(
       templateEntries.push([key, def]);
     } else {
       // Use extractInitialValue to get the correct initial value
-      const initVal = extractInitialValue(def);
+      const initVal = builtIns.has(key) ? "null" : extractInitialValue(def);
       if (initVal !== undefined) {
         stateEntries.push([key, initVal]);
       }
@@ -801,6 +811,14 @@ function emitElementModuleText(
     lines.push(`      ${objectKey(key)}: ${initVal},`);
   }
   lines.push("    });");
+  for (const [key, { computed, setup }] of builtIns) {
+    if (computed !== undefined) {
+      lines.push(`    ${refAccessor("this.state", escapeToken(key))} = computed(${computed});`);
+    }
+    if (setup !== undefined) {
+      lines.push(`    ${setup}`);
+    }
+  }
 
   // Emit functions: this.state.fnName = (state) => { body } or imported $src function
   for (const [key, def] of functionEntries) {
