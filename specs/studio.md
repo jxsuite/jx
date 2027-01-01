@@ -1808,6 +1808,8 @@ In a grid, `Cmd+D` / `Ctrl+D` is **Fill Down** (`grid.fillDown`, keyScope `grid`
 | Arrows                 | Structural navigation    |
 | `Escape`               | Deselect                 |
 
+**A bare `Enter` on a focused control is the control's.** On a button, a link, a section header, a tab, a radio or a menu row, `Enter` presses that control and runs no canvas chord, whatever is selected: moving focus with `Tab` does not move the shell's focus region, so the key would otherwise insert a paragraph and press nothing.
+
 **Canvas viewport:**
 
 | Shortcut              | Action      |

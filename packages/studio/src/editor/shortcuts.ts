@@ -6,8 +6,8 @@
  *
  * 1. **Wheel, the middle-button and Space pans, and resize.** Unchanged: these are gestures over
  *    `canvasWrap`, not commands, and there is no chord to register them under.
- * 2. **Keyboard.** Formerly a 403-line `keydown` switch — twelve modifier chords and seven bare keys
- *    hand-matched against the canvas mode, with three blanket guards in front. It is now a
+ * 2. **Keyboard.** Formerly a 403-line `keydown` switch — twelve modifier chords and seven bare
+ *    keys hand-matched against the canvas mode, with three blanket guards in front. It is now a
  *    dispatcher of about thirty lines: build the scope stack from the command context, hand the
  *    event to the registry, and `preventDefault()` iff a command claimed it.
  *
@@ -987,6 +987,33 @@ function isOutlineRowChord(registry: CommandRegistry, event: KeyboardEvent): boo
 /** `surfaces/panel-outline.json`'s tree. */
 const OUTLINE_TREE = '[part="outline"] [part="tree"]';
 
+/** Controls that Enter presses, opens or picks by itself. */
+const ENTER_CONTROLS = [
+  "button",
+  "summary",
+  "a[href]",
+  '[role="button"]',
+  '[role="tab"]',
+  '[role="radio"]',
+  '[role="option"]',
+  '[role^="menuitem"]',
+  '[role="checkbox"]',
+  '[role="switch"]',
+].join(",");
+
+/** Whether this is a bare Enter on a focused control that answers it. */
+function isControlEnter(event: KeyboardEvent): boolean {
+  return (
+    event.key === "Enter" &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.target instanceof Element &&
+    event.target.closest(ENTER_CONTROLS) !== null
+  );
+}
+
 /**
  * Resolve one keydown through the registry.
  *
@@ -1003,6 +1030,10 @@ const OUTLINE_TREE = '[part="outline"] [part="tree"]';
  * modal stack still wins). `shell.focusRegion` stays `"pane"` after a focus move it did not make,
  * so a press on a toast's button would otherwise resolve against the canvas stack: Enter would run
  * `selection.insertSibling` and its `preventDefault` would cancel the button's own activation.
+ *
+ * A bare Enter on a focused control is that control's press, for the same reason wherever the
+ * control stands: Tab moves focus without moving `shell.focusRegion`, so a keyboard reader's Enter
+ * on any button or section header would otherwise insert a paragraph and press nothing.
  *
  * In the Outline's tree, the chords bound to Delete and Duplicate resolve against the canvas stack
  * too: its rows ARE the selection. Only those two, since the arrows, Enter and the rest are the
@@ -1023,8 +1054,8 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
     return undefined;
   }
   const ctx = registry.context();
-  let scopes =
-    inToastLayer(event.target) && !ctx.modal.open ? (["global"] as const) : keyScopeStack(ctx);
+  const ownKey = inToastLayer(event.target) || isControlEnter(event);
+  let scopes = ownKey && !ctx.modal.open ? (["global"] as const) : keyScopeStack(ctx);
   if (!ctx.modal.open && !ctx.caret.active && isOutlineRowChord(registry, event)) {
     scopes = ["canvas", "global"];
   }
