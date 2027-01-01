@@ -9,7 +9,7 @@ import type { JsonObject, JsonValue, JxDocument } from "../../types.ts";
 import { isJsonObject, isNumber, isString } from "../guards.ts";
 import { JxnError } from "./errors.ts";
 import { parseJxnWithSpans } from "./parse.ts";
-import { reconcileJxn } from "./reconcile.ts";
+import { assertReadsBack, reconcileJxn } from "./reconcile.ts";
 import type { JxnReading } from "./reconcile.ts";
 
 export const INDENT = "    ";
@@ -582,49 +582,6 @@ function readDocument(text: string): JxnReading {
   return { document: isJsonObject(document) ? document : null, spans };
 }
 
-/** Whether two JSON values say the same thing, whatever order their keys are in. */
-function sameJson(a: JsonValue | undefined, b: JsonValue | undefined): boolean {
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, index) => sameJson(item, b[index]))
-    );
-  }
-  if (isObject(a) && isObject(b)) {
-    // A key holding `undefined` is one JSON does not have.
-    const keys = Object.keys(a).filter((key) => a[key] !== undefined);
-    return (
-      keys.length === Object.keys(b).filter((key) => b[key] !== undefined).length &&
-      keys.every((key) => sameJson(a[key], b[key]))
-    );
-  }
-  return a === b;
-}
-
-/**
- * Read the canonical text back before anything is written over the author's file. The writer can
- * meet a shape it spells wrongly (a `map` holding a list, a number past what JSON keeps), and that
- * must be an error rather than a page that no longer opens.
- */
-function assertReadsBack(document: JxDocument, text: string) {
-  let read: unknown;
-  try {
-    read = parseJxnWithSpans(text).document;
-  } catch (error) {
-    // SAFETY: the reader throws `Error`s only, and just the message is used.
-    throw new JxnError(
-      `Jx Notation cannot spell this document (${(error as Error).message}). Keep it as .json.`,
-    );
-  }
-  if (!isJsonObject(document) || !isJsonObject(read) || !sameJson(document, read)) {
-    throw new JxnError(
-      "Jx Notation cannot spell this document without changing it. Keep it as .json.",
-    );
-  }
-}
-
 /**
  * Write a document.
  *
@@ -635,7 +592,8 @@ function assertReadsBack(document: JxDocument, text: string) {
  */
 export function serializeJxn(document: JxDocument, previous?: string): string {
   const canonical = writeCanonical(document);
-  assertReadsBack(document, canonical);
+  // SAFETY: a document is JSON values, which is what the reader returns.
+  assertReadsBack(canonical, readDocument, document as JsonValue);
   return previous === undefined ? canonical : reconcileJxn(previous, canonical, readDocument);
 }
 

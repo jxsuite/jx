@@ -12,6 +12,7 @@
  *
  * @docs framework/concepts/jxn-files
  */
+import { JxnError } from "./errors.ts";
 import { getLocation, parse } from "@bgotink/kdl";
 import type { Document, Entry, Node } from "@bgotink/kdl";
 import type { JsonValue } from "../../types.ts";
@@ -44,20 +45,52 @@ interface Merge {
 
 /**
  * A value as text, equal only for values that mean the same. Key order means nothing except inside
- * `style`, where source order is the cascade.
+ * `style`, where source order is the cascade. With `cascade` off, not even there.
  */
-function fingerprint(value: JsonValue | undefined, ordered = false): string {
+function fingerprint(value: JsonValue | undefined, ordered = false, cascade = true): string {
   if (Array.isArray(value)) {
-    return `[${value.map((item) => fingerprint(item, ordered)).join(",")}]`;
+    return `[${value.map((item) => fingerprint(item, ordered, cascade)).join(",")}]`;
   }
   if (!isJsonObject(value)) {
     return value === undefined ? "null" : JSON.stringify(value);
   }
-  const keys = ordered ? Object.keys(value) : Object.keys(value).toSorted();
+  // A key holding `undefined` is one JSON does not have.
+  const held = Object.keys(value).filter((key) => value[key] !== undefined);
+  const keys = ordered ? held : held.toSorted();
   const fields = keys.map(
-    (key) => `${JSON.stringify(key)}:${fingerprint(value[key], ordered || key === "style")}`,
+    (key) =>
+      `${JSON.stringify(key)}:${fingerprint(value[key], cascade && (ordered || key === "style"), cascade)}`,
   );
   return `{${fields.join(",")}}`;
+}
+
+/**
+ * Read a writer's canonical text back before it replaces the author's file. A writer can meet a
+ * shape it spells wrongly (a `map` holding a list, a number past what JSON keeps), and that has to
+ * be an error rather than a file that no longer opens.
+ *
+ * @param text - What was written.
+ * @param read - The reader for this kind of file.
+ * @param wanted - What it must read as. The class and project writers normalize shapes, so they ask
+ *   only that the text reads.
+ * @throws {JxnError} When the text does not read, or reads as something else.
+ */
+export function assertReadsBack(text: string, read: JxnReader, wanted?: JsonValue) {
+  let document: JsonValue | null;
+  try {
+    ({ document } = read(text));
+  } catch (error) {
+    // SAFETY: the readers throw `Error`s only, and just the message is used.
+    const { message } = error as Error;
+    throw new JxnError(`Jx Notation cannot spell this document (${message}). Keep it as JSON.`);
+  }
+  // Order aside: a key merely named `style` (a case, a state entry) holds no cascade.
+  const meaning = (value: JsonValue | undefined) => fingerprint(value, false, false);
+  if (wanted !== undefined && meaning(wanted) !== meaning(document ?? undefined)) {
+    throw new JxnError(
+      "Jx Notation cannot spell this document without changing it. Keep it as JSON.",
+    );
+  }
 }
 
 /** The value at a JSON Pointer. */

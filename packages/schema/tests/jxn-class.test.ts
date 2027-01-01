@@ -277,3 +277,14 @@ describe("the corpus", () => {
     expect(sorted(back)).toEqual(sorted({ $prototype: "Class", ...json }));
   });
 });
+
+describe("a descriptor the notation cannot spell", () => {
+  test("is refused rather than written", () => {
+    const def = {
+      $prototype: "Class",
+      title: "A",
+      $defs: { parameters: { n: { identifier: "n", default: 1e21 } } },
+    };
+    expect(() => serializeJxn(def)).toThrow(JxnError);
+  });
+});

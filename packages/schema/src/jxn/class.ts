@@ -41,7 +41,7 @@ import {
   token,
 } from "./parse.ts";
 import type { JxnTokens, Reader } from "./parse.ts";
-import { reconcileJxn } from "./reconcile.ts";
+import { assertReadsBack, reconcileJxn } from "./reconcile.ts";
 import type { JxnReading } from "./reconcile.ts";
 import { down, scalar, writeElement, writeName, writeValue } from "./serialize.ts";
 
@@ -280,5 +280,6 @@ function readForReconcile(text: string): JxnReading {
  */
 export function serializeClass(def: JxClassDef, previous?: string): string {
   const canonical = writeCanonical(def);
+  assertReadsBack(canonical, readForReconcile);
   return previous === undefined ? canonical : reconcileJxn(previous, canonical, readForReconcile);
 }
