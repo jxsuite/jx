@@ -28,6 +28,24 @@ afterEach(() => {
 });
 
 describe("the dialog surface", () => {
+  test("an empty label takes that button away, and patching one back restores it", async () => {
+    const handle = open({ cancelLabel: "", confirmLabel: "" });
+    await handle.ready;
+    await flush();
+    const buttons = () =>
+      [...layer.querySelectorAll('jx-dialog [part$="-label"]')].map((part) => part.textContent);
+    expect(buttons()).toEqual([]);
+
+    handle.update({ confirmLabel: "Apply" });
+    await flush();
+    expect(buttons()).toEqual(["Apply"]);
+
+    handle.update({ confirmLabel: "" });
+    await flush();
+    expect(buttons()).toEqual([]);
+    handle.close();
+  });
+
   test("the slot turns pointer events back on, because the layer turns them off", async () => {
     /*
      * `.jx-layer` is `pointer-events: none` so a click passes through to the app when no overlay is
