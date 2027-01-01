@@ -427,6 +427,39 @@ describe("open and close", () => {
     expect(overlay()).toBeNull();
   });
 
+  test("closing hands the keyboard back to what opened it", async () => {
+    const opener = document.body.append(document.createElement("button"));
+    opener.focus();
+    await open("commands");
+    expect(document.activeElement).toBe(element('[part="input"]'));
+    keydown("Escape");
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  test("Tab stays in the palette, and Escape still closes from there", async () => {
+    await open("commands");
+    const field = element('[part="input"]');
+    for (const shiftKey of [false, true]) {
+      field.focus();
+      const tab = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "Tab",
+        shiftKey,
+      });
+      field.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(true);
+      expect(overlay()!.contains(document.activeElement)).toBe(true);
+      // The chip's remove button is the one other stop.
+      expect(document.activeElement).not.toBe(field);
+    }
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+    );
+    expect(overlay()).toBeNull();
+  });
+
   test("the footer teaches the palette's own prefixes", async () => {
     await open();
     expect(document.querySelector('[part="hint"]')?.textContent).toContain("modes");
