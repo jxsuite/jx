@@ -112,7 +112,7 @@ Leaf directives take no block content. An optional label in square brackets is t
 
 ### 4.3 Text Directives
 
-Inline directives within text.
+Inline directives within text. The name starts with an ASCII letter, as every element name does: a colon before anything else is text.
 
 ```markdown
 Click :a[here]{href="/about"} for details.

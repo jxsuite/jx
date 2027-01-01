@@ -451,3 +451,29 @@ describe("an element with an empty text child", () => {
     expect(saved).toBe("a :span[] b\n");
   });
 });
+
+describe("a colon before something no element name can start with", () => {
+  test.each(["10:30am[^1]\n\n[^1]: note\n", "![at 10:30am](a.png)\n", "C\\:😀{b}\n"])(
+    "%j reads and saves as text",
+    (source) => {
+      const doc = transpileJxMarkdown(source);
+      const saved = serializeJxMarkdown(doc, { source });
+      expect(transpileJxMarkdown(saved)).toEqual(doc);
+      expect(JSON.stringify(doc)).not.toMatch(/"tagName":"(30am|😀)"/u);
+    },
+  );
+
+  test("keeps the time in an image's alt text", () => {
+    const doc = transpileJxMarkdown("![at 10:30am](a.png)\n");
+    expect(JSON.stringify(doc)).toContain('"alt":"at 10:30am"');
+  });
+});
+
+describe("a doubled colon", () => {
+  test.each(["std::br\n", "a ::br\n", "::1 is local, see ::br\n"])("%j stays text", (source) => {
+    const { children } = transpileJxMarkdown(source);
+    expect(JSON.stringify(children)).not.toContain('"tagName":"br"');
+    const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
+    expect(transpileJxMarkdown(saved).children).toEqual(children);
+  });
+});

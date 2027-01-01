@@ -19,6 +19,7 @@
  * @license MIT
  */
 
+import { remarkJxDirective } from "./prose-colon.ts";
 import { unified } from "unified";
 import {
   isJsonObject,
@@ -33,7 +34,6 @@ import {
 import type { TagNameSlot } from "@jxsuite/schema/guards";
 import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
-import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import { stringify } from "yaml";
 import {
@@ -365,7 +365,7 @@ function writesEmptyParagraph(body: string): boolean {
   const tree = createProcessor()
     .use(remarkParsePlugin)
     .use(remarkGfm)
-    .use(remarkDirective)
+    .use(remarkJxDirective)
     .parse(body);
   return (tree.children ?? []).some(
     // Adjacent ones, and comments among them, arrive as one block.
@@ -875,11 +875,9 @@ const PROSE_COLON = /(?<![:\\]):/g;
 
 const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*/;
 
-/* Remark's colon rule is skipped after an escaped character, and its repeat for that case looks for an
-   ASCII letter. So a name starting with a digit or a non-ASCII character, then `[` or `{`, needs
-   the escape written here. */
-const UNESCAPED_DIRECTIVE =
-  /^(?:[0-9]|[\u{80}-\u{10FFFF}])(?:[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]|[-_])*[[{]/u;
+/* No element name starts with a digit or a non-ASCII character, so the reader takes such a colon as
+   text (`prose-colon.ts`) and it needs no escape. */
+const NEVER_A_NAME = /^(?:[0-9]|[\u{80}-\u{10FFFF}])/u;
 
 /** A word with nothing in it that is escaped, encoded or linked when written. */
 const PLAIN_WORD = /^[A-Za-z0-9:.,;!?'"()-]*$/;
@@ -893,8 +891,8 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
     const name = PLAIN_NAME.exec(rest)?.[0];
     const word = value.slice(0, index).split(/\s/).at(-1)! + value.slice(index).split(/\s/)[0]!;
     let written: string | undefined;
-    if (UNESCAPED_DIRECTIVE.test(rest)) {
-      written = String.raw`\:`;
+    if (NEVER_A_NAME.test(rest)) {
+      written = ":";
     } else if (
       name !== undefined &&
       // At the end of the run, whatever follows would be read with the name.
@@ -921,7 +919,7 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
   return out.filter((node) => node.value !== "");
 }
 
-/** Writes bare the colons of plain words, and escapes those remark would leave open. */
+/** Writes bare the colons of plain words, and those no name can follow. */
 function holdProseColons(node: MdastNode) {
   if (!node.children) {
     return;
@@ -2713,7 +2711,7 @@ function serializeRoundtrip<ScopeValue>(
         : sourceMarkers(opts.source);
     const processor = createProcessor()
       .use(remarkGfm)
-      .use(remarkDirective)
+      .use(remarkJxDirective)
       .use(remarkStringifyPlugin, {
         ...markers,
         handlers: { jxRaw: (node: MdastNode) => node.value ?? "" },
@@ -2764,7 +2762,7 @@ function hasContent(source: string | undefined): boolean {
   const tree = createProcessor()
     .use(remarkParsePlugin)
     .use(remarkGfm)
-    .use(remarkDirective)
+    .use(remarkJxDirective)
     .parse(bodyText(source ?? ""));
   // Comments and definitions convert to nothing; any other HTML becomes part of the document.
   return (tree.children ?? []).some(
@@ -2781,7 +2779,7 @@ function sourceMarkers(source: string): MarkdownMarkers {
 
 /** The mdast tree of a Markdown body, with the syntax this module writes. */
 function parseMarkdown(body: string): MdastNode {
-  return createProcessor().use(remarkParsePlugin).use(remarkGfm).use(remarkDirective).parse(body);
+  return createProcessor().use(remarkParsePlugin).use(remarkGfm).use(remarkJxDirective).parse(body);
 }
 
 function stringifyFrontmatter(frontmatter: DirectiveProps): string {
