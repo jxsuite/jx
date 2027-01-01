@@ -238,8 +238,9 @@ describe("frontmatter a document has no key for", () => {
     const doc = transpileJxMarkdown(source);
     doc.title = "T";
     const saved = serializeJxMarkdown(doc, { source });
-    expect(saved).toBe("---\ntitle: T\n---\n\n---\n\nText one.\n\n---\n\nmore\n");
-    expect(resave(saved)).toContain("Text one.");
+    expect(saved).toBe("---\n#\n# Text one.\n#\ntitle: T\n---\n\nmore\n");
+    // The same tab saving again, with what it last wrote as the source.
+    expect(serializeJxMarkdown(doc, { source: saved })).toBe(saved);
   });
 
   test("a body the author emptied does not come back from a children entry", () => {
@@ -257,6 +258,13 @@ describe("frontmatter a document has no key for", () => {
     const saved = resave(source);
     expect(saved.match(/Isaiah/g)).toHaveLength(1);
     expect(resave(saved)).toBe(saved);
+  });
+
+  test("an edited children entry with no body is not written twice", () => {
+    const source = "---\nchildren:\n  - Isaiah\n---\n";
+    const doc = transpileJxMarkdown(source);
+    doc.children = ["Asher"];
+    expect(serializeJxMarkdown(doc, { source })).toBe("Asher\n");
   });
 
   test("keys the author deleted stay deleted", () => {

@@ -2567,7 +2567,10 @@ function serializeRoundtrip<ScopeValue>(
 
     /* A `children` entry stays while a body takes its place, or while it IS what the document holds
        (an empty body). A body the author emptied takes the entry with it, or it would come back. */
-    if (unread?.children !== undefined && (ownsChildren || hasChildren)) {
+    if (
+      unread?.children !== undefined &&
+      (ownsChildren || (hasChildren && hasContent(opts.source)))
+    ) {
       frontmatter.children = unread.children;
     }
     if (Object.keys(frontmatter).length > 0) {
@@ -2576,10 +2579,9 @@ function serializeRoundtrip<ScopeValue>(
         sourceYaml === null
           ? null
           : spliceFrontmatter(frontmatter, sourceYaml, (values) => stringifyFrontmatter(values));
-      lines.push("---", spliced ?? stringifyFrontmatter(frontmatter), "---", "");
-    }
-    // A block that is no mapping keeps its place, below any keys the author has since added.
-    if (unread?.block) {
+      const written = spliced ?? stringifyFrontmatter(frontmatter);
+      lines.push("---", ...commentedOut(unread?.block), written, "---", "");
+    } else if (unread?.block) {
       lines.push(unread.block, "");
     }
   }
@@ -2617,6 +2619,20 @@ function serializeRoundtrip<ScopeValue>(
  *   them strings unquoted, but the loaders a site's other tools use (js-yaml, gray-matter) do not,
  *   and a date that was a string must not become a `Date` because Studio saved the file.
  */
+/**
+ * A block that is no mapping, as comment lines above the keys an author has since added. A comment
+ * stays through every later save; the same lines moved into the body would not.
+ */
+function commentedOut(block: string | null | undefined): string[] {
+  return (block?.split("\n").slice(1, -1) ?? []).map((line) => `# ${line}`.trimEnd());
+}
+
+/** Whether the body of `source` holds more than comments and link definitions. */
+function hasContent(source: string | undefined): boolean {
+  const body = bodyText(source ?? "");
+  return body.replaceAll(/<!--[\s\S]*?-->|^ {0,3}\[[^\]]+\]:.*$/gm, "").trim() !== "";
+}
+
 /** The markers the body of `source` was written with (`source-style.ts`). */
 function sourceMarkers(source: string): MarkdownMarkers {
   const body = bodyText(source);
