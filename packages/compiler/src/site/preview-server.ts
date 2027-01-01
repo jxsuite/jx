@@ -69,8 +69,8 @@ export function resolvePreviewFile(distDir: string, pathname: string): string | 
     return index;
   }
   // A flat build (`trailingSlash: "never"`) writes `<route>.html` beside its siblings.
-  // Excluded is `<dir>/index`, which would serve the directory's own page at a URL its relative
-  // Module path does not resolve from.
+  // Excluded is `<dir>/index`, which would serve the directory's own page at the wrong URL:
+  // Its relative module path would not resolve.
   const flat = `${candidate}.html`;
   const nestedIndex = basename(candidate) === "index" && dirname(candidate) !== distDir;
   const isRoute = candidate !== distDir && !pathname.endsWith("/") && !nestedIndex;
