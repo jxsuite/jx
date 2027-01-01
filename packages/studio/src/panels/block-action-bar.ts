@@ -58,7 +58,7 @@ import {
 import { activeTab } from "../workspace/workspace";
 import { activeCanvasSurface, stageContaining } from "../canvas/canvas-surface";
 import { stageOf } from "../canvas/surface-registry";
-import { panelOfSurface } from "../canvas/canvas-helpers";
+import { getActivePanel, panelOfSurface } from "../canvas/canvas-helpers";
 import { isSelected, primarySelection, structuralBatch } from "../tabs/selection";
 import {
   mutateDuplicateNodes,
@@ -1260,7 +1260,11 @@ export async function focusBlockBar(): Promise<boolean> {
  */
 function resumeInCanvas(origin: HTMLElement | null): void {
   const stage = stageOf(activeCanvasSurface());
-  const frame = origin?.isConnected ? origin : stage?.querySelector<HTMLElement>(CANVAS_FRAME);
+  // Design mode draws a frame per breakpoint, so the active one comes before the first in the stage.
+  const frame = origin?.isConnected
+    ? origin
+    : (getActivePanel()?.canvas.querySelector<HTMLElement>(CANVAS_FRAME) ??
+      stage?.querySelector<HTMLElement>(CANVAS_FRAME));
   if (frame && resumeCanvasCaret(frame, primarySelection(activeTab.value?.session.selection))) {
     return;
   }

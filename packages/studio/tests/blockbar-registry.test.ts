@@ -14,6 +14,7 @@ import { initLayers } from "../src/ui/layers";
 import { view } from "../src/view";
 import { activeTab, workspace } from "../src/workspace/workspace";
 import { registerCanvasSurface, unregisterCanvasSurface } from "../src/canvas/surface-registry";
+import { activeCanvasSurface } from "../src/canvas/canvas-surface";
 import { createCommandRegistry } from "../src/commands/registry";
 import { keyScopeStack, makeContext } from "../src/commands/context";
 import { checkPlacements } from "../src/commands/levels";
@@ -908,5 +909,31 @@ describe("Edit Text", () => {
     expect(resumeSpy.mock.calls[0]?.[1]).toEqual(["children", 1]);
     unregisterCanvasSurface(workspace.activePaneId);
     stage.remove();
+  });
+
+  test("with a frame per breakpoint it asks the active one, not the first", async () => {
+    const surface = activeCanvasSurface();
+    const [first, active] = ["tablet", "base"].map((mediaName) => {
+      const canvas = document.createElement("div");
+      const frame = fakeFrame();
+      Object.defineProperty(canvas, "querySelector", { value: () => frame });
+      // SAFETY: picking a panel and finding its frame read these two members only.
+      surface.panels.push({ canvas, mediaName } as (typeof surface.panels)[number]);
+      return frame;
+    });
+    const registry = createCommandRegistry({
+      getContext: () =>
+        makeContext({
+          document: { open: true },
+          editor: { kind: "canvas" },
+          selection: { count: 1 },
+        }),
+    });
+    registry.registerAll(blockBarCommands());
+    await registry.run("selection.editText");
+    expect(resumeSpy.mock.calls[0]?.[0]).toBe(active);
+    surface.panels.length = 0;
+    first?.remove();
+    active?.remove();
   });
 });
