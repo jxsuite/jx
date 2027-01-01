@@ -331,3 +331,21 @@ describe("an entry the canvas has no answer for", () => {
     expect(fieldProps(await openEntry(panel, "posts"))).not.toContain("canvasFailure");
   });
 });
+
+describe("a formula that takes parameters", () => {
+  test("keeps its definition summary, since only a call gives it a value", async () => {
+    const mounted = await draw();
+    const tab = activeTab.value!;
+    tab.doc.document.state = {
+      ...tab.doc.document.state,
+      twice: {
+        $expression: { operator: "*", target: { $ref: "#/state/n" }, value: 2 },
+        parameters: ["n"],
+      },
+    };
+    tab.session.canvas.scope = { count: 3 };
+    mounted.repaint();
+    await settle();
+    expect(summaryText(mounted.panel, "twice")).not.toBe("pending");
+  });
+});

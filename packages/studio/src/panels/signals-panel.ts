@@ -1969,9 +1969,11 @@ function summary(
       summaryTone: "pending",
     };
   }
+  // A formula with parameters is called, not read: it has no value of its own either.
   const holdsNoValue =
     defCategory(def) === "function" ||
-    (def.$expression != null && isActionExpression(def.$expression));
+    (def.$expression != null &&
+      (isActionExpression(def.$expression) || (def.parameters?.length ?? 0) > 0));
   if (!resolved || holdsNoValue) {
     const hint = defHint(name, def);
     return { summary: hint, summaryTitle: hint, summaryTone: "hint" };
