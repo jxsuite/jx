@@ -185,6 +185,8 @@ export interface SignalRowView {
   clearLabel: string;
   deleteLabel: string;
   liveLabel: string;
+  /** Whether the entry has a value to draw under its fields. */
+  showLive: boolean;
   fields: SignalFieldView[];
 }
 

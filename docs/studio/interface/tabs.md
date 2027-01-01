@@ -181,7 +181,7 @@ Opening a formula or a function body in the Bottom dock's **[Logic](/docs/studio
 
 **Zoom lives in the [status bar](/docs/studio/interface#status-bar)**, at its right end, rather than in this bar or over the canvas: a **fit** picker (**Fit page**, **Fit width**, **Actual size**, **No fit**), the zoom buttons, a slider (double-click it for 100%) and the percentage (click it for 100%). The fit is remembered per document, so coming back to a file frames it the way you left it. It shows the zoom of the focused pane. There is no zoom on the **Code** half of a **Diff** editor, which is a code editor with nothing on it to zoom; the status bar shows no zoom controls there. See **[The canvas](/docs/studio/interface/canvas#pan-and-zoom)**.
 
-Editor-specific actions sit at the right of the bar: **Export**, in the **Code** editor.
+Editor-specific actions sit at the right of the bar: **Download** and **Upload**, in the **Code** editor.
 
 ## Next
 
