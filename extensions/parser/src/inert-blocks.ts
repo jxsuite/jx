@@ -13,11 +13,17 @@ import type { MdastNode } from "./types.ts";
 const INERT =
   /^(?:\s*(?:<!--(?:(?!-->)[\s\S])*-->|<!\[CDATA\[[^>]*\]\]>|<![A-Za-z][^>]*>|<\?[^>]*\?>))+\s*$/;
 
+/** A closing tag with no element open for it builds nothing either. */
+const CLOSERS = /^(?:\s*<\/[A-Za-z][A-Za-z0-9-]*\s*>)+\s*$/;
+
 const isInert = (node: MdastNode) => node.type === "html" && INERT.test(node.value ?? "");
 
 /** The writer gathers definitions at the end, so they say nothing about where a block stood. */
 const isDefinition = (node: MdastNode) =>
   node.type === "footnoteDefinition" || node.type === "definition";
+
+/** Whether `html` holds a start tag of `name`. */
+const opens = (html: string, name: string) => new RegExp(`<${name}[\\s/>]`, "i").test(html);
 
 /** A block's meaning without where it sat, so the same block matches in two texts. */
 const blockKey = (node: MdastNode) =>
@@ -110,12 +116,21 @@ export function keepInertBlocks(
 ): string {
   const held: { text: string; count: number; beforeDefinition: boolean }[] = [];
   const sourceKeys: string[] = [];
+  let opened = "";
   for (const node of parse(sourceBody).children ?? []) {
+    const html = node.type === "html" ? (node.value ?? "") : "";
+    const before = opened;
+    const stray =
+      CLOSERS.test(html) &&
+      [...html.matchAll(/<\/([A-Za-z][A-Za-z0-9-]*)/g)].every(
+        ([, name = ""]) => !opens(before, name),
+      );
+    opened += html;
     if (isDefinition(node)) {
       for (const comment of held) {
         comment.beforeDefinition = true;
       }
-    } else if (isInert(node)) {
+    } else if (isInert(node) || stray) {
       held.push({
         beforeDefinition: false,
         count: sourceKeys.length,
