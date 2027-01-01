@@ -661,6 +661,8 @@ export interface DataColumnMeta {
   type: string;
   pk?: boolean;
   nullable?: boolean;
+  /** The table's declared schema lists this column in `required`. */
+  required?: boolean;
 }
 
 /** Result of the data-rows route. */

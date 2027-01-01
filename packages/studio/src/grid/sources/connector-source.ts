@@ -118,6 +118,8 @@ export function createConnectorSource(connection: string | undefined, table: str
           field: meta.name,
           kind,
           pk: meta.pk === true,
+          // Not on a checkbox: untouched reads as unchecked, and the row would be refused anyway.
+          required: meta.required === true && kind !== "boolean",
           title: meta.name,
           widthHint: meta.pk ? 80 : undefined,
         };
@@ -167,6 +169,12 @@ export function createConnectorSource(connection: string | undefined, table: str
           for (const [field, value] of Object.entries(insert.cells)) {
             if (value !== null) {
               values[field] = value;
+            }
+          }
+          // An untouched checkbox shows unchecked, so a required one stores what it shows.
+          for (const meta of columnsMeta) {
+            if (meta.required && kindForSqlType(meta.type) === "boolean") {
+              values[meta.name] ??= false;
             }
           }
           const request: DataRowInsert = { table, values };
