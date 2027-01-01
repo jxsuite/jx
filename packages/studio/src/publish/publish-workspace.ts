@@ -659,29 +659,50 @@ const BUSY_REASON = "Wait for the current git operation to finish.";
 /** What the controls here started and are still waiting on: command ids, or `publish`. */
 const _started = reactive(new Set<string>());
 
+/**
+ * Whether a verb run from the keyboard's place here is still owed a home for it. A pointer press
+ * ends that: a reader who has clicked elsewhere is not to be pulled back.
+ */
+let _holding = false;
+
+function release(): void {
+  _holding = false;
+}
+
 /** Name a control that spins until its own `work` settles. */
 function start(id: string, work: Promise<unknown>): void {
-  const held = document.activeElement !== document.body;
+  if (document.activeElement !== document.body) {
+    _holding = true;
+    document.addEventListener("pointerdown", release, { capture: true, once: true });
+  }
   _started.add(id);
   void work.finally(() => {
     _started.delete(id);
-    if (held) {
-      requestAnimationFrame(() => setTimeout(keepKeyboardOnTab, 0));
-    }
+    holdKeyboard(_started.size === 0);
   });
 }
 
 /**
- * Give a keyboard that a verb lost to the selected Publish tab: a row's Switch goes once its branch
- * is current, Commit goes with the change it saved, and a button is off whenever git is working,
- * which can be again after its verb has settled.
+ * Give a keyboard that a verb lost to the selected Publish tab, once the frame is drawn: a row's
+ * Switch goes once its branch is current, Commit goes with the change it saved (long before a
+ * deploy it started settles), and a button is off whenever git is working.
  */
-function keepKeyboardOnTab(): void {
+function holdKeyboard(last = false): void {
+  if (!_holding) {
+    return;
+  }
+  requestAnimationFrame(() => setTimeout(keepKeyboardOnTab, 0, last));
+}
+
+function keepKeyboardOnTab(last: boolean): void {
   const active = document.activeElement;
-  if (!active || active === document.body || !active.isConnected) {
+  if (_holding && (!active || active === document.body || !active.isConnected)) {
     document
       .querySelector<HTMLElement>(`jx-tabs[part="tabs"] jx-tab[data-tab="${shell.publish.tab}"]`)
       ?.focus();
+  }
+  if (last) {
+    release();
   }
 }
 
@@ -1109,6 +1130,7 @@ export function renderPublishWorkspace(surface: CanvasSurface, tab: Tab): void {
         armGitPoll();
       }
       handle.update(view);
+      holdKeyboard();
       syncAdapterSection(paneId);
       // Deploys follows a deploy that finished since it was read, wherever that deploy was run.
       if (view.tab === "deploys" && deploysNeedReading()) {
@@ -1190,6 +1212,7 @@ export function attachReviewRegion(paneId: string, part: string, host: HTMLEleme
   scope.run(() => {
     effect(() => {
       handle.update(publishWorkspaceView(region, layout));
+      holdKeyboard();
     });
     /* The list is Review changes showing its changes, so it is what the home's own mount does
        while it stands: keep the status current while Publish is showing, and include what it has

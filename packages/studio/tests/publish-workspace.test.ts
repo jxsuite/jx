@@ -1533,3 +1533,44 @@ describe("the Branches tab from the keyboard", () => {
     expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="branches"]'));
   });
 });
+
+describe("a verb run from the Publish keyboard", () => {
+  const frame = () =>
+    new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+
+  async function switchButton(): Promise<HTMLElement> {
+    shell.publish.tab = "branches";
+    await draw();
+    await flush(6);
+    return host.querySelector<HTMLElement>('[part="switch"] button')!;
+  }
+
+  test("a commit puts the keyboard back on the Review changes tab", async () => {
+    shell.publish.tab = "review";
+    shell.git.commitMessage = "from the keyboard";
+    await drawReview();
+    await flush(6);
+    const commit = host.querySelector<HTMLElement>('[part="publish-button"] button')!;
+    commit.focus();
+    commit.click();
+    // A browser drops focus from a control that is disabled or removed; happy-dom does not.
+    commit.blur();
+    await flush(20);
+    await frame();
+    expect(asked()).toContain("gitCommit");
+    expect(document.activeElement).toBe(host.querySelector('[part="tab"][data-tab="review"]'));
+  });
+
+  test("a reader who pressed the pointer elsewhere is not pulled back", async () => {
+    const button = await switchButton();
+    button.focus();
+    button.click();
+    button.blur();
+    document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await flush(12);
+    await frame();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
