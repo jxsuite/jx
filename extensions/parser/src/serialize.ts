@@ -871,11 +871,15 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
       done = index + 1;
     }
   }
+  // Untouched text stays, empty or not: an empty label is what writes `:span[]`.
+  if (done === 0) {
+    return [{ type: "text", value }];
+  }
   out.push({ type: "text", value: value.slice(done) });
   return out.filter((node) => node.value !== "");
 }
 
-/** Writes every colon in the text under `node` that needs no escape as it is. */
+/** Writes bare the colons of plain words, and escapes those remark would leave open. */
 function holdProseColons(node: MdastNode) {
   if (!node.children) {
     return;

@@ -710,7 +710,7 @@ const CUSTOM_ELEMENT_NAME = /^[a-z][^A-Z]*-/;
 /**
  * Whether a text directive written with no label and no attributes names an element: a void element
  * or a custom element. Anything else is a colon in prose (`note:this`, `10:30am`, `:D`), which read
- * as an element would drop the words from the page (jx-markdown.md §4.2).
+ * as an element would drop the words from the page (jx-markdown.md §4.3).
  */
 export function isBareDirectiveElement(name: string): boolean {
   return CUSTOM_ELEMENT_NAME.test(name) || BARE_VOID_ELEMENTS.has(name);
