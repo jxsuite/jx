@@ -22,7 +22,13 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { Kysely, sql } from "kysely";
 import { buildProjectExtensionRegistry } from "@jxsuite/compiler/format-host";
 import { pushSectionOwners } from "@jxsuite/compiler/section-push";
-import { isBoolean, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
+import {
+  isBoolean,
+  isJsonObject,
+  isNonNullObject,
+  isNumber,
+  isString,
+} from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { loadDevVars, parseDevVars, projectDevEnv } from "./dev-vars.ts";
 import type { ProjectDevEnv } from "./dev-vars.ts";
@@ -273,6 +279,43 @@ async function primaryKeys(db: Db, kind: string, table: string): Promise<Set<str
     }
   }
   return new Set(["id"]);
+}
+
+/**
+ * Report a declared boolean or date column by its schema type. SQLite has neither, so introspection
+ * calls them INTEGER and TEXT, and the grid would draw a number box where a checkbox belongs.
+ * Boolean cells are read back as true/false to match.
+ */
+function asDeclared(
+  declared: TableDef | undefined,
+  columns: DataColumnMeta[],
+  rows: JsonObject[],
+): Pick<DataRowsResult, "columns" | "rows"> {
+  const properties = declared?.schema?.properties ?? {};
+  const booleans: string[] = [];
+  const typed = columns.map((column) => {
+    const field = properties[column.name];
+    if (!isNonNullObject(field)) {
+      return column;
+    }
+    if (field.type === "boolean") {
+      booleans.push(column.name);
+      return { ...column, type: "boolean" };
+    }
+    return field.type === "string" && field.format === "date"
+      ? { ...column, type: "date" }
+      : column;
+  });
+  const read = rows.map((row) => {
+    const out = { ...row };
+    for (const name of booleans) {
+      if (isNumber(out[name])) {
+        out[name] = out[name] !== 0;
+      }
+    }
+    return out;
+  });
+  return { columns: typed, rows: read };
 }
 
 /** Light storage coercion for admin writes, keyed on the introspected column types. */
@@ -599,7 +642,7 @@ export async function queryDataRows(
       qb = qb.orderBy(query.orderBy, query.dir === "desc" ? "desc" : "asc");
     }
     const rows = await qb.execute();
-    return { columns, rows, total };
+    return { ...asDeclared(project.tables[query.table], columns, rows), total };
   });
 }
 

@@ -93,6 +93,7 @@ beforeAll(() => {
         indexes: ["title"],
         schema: {
           properties: {
+            day: { format: "date", type: "string" },
             meta: { type: "object" },
             published: { type: "boolean" },
             tags: { items: { $ref: "#/data/tags" }, type: "array" },
@@ -367,6 +368,25 @@ describe("rows", () => {
       body: { table: "posts", values: { nope: "x" } },
     });
     expect(res!.status).toBe(400);
+  });
+
+  test("a declared boolean or date column is reported as its schema type", async () => {
+    await insertDataRow(TMP, {
+      table: "posts",
+      values: { day: "2026-03-04", published: false, title: "Typed" },
+    });
+    const page = await json<DataRowsResult>(
+      await call("GET", "/__studio/data/rows", {
+        params: { dir: ".", orderBy: "title", table: "posts" },
+      }),
+    );
+    const typeOf = (name: string) => page.columns.find((c) => c.name === name)?.type;
+    expect(typeOf("published")).toBe("boolean");
+    expect(typeOf("day")).toBe("date");
+    const typed = page.rows.find((r) => r.title === "Typed")!;
+    expect(typed.published).toBe(false);
+    expect(typed.day).toBe("2026-03-04");
+    await deleteDataRow(TMP, { pk: String(typed.id), table: "posts" });
   });
 
   test("lists rows with columns metadata, total, ordering, and paging", async () => {
