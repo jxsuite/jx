@@ -18,6 +18,7 @@
  * (`tests/head-panel.test.ts`). What is tested here is what Content still draws.
  */
 import {
+  answerPromptDialog,
   flush,
   installMockPlatform,
   pointer,
@@ -2453,14 +2454,37 @@ describe("custom attributes section", () => {
     expect(firstChild().attributes?.["data-x"]).toBeUndefined();
   });
 
-  test("+ Add attribute runs without mutating (an empty value is a delete)", async () => {
-    openDoc({ children: [{ attributes: { "data-x": "1" }, tagName: "div" }], tagName: "div" }, [
+  test("+ Add attribute asks for a name and writes it, on an element with none yet", async () => {
+    openDoc({ children: [{ tagName: "p" }], tagName: "div" }, ["children", 0]);
+    const c = await renderPanel();
+    action(section(c, "__custom")!, "+ Add attribute")!.click();
+    await flush();
+    const field = document.querySelector<HTMLInputElement>(
+      'jx-dialog input, [role="dialog"] input',
+    )!;
+    field.value = "data-role";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush();
+    expect(firstChild().attributes).toEqual({ "data-role": "true" });
+  });
+
+  test("+ Add attribute refuses a name the DOM cannot set, or one the element already has", async () => {
+    openDoc({ children: [{ attributes: { "data-x": "1" }, tagName: "p" }], tagName: "div" }, [
       "children",
       0,
     ]);
     const c = await renderPanel();
     action(section(c, "__custom")!, "+ Add attribute")!.click();
-    expect(Object.keys(firstChild().attributes!)).toEqual(["data-x"]);
+    await flush();
+    for (const refused of ["1x", "-x"]) {
+      await answerPromptDialog(refused);
+      expect(document.body.textContent).toContain("Start with a letter");
+    }
+    await answerPromptDialog("Data-X");
+    expect(document.body.textContent).toContain("This element already has data-x.");
+    expect(firstChild().attributes).toEqual({ "data-x": "1" });
+    await answerPromptDialog(null);
   });
 
   /** A div whose `data-level` reads a state entry, as `user-card`'s root does in the examples. */

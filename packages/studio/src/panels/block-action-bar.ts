@@ -1388,8 +1388,8 @@ function openConvertMenu(anchor: HTMLElement): void {
  * one.
  *
  * The rows are the tag popover's own Source rows (`sourceGroups`), so a value has one name on both
- * surfaces: inside a repeater the row's fields first, by their schema titles, then the page's
- * data.
+ * surfaces: inside a repeater the row's fields first, by their schema titles, then the page's data.
+ * A whole object or list is left out: a tag in text would print it as `[object Object]`.
  *
  * @param {HTMLElement} anchor
  */
@@ -1408,12 +1408,14 @@ function openMergeTagMenu(anchor: HTMLElement): void {
   );
   showBarMenu("insert", anchor, {
     commands: groups.flatMap((group) =>
-      group.rows.map((row) => ({
-        description: row.hint ?? "",
-        group: group.label,
-        label: row.label,
-        tag: row.value,
-      })),
+      group.rows
+        .filter((row) => !row.composite)
+        .map((row) => ({
+          description: row.hint ?? "",
+          group: group.label,
+          label: row.label,
+          tag: row.value,
+        })),
     ),
     onSelect: (cmd) => postApplyFormat({ command: "insertData", token: cmd.tag }),
     showFilter: true,

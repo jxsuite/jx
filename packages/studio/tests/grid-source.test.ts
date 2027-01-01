@@ -55,6 +55,10 @@ describe("gridTabLabel", () => {
     );
   });
 
+  test("names the redirect table", () => {
+    expect(gridTabLabel("grid://redirects")).toBe("Redirects · grid");
+  });
+
   test("returns null for non-grid ids", () => {
     expect(gridTabLabel("content/posts/a.md")).toBeNull();
   });

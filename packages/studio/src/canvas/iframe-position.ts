@@ -399,16 +399,37 @@ export function blocksInOrder(
  * {@link activeBlockAt} cannot answer this for a block that is itself stamped — the walk returns
  * that block immediately and never reaches the barrier above it. Caret navigation has to look
  * upward explicitly, or arrowing through the document would step into a component's internals.
+ *
+ * Content an instance holds in a slot is not sealed: it is the page's own, and its path runs
+ * through the instance's `children`. Sealing it left the block before a slotted paragraph
+ * unfindable, so Backspace at its start joined nothing.
  */
 function sealedInIsland(el: HTMLElement, container: HTMLElement): boolean {
+  let sealed = false;
   let cur = el.parentElement;
   while (cur && cur !== container) {
     if (isIslandBoundary(cur)) {
-      return true;
+      // The instance's own slot content settles it, whatever the component wraps the slot in.
+      if (cur.tagName.includes("-") && isSlotContentOf(el, cur)) {
+        return false;
+      }
+      sealed = true;
     }
     cur = cur.parentElement;
   }
-  return false;
+  return sealed;
+}
+
+/** Whether `el` is content the instance `host` holds: its path runs through the host's `children`. */
+function isSlotContentOf(el: HTMLElement, host: HTMLElement): boolean {
+  const { jxPath: hostKey } = host.dataset;
+  const { jxPath: key } = el.dataset;
+  if (hostKey === undefined || key === undefined) {
+    return false;
+  }
+  const hostPath = parseJxPath(hostKey);
+  const path = parseJxPath(key);
+  return path[hostPath.length] === "children" && hostPath.every((seg, i) => path[i] === seg);
 }
 
 /**

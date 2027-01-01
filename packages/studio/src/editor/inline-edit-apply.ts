@@ -97,8 +97,8 @@ export type CommitRefused = (path: JxPath, reason: RefusalReason) => void;
 /**
  * Why a write was refused ({@link bindingRefusal}).
  *
- * - `lost`: it would have dropped a binding the content holds, which is how a binding's current value
- *   comes to be stored in its place.
+ * - `lost`: it would have dropped a binding the content holds, which is how a binding's current
+ *   value comes to be stored in its place.
  * - `alone`: it would have left a binding that is printed standing as a string member of its own,
  *   where an array it yields is spliced in as nodes instead (spec.md §8.4).
  * - `markup`: a block it writes to, or removes, spells its content as a literal `innerHTML` or
@@ -654,7 +654,8 @@ function pruneEmptyAncestors(tab: Tab, path: JxPath): void {
   while (cur.length > 0) {
     const node = getNodeAtPath(tab.doc.document, cur);
     const kids = node?.children;
-    if (!node || !Array.isArray(kids) || kids.length > 0) {
+    // A component instance stays when its slot empties: it draws itself, and carries its props.
+    if (!node || !Array.isArray(kids) || kids.length > 0 || String(node.tagName).includes("-")) {
       return;
     }
     const parent = parentElementPath(cur);

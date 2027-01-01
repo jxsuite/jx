@@ -1,5 +1,27 @@
 # Changelog
 
+## [10.3.0](https://github.com/jxsuite/jx/compare/runtime-v10.2.1...runtime-v10.3.0) (2027-01-01)
+
+
+### Features
+
+* **runtime:** let a function body await, and read a canvas binding's state from its code (JTC.3) ([#1046](https://github.com/jxsuite/jx/issues/1046)) ([5ed81fb](https://github.com/jxsuite/jx/commit/5ed81fbe186afb2677be25af221e2fa81fad6a8d))
+
+
+### Bug Fixes
+
+* guard list rows in built pages, and keep a templated property's type in the interpreter ([#1195](https://github.com/jxsuite/jx/issues/1195)) ([3485f5c](https://github.com/jxsuite/jx/commit/3485f5c1093245c09614131c4282bc8a0e9efdfd))
+* **studio:** no raw error or undefined badge while writing a formula ([#1083](https://github.com/jxsuite/jx/issues/1083)) ([77e5136](https://github.com/jxsuite/jx/commit/77e5136040740bb2207f5fc9d97fb99940b56be2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.4.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.4
+
 ## [10.2.1](https://github.com/jxsuite/jx/compare/runtime-v10.2.0...runtime-v10.2.1) (2026-12-30)
 
 

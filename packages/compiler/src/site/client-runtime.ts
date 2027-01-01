@@ -197,7 +197,14 @@ export function importMapAssets(imports: Record<string, string>): string[] {
  * which path produced the map.
  */
 export function importMapAssetsInHtml(html: string): string[] {
-  const found: string[] = [];
+  return importMapEntriesInHtml(html).flatMap(([specifier, url]) =>
+    importMapAssets({ [specifier]: url }),
+  );
+}
+
+/** Every specifier and URL the import maps of a finished page hold, in order. */
+export function importMapEntriesInHtml(html: string): [string, string][] {
+  const found: [string, string][] = [];
   for (const match of html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)) {
     let map: JsonValue;
     try {
@@ -212,10 +219,11 @@ export function importMapAssetsInHtml(html: string): string[] {
     if (!isNonNullObject(imports)) {
       continue;
     }
-    const entries = Object.entries(imports).flatMap(([specifier, url]): [string, string][] =>
-      isString(url) ? [[specifier, url]] : [],
-    );
-    found.push(...importMapAssets(Object.fromEntries(entries)));
+    for (const [specifier, url] of Object.entries(imports)) {
+      if (isString(url)) {
+        found.push([specifier, url]);
+      }
+    }
   }
   return found;
 }

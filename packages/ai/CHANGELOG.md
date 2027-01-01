@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.4](https://github.com/jxsuite/jx/compare/ai-v1.0.3...ai-v1.0.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **ai:** keep the server up when an assistant reply is stopped ([#1113](https://github.com/jxsuite/jx/issues/1113)) ([4a85d2a](https://github.com/jxsuite/jx/commit/4a85d2a9b5812e139ee1640e8b0bf9045a6dcd03))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.3.1
+    * @jxsuite/schema bumped to 9.4.0
+
 ## [1.0.3](https://github.com/jxsuite/jx/compare/ai-v1.0.2...ai-v1.0.3) (2026-12-30)
 
 

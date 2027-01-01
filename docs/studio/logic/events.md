@@ -33,7 +33,7 @@ A repeating list is not an element, so it gets no Events section: there is nothi
 A condition node swaps what renders in one spot based on a value: a wizard step, a loading/ready/error switch, a client-side view. The section has two parts:
 
 - **Expression**: the value being switched on. Its **value source** chip offers **From data…** (a signal, or a value inside one) or **Mixed text**; a condition is inherently dynamic, so there is no fixed-value rung to drop to.
-- **Cases**: one row per case. Edit a case's key in place to rename it, click **→** to select that case and edit what it renders, or click the trash button to remove it. **Add case** adds another.
+- **Cases**: one row per case. Edit a case's key in place to rename it, click **→** to draw that case on the canvas, select it and edit what it renders, or click the trash button to remove it. **Add case** adds another.
 
 :::doc-note
 Studio has no gesture for creating a condition node yet. Add one in the **[Code editor](/docs/studio/logic/code)** (the format is described in **[Switching](/docs/framework/concepts/switching)**) and the Logic tab edits it from then on.
@@ -43,7 +43,7 @@ Studio has no gesture for creating a condition node yet. Add one in the **[Code 
 
 ### Add a binding
 
-Click **Add Event**. Studio creates a binding on the first free event name and points it at your file's first function, or starts an inline handler instead if the file has no functions yet. Each binding row then carries:
+Click **Add Event**. Studio creates a binding on the first event name that is free on every selected element and points it at your file's first function, or starts an inline handler instead if the file has no functions yet. Each binding row then carries:
 
 - The **event name**, a button that opens a menu: the names this element already binds, then the ten most common (`onclick`, `oninput`, `onchange`, `onsubmit`, `onkeydown`, `onkeyup`, `onfocus`, `onblur`, `onmouseenter`, `onmouseleave`), then **Other name…**, which asks for any name at all. Those ten are suggestions, not a list you are held to: `ondragover`, `onpointerdown`, `onwheel` and the custom events your own components emit are all bindable here. A name that is not an `on…` handler is refused. Changing the name moves the binding rather than making a second one.
 - The **value source** chip, one of the three ways to respond, below.

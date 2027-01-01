@@ -84,6 +84,7 @@ import { installStageGestures } from "../editor/shortcuts";
 import { scheduleCanvasRender } from "../canvas/canvas-render";
 import { paneRegion, paneStripRegion } from "../ui/regions";
 import { attachPaneChromeHost } from "./pane-context";
+import { repaint } from "./tab-strip";
 import { MAX_PANES, focusPane, workspace } from "../workspace/workspace";
 import { mountPaneGridSurface } from "../surfaces/pane-grid";
 import type { EffectScope } from "@vue/reactivity";
@@ -217,17 +218,17 @@ function cellState(paneId: string): CellState {
  *
  * Three properties it needs, and where each comes from:
  *
- * 1. _It must not disturb a control mid-interaction._ It moves the pane focus, never the DOM focus, so
- *    a text field in the context bar keeps its caret and its selection; and it fires on
+ * 1. _It must not disturb a control mid-interaction._ It moves the pane focus, never the DOM focus,
+ *    so a text field in the context bar keeps its caret and its selection; and it fires on
  *    `pointerdown`, before any gesture has begun. The pane SPLITTER is a sibling of the cells
  *    rather than a child of one, so a splitter drag never reaches this at all.
  * 2. _It must reach clicks inside the canvas._ It cannot: those land in a cross-origin iframe and
  *    never surface as a parent-realm pointer event. `canvas/iframe-host.ts`'s `hit` / `layoutHit`
  *    handlers are that seam and call {@link focusPane} themselves, from the pane that mounted the
  *    artboard.
- * 3. _It must cost nothing when the pane is already focused._ {@link focusPane} returns early in that
- *    case — the guard is in the module that owns focus, because a function handed a `paneId` may
- *    not read the focus (`scripts/check-pane-singletons.ts` rule 4).
+ * 3. _It must cost nothing when the pane is already focused._ {@link focusPane} returns early in
+ *    that case — the guard is in the module that owns focus, because a function handed a `paneId`
+ *    may not read the focus (`scripts/check-pane-singletons.ts` rule 4).
  *
  * CAPTURE phase, so a surface inside the cell that stops propagation cannot silently take the
  * pane's focus with it. `studio.ts`'s commit-on-parent-click listener is on `document`, so it still
@@ -329,6 +330,8 @@ function cellPart(paneId: string, part: PaneCellPart, element: HTMLElement): voi
   }
   if (part === "strip") {
     cell.strip = element;
+    // After the row is in the document with its region stamp, so the strip can resolve this host.
+    queueMicrotask(repaint);
     return;
   }
   if (part === "chrome") {
@@ -361,8 +364,8 @@ function cellPart(paneId: string, part: PaneCellPart, element: HTMLElement): voi
  *   frames, which is the whole reason it can find them. A frame released later is noticed only by
  *   whichever lazy `liveHosts` walk runs next, so its channel's `window` "message" listener and its
  *   overlay would outlive the pane.
- * - `disposePaneSurface` comes last, because it is what stops the artboards' render scopes and clears
- *   the record the hosts resolve through.
+ * - `disposePaneSurface` comes last, because it is what stops the artboards' render scopes and
+ *   clears the record the hosts resolve through.
  */
 function disposeCell(cell: CellState): void {
   cell.releaseDropZone?.();

@@ -301,6 +301,7 @@
     },
     "& [part=\"footer\"]": {
       "display": "flex",
+      "flexWrap": "wrap",
       "justifyContent": "flex-end",
       "alignItems": "center",
       "gap": "var(--jx-space-2)",

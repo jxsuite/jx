@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.1](https://github.com/jxsuite/jx/compare/catalog-v0.3.0...catalog-v0.3.1) (2027-01-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.3.1
+
 ## [0.3.0](https://github.com/jxsuite/jx/compare/catalog-v0.2.1...catalog-v0.3.0) (2026-12-30)
 
 

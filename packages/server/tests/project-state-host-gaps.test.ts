@@ -951,6 +951,9 @@ describe("the echo ledger and the recorded size and time", () => {
   });
 
   test("a size and time recorded within a tick are not trusted; older ones skip the read", async () => {
+    // The clock stands still: a machine that stalls past the tick would make these times trusted.
+    const now = Date.now();
+    using _clock = spyOn(Date, "now").mockReturnValue(now);
     const root = await project({ "data/a.json": '{"a":1}\n' });
     const watcher = fakeWatcher();
     let reads = 0;
@@ -984,7 +987,7 @@ describe("the echo ledger and the recorded size and time", () => {
     await host.idle(0);
     expect(types(events).filter((type) => type === "fileChanged")).toHaveLength(3);
     // Older than any tick: recorded at the next read, and trusted after it.
-    const old = new Date(Date.now() - 60_000);
+    const old = new Date(now - 60_000);
     await utimes(target, old, old);
     watcher.event("change", "data/a.json");
     await host.idle(0);

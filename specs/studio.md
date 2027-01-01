@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.49-draft\
+**Version:** 0.18.86-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -659,7 +659,7 @@ Expanding a row opens the entry's editor — name, type, prototype fields, expre
 
 **Renaming is collision-checked, and every refusal says so.** An empty name or a name the document already defines leaves the document untouched and prints the reason under the field, in a polite line that is there before the refusal (`studio-ui-guidelines.md` §13.2); an accepted rename carries the open row with it, so the editor being typed in is still the one on screen when the list repaints. A silent refusal here is worse than none: the field shows the new name, the document keeps the old one, and only the canvas can say which won.
 
-**The same entries are what a dynamic tag can read.** The tag popover's Source and the block action bar's Insert list (§6.9) offer every entry this panel lists that holds a value, with the paths into what it resolved to, under the name a person would call it and with the path a template reads beside it. The Site entries, planned under the name "Site › Name", are not built yet: the Data panel lists only the open document's entries (§3.6 is Partial), so the picker offers none of them. Inside a repeater they offer the row's fields first. A function is offered by neither, for the reason it has no value slot here.
+**The same entries are what a dynamic tag can read.** The tag popover's Source and the block action bar's Insert list (§6.9) offer every entry this panel lists that holds a value, with the paths into what it resolved to, under the name a person would call it and with the path a template reads beside it. The Insert list leaves out an entry or a row field that is known to be an object or a list, which a tag in text cannot print. The Site entries, planned under the name "Site › Name", are not built yet: the Data panel lists only the open document's entries (§3.6 is Partial), so the picker offers none of them. Inside a repeater they offer the row's fields first. A function is offered by neither, for the reason it has no value slot here.
 
 `data.expandRow` is the row verb — `{ name }` to open, `{ name, expanded: false }` to close, and a refusal listing the entries the document defines when the name is not one of them. It replaced a second verb that opened exactly one editor, from the second panel that listed the same names.
 
@@ -1450,7 +1450,7 @@ Blank input is rejected in place: the dialog stays open with negative help text 
 
 **A multilingual project asks for the language.** Where the project declares `i18n` (`site-architecture.md` §13), a Page has a **Language** picker and so does an Entry of a localized collection (a `{locale}` in its source); both start on the language the request names (`locale`, which the Content home's **New <item>** fills from the working language and the entries list from the entry being written), else on the working language (§20.6), and else on the default locale; a creation made without the dialog reads its own `locale` alone. A page in another language is written where `translationPathFor` puts it (`pages/fr-ca/<slug>.jxn`, opening at `/fr-ca/<slug>`, the default locale unprefixed under `prefix-except-default`). An entry is written in its language's folder as it is spelled on disk (`content/exhibitions/fr-CA/`), or the lowercase tag for a language with no folder yet; with no language there is nowhere to put it, and the refusal says so. A page's template follows its language until one is chosen: a page in a language with a layout named for it (`layouts/fr-ca.json`, or one under `layouts/fr-ca/`) starts in that layout, any other in the project's default. A new Collection is localized by default (**One folder per language**): its source is `./content/<name>/{locale}`, its first entry goes in the default locale's folder, and with own pages on it gets a template page in every language (`pages/<name>/[slug].jxn`, `pages/fr-ca/<name>/[slug].jxn`, …), each in its language's layout unless a template other than the default was chosen, so every language publishes its entries; the default locale's page names the route the summary states. A `locale` the project does not declare is refused by name.
 
-**A collection's own page is the starter's shape.** With **Give each item its own page** on, the template page is `pages/<name>/[slug].jxn` with `$paths: { contentType: "<name>" }` over the `slug` param, a `ContentEntry` state entry for the current entry, the chosen `$layout`, and a body bound to the entry's title and body: the shape the blog starter's `pages/[slug].jxn` ships, so a created collection renders exactly as a scaffolded one.
+**A collection's own page is the starter's shape.** With **Give each item its own page** on, the template page is `pages/<name>/[slug].jxn` with `$paths: { contentType: "<name>" }` over the `slug` param, a `ContentEntry` state entry for the current entry, the chosen `$layout`, and a body bound to the entry's title and body (the heading takes the field the collection titles its entries by, and a picture is bound to `cover` or else the first image field, where there is one): the shape the blog starter's `pages/[slug].jxn` ships, so a created collection renders exactly as a scaffolded one.
 
 Every door that created something before goes through this one: the Site panel's **+**, the Content home's **New <item>** (on the collection it shows), and the palette; `library.newEntry` and `content.newEntry` were second doors onto the same thing and are gone. The tree's **New File…** stays its own dialog, a developer's, and routes a collection folder into the New Entry flow below. The convert-to-component flow keeps its own transaction but takes its default tag and its refusals from the shared validator, and Add new's **Current selection** runs that same transaction, so the file is written only if the document took the reference. After a component is created its registry entry is written from the new definition, so the new card is in the Site panel and the Insert palette before the dialog has finished closing.
 
@@ -2546,7 +2546,7 @@ The segment and the bar's summary name the language **only when it differs from 
 
 ### 20.4 Translation Parity
 
-A project-level Navigator panel, **Languages**, listing one row per translation key and one column per declared locale. A cell is `present`, `stale` or `missing`, and each is a button that runs a command by id rather than calling a function — which is what makes every cell reachable from the palette and from automation, and what gets the per-state refusal for free.
+A project-level Navigator panel, **Languages**, listing one row per translation key and one column per declared locale. A cell is `present`, `stale` or `missing`, and each is a button that runs a command by id rather than calling a function — which is what makes every cell reachable from the palette and from automation, and what gets the per-state refusal for free. Only files that can be translated take a row: an entry of a content collection whose `source` has no `{locale}` segment serves every language and is not listed (`site-architecture.md` §13.3).
 
 **This is the surface the rest of the toolchain cannot provide.** The build is happy to ship a French page that has been wrong for six months, and `site-architecture.md` §13.5 will dutifully advertise it; the Files panel draws `fr/` the way it draws any directory, and a page nobody has translated is invisible precisely because the file that would prove it does not exist. Parity is a grid over absence.
 
@@ -2843,6 +2843,43 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.86-draft** (2027-01-01) — The Data panel keeps the definition hint on an expression that declares parameters, as it does on functions and assignments.
+- **0.18.85-draft** (2027-01-01) — An entry's form gives a field to each key its collection does not declare.
+- **0.18.84-draft** (2027-01-01) — Edit Text (F2) puts a caret in the selected block.
+- **0.18.83-draft** (2027-01-01) — Arrow keys, Home and End move among the Insert panel's cards.
+- **0.18.82-draft** (2027-01-01) — Opening a project gives a lost keyboard to the open document's tab.
+- **0.18.81-draft** (2027-01-01) — The Content home names its rows, gives list items a button, and moves the keyboard to the opened document's tab.
+- **0.18.80-draft** (2027-01-01) — The Page tab offers no fields on a grid's tab.
+- **0.18.79-draft** (2027-01-01) — The Media workspace keeps the keyboard through opening a file, saving its record and deleting it.
+- **0.18.78-draft** (2027-01-01) — History lists the grid's own delegate, which answers while the focused pane shows rows.
+- **0.18.77-draft** (2027-01-01) — A Value Source control is named with the field it belongs to.
+- **0.18.76-draft** (2027-01-01) — Typed names slugify as content routes do: accents fold and file names keep other scripts; tags, collection names and project names are ASCII, and never empty.
+- **0.18.75-draft** (2027-01-01) — The palette keeps Tab inside it while open and returns focus to its opener when it closes.
+- **0.18.74-draft** (2027-01-01) — §10: a bare Enter on a focused control presses the control and no longer inserts a paragraph after the selection.
+- **0.18.73-draft** (2027-01-01) — Insert panel cards are keyboard buttons with names, and their previews are inert.
+- **0.18.72-draft** (2027-01-01) — F6 and Shift+F6 step from the region last pressed in, typed in or given the keyboard, the canvas included, and step over a region that is not drawn.
+- **0.18.71-draft** (2027-01-01) — §7.1: adding a variable whose name the project already has is refused with a message instead of overwriting it, as is a name with no letter or digit; accented and non-Latin letters are kept in the variable name; and Enter in either add-row field adds.
+- **0.18.70-draft** (2027-01-01) — §6.2: the Custom section's add writes the initial value, or the initial keyword where there is none to write, custom properties included.
+- **0.18.69-draft** (2027-01-01) — §9.1.1: picking a kind in Add new with the pointer returns the caret to the name field.
+- **0.18.68-draft** (2027-01-01) — §5.3: an inserted img carries no alt, so the accessibility check lists it as missing.
+- **0.18.67-draft** (2027-01-01) — §5.3: a clicked Insert card that takes no block of its own is selected.
+- **0.18.66-draft** (2027-01-01) — §6.3: a numeric entry's Default refuses an emptied field and text that is not a number, keeping the stored value and saying why.
+- **0.18.65-draft** (2027-01-01) — ⇧ with the comma key resolves to `mod+shift+,`, so the Project settings chord fires.
+- **0.18.64-draft** (2027-01-01) — The Variables view gives no contrast verdict when either colour is translucent.
+- **0.18.63-draft** (2027-01-01) — Publishing commits an included file as it is now, and lists each changed file once.
+- **0.18.62-draft** (2027-01-01) — A deploy reports only a deployment started since its push.
+- **0.18.61-draft** (2027-01-01) — A pointer press returns the keyboard focus region to the pane.
+- **0.18.60-draft** (2027-01-01) — §22.8: a refused push after a commit stays in Problems.
+- **0.18.59-draft** (2027-01-01) — Discard restores a renamed file under its old name, which git status now carries.
+- **0.18.58-draft** (2027-01-01) — A build check no longer holds once a file is written.
+- **0.18.57-draft** (2027-01-01) — §5 Branches also lists branches that exist only on a remote; switching to one creates a local tracking branch.
+- **0.18.56-draft** (2027-01-01) — Discard goes back to the last commit, and is refused for a file that commit does not hold.
+- **0.18.55-draft** (2027-01-01) — §6.6: a repeater's Filter and Sort save typed text as a reference to the function it names, and From data… lists functions.
+- **0.18.54-draft** (2027-01-01) — §5.2: the Delete and Duplicate chords work with the keyboard in the Outline's tree.
+- **0.18.53-draft** (2027-01-01) — An Insert card clicked with a phrasing-only element (paragraph, heading, button, link, span) or a void element selected lands after it, or after the list or switch holding it, and is selected.
+- **0.18.52-draft** (2027-01-01) — §7 the font row mints a picked preset's token into the project's style (project.json) and saves it, so every page sees it.
+- **0.18.51-draft** (2027-01-01) — The canvas reads which state entries a binding uses from its code, function bodies included (§4.5).
+- **0.18.50-draft** (2027-01-01) — §10: Cmd+D / Ctrl+D fills down in a grid.
 - **0.18.49-draft** (2026-12-30) — §22.6 a store's picture has a focal point like the project's own.
 - **0.18.48-draft** (2026-12-30) — §9.3, §22.6 uploads and the media verbs work in an external store that allows writes.
 - **0.18.47-draft** (2026-12-30) — §9.3 and §22.6 the media library and pickers have a Location: the project, or an external store browsed by folder; nothing that writes is offered for a store's file.
@@ -3189,4 +3226,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.49-draft_
+_`@jxsuite/studio` Specification v0.18.86-draft_

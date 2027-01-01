@@ -139,6 +139,8 @@
 
 /* Cell content + in-cell editors. */
 .jx-grid-cell-content {
+  /* A row added with every cell empty is sized from its content, so an empty cell keeps a line. */
+  min-height: 1lh;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

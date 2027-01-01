@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.1](https://github.com/jxsuite/jx/compare/storage-webdav-v1.0.0...storage-webdav-v1.0.1) (2027-01-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.4.0
+    * @jxsuite/storage bumped to 1.0.1
+  * devDependencies
+    * @jxsuite/compiler bumped to 12.4.0
+    * @jxsuite/parser bumped to 7.0.0
+
 ## 1.0.0 (2026-12-30)
 
 

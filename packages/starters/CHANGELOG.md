@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.3.1](https://github.com/jxsuite/jx/compare/starters-v6.3.0...starters-v6.3.1) (2027-01-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.3.1
+  * devDependencies
+    * @jxsuite/parser bumped to 7.0.0
+    * @jxsuite/runtime bumped to 10.3.0
+    * @jxsuite/schema bumped to 9.4.0
+
 ## [6.3.0](https://github.com/jxsuite/jx/compare/starters-v6.2.0...starters-v6.3.0) (2026-12-30)
 
 

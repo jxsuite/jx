@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.11.6-draft\
+**Version:** 0.11.10-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -3322,6 +3322,10 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.11.10-draft** (2027-01-01) — §6.1: the interpreter writes an element property or instance prop from one whole expression with the expression’s own type.
+- **0.11.9-draft** (2027-01-01) — A Jx Notation writer refuses a document it cannot read back.
+- **0.11.8-draft** (2027-01-01) — §19.9: under trace, an unpicked target makes the steps that need it perform nothing, on every aggregate item, and a step left with no value reports none.
+- **0.11.7-draft** (2027-01-01) — A function body may await: the function made of it is async in every tier (§5.3).
 - **0.11.6-draft** (2026-12-30) — §8.1: a text or numeric property bound to a $ref that reads nothing leaves no attribute and no text, in the interpreter and in compiled output, where it wrote the word "undefined" or a 0.
 - **0.11.5-draft** (2026-12-30) — §13.4: a component's event handler bound to a project state entry it does not inherit fails the build.
 - **0.11.4-draft** (2026-12-22) — A Request's urlParams, a map of literals, references and templates or one reference to an object or query string, is appended to its url as a query string in both tiers and re-fetches when a value it reads changes, and url itself may be a reference; a compiler-timing Request resolves both against the build-time scope.
@@ -3520,4 +3524,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.11.6-draft — subject to revision_
+_Jx Specification v0.11.10-draft — subject to revision_

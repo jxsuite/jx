@@ -1205,6 +1205,19 @@ describe("the old dispatch — seven bare keys", () => {
     expect(childCount()).toBe(3);
   });
 
+  test("an Enter something already answered, like a dialog's confirm, inserts nothing", () => {
+    const tab = activeTab.value!;
+    tab.session.selection = [["children", 0]];
+    const field = document.createElement("div");
+    field.addEventListener("keydown", (e) => e.preventDefault());
+    document.body.append(field);
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" }),
+    );
+    field.remove();
+    expect(documentChildren().length).toBe(3);
+  });
+
   test("Enter inserts a paragraph after the selection and selects it", () => {
     const tab = activeTab.value!;
     tab.session.selection = [["children", 0]];

@@ -24,7 +24,7 @@ Connections are a section of [Project settings](/docs/studio/projects/settings),
 
 The new connection starts on the **sqlite** provider: a database file inside your project, no installation and no account. If that's where you want to stay, you're done. The file is created the first time the database is touched.
 
-To use a different backend, change the **Provider** (`provider`) field to one of the ids below. The form is generated from the provider's own settings, and every field carries its explanation.
+To use a different backend, change the **Provider** (`provider`) field to one of the ids below. The form lists the settings of every provider, so fill in only the ones for yours: each field carries its explanation, and the sections below say which belong to which.
 
 ## SQLite: a file in your project
 

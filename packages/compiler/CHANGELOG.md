@@ -1,5 +1,44 @@
 # Changelog
 
+## [12.4.0](https://github.com/jxsuite/jx/compare/compiler-v12.3.0...compiler-v12.4.0) (2027-01-01)
+
+
+### Features
+
+* **runtime:** let a function body await, and read a canvas binding's state from its code (JTC.3) ([#1046](https://github.com/jxsuite/jx/issues/1046)) ([5ed81fb](https://github.com/jxsuite/jx/commit/5ed81fbe186afb2677be25af221e2fa81fad6a8d))
+
+
+### Bug Fixes
+
+* **compiler:** bundle lit subpaths correctly under Node ([#1180](https://github.com/jxsuite/jx/issues/1180)) ([c8c491c](https://github.com/jxsuite/jx/commit/c8c491c8d41bc1f96a8802c79c273f4c4c9e97c0))
+* **compiler:** fail the build when a $paths data file cannot be used ([#1179](https://github.com/jxsuite/jx/issues/1179)) ([75f3c92](https://github.com/jxsuite/jx/commit/75f3c921a5fbd2f8841dba2b8543ee10ba2cfa2c))
+* **compiler:** give each flat page its own script module ([#1161](https://github.com/jxsuite/jx/issues/1161)) ([6f8790f](https://github.com/jxsuite/jx/commit/6f8790f80a1bd78f5abf165c27dca4fa66dbe134))
+* **compiler:** keep a built page's bindings typed and guarded ([#1184](https://github.com/jxsuite/jx/issues/1184)) ([463aca9](https://github.com/jxsuite/jx/commit/463aca9a36cb2e2906fcf35f2efaadfb06e703a1))
+* **compiler:** keep rows of a built list working ([#1182](https://github.com/jxsuite/jx/issues/1182)) ([b0e7332](https://github.com/jxsuite/jx/commit/b0e7332f0e9918eabb921285d103638d5766e354))
+* **compiler:** load the module of a form-associated component ([#1186](https://github.com/jxsuite/jx/issues/1186)) ([f6f4a8d](https://github.com/jxsuite/jx/commit/f6f4a8dbff6e702fe2ac71c28179eec396a1b066))
+* **compiler:** never look up an extension that is still being installed ([#1088](https://github.com/jxsuite/jx/issues/1088)) ([26036d8](https://github.com/jxsuite/jx/commit/26036d80d5ab30b632a4c2d10c7d8772f247582d))
+* **compiler:** read the project url without a trailing slash ([#1178](https://github.com/jxsuite/jx/issues/1178)) ([6833410](https://github.com/jxsuite/jx/commit/6833410c0d831f919844945fc4304e885d8f8040))
+* **compiler:** resolve an extension installed after the first look ([#1020](https://github.com/jxsuite/jx/issues/1020)) ([819f138](https://github.com/jxsuite/jx/commit/819f138478972db03de4ef3da40ae51b21f0541c))
+* **compiler:** write nothing for a row template that finds nothing ([#1160](https://github.com/jxsuite/jx/issues/1160)) ([4dd2fe8](https://github.com/jxsuite/jx/commit/4dd2fe838750150e7ec29bdc342a6dd996b2524c))
+* guard list rows in built pages, and keep a templated property's type in the interpreter ([#1195](https://github.com/jxsuite/jx/issues/1195)) ([3485f5c](https://github.com/jxsuite/jx/commit/3485f5c1093245c09614131c4282bc8a0e9efdfd))
+* **server:** redirect a directory route to its trailing slash in previews ([#1163](https://github.com/jxsuite/jx/issues/1163)) ([a56b5df](https://github.com/jxsuite/jx/commit/a56b5df2220e4265ff9edcf650ce31648ff1e2e2))
+* **studio:** handle #, ? and % in media file names ([#1078](https://github.com/jxsuite/jx/issues/1078)) ([e7fe304](https://github.com/jxsuite/jx/commit/e7fe30449cb12a3c613513f466cc66a75f66da3b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 2.2.0
+    * @jxsuite/erase bumped to 0.4.4
+    * @jxsuite/runtime bumped to 10.3.0
+    * @jxsuite/schema bumped to 9.4.0
+    * @jxsuite/site bumped to 5.1.1
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.3
+    * @jxsuite/connector bumped to 1.1.2
+    * @jxsuite/parser bumped to 7.0.0
+
 ## [12.3.0](https://github.com/jxsuite/jx/compare/compiler-v12.2.0...compiler-v12.3.0) (2026-12-30)
 
 

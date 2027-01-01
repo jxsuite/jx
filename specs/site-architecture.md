@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.42-draft\
+**Version:** 0.9.51-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -2363,6 +2363,8 @@ A service worker is unlike every other output in this section: it is **sticky**.
 
 **A precache URL that this build did not produce is a build error.** `cache.addAll()` is all-or-nothing, so one unreachable entry rejects the install and the worker never activates — with no error anywhere the author would look. The symptom is "the service worker does nothing", which is how it presented the first time this was run against a browser. The emitted worker also fetches precache entries individually rather than through `addAll()`, covering what the build cannot see.
 
+**A precached page brings what it loads.** For each page in `precache` the build adds the page's scripts, the modules they statically import (through the page's import map), its stylesheets and the stylesheets those `@import`, read from the finished files. A URL's query string is kept, because the cache matches the whole URL, and a URL whose decoded path leaves the output directory is never read. Without them a page opened offline is prerendered markup in which no component runs, and the first visit cannot keep them any other way: the page has loaded them before the worker answers a request. A dynamic `import()`, an image, and anything on another origin are not added; the author lists those that matter.
+
 An `offlineFallback` is added to `precache` if it is not already there, with a warning: a page that was never cached cannot be served when the network is gone, which is the only moment it exists for.
 
 **The cache name rotates on a configuration change, not on every build.** HTML is network-first and images are content-addressed, so a content-only deploy needs no rotation, and rotating anyway would discard a warm cache on every deploy for nothing.
@@ -2566,6 +2568,15 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.51-draft** (2027-01-01) — §4.3: an unusable $ref data file is a build error naming the route.
+- **0.9.50-draft** (2027-01-01) — §3.1: url is read without a trailing slash.
+- **0.9.49-draft** (2027-01-01) — §12.2: the preview servers redirect a directory route to its trailing slash and serve <route>.html.
+- **0.9.48-draft** (2027-01-01) — §6.4: the repeater example names its array with items.
+- **0.9.47-draft** (2027-01-01) — §14.2: a flat page's script module is <name>.app.js, and the not-found page loads its module from the site root.
+- **0.9.46-draft** (2027-01-01) — §9.3: a media reference percent-encodes a name holding #, ? or %, and the build, usage count and rename read it.
+- **0.9.45-draft** (2027-01-01) — §7.2 is Implemented: the Content home has the grid's View panel, its Table follows the saved view's columns, sort and grouping, and §7.1 names the Content home in place of the Browse canvas.
+- **0.9.44-draft** (2027-01-01) — A directory content source naming no format is read file by file, by each file's extension.
+- **0.9.43-draft** (2027-01-01) — A folder source with no format that is not a folder fails the load; Studio's grid lists every file the loader reads.
 - **0.9.42-draft** (2026-12-30) — §9.2.8 an image in an external store gets its own focal point too.
 - **0.9.41-draft** (2026-12-30) — §8.3 the title is written as text, and no text can end a script or style entry early.
 - **0.9.40-draft** (2026-12-30) — §9.2.2 an image wrapped in a `<picture>` keeps its styles, class, id and focal point on the `<img>`, inside a component instance too.

@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.4](https://github.com/jxsuite/jx/compare/import-v1.0.3...import-v1.0.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **import:** give an imported project a .gitignore ([#1168](https://github.com/jxsuite/jx/issues/1168)) ([dc5224e](https://github.com/jxsuite/jx/commit/dc5224ed82e0fd7cb0fb52b3ef7fe952bb088a93))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.4
+    * @jxsuite/protocol bumped to 8.3.1
+    * @jxsuite/schema bumped to 9.4.0
+  * optionalDependencies
+    * @jxsuite/compiler bumped to 12.4.0
+
 ## [1.0.3](https://github.com/jxsuite/jx/compare/import-v1.0.2...import-v1.0.3) (2026-12-30)
 
 

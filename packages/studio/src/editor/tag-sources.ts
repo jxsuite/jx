@@ -11,7 +11,7 @@
 import { dynamicTagPath, humanizeIdentifier, parseDynamicTag } from "@jxsuite/schema/dynamic-tag";
 import { tagLabel } from "../utils/edit-display";
 import { buildMergeTags } from "./merge-tags";
-import { repeaterItemFields } from "./repeater-scope";
+import { repeaterItemFields, repeaterItemIsObject } from "./repeater-scope";
 
 import type { JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import type { JxPath } from "../state";
@@ -61,18 +61,27 @@ export function sourceGroups(
   if (path.includes("map")) {
     // Fields that hold nodes are not listed unless asked for, and a text source is not that.
     const fields = repeaterItemFields(doc, path, config);
-    groups.push({
-      id: "row",
-      label: "This row",
-      rows: distinct([
-        ...fields.map((field) => ({
-          label: field.title ?? pathWords(field.token),
-          value: field.token,
-        })),
-        { label: "Whole item", value: "item" },
-        { label: "Row number", value: "index" },
-      ]),
+    /** Whether fields sit below this one. */
+    const holdsMore = (at: readonly string[]) =>
+      fields.some(
+        (other) => other.path.length > at.length && at.every((name, i) => other.path[i] === name),
+      );
+    const row = (label: string, value: string, composite: boolean): SourceRow =>
+      composite ? { composite, label, value } : { label, value };
+    const fieldRows = fields.map((field) => {
+      const label = field.title ?? pathWords(field.token);
+      // A list, an object or a field with fields of its own: nothing a tag in text can print.
+      const composite = field.isArray || field.isObject === true || holdsMore(field.path);
+      return row(label, field.token, composite);
     });
+    const hasMembers =
+      fields.some((field) => field.path.length > 0) || repeaterItemIsObject(doc, path, config);
+    const rows = [
+      ...fieldRows,
+      row("Whole item", "item", hasMembers),
+      { label: "Row number", value: "index" },
+    ];
+    groups.push({ id: "row", label: "This row", rows: distinct(rows) });
   }
   const state = buildMergeTags(doc.state, scope, null);
   if (state.length > 0) {
@@ -80,11 +89,17 @@ export function sourceGroups(
       id: "state",
       label: "Page data",
       rows: distinct(
-        state.map((tag) => ({
-          hint: scope === null ? "" : tag.hint,
-          label: pathWords(tag.token),
-          value: tag.token,
-        })),
+        state.map((tag) => {
+          const row: SourceRow = {
+            hint: scope === null ? "" : tag.hint,
+            label: pathWords(tag.token),
+            value: tag.token,
+          };
+          if (tag.composite) {
+            row.composite = true;
+          }
+          return row;
+        }),
       ),
     });
   }
