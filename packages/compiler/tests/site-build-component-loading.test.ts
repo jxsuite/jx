@@ -3,9 +3,9 @@
  *
  * Two defects lived here, both of which produced a silently broken element rather than an error:
  *
- * - The emitted module was named after the component's _source basename_, while the loader `<script>`
- *   and the CSS sidecar both use its `tagName` — so a component whose file name differed from its
- *   tag shipped a `<script>` pointing at a file that was never written (issue #111).
+ * - The emitted module was named after the component's _source basename_, while the loader
+ *   `<script>` and the CSS sidecar both use its `tagName` — so a component whose file name differed
+ *   from its tag shipped a `<script>` pointing at a file that was never written (issue #111).
  * - Used-component detection searched only the static page HTML, so a component referenced solely
  *   from inside an island's client template got no loader at all (issue #110).
  */
@@ -65,6 +65,74 @@ describe("buildSite — a style block's $description ships as a comment", () => 
     const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
     expect(html).toContain("/* why * / now */\n.jx-0 { color: red }");
     expect(html).toContain("/* Page defaults. */\nbody { margin: 0 }");
+  });
+});
+
+// ── A component only a live component draws is the page's too (compiler.md §8.1) ──
+
+describe("buildSite — a component drawn first in the browser", () => {
+  const TMP = resolve(import.meta.dir, "__test-comp-drawn-later__");
+
+  beforeAll(async () => {
+    rmSync(TMP, { force: true, recursive: true });
+    writeJSON(TMP, "project.json", { build: { outDir: "./dist" }, name: "Drawn Later" });
+    writeJSON(TMP, "pages/index.json", { children: [{ tagName: "dl-list" }], title: "Home" });
+    writeJSON(TMP, "pages/plain.json", { children: [{ tagName: "dl-badge" }], title: "Plain" });
+    // The list starts empty, so no page holds a `<dl-row>` until the browser fills it.
+    writeJSON(TMP, "components/dl-list.json", {
+      children: [
+        { onclick: { $ref: "#/state/add" }, tagName: "button", textContent: "Add" },
+        { $prototype: "Array", items: { $ref: "#/state/rows" }, map: { tagName: "dl-row" } },
+      ],
+      state: {
+        add: { $prototype: "Function", body: "state.rows.push(1);" },
+        rows: { default: [] },
+      },
+      style: { display: "block" },
+      tagName: "dl-list",
+    });
+    writeJSON(TMP, "components/dl-row.json", {
+      children: [{ tagName: "dl-badge" }, { tagName: "dl-list" }],
+      style: { display: "flex" },
+      tagName: "dl-row",
+    });
+    writeJSON(TMP, "components/dl-badge.json", {
+      children: [{ tagName: "b", textContent: "new" }],
+      style: { color: "red" },
+      tagName: "dl-badge",
+    });
+    writeJSON(TMP, "components/dl-unused.json", {
+      children: [{ tagName: "b", textContent: "unused" }],
+      style: { color: "blue" },
+      tagName: "dl-unused",
+    });
+    await buildSite(TMP, { verbose: false });
+  });
+
+  afterAll(() => {
+    rmSync(TMP, { force: true, recursive: true });
+  });
+
+  it("inlines its sheet, and the sheet of what it draws in turn", () => {
+    const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
+    expect(html).not.toContain("<dl-row");
+    expect(html).toContain("dl-row { display: flex }");
+    expect(html).toContain("dl-badge { display: block; color: red }");
+    expect(html).not.toContain("dl-unused");
+  });
+
+  it("loads its module, each after the modules it renders", () => {
+    const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
+    for (const tag of ["dl-list", "dl-row", "dl-badge"]) {
+      expect(html).toContain(`<script type="module" src="/components/${tag}.js">`);
+    }
+  });
+
+  it("leaves a page that only prerenders a static component with no script", () => {
+    const html = readFileSync(resolve(TMP, "dist/plain/index.html"), "utf8");
+    expect(html).toContain("dl-badge { display: block; color: red }");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("dl-row");
   });
 });
 

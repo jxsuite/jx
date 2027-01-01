@@ -164,6 +164,7 @@ import {
   observedAttributeProps,
   nextSlotId,
   orderComponentTags,
+  renderedComponentTags,
   preRenderComponentHtml,
   refReadsRuntimeOnlyState,
   resolveRefValue,
@@ -1367,6 +1368,7 @@ export async function buildSite(
           runtimeImports,
           scriptOrder,
           { reach: caseReach, tags: caseTags },
+          componentDefs,
         );
       }
 
@@ -3666,6 +3668,7 @@ function expandComponents(
  * @param {object} cases - The external `$switch` cases (spec.md §14.1): every generated case tag,
  *   and what each module that renders a case, or a component a case declares, reaches. A case is
  *   loaded by the switch that renders it, never by a `<script>`.
+ * @param {ReadonlyMap<string, JxElement>} definitions - TagName → component definition
  * @returns {string}
  */
 function injectComponentScripts(
@@ -3680,14 +3683,32 @@ function injectComponentScripts(
     tags: ReadonlySet<string>;
     reach: ReadonlyMap<string, readonly string[]>;
   },
+  definitions: ReadonlyMap<string, JxElement>,
 ) {
-  // A component reaches a page two ways: as a literal tag in the static HTML, or referenced only
+  // A component reaches a page three ways. Two are in what the page ships: as a literal tag in the static HTML, or referenced only
   // From inside an island's client template — in which case the tag exists solely in the island's
   // Compiled JS and never in the HTML the page ships. Searching the HTML alone missed the second
   // Kind entirely, so its module was never loaded and the element sat in the DOM un-upgraded.
   const inHtml = (tag: string) => html.includes(`<${tag}`); // Matches <tag> and <tag ...>
   const inIsland = (tag: string) => islandSource.includes(`<${tag}`);
   const direct = new Set(allComponentTags.filter((tag: string) => inHtml(tag) || inIsland(tag)));
+  /* The third way: a component whose module this page loads renders it. The prerender holds no
+     such tag when nothing drew it at build time (a repeater over a list the browser fills), so it
+     is read from the definition (compiler.md §8.1), and each one found is asked in turn. */
+  const fromModule = new Set<string>();
+  const shipsModule = (tag: string) => inIsland(tag) || fromModule.has(tag) || !staticTags.has(tag);
+  // What a case renders is loaded by the case's own module, so a case is not asked.
+  const queue = [...direct].filter((tag) => shipsModule(tag) && !cases.tags.has(tag));
+  for (const tag of queue) {
+    const definition = definitions.get(tag);
+    for (const next of definition ? renderedComponentTags(definition, definitions) : []) {
+      if (!fromModule.has(next)) {
+        fromModule.add(next);
+        direct.add(next);
+        queue.push(next);
+      }
+    }
+  }
   /* A module that renders a case imports it, and one that declares a component imports that: no
      scan of this page sees either. They count as used for the sheets, in first-seen order, and for
      no script (a case's module is loaded by the switch that renders it). */
@@ -3735,8 +3756,7 @@ function injectComponentScripts(
   // That module is what fills the element in client-side. This holds when the tag ALSO appears in
   // The static HTML: those instances are prerendered, but the ones the island creates are not.
   const jsTags = scriptOrder.filter(
-    (tag: string) =>
-      direct.has(tag) && !cases.tags.has(tag) && (inIsland(tag) || !staticTags.has(tag)),
+    (tag: string) => direct.has(tag) && !cases.tags.has(tag) && shipsModule(tag),
   );
   if (jsTags.length === 0) {
     return intoHead([styleBlock]);
