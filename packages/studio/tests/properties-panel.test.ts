@@ -18,6 +18,7 @@
  * (`tests/head-panel.test.ts`). What is tested here is what Content still draws.
  */
 import {
+  answerPromptDialog,
   flush,
   installMockPlatform,
   pointer,
@@ -2466,6 +2467,22 @@ describe("custom attributes section", () => {
     field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
     await flush();
     expect(firstChild().attributes).toEqual({ "data-role": "true" });
+  });
+
+  test("+ Add attribute refuses a name the DOM cannot set, or one the element already has", async () => {
+    openDoc({ children: [{ attributes: { "data-x": "1" }, tagName: "p" }], tagName: "div" }, [
+      "children",
+      0,
+    ]);
+    const c = await renderPanel();
+    action(section(c, "__custom")!, "+ Add attribute")!.click();
+    await flush();
+    await answerPromptDialog("1x");
+    expect(document.body.textContent).toContain("Start with a letter");
+    await answerPromptDialog("Data-X");
+    expect(document.body.textContent).toContain("This element already has data-x.");
+    expect(firstChild().attributes).toEqual({ "data-x": "1" });
+    await answerPromptDialog(null);
   });
 
   /** A div whose `data-level` reads a state entry, as `user-card`'s root does in the examples. */

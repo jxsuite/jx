@@ -1549,6 +1549,24 @@ describe("Logic tab — adding an event to several elements", () => {
   });
 });
 
+describe("Logic tab — adding an event when every common name is taken", () => {
+  test("warns and leaves every handler as it was", async () => {
+    const handler = { $prototype: "Function", body: "a()" };
+    const full: JxMutableNode = { tagName: "button" };
+    for (const name of EVENT_NAMES) {
+      full[name] = handler;
+    }
+    const c = await logic({ children: [full], tagName: "div" });
+    resetNotifications();
+    press(c.querySelector('[part="add-event"]'));
+    await settle();
+    expect([...toasts, ...problems].map((n) => n.message)).toContain(
+      "Every common event is already bound here. Pick Other name on a binding instead.",
+    );
+    expect(getNodeAtPath(activeTab.value!.doc.document, ["children", 0])).toEqual(full);
+  });
+});
+
 describe("Logic tab — a live formula result", () => {
   test("repaints the open formula when it lands after the paint that asked", async () => {
     const c = await logic(makeDoc());

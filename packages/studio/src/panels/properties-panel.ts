@@ -2266,8 +2266,9 @@ async function addCustomAttribute(path: JxPath, taken: string[]) {
     placeholder: "data-role",
     validate: (candidate) => {
       const next = candidate.trim();
-      if (!/^[^\s"'/<=>]+$/.test(next)) {
-        return "Enter a name with no spaces, quotes, slashes or equals signs.";
+      // The first character is held to XML's Name rule, which `setAttribute` enforces on the canvas.
+      if (!/^[\p{L}_:][^\s"'/<=>]*$/u.test(next)) {
+        return "Start with a letter, and use no spaces, quotes, slashes or equals signs.";
       }
       // HTML attribute names ignore ASCII case, so `Data-Role` is the `data-role` already there.
       const clash = taken.find((attr) => attr.toLowerCase() === next.toLowerCase());
