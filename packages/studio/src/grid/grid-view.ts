@@ -285,12 +285,39 @@ export function createGridView(host: HTMLElement, controller: GridController): G
       return;
     }
     suppress = true;
+    /* Replacing the data drops the selection back to the first cell, so a second Delete Rows
+       would mark row 1. Note where it was and put it back. */
+    const keepSelection = rememberSelection();
     void table
       .replaceData(controller.effectiveRows())
+      .then(keepSelection)
       .catch(() => {})
       .finally(() => {
         suppress = false;
       });
+  };
+
+  /** A function that draws the selected range again; a row that has gone hands over to its place. */
+  const rememberSelection = () => {
+    const cells = table.getRanges()[0]?.getCells() ?? [];
+    const order = table.getRows("active").map((row) => rowKeyOf(row));
+    const marks = [cells[0]?.[0], cells.at(-1)?.at(-1)].map((cell) => {
+      const key = cell ? rowKeyOf(cell.getRow()) : "";
+      return { at: Math.max(order.indexOf(key), 0), field: cell?.getField() ?? "", key };
+    });
+    return () => {
+      if (cells.length === 0) {
+        return;
+      }
+      const rows = table.getRows("active");
+      const [start, end] = marks.map(({ at, field, key }) => {
+        const row = table.getRow(key) || rows[Math.min(at, rows.length - 1)];
+        return row?.getCells().find((cell) => cell.getField() === field);
+      });
+      if (start && end) {
+        table.addRange(start, end);
+      }
+    };
   };
 
   controller.bindView({ refreshData });

@@ -469,6 +469,21 @@ describe("buffer → table sync", () => {
     expect(lastData.find((r) => r[ROW_KEY_FIELD] === "a")!.title).toBe("One");
   });
 
+  test("deleting rows keeps the selection where it was", async () => {
+    const { controller, table, view } = await setupView();
+    table.emit("tableBuilt");
+    // SAFETY: row "b" is in the data this view was set up with.
+    const row = table.getRow("b") as FakeRow;
+    table.addRange(row.cells[0]!, row.cells.at(-1)!);
+
+    controller.deleteRows(view.getSelectedRowKeys());
+    // The real table forgets its selection when its data is replaced.
+    table.ranges = [];
+    await flush();
+
+    expect(view.getSelectedRowKeys()).toEqual(["b"]);
+  });
+
   test("controller.addRow refreshes the table with the pending insert appended", async () => {
     const { controller, table } = await setupView();
     table.emit("tableBuilt");
