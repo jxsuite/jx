@@ -46,8 +46,10 @@ import {
   PROTOTYPE_DIRECTIVE_NAMES,
   styleAttributeName,
   isBareDirectiveElement,
+  transpileJxMarkdown,
 } from "./transpile.ts";
 import { keepInertBlocks } from "./inert-blocks.ts";
+import { keepSourceBlocks } from "./source-blocks.ts";
 import {
   bodyText,
   frontmatterText,
@@ -2704,25 +2706,19 @@ function serializeRoundtrip<ScopeValue>(
 
   let body = "";
   if (hasChildren && !(ownsChildren && opts.frontmatter !== false)) {
-    const mdast = jxToMdast(doc, opts);
     const markers =
       opts.source === undefined
         ? { bullet: "-", emphasis: "*", strong: "*" }
         : sourceMarkers(opts.source);
-    const processor = createProcessor()
-      .use(remarkGfm)
-      .use(remarkJxDirective)
-      .use(remarkStringifyPlugin, {
-        ...markers,
-        handlers: { jxRaw: (node: MdastNode) => node.value ?? "" },
-        unsafe: LABEL_UNSAFE,
+    body = writeBody(doc, opts, markers);
+    if (opts.source !== undefined) {
+      const source = bodyText(opts.source);
+      body = keepSourceBlocks(keepInertBlocks(body, source, parseMarkdown), source, {
+        parse: parseMarkdown,
+        rewrite: (markdown) => writeBody(readBody(markdown), opts, markers).trim(),
       });
-    // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
-    holdAddresses(mdast);
-    holdProseColons(mdast);
-    body = releaseHeld(processor.stringify(mdast));
-  }
-  if (opts.source !== undefined) {
+    }
+  } else if (opts.source !== undefined) {
     body = keepInertBlocks(body, bodyText(opts.source), parseMarkdown);
   }
   lines.push(body);
@@ -2732,6 +2728,35 @@ function serializeRoundtrip<ScopeValue>(
   return opts.source !== undefined && usesCrlf(opts.source)
     ? text.replaceAll(/\r?\n/g, "\r\n")
     : text;
+}
+
+/** A body read on its own: the leading line keeps a `---` from reading as frontmatter. */
+function readBody(markdown: string): JxDocument {
+  return transpileJxMarkdown(`\n${markdown}`);
+}
+
+/** The Markdown of a document's children. */
+function writeBody(
+  doc: JxElement,
+  opts: Pick<SerializeOptions, "allowlist" | "source">,
+  markers: MarkdownMarkers | { bullet: string; emphasis: string; strong: string },
+): string {
+  if (!Array.isArray(doc.children) || doc.children.length === 0) {
+    return "";
+  }
+  const mdast = jxToMdast(doc, opts);
+  const processor = createProcessor()
+    .use(remarkGfm)
+    .use(remarkJxDirective)
+    .use(remarkStringifyPlugin, {
+      ...markers,
+      handlers: { jxRaw: (node: MdastNode) => node.value ?? "" },
+      unsafe: LABEL_UNSAFE,
+    });
+  // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
+  holdAddresses(mdast);
+  holdProseColons(mdast);
+  return releaseHeld(processor.stringify(mdast));
 }
 
 /**
