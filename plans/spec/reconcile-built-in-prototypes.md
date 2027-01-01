@@ -4,8 +4,7 @@ disposition: reconcile
 claims:
   - spec.md#12.1
   - spec.md#12.5
-requires:
-  - spec/web-api-prototype-parity-readable-stream
+requires: []
 workspaces:
   - packages/schema
   - packages/runtime
@@ -23,7 +22,7 @@ Both sections describe how a `$prototype` name resolves with no `$src`, and both
 
 `specs/spec.md` §12.1, line 1311:
 
-> **Status: Partial.** `Function`, `LocalStorage`, `SessionStorage` and `Request` resolve in the interpreter, except `Request`'s URL params (§11.1); their compiled lowering is §11.2's. The compile-time rows do not match the code: there is no `MarkdownFile` (the parser's manifest, `extensions/parser/jx-extension.json`, names it `Markdown`); `MarkdownCollection`, `ContentCollection` and `ContentEntry` resolve only through the extension registry, once `@jxsuite/parser` is listed in `project.json` `extensions` (`registryClassPath` in `packages/compiler/src/site/prototype-resolver.ts`); `Array` is a children-level node (§10), not a state prototype; and the runtime built-ins `URLSearchParams`, `Cookie`, `IndexedDB`, `Set`, `Map`, `FormData`, `Blob` and `ReadableStream` (§11.2) are missing from the table.
+> **Status: Partial.** `Function`, `LocalStorage`, `SessionStorage` and `Request` resolve in the interpreter, except `Request`'s URL params (§11.1); their compiled lowering is §11.2's. The compile-time rows do not match the code: there is no `MarkdownFile` (the parser's manifest, `extensions/parser/jx-extension.json`, names it `Markdown`); `MarkdownCollection`, `ContentCollection` and `ContentEntry` resolve only through the extension registry, once `@jxsuite/parser` is listed in `project.json` `extensions` (`registryClassPath` in `packages/compiler/src/site/prototype-resolver.ts`); `Array` is a children-level node (§10), not a state prototype; and the runtime built-ins `URLSearchParams`, `Cookie`, `IndexedDB`, `Set`, `Map`, `FormData` and `Blob` (§11.2) are missing from the table.
 
 `specs/spec.md` §12.5, line 1455:
 
@@ -31,7 +30,7 @@ Both sections describe how a `$prototype` name resolves with no `$src`, and both
 
 Re-verified against the working tree on 2026-09-27. Everything both markers say holds:
 
-- **Built-in names.** `BUILT_IN_PROTOTYPES` (`packages/schema/defs/external-class-def.schema.ts`) lists 13 names, `Function` and `Array` among them, and nothing reads it. The interpreter's `resolvePrototype` (`packages/runtime/src/runtime.ts`) has a case for each Web API name (`ReadableStream` returns `null`), no `Array` case, and a `default` that warns `unknown $prototype` and returns `ref(null)`. `Function` goes through `resolveFunction`.
+- **Built-in names.** `BUILT_IN_PROTOTYPES` (`packages/schema/defs/external-class-def.schema.ts`) lists 12 names, `Function` and `Array` among them, and `isExternalClassDef` (`packages/compiler/src/shared.ts`) reads it. The interpreter's `resolvePrototype` (`packages/runtime/src/runtime.ts`) has a case for each Web API name, no `Array` case, and a `default` that warns `unknown $prototype` and returns `ref(null)`. `Function` goes through `resolveFunction`.
 - **Content classes.** `extensions/parser/jx-extension.json` lists `Markdown`, `Csv`, `MarkdownCollection`, `ContentCollection`, `ContentEntry` and `Content`. `Markdown` is the format class whose instance `resolve()` parses one file into a `MarkdownFileResult` (parser.md §3), and `@jxsuite/parser/Markdown.class.json` is an exported path. No `MarkdownFile` class or descriptor exists.
 - **The site build.** `resolvePrototypes` (`packages/compiler/src/site/prototype-resolver.ts`) skips `SKIP_PROTOTYPES` (`Function`, `LocalStorage`, `SessionStorage`, `Array`), lowers a non-compiler-timed entry through `registry.byName`, and otherwise maps `imports[name] ?? registryClassPath(...)`. A name nothing maps is left in place with no warning; what the page then gets is compiler.md §3's.
 - **Cascading.** `injectContext` (`packages/site/src/context.ts`) merges `project.json` `imports` under the page's, the page winning. No source reads a `site.json`.
@@ -54,7 +53,7 @@ The census missed two things, and both change what the rewrite can say.
 
 - The landed `urlParams` work (spec.md §11.1) owns the `Request` row's phrase "HTTP fetch with reactive URL params" and removed "except `Request`'s URL params (§11.1)" from §12.1's marker. This plan keeps that row's description exactly as it stands.
 - extensions.md §3 now makes `$src`, then `imports`, then the manifest class hold at every `timing`, lowering included (landed), so the order §12.5 states is true on `resolvePrototypes`' lowering branch.
-- `plan:spec/web-api-prototype-parity-readable-stream` decides whether `ReadableStream` is a built-in at all (its recommendation: remove it from `BUILT_IN_PROTOTYPES`, the runtime and §11.2). §12.1's list cannot be written until that is settled, and its integration contract already says this plan's table does not list the name. It also edits `BUILT_IN_PROTOTYPES` in `defs/external-class-def.schema.ts`, which this plan moves, and §12.1's marker, which this plan replaces, and it adds the runtime test "every built-in prototype but Function and Array resolves without the unknown-prototype warning", which this plan reuses as its drift test instead of writing a second one.
+- `ReadableStream` is not a built-in (spec.md §11.2's `**Removed**` row, landed), so this plan's table does not list the name. That work added the runtime test "every built-in but Function and Array resolves without the unknown-prototype warning", which this plan reuses as its drift test instead of writing a second one.
 
 ## Outcome
 
@@ -87,9 +86,9 @@ The census missed two things, and both change what the rewrite can say.
 
 ## Implementation
 
-One pull request, after `plan:spec/web-api-prototype-parity-readable-stream` has landed.
+One pull request.
 
-1. **`packages/schema/src/guards.ts`.** Move `BUILT_IN_PROTOTYPES` here from `defs/external-class-def.schema.ts`, with the members `plan:spec/web-api-prototype-parity-readable-stream` leaves it (12 names under its recommended remove, 13 if it keeps `ReadableStream`), `as const`, next to `isPrototypeDef`. Add `export function isBuiltInPrototype(name: unknown): boolean` returning `typeof name === "string" && (BUILT_IN_PROTOTYPES as readonly string[]).includes(name)`. Its doc comment says the list is spec.md §12.1's, and that `Array` is reserved although it names the §10 children node. In `defs/external-class-def.schema.ts`, replace the declaration with `export { BUILT_IN_PROTOTYPES } from "../src/guards.ts";`, following `defs/expression-node.schema.ts`, which imports from `../src/intl.ts`. `defs/index.ts` is unchanged. The constant moves because `guards.ts` is what the runtime already imports, and the defs module would bring a schema object into the browser runtime for one array.
+1. **`packages/schema/src/guards.ts`.** Move `BUILT_IN_PROTOTYPES` here from `defs/external-class-def.schema.ts`, with its 12 names, `as const`, next to `isPrototypeDef`. Add `export function isBuiltInPrototype(name: unknown): boolean` returning `typeof name === "string" && (BUILT_IN_PROTOTYPES as readonly string[]).includes(name)`. Its doc comment says the list is spec.md §12.1's, and that `Array` is reserved although it names the §10 children node. In `defs/external-class-def.schema.ts`, replace the declaration with `export { BUILT_IN_PROTOTYPES } from "../src/guards.ts";`, following `defs/expression-node.schema.ts`, which imports from `../src/intl.ts`. `defs/index.ts` is unchanged. The constant moves because `guards.ts` is what the runtime already imports, and the defs module would bring a schema object into the browser runtime for one array.
 2. **`packages/runtime/src/runtime.ts`.** Import `isBuiltInPrototype` from `@jxsuite/schema/guards`, beside the guards already imported.
    - `buildScope`, pass 0: inside `if (mapped)`, before the `.class.json` check, add ``if (isBuiltInPrototype(def.$prototype)) { console.warn(`Jx: import "${def.$prototype}" is ignored: "${def.$prototype}" is a built-in $prototype`); continue; }``. The comment above the pass says built-in names are never mapped (spec §12.5).
    - `resolvePrototype`: `if (def.$src)` becomes `if (def.$src && !isBuiltInPrototype(def.$prototype))`. When `def.$src` is set on a built-in name, warn `Jx: $src on "${key}" is ignored: "${def.$prototype}" is a built-in $prototype` and fall through to the switch. `Function` never reaches here, because `isPrototypeDef` excludes it.
@@ -122,7 +121,7 @@ Run `bun test --isolate --coverage` from `packages/schema`, `packages/runtime` a
 **`packages/runtime/tests/runtime.test.ts`** (describe `resolvePrototype`)
 
 - `a $src on a built-in name is ignored with a warning`: `{ $prototype: "Map", $src: "./x.class.json", default: { a: 1 } }` resolves to a `Map` whose `get("a")` is `1`. The warning names the entry's key and contains `is a built-in $prototype`, and a spy on `global.fetch` is never called. Before the change the entry goes to `resolveExternalPrototype`, so the case fails.
-- No new drift test. "every built-in prototype but Function and Array resolves without the unknown-prototype warning", which `plan:spec/web-api-prototype-parity-readable-stream` adds here, already iterates `BUILT_IN_PROTOTYPES` from `@jxsuite/schema/defs`, and still does through the re-export. It must stay green unchanged.
+- No new drift test. "every built-in but Function and Array resolves without the unknown-prototype warning" already iterates `BUILT_IN_PROTOTYPES` from `@jxsuite/schema/defs`, and still does through the re-export. It must stay green unchanged.
 
 **`packages/compiler/tests/prototype-resolver.test.ts`**
 
@@ -152,7 +151,7 @@ Run `bun test --isolate --coverage` from `packages/schema`, `packages/runtime` a
 
    "Jx provides these `$prototype` names as built-ins. Each resolves by name with no `imports` entry or `$src`, and a built-in name always means the built-in. An `imports` entry or an extension class with the same name is not consulted (§12.5), and a `$src` on any built-in but `Function` is ignored (§12.2)."
 
-   The new table has one row per `BUILT_IN_PROTOTYPES` name but `Array`. Its `Request` description is §12.1's existing one, verbatim (today "HTTP fetch with reactive URL params"). It has no `ReadableStream` row under `plan:spec/web-api-prototype-parity-readable-stream`'s recommended remove. If that plan keeps the name (defer or implement), a `ReadableStream` row follows `Blob`, specified in §11.2, its description saying Future under defer.
+   The new table has one row per `BUILT_IN_PROTOTYPES` name but `Array`. Its `Request` description is §12.1's existing one, verbatim (today "HTTP fetch with reactive URL params"). It has no `ReadableStream` row, because §11.2 removed the name.
 
    | Prototype         | Description                                                | Specified in       |
    | ----------------- | ---------------------------------------------------------- | ------------------ |

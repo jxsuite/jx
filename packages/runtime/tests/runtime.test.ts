@@ -30,6 +30,7 @@ import {
 import { CALL_DEPTH_EXCEEDED, evaluateExpression, isMutating } from "../src/expression";
 import { BASE } from "./base-url.ts";
 import { adoptedCSS, elementCSS } from "./style-text.ts";
+import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { isFunction } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxDocument, JxElement } from "@jxsuite/schema/types";
 import type { JxScope, JxScopeValue } from "../src/types";
@@ -1359,10 +1360,96 @@ describe("resolvePrototype", () => {
     expect(result).toBeInstanceOf(Blob);
   });
 
-  test("ReadableStream: returns null", async () => {
-    const state = reactive<JxScope>({});
-    const result = await resolvePrototype({ $prototype: "ReadableStream" }, state, "rs");
-    expect(result).toBeNull();
+  test("every built-in but Function and Array resolves without the unknown-prototype warning", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    const original = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+    const request = { addEventListener: () => {} };
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      value: { open: () => request },
+    });
+    try {
+      for (const $prototype of BUILT_IN_PROTOTYPES) {
+        if ($prototype !== "Function" && $prototype !== "Array") {
+          const def = { $prototype, database: "d", manual: true, store: "s", url: "/x" };
+          await resolvePrototype(def, reactive<JxScope>({}), "builtin");
+        }
+      }
+      expect(warn.mock.calls).toEqual([]);
+    } finally {
+      if (original) {
+        Object.defineProperty(globalThis, "indexedDB", original);
+      } else {
+        Reflect.deleteProperty(globalThis, "indexedDB");
+      }
+      localStorage.clear();
+      sessionStorage.clear();
+      warn.mockRestore();
+    }
+  });
+
+  test("Cookie: a browser that refuses cookies leaves the default, and a write stays in memory", async () => {
+    const refused = mock(() => {
+      throw new DOMException("refused", "SecurityError");
+    });
+    Object.defineProperty(document, "cookie", { configurable: true, get: refused, set: refused });
+    try {
+      const def = { $prototype: "Cookie", default: "light", name: "theme" };
+      const result = await resolvePrototype(def, reactive<JxScope>({}), "theme");
+      if (!isRef(result)) {
+        throw new Error("expected a ref");
+      }
+      expect(result.value).toBe("light");
+      Reflect.set(result, "value", "dark");
+      expect(result.value).toBe("dark");
+      // The read, the write of the default and the write of the change.
+      expect(refused).toHaveBeenCalledTimes(3);
+    } finally {
+      Reflect.deleteProperty(document, "cookie");
+    }
+  });
+
+  test.each(["LocalStorage", "SessionStorage"])(
+    "%s: a browser that refuses storage leaves the default, and a write stays in memory",
+    async ($prototype) => {
+      const name = $prototype === "LocalStorage" ? "localStorage" : "sessionStorage";
+      const original = Object.getOwnPropertyDescriptor(globalThis, name);
+      const refused = mock(() => {
+        throw new DOMException("refused", "SecurityError");
+      });
+      Object.defineProperty(globalThis, name, { configurable: true, get: refused });
+      try {
+        const def = { $prototype, default: "light", key: "theme" };
+        const result = await resolvePrototype(def, reactive<JxScope>({}), "theme");
+        if (!isRef(result)) {
+          throw new Error("expected a ref");
+        }
+        expect(result.value).toBe("light");
+        Reflect.set(result, "value", "dark");
+        Reflect.set(result, "value", null);
+        expect(result.value).toBeNull();
+        // The read, the write of the default, the write of the change and the removal.
+        expect(refused).toHaveBeenCalledTimes(4);
+      } finally {
+        if (original) {
+          Object.defineProperty(globalThis, name, original);
+        } else {
+          Reflect.deleteProperty(globalThis, name);
+        }
+      }
+    },
+  );
+
+  test("ReadableStream is not a built-in: warns and resolves to null", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    const result = await resolvePrototype(
+      { $prototype: "ReadableStream" },
+      reactive<JxScope>({}),
+      "rs",
+    );
+    expect(isRef(result) ? result.value : undefined).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("ReadableStream"));
+    warn.mockRestore();
   });
 
   test("unknown $prototype: warns and returns ref(null)", async () => {

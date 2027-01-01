@@ -123,10 +123,11 @@ import {
   isTagExpression,
 } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
+import { lowerBuiltInPrototype } from "./builtin-prototypes.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
-import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
+import { memberAccessor, objectKey } from "@jxsuite/runtime/pointer";
 import type {
   JsonPrimitive,
   JxDocument,
@@ -482,10 +483,7 @@ function extractInitialValue(def: JxStateDefinition) {
   if (isPureTypeDef(def)) {
     return; // Caller should skip this entry
   }
-  // $prototype entries (LocalStorage, SessionStorage, Request, etc.)
-  if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
-    return JSON.stringify(def.default ?? null);
-  }
+  // A `Request` holds nothing until it is fetched
   if (def.$prototype === "Request") {
     return "null";
   }
@@ -651,6 +649,15 @@ function emitElementModuleText(
   if (requestEntries.some(([, d]) => requestNeedsUrlHelper(d))) {
     lines.push(requestUrlHelperSource());
   }
+  /* The built-in data prototypes (spec.md §11.2): each starts as `null` in the state literal and the
+     constructor gives it its value, once per instance, as the interpreter's scope does. */
+  const builtIns = new Map(
+    Object.entries(defs).flatMap(([key, def]) => {
+      const lowered = isPrototypeDef(def) ? lowerBuiltInPrototype(key, def, "this.state") : null;
+      return lowered ? [[key, lowered] as const] : [];
+    }),
+  );
+  lines.push(...new Set([...builtIns.values()].flatMap((lowered) => lowered.helpers)));
   if (hasCallableEntries(defs)) {
     lines.push(formulaGuardSource());
   }
@@ -805,7 +812,7 @@ function emitElementModuleText(
       templateEntries.push([key, def]);
     } else {
       // Use extractInitialValue to get the correct initial value
-      const initVal = extractInitialValue(def);
+      const initVal = builtIns.has(key) ? "null" : extractInitialValue(def);
       if (initVal !== undefined) {
         stateEntries.push([key, initVal]);
       }
@@ -822,6 +829,15 @@ function emitElementModuleText(
     lines.push(`      ${objectKey(key)}: ${initVal},`);
   }
   lines.push("    });");
+  for (const [key, { computed, setup }] of builtIns) {
+    if (computed !== undefined) {
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(${computed});`);
+    }
+    if (setup !== undefined) {
+      // A document string is a JSON literal in `setup`, so no line break here is inside one.
+      lines.push(...setup.split("\n").map((line) => `    ${line}`));
+    }
+  }
 
   // Emit functions: this.state.fnName = (state) => { body } or imported $src function
   for (const [key, def] of functionEntries) {
@@ -832,7 +848,7 @@ function emitElementModuleText(
         statePrefix: "s",
       });
       lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => { ${bindRow(compiled, "s")}; };`,
+        `    ${memberAccessor("this.state", key)} = (s, e) => { ${bindRow(compiled, "s")}; };`,
       );
     } else if (hasStructuredBody(def)) {
       // Structured body (spec §20) — statements compiled against this.state; dispatch target is
@@ -846,13 +862,13 @@ function emitElementModuleText(
       });
       if (Array.isArray(def.parameters) && def.parameters.length > 0) {
         lines.push(
-          `    ${refAccessor("this.state", escapeToken(key))} = ${emitStatementsFn(def, compiled)};`,
+          `    ${memberAccessor("this.state", key)} = ${emitStatementsFn(def, compiled)};`,
         );
       } else {
         /* A lifecycle hook takes no event: the host the element passes second never reaches a verb. */
         const lifecycle = LIFECYCLE_KEYS.has(key);
         lines.push(
-          `    ${refAccessor("this.state", escapeToken(key))} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
+          `    ${memberAccessor("this.state", key)} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
           ...(lifecycle ? ["      const e = null;"] : []),
           bindRow(compiled, "this.state"),
           "    };",
@@ -863,7 +879,7 @@ function emitElementModuleText(
          `s.fn(s, e)`, so a string body is built with `state` first and its other declared names after
          it, which binds `state` by name and the event by position. A `$src` entry is its import,
          called as its call site calls it. Nothing here maps a name onto an argument. */
-      const target = refAccessor("this.state", escapeToken(key));
+      const target = memberAccessor("this.state", key);
       if (def.$src) {
         lines.push(`    ${target} = ${key};`);
       } else {
@@ -884,9 +900,7 @@ function emitElementModuleText(
       eventParam: "e",
       statePrefix: "this.state",
     });
-    lines.push(
-      `    ${refAccessor("this.state", escapeToken(key))} = ${emitFormulaFn(def, compiled)};`,
-    );
+    lines.push(`    ${memberAccessor("this.state", key)} = ${emitFormulaFn(def, compiled)};`);
   }
 
   /* Emitted with the same `state.` → `this.state.` rewrite the inline-body path below uses. A
@@ -901,8 +915,8 @@ function emitElementModuleText(
     lines.push(
       "",
       holesReadBareState(rewritten)
-        ? `    ${refAccessor("this.state", escapeToken(key))} = computed(() => { const state = this.state; return ${value}; });`
-        : `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${value});`,
+        ? `    ${memberAccessor("this.state", key)} = computed(() => { const state = this.state; return ${value}; });`
+        : `    ${memberAccessor("this.state", key)} = computed(() => ${value});`,
     );
   }
 
@@ -914,17 +928,13 @@ function emitElementModuleText(
         eventParam: "e",
         statePrefix: "this.state",
       });
-      lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${compiled});`,
-      );
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(() => ${compiled});`);
     } else if (def.$src) {
-      lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${key}(this.state));`,
-      );
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(() => ${key}(this.state));`);
     } else {
       const body = rewriteState(isString(def.body) ? def.body : "", "this.state");
       lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(${asyncPrefix(body)}() => {`,
+        `    ${memberAccessor("this.state", key)} = computed(${asyncPrefix(body)}() => {`,
         `      ${body}`,
         "    });",
       );

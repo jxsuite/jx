@@ -5,6 +5,7 @@ spec:
   - spec.md#11
   - spec.md#12
 code:
+  - packages/compiler/src/targets/builtin-prototypes.ts
   - packages/runtime/src/request-url.ts
 ---
 
@@ -46,10 +47,6 @@ These resolve automatically, with no imports or `$src`, and each maps to a genui
 - `Blob`: binary data from parts and a MIME type.
 - `Array`: a reactive array driving a [mapped list](/docs/framework/concepts/lists).
 
-:::doc-warning
-**A built site does not run all of these yet.** `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` reach a built page as the entry you wrote rather than the object it describes. Inside a component, a storage or `Cookie` entry is not read or saved: it holds its `default`, if it has one.
-:::
-
 Field-level documentation for each source lives in [Data sources](/docs/studio/logic/data-sources). A storage entry is as small as:
 
 ```json
@@ -57,6 +54,8 @@ Field-level documentation for each source lives in [Data sources](/docs/studio/l
   "theme": { "$prototype": "LocalStorage", "key": "theme", "default": "light" }
 }
 ```
+
+In a component, the stored value is read once per instance, before its props arrive. A value the parent passes in for the same entry replaces it and is stored, on every load, so leave the prop out when the visitor's own choice should last. Where the browser refuses storage or cookies, the entry holds its `default`.
 
 ## Content prototypes
 
