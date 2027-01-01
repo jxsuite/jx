@@ -36,8 +36,6 @@ import {
   isRef,
   isString,
   isTemplateString,
-  maskExpressions,
-  templateExpressions,
 } from "@jxsuite/schema/guards";
 import { cemManifest, cemManifestText } from "@jxsuite/schema/cem-manifest";
 import type { CemDefinition } from "@jxsuite/schema/cem-manifest";
@@ -3156,27 +3154,6 @@ interface RowRead {
   value: JxScope[string];
 }
 
-/** The names a row template reads its row by: `$map`, `item` or `index`. */
-const ROW_NAMES = [String.raw`\$map`, "item", "index"];
-
-/**
- * Whether a template reads the row it is written in. Only code counts, so the word in a string does
- * not, and neither does a callback's own parameter of the same name.
- */
-function readsRow(str: string): boolean {
-  return templateExpressions(str).some(({ expr }) => {
-    const code = maskExpressions(expr);
-    return ROW_NAMES.some((name) => {
-      const read = new RegExp(`(?<![\\w$.])(?:state\\.)?${name}(?![\\w$])`, "u");
-      const parameter = new RegExp(
-        `(?<![\\w$.])${name}\\s*=>|\\([^()]*(?<![\\w$.])${name}(?![\\w$])[^()]*\\)\\s*=>`,
-        "u",
-      );
-      return read.test(code) && !parameter.test(code);
-    });
-  });
-}
-
 /**
  * Evaluate a template string in the context of a mapped array item. Exposes `item`, `index`,
  * `state`, and `$map` as local variables.
@@ -3190,18 +3167,41 @@ function readsRow(str: string): boolean {
  * @returns The value (null when the expression throws) and whether the row lacks it
  */
 function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
+  /* Whether evaluating it touched the row, which is what the page's module could not do. Watching
+     the evaluation leaves strings and a callback's own `item` out without parsing anything. */
+  let readRow = false;
   try {
     const frame = scope.$map;
-    const item = isNonNullObject(frame) && "item" in frame ? frame.item : undefined;
-    const index = isNonNullObject(frame) && "index" in frame ? frame.index : undefined;
+    const row = (value: JxScope[string]) => ({
+      enumerable: true,
+      get: () => {
+        readRow = true;
+        return value;
+      },
+    });
+    const names = Object.defineProperties(
+      {},
+      {
+        $map: row(frame),
+        index: row(isNonNullObject(frame) && "index" in frame ? frame.index : undefined),
+        item: row(isNonNullObject(frame) && "item" in frame ? frame.item : undefined),
+      },
+    );
+    const state = new Proxy(scope, {
+      get: (target, key) => {
+        readRow ||= key === "$map";
+        return isString(key) ? target[key] : undefined;
+      },
+    });
     const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
-    /* SAFETY: `new Function` compiles exactly the four named parameters, and its body returns one
+    /* SAFETY: `new Function` compiles exactly the two named parameters, and its body returns one
        expression's value, which may be any scope value. */
-    const fn = new Function("state", "$map", "item", "index", body) as (
+    const fn = new Function("state", "__jxRow", `with (__jxRow) { ${body} }`) as (
       ...args: JxScope[string][]
     ) => JxScope[string];
-    const value = fn(scope, frame, item, index);
-    return { absent: (value === null || value === undefined) && readsRow(str), value };
+    /* SAFETY: `names` only ever stands as the `with` object of the body above. */
+    const value = fn(state, names as JxScope[string]);
+    return { absent: (value === null || value === undefined) && readRow, value };
   } catch {
     return { absent: false, value: null };
   }

@@ -37,6 +37,8 @@ describe("a row template that finds nothing", () => {
                 "data-picked": "${state.picked}",
                 "data-word": "${state.flag ? 'item' : null}",
                 "data-found": "${state.pages.find((item) => item.nope) ?? null}",
+                "data-both": "${state.pages.find((item) => item.nope) ?? item.nope}",
+                "data-fn": "${state.pages.find(function (item) { return item.nope }) ?? null}",
               },
               style: { color: "${$map.item.current ? 'red' : null}" },
               tagName: "a",
@@ -80,7 +82,7 @@ describe("a row template that finds nothing", () => {
     expect(html).toMatch(/<a [^>]*title="Here"[^>]*aria-current="page"[^>]*>1<\/a>/);
     // Only the state binding is left on the row that has no `current` and no label.
     expect(html).toMatch(
-      /<a class="jx-\d" data-bind( :attr\.data-(picked|word|found)="_t\d"){3}><\/a>/,
+      /<a class="jx-\d" data-bind( :attr\.data-(picked|word|found|fn)="_t\d"){4}><\/a>/,
     );
     expect(html).toContain("<ul><li><x-who");
     expect(html).not.toContain("data-note");
@@ -98,6 +100,10 @@ describe("a row template that finds nothing", () => {
     const module = read("app.js");
     expect(module).toContain("() => (state.flag ? 'item' : null)");
     expect(module).toContain("() => (state.pages.find((item) => item.nope) ?? null)");
+    expect(module).toContain(
+      "() => (state.pages.find(function (item) { return item.nope }) ?? null)",
+    );
+    expect(module).not.toContain("?? item.nope");
   });
 
   it("passes null to a row prop that finds no data", () => {
