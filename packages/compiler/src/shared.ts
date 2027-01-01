@@ -1568,6 +1568,14 @@ export interface BuildScopeOptions {
  * @returns {JxScope}
  * @docs framework/build
  */
+/**
+ * A scope function that wraps authored data answers `String()` with that data, as a function built
+ * from source text does, so a reader asking what it mentions finds out.
+ */
+function readingAs<Fn extends object>(source: string, fn: Fn): Fn {
+  return Object.defineProperty(fn, "toString", { value: () => source });
+}
+
 export function buildInitialScope(
   defs: Record<string, JxStateDefinition> = {},
   parentScope: JxScope | null = null,
@@ -1663,8 +1671,12 @@ export function buildInitialScope(
         // Named formula: callable, positional args mapped onto its declared parameters.
         setOwnScopeValue(scope, key, formulaCallable(node, def.parameters, scope));
       } else if (isMutating(node.operator)) {
-        setOwnScopeValue(scope, key, (s: JxScope, event: Event) =>
-          evaluateExpression(node, s, event),
+        setOwnScopeValue(
+          scope,
+          key,
+          readingAs(JSON.stringify(node), (s: JxScope, event: Event) =>
+            evaluateExpression(node, s, event),
+          ),
         );
       } else {
         defineLazyScopeValue(scope, key, () => evaluateExpression(node, scope, null));
@@ -1686,8 +1698,12 @@ export function buildInitialScope(
             runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
           );
         } else {
-          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) =>
-            runStatements(body, s ?? scope, event ?? null),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (s?: JxScope, event?: Event) =>
+              runStatements(body, s ?? scope, event ?? null),
+            ),
           );
         }
       } else if (isString(def.body)) {

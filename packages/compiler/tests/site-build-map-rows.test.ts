@@ -140,6 +140,7 @@ describe("rows of a built list", () => {
   it("hands a handler written as data the row it ran for", () => {
     const code = read("push/app.js");
     expect(code).toContain("const _item = state.$map?.item");
+    expect(code).toContain("state.$map = { item, index }");
   });
 
   it("renders a list in the browser when a handler writes into it", () => {
