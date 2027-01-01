@@ -222,3 +222,11 @@ describe("line endings", () => {
     expect(saved).toBe(source);
   });
 });
+
+describe("a stray CRLF", () => {
+  test("does not convert an LF file", () => {
+    const source = "One\ntwo\n\n```\na\r\nb\n```\n\nThree\n";
+    const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
+    expect(saved.match(/\r\n/g)?.length ?? 0).toBeLessThanOrEqual(1);
+  });
+});
