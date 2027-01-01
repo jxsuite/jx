@@ -289,3 +289,20 @@ describe("colons the writer must leave to remark", () => {
     expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
   });
 });
+
+describe("a typed address with a colon past its host", () => {
+  test.each([
+    ["http://x.com:8080/a", "http://x.com:8080/a"],
+    [
+      "https://en.wikipedia.org/wiki/Special:Search",
+      "https://en.wikipedia.org/wiki/Special:Search",
+    ],
+    ["www.x.com:8080/a", "http://www.x.com:8080/a"],
+    ["https://x.com/?q=a:b", "https://x.com/?q=a:b"],
+  ])("%s stays one link", (textContent, href) => {
+    const saved = serializeJxMarkdown({ children: [{ tagName: "p", textContent }] }, {});
+    expect(transpileJxMarkdown(saved).children).toEqual([
+      { tagName: "p", children: [{ tagName: "a", attributes: { href }, textContent }] },
+    ]);
+  });
+});

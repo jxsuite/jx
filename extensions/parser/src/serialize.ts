@@ -835,11 +835,18 @@ const PROSE_COLON = new RegExp(
   "gu",
 );
 
+/** What makes the word it is in a GFM literal autolink. */
+const ADDRESS_START = /:\/\/|www\./i;
+
 /** `value` cut at every colon that remark must not be left to write. */
 function splitProseColons(value: string, followed: boolean): MdastNode[] {
   const out: MdastNode[] = [];
   let done = 0;
   for (const match of value.matchAll(PROSE_COLON)) {
+    // A typed address keeps its link only with its later colons escaped, as remark does it.
+    if (ADDRESS_START.test(value.slice(0, match.index).split(/\s/).at(-1)!)) {
+      continue;
+    }
     const name = match[1]!;
     const after = value[match.index + 1 + name.length];
     // At the end of the run, a following `[` or `{` would be read as the directive's.
@@ -849,8 +856,9 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
     let written: string | undefined;
     if (!open && !bare) {
       written = ":";
-    } else if (!/^[A-Za-z]/.test(name) && (bare || after !== ":")) {
-      // Remark escapes a colon only before an ASCII letter.
+    } else if (!/^[A-Za-z]/.test(name) && after !== ":") {
+      // Remark skips its own colon rule after an escaped character (`\*:é`), and the rule repeated
+      // For that case below looks only for an ASCII letter.
       written = String.raw`\:`;
     }
     if (written !== undefined) {
