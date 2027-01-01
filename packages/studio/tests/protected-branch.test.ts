@@ -86,6 +86,9 @@ describe("reading the refusal", () => {
   test("the review branch name is the summary as a slug", () => {
     expect(pb.reviewBranchName("Add a pricing page!")).toBe("studio/add-a-pricing-page");
     expect(pb.reviewBranchName("")).toBe("studio/changes");
+    // Another script keeps its letters, and the 48-letter cut never splits one in two.
+    expect(pb.reviewBranchName("Новая цена")).toBe("studio/новая-цена");
+    expect(pb.reviewBranchName(`a${"𠮷".repeat(60)}`)).toBe(`studio/a${"𠮷".repeat(47)}`);
   });
 });
 

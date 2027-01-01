@@ -71,6 +71,8 @@ function token(name: string, value: string, state: Partial<TokenRowView>): Token
 function group(id: string, title: string, state: Partial<GroupView>): GroupView {
   return {
     addLabel: `Add ${title.toLowerCase()}`,
+    addError: "",
+    addInvalid: false,
     addName: "",
     addValue: "",
     id,

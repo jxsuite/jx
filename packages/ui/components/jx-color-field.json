@@ -12,7 +12,8 @@
     "size",
     "disabled",
     "system",
-    "eyedropper"
+    "eyedropper",
+    "placeholder"
   ],
   "$elements": [
     {
@@ -46,6 +47,12 @@
       "default": "",
       "attribute": "resolved",
       "description": "The colour behind value, for a value the page cannot resolve: a var() naming a token whose definition lives in the document being EDITED rather than in the one drawing this field, which is what Studio's palette commits. Empty, the chip draws value itself, which is right whenever the browser can resolve it. Set, it is what the chip draws and what the picker opens on, so the first drag starts from the token's own colour rather than from wherever the sliders last were; value is untouched, and the text field still shows the reference. A host that sets it is answering for the value it also set, so it clears it when the value stops being a reference."
+    },
+    "placeholder": {
+      "type": "string",
+      "default": "",
+      "attribute": "placeholder",
+      "description": "Shown dimmed in the text field while it is empty, such as the colour that shows through from elsewhere. Never the value: the chip and the picker ignore it, and it is not a label."
     },
     "format": {
       "type": "string",
@@ -390,6 +397,9 @@
             },
             "value": {
               "$ref": "#/state/text"
+            },
+            "placeholder": {
+              "$ref": "#/state/placeholder"
             },
             "size": {
               "$ref": "#/state/size"

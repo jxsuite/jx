@@ -21,7 +21,7 @@
  * @docs studio/design/components
  */
 
-import { slugify } from "../files/new-file-name";
+import { slugifyAscii } from "@jxsuite/schema/slug";
 
 /** The prefix a hyphenless slug gains, so the derived tag is a valid custom element name. */
 export const TAG_PREFIX = "site-";
@@ -106,14 +106,15 @@ export function customElementNameProblem(name: string): string {
 }
 
 /**
- * The tag a display name derives to: slugified, its hyphens tidied, and prefixed with
- * {@link TAG_PREFIX} when it would otherwise have no hyphen or would start with a digit.
+ * The tag a display name derives to: slugified into ASCII (the document schema's `TagName` takes no
+ * other letters), and prefixed with {@link TAG_PREFIX} when it would otherwise have no hyphen or
+ * would start with a digit.
  *
  * `"Pricing table"` → `pricing-table`, `"Hero"` → `site-hero`, `"2 columns"` → `site-2-columns`,
  * and a name with nothing usable in it → `""`, which {@link customElementNameProblem} refuses.
  */
 export function deriveTagName(input: string): string {
-  const slug = slugify(input).replaceAll(/-+/g, "-").replaceAll(/^-|-$/g, "");
+  const slug = slugifyAscii(input);
   if (slug === "") {
     return "";
   }

@@ -17,7 +17,7 @@ import { isNumber, isString } from "@jxsuite/schema/guards";
 import type { JxStyle } from "@jxsuite/schema/types";
 
 /** A value that is EXACTLY one `var()` reference — not `calc(var(--a) * 2)`, which is a value. */
-const TOKEN_REF_RE = /^var\(\s*(--[\w-]+)\s*\)$/;
+const TOKEN_REF_RE = /^var\(\s*(--[\p{L}\p{M}\p{N}_-]+)\s*\)$/u;
 
 /** How many hops the resolver follows before it decides the chain is a cycle. */
 const MAX_HOPS = 10;

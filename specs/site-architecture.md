@@ -1473,6 +1473,8 @@ In Jx documents:
 
 The compiler resolves image `src` paths against the **project root**, not the referring file: root-relative paths (`/…`) resolve into the `public/` directory, and relative paths resolve from the project root (e.g. `./content/blog/images/hero.jpg`).
 
+A reference is a URL. Where a file's name holds `#`, `?` or `%`, which a URL reads as a fragment, a query and an escape, the reference percent-encodes it: `public/my hero #1.png` is written `/my%20hero%20%231.png`. The build decodes a reference that names no file as written, so an encoded one reaches its source image. A usage count and a rename also read such a reference as written, so a document that holds the raw name is counted before a delete and repaired by a rename.
+
 #### Content-relative media
 
 Content entries are the exception, and they resolve against **themselves**. A markdown entry references media the way any markdown editor expects — relative to the file:

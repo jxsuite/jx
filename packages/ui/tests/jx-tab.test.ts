@@ -308,7 +308,7 @@ describe("jx-tab's accessible name survives the slots", () => {
        reason the slots are safe: a `role="tab"` names itself from its content, so "↳", "Draft",
        "Pin hello.md" and "Close hello.md" would otherwise all be part of the tab's own name and a
        reader would hear the file twice with three decorations wrapped around it. */
-    expect(row.getAttribute("aria-label")).toBe("hello.md");
+    expect(row.getAttribute("aria-label")).toBe("hello.md, unsaved changes");
     expect(row.querySelector('[part="close"]')!.getAttribute("aria-label")).toBe("Close hello.md");
     expect(row.querySelector('[part="actions"] button')!.getAttribute("aria-label")).toBe(
       "Pin hello.md",
@@ -328,7 +328,9 @@ describe("jx-tab's accessible name survives the slots", () => {
     const label = doc.state?.["label"];
     const description = isExpandedSignal(label) ? label.description : undefined;
     expect(description).toContain("REQUIRED once anything is slotted");
-    expect(doc.attributes!["aria-label"]).toBe("${state.label || null}");
+    expect(doc.attributes!["aria-label"]).toBe(
+      "${state.label ? state.label + (state.dirty ? ', unsaved changes' : '') : null}",
+    );
   });
 });
 

@@ -25,6 +25,7 @@
     "./function-role": "./src/function-role.ts",
     "./expressions": "./src/expressions.ts",
     "./guards": "./src/guards.ts",
+    "./slug": "./src/slug.ts",
     "./locale": "./src/locale.ts",
     "./reference-view": "./src/reference-view.ts",
     "./server-actions": "./src/server-actions.ts",

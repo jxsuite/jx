@@ -118,7 +118,7 @@ describe("layers after init", () => {
       const dialog = must(layer("dialog"), "jx-dialog", HTMLElement);
       expect(dialog.textContent).toContain("Failed to parse project config at /p");
       expect(dialog.getAttribute("headline")).toBe("Could not open x");
-      expect(dialog.hasAttribute("cancel-label")).toBe(false);
+      expect(dialog.querySelector('[part="cancel-label"]')).toBeNull();
       dialog.dispatchEvent(new Event("close"));
       await promise;
       expect(layer("dialog").children).toHaveLength(0);
