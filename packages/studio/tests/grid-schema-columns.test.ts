@@ -146,6 +146,8 @@ describe("coerceCellInput", () => {
     expect(coerceCellInput("true", c)).toBeTrue();
     expect(coerceCellInput("TRUE", c)).toBeTrue();
     expect(coerceCellInput(true, c)).toBeTrue();
+    expect(coerceCellInput("1", c)).toBeTrue();
+    expect(coerceCellInput("0", c)).toBeFalse();
     expect(coerceCellInput("yes", c)).toBeFalse();
   });
 

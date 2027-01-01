@@ -36,7 +36,7 @@ Grid turns tabular content into a spreadsheet on the canvas: rows and columns, r
 Double-click a cell to edit it. Columns are typed, so each kind gets the right control:
 
 - Text and number cells: type into them, and number cells clean up currency symbols and commas for you.
-- On/off cells show a checkbox in every row, ticked or not, and double-clicking one lets you change it. Choice cells get a dropdown, date cells a date field.
+- On/off cells show a checkbox in every row, ticked or not, and double-clicking one lets you change it. Choice cells get a dropdown, date cells a date field. A value a date field cannot show, such as `March 4, 2026`, is edited as text.
 - List cells hold chips: :kbd[Enter] or a comma adds one, :kbd[Backspace] removes the last, and each chip has its own remove button.
 - Image cells open the media picker, and relationship cells (a field that points at another collection) open a picker of that collection's entries, with a box beneath it for an id that isn't in the list.
 

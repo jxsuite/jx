@@ -81,11 +81,11 @@ The chip now reads **Mixed text**: this value is produced from something else, a
 1. Select the button and open the **Logic** view of the Inspector's **Element** tab, either by clicking it or by pressing :kbd[⌘⇧4]. Logic is where an element's behavior lives: its events, and the condition or repeating-list settings when it has them.
 2. In the **Events** section, click **Add Event**. A binding appears on `onclick`, and since the file has no functions yet its value source chip reads **Inline function**.
 3. Click the chip to choose how the binding responds, and pick **Formula**, the source for one-step reactions. (**From data…** and **Inline function** are the other two.)
-4. In the formula editor, set the **Operator** to `+=`. Set **Target** to `count`. In the **Value** row, leave the source on **Fixed value**, change its type from `null` to `num`, and enter `1`.
+4. In the formula editor, set the **Operator** to `+=`. Set **Target** to `count`. In the **Value** row, leave the source on **Fixed value**, change its type from **Null** to **Number**, and enter `1`.
 
 ![The Logic view with an onclick binding set to Formula, incrementing count](https://jxsuite.com/content/docs/images/counter-onclick.png)
 
-A chip strip above the editor summarizes the formula as a `count` chip followed by a `+=` chip. The `+=` chip's badge reads `undefined`, because an assignment changes a value rather than producing one. The three ways an event can respond (**From data…**, **Formula**, **Inline function**) are covered in **[Events](/docs/studio/logic/events)**.
+A chip strip above the editor summarizes the formula as a `count` chip followed by a `+=` chip. The `+=` chip has no value badge, because an assignment changes a value rather than producing one. The three ways an event can respond (**From data…**, **Formula**, **Inline function**) are covered in **[Events](/docs/studio/logic/events)**.
 
 ## 8. Try it
 

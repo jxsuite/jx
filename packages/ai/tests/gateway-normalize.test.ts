@@ -467,6 +467,26 @@ describe("normalizeOpenAIStream: a read that fails mid-stream", () => {
     expect(cancels).toEqual([2]);
   });
 
+  /* A real errored body rejects `cancel()` with the stored error. Left unhandled, that rejection
+     ended the dev server the moment a reader pressed Stop. */
+  it("leaves no unhandled rejection behind an aborted body", async () => {
+    const abort = new DOMException("The connection was closed.", "AbortError");
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls === 1) {
+          controller.enqueue(new TextEncoder().encode(first));
+        } else {
+          controller.error(abort);
+        }
+      },
+    });
+    const frames = await collect(normalizeOpenAIStream(new Response(body, { status: 200 })));
+    await Bun.sleep(0);
+    expect(frames.at(-1)).toEqual({ type: "done", stopReason: "cancelled" });
+  });
+
   it("any other failure is an error frame with an upstreamFailure problem", async () => {
     const { cancels, response } = failingUpstream(first, new Error("connection reset"));
     const frames = await collect(normalizeOpenAIStream(response));
