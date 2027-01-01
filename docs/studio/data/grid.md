@@ -27,7 +27,7 @@ Each table opens as its own tab, so you can keep a grid alongside the page you'r
 
 ## Read the columns
 
-Columns come straight from the real database, so the grid always shows what's actually there, including columns your schema no longer mentions and the account tables the auth extension creates. Three columns are managed for you and read-only: the id column (pinned at the left) and the `created_at` / `updated_at` timestamps. Everything else edits with the control its type calls for: text, number, checkbox for booleans, a date field for dates. Structured values show as JSON text.
+Columns come straight from the real database, so the grid always shows what's actually there, including columns your schema no longer mentions and the account tables the auth extension creates. Three columns are managed for you and read-only: the id column (pinned at the left) and the `created_at` / `updated_at` timestamps. Everything else edits with the control its type calls for: text, number, checkbox for booleans, a date field for dates. A column your schema declares as a boolean or a date gets that control even where the database stores it as a number or text. A value a date field cannot show is edited as text. Structured values show as JSON text.
 
 ## Page through rows
 
