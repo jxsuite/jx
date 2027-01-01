@@ -917,8 +917,9 @@ describe("Edit Text", () => {
       const canvas = document.createElement("div");
       const frame = fakeFrame();
       Object.defineProperty(canvas, "querySelector", { value: () => frame });
+      const panel: Partial<(typeof surface.panels)[number]> = { canvas, mediaName };
       // SAFETY: picking a panel and finding its frame read these two members only.
-      surface.panels.push({ canvas, mediaName } as (typeof surface.panels)[number]);
+      surface.panels.push(panel as (typeof surface.panels)[number]);
       return frame;
     });
     const registry = createCommandRegistry({
