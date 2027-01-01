@@ -95,7 +95,7 @@ async function readBody(request: Request, limit: number | undefined): Promise<Ui
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       length += chunk.value.byteLength;
       if (limit !== undefined && length > limit) {
-        void reader.cancel();
+        void reader.cancel().catch(() => {});
         return null;
       }
       chunks.push(chunk.value);

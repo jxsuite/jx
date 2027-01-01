@@ -690,8 +690,8 @@ export interface AnthropicNormalizeOptions {
  *   signatures and redacted thinking are not forwarded (that wire cannot replay them).
  * - A `tool_use` block is `tool_call_start`, a `tool_call_delta` per non-empty `input_json_delta`,
  *   and `tool_call_end` at its `content_block_stop`.
- * - An `error` event is an `error` frame carrying an `upstreamFailure` problem, with the API's error
- *   type as `code`, and it ends the stream.
+ * - An `error` event is an `error` frame carrying an `upstreamFailure` problem, with the API's
+ *   error type as `code`, and it ends the stream.
  * - The last frames are the open calls' ends, the `usage` count when there is one, and `done` with
  *   the mapped stop reason, at `message_stop` or wherever the body ends. A body that ends having
  *   sent neither `message_stop` nor a stop reason was cut off, and its `done` carries `truncated`.
@@ -851,7 +851,7 @@ export async function* normalizeAnthropicStream(
         if (event.type === "error") {
           yield errorEventFrame(event.error);
           settled = true;
-          void reader.cancel();
+          void reader.cancel().catch(() => {});
           return;
         }
         yield* framesOf(event);
@@ -862,11 +862,11 @@ export async function* normalizeAnthropicStream(
     settled = true;
   } catch (error) {
     settled = true;
-    void reader.cancel();
+    void reader.cancel().catch(() => {});
     yield streamFailureFrame(error);
   } finally {
     if (!settled) {
-      void reader.cancel();
+      void reader.cancel().catch(() => {});
     }
   }
 }
