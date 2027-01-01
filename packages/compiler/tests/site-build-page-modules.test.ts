@@ -38,6 +38,7 @@ describe("page modules of flat output files", () => {
     write("pages/about.json", JSON.stringify(page("about")));
     write("pages/contact.json", JSON.stringify(page("contact")));
     write("pages/404.json", JSON.stringify(page("missing")));
+    write("pages/widget.json", JSON.stringify({ ...page("widget"), tagName: "my-widget" }));
     const result = await buildSite(root);
     expect(result.errors).toEqual([]);
   });
@@ -49,6 +50,7 @@ describe("page modules of flat output files", () => {
     ["about.html", "./about.app.js", "about.app.js", "about"],
     ["contact.html", "./contact.app.js", "contact.app.js", "contact"],
     ["404.html", "/base/404.app.js", "404.app.js", "missing"],
+    ["widget.html", "./widget.app.js", "widget.app.js", "widget"],
   ])("%s loads its own module", (html, src, module, greeting) => {
     expect(read(html)).toContain(`<script type="module" src="${src}"></script>`);
     expect(existsSync(join(root, "dist", module))).toBe(true);

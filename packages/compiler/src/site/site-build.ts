@@ -1330,7 +1330,7 @@ export async function buildSite(
         pageCaseModules(outPath, siteRoot),
         requestCache,
         storeScope(route.sourcePath),
-        pageModuleNames(outPath, siteRoot),
+        pageModuleNames(outPath, isNotFoundRoute(servedPath)),
       );
       siteServerEntries.push(...result.serverEntries);
 
@@ -3922,16 +3922,15 @@ interface PageModuleNames {
  * at whatever URL was mistyped, so it names its module from the site root (re-rooted on the base
  * path with the rest of the page's URLs).
  */
-function pageModuleNames(outPath: string, siteRoot: string): PageModuleNames {
+function pageModuleNames(outPath: string, isNotFound: boolean): PageModuleNames {
   const name = basename(outPath, ".html");
   if (name === "index") {
     return {};
   }
   const modulePath = `${name}.app.js`;
-  const isNotFoundFile = outPath === join(siteRoot, "404.html");
   return {
     modulePath,
-    moduleSrc: isNotFoundFile ? `/${modulePath}` : `./${encodeURIComponent(modulePath)}`,
+    moduleSrc: isNotFound ? `/${modulePath}` : `./${encodeURIComponent(modulePath)}`,
   };
 }
 

@@ -189,9 +189,10 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
       null,
       opts.caseModules,
     );
+    const modulePath = opts.modulePath ?? `${tagName}.js`;
     const moduleFile = {
       content: moduleContent,
-      path: opts.modulePath ?? `${tagName}.js`,
+      path: modulePath,
       tagName,
     };
     const styleBlock = compileStyles(raw, raw.$media ?? {}, projectStyle);
@@ -207,7 +208,7 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
 </head>
 <body>
   <${tagName}></${tagName}>
-  <script type="module" src="${opts.moduleSrc ?? `./${opts.modulePath ?? `${tagName}.js`}`}"></script>
+  <script type="module" src="${opts.moduleSrc ?? `./${modulePath}`}"></script>
 </body>
 </html>`;
 

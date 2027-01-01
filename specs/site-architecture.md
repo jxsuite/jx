@@ -1129,8 +1129,6 @@ When `url` is set in `project.json`, the build emits `dist/sitemap.xml` from the
 
 Redirect sources are not pages and never appear in the sitemap.
 
-A page with client behaviour has a module of its own beside its HTML: `app.js` beside an `index.html`, and `<name>.app.js` beside a flat `<name>.html`, whose directory it shares with its siblings.
-
 #### 8.4.2 The not-found page
 
 A page at the route `/404` (`pages/404.json`, `pages/404.md`, or any registered page format) is the site's not-found page. Static hosts look for it by name: Cloudflare Pages, GitHub Pages and Netlify serve `/404.html` for a URL nothing answers, and Cloudflare Pages treats a site with no top-level `404.html` as a single-page application, answering every unknown path with the root page. `jx preview` already serves `dist/404.html` for an unknown URL. So the build:
@@ -2259,6 +2257,8 @@ dist/
                                  # named _worker.js, paired with _routes.json, and skipped entirely
                                  # when there are no server entries, no active mounts and no root to negotiate)
 ```
+
+A page with client behaviour has a module of its own beside its HTML: `app.js` beside an `index.html`, and `<name>.app.js` beside a flat `<name>.html`, whose directory it shares with its siblings (a custom-element page's is `<tagName>.js` beside an `index.html`).
 
 A page carries its own CSS. Page and layout styles, and the sheet of every light-DOM component the page uses, are inlined into its `<head>` in the order §10.7 gives (compiler.md §8.2). There is no site-wide bundled stylesheet and no hashed `_assets/` directory, and the document never links a component sheet: `dist/components/<tag>.css` is still written for every component that has styles, and is linked only from inside a shadow component's declarative shadow root (`spec.md` §16.6). A component with a non-static instance on the page, or one an island renders, is loaded with `<script type="module" src="/components/<tag>.js">` and hinted with `<link rel="modulepreload">` (§12.4). A component whose every instance is prerendered, and which no island renders, ships no script.
 
