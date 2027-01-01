@@ -47,7 +47,13 @@ import {
   styleAttributeName,
   isBareDirectiveElement,
 } from "./transpile.ts";
-import { bodyText, frontmatterText, markdownMarkers, spliceFrontmatter } from "./source-style.ts";
+import {
+  bodyText,
+  frontmatterText,
+  markdownMarkers,
+  spliceFrontmatter,
+  usesCrlf,
+} from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
 import type {
   JsonObject,
@@ -2666,7 +2672,11 @@ function serializeRoundtrip<ScopeValue>(
     lines.push(releaseHeld(processor.stringify(mdast)));
   }
 
-  return `${lines.join("\n").trim()}\n`;
+  const text = `${lines.join("\n").trim()}\n`;
+  // A file written with CRLF stays one: the writer emits LF, and soft breaks carry the source's CR.
+  return opts.source !== undefined && usesCrlf(opts.source)
+    ? text.replaceAll(/\r?\n/g, "\r\n")
+    : text;
 }
 
 /**
