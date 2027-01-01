@@ -17,7 +17,13 @@
  * @docs studio/projects/pages-layouts-components
  */
 
-import { BUILD_LANES, projectPathsForSiteUrl, siteUrlForPath } from "@jxsuite/schema/asset-paths";
+import {
+  BUILD_LANES,
+  encodeProjectPath,
+  encodeRefPath,
+  projectPathsForSiteUrl,
+  siteUrlForPath,
+} from "@jxsuite/schema/asset-paths";
 import type { AssetLane, AssetMount } from "@jxsuite/schema/asset-paths";
 import { STORE_URL_ROOT, encodeStorePath } from "@jxsuite/schema/asset-store";
 import { isString } from "@jxsuite/schema/guards";
@@ -57,7 +63,14 @@ export type RefClass =
   | { kind: "none" }
   | { kind: "state" }
   | { kind: "external" }
-  | { kind: "path"; core: string; suffix: string; rooted: boolean };
+  | ({ kind: "path" } & PathRef);
+
+/** A reference that names a path: the path, its query or fragment, and whether it is rooted. */
+export interface PathRef {
+  core: string;
+  suffix: string;
+  rooted: boolean;
+}
 
 /** Split a trailing `?query` or `#fragment` off a path-like value. */
 export function splitQueryHash(value: string): RefParts {
@@ -100,6 +113,73 @@ export function classifyRef(value: JsonValue | undefined): RefClass {
     return { kind: "none" };
   }
   return { core, kind: "path", rooted: core.startsWith("/"), suffix };
+}
+
+/** The reference types (`refs.ts`) whose value a browser reads as a URL, so it may be encoded. */
+export const URL_REF_TYPES: ReadonlySet<string> = new Set(["attr", "url", "path"]);
+
+/**
+ * A relative path as the file system spells it. A URL reference is decoded; a binding, and a
+ * malformed escape, are left as written.
+ */
+function namedPath(core: string, urlRef: boolean): string {
+  if (!urlRef || core.includes("${")) {
+    return core;
+  }
+  try {
+    return decodeURIComponent(core);
+  } catch {
+    return core;
+  }
+}
+
+/**
+ * The paths a reference can be read as naming, none for a value that is no path.
+ *
+ * The first is the URL it is. A URL reference holding `#`, `?` or `%` is also read as written,
+ * encoded here so that both readings decode alike: a file named `my #1.png` that a document wrote
+ * unencoded shows broken, and the document still means that file. A delete has to count it, and a
+ * rename repairs it.
+ *
+ * @param {string} value - The authored reference
+ * @param {boolean} urlRef - Whether the value is read as a URL ({@link URL_REF_TYPES})
+ */
+export function refReadings(value: string, urlRef: boolean): PathRef[] {
+  const cls = classifyRef(value);
+  if (cls.kind !== "path") {
+    return [];
+  }
+  const literal = urlRef && !value.includes("${") ? encodeRefPath(value) : value;
+  return literal === value ? [cls] : [cls, { core: literal, rooted: cls.rooted, suffix: "" }];
+}
+
+/**
+ * The absolute paths a document's reference could name: the one resolution the usage query and the
+ * dependency graph share.
+ *
+ * A list because a rooted value is a site URL, with more than one possible home (an asset mount,
+ * the project root, `public/`): the caller compares each against the file it was asked about. A
+ * `rootRelativeBare` value (`$layout`) resolves against the root in every spelling, as the compiler
+ * reads it.
+ *
+ * @param ref - The reference as `walkDocRefs` offers it
+ * @param root - The project root, absolute
+ * @param docDir - The referring document's directory, absolute
+ * @param mounts - Project-relative asset mounts
+ */
+export function refCandidates(
+  ref: { value: string; refType: string; rootRelativeBare: boolean },
+  root: string,
+  docDir: string,
+  mounts: readonly AssetMount[],
+): string[] {
+  const urlRef = URL_REF_TYPES.has(ref.refType);
+  const base = ref.rootRelativeBare ? root : docDir;
+  return refReadings(ref.value, urlRef).flatMap(({ core, rooted }) =>
+    rooted
+      ? projectPathsForRootedRef(core, mounts).map((path) => joinPosix(root, path))
+      : [joinPosix(base, namedPath(core, urlRef))],
+  );
 }
 
 /** Collapse `.`/`..` segments in a POSIX path. Absolute paths cannot escape above root. */
@@ -264,11 +344,15 @@ export interface RemapCtx {
  * (layout-resolver.ts). Treating a `./` value as document-relative there missed every page's own
  * `$layout`, so a renamed layout left them pointing at the old name. Used for `$layout` and for
  * `build.copy` keys, which are project paths too.
+ *
+ * With `urlRef`, a relative reference is matched percent-decoded, and written encoded when it was
+ * before or when its new name has to be.
  */
 export function rewriteRef(
-  cls: { core: string; suffix: string; rooted: boolean },
+  cls: PathRef,
   ctx: RemapCtx,
   rootRelativeBare = false,
+  urlRef = false,
 ): string | null {
   const { core, rooted, suffix } = cls;
   if (rooted) {
@@ -277,7 +361,8 @@ export function rewriteRef(
   const baseOld = rootRelativeBare ? ctx.root : ctx.docOldDir;
   const baseNew = rootRelativeBare ? ctx.root : ctx.docNewDir;
 
-  const targetOld = joinPosix(baseOld, core);
+  const named = namedPath(core, urlRef);
+  const targetOld = joinPosix(baseOld, named);
   const targetNew = remapTarget(targetOld, ctx.oldAbs, ctx.newAbs);
   if (targetNew === targetOld && baseOld === baseNew) {
     return null;
@@ -291,6 +376,9 @@ export function rewriteRef(
     out = `./${rel}`;
   } else {
     out = rel;
+  }
+  if (urlRef && !core.includes("${")) {
+    out = named === core ? encodeRefPath(out) : encodeProjectPath(out);
   }
   out = keepTrailingSlash(out, core) + suffix;
   return out === core + suffix ? null : out;

@@ -67,6 +67,20 @@ describe("mediaSiteUrl", () => {
     expect(mediaSiteUrl("public/img/deep/hero.jpg")).toBe("/img/deep/hero.jpg");
   });
 
+  /* This is what a document is given, and a document's reference is a URL: a bare `#` starts a
+     fragment, a `?` a query and a `%` an escape, so a name holding one has to be encoded. */
+  test("a name a URL would cut short is percent-encoded", () => {
+    expect(mediaSiteUrl("public/my hero #1.png")).toBe("/my%20hero%20%231.png");
+    expect(mediaSiteUrl("public/really?.png")).toBe("/really%3F.png");
+    expect(mediaSiteUrl("public/100%.png")).toBe("/100%25.png");
+    withCollections({ blog: { source: "posts" } });
+    expect(mediaSiteUrl("posts/images/a#b.png")).toBe("/content/blog/images/a%23b.png");
+  });
+
+  test("any other name stays as typed", () => {
+    expect(mediaSiteUrl("public/two words.png")).toBe("/two words.png");
+  });
+
   test("anything else is served from its own path", () => {
     expect(mediaSiteUrl("assets/logo.svg")).toBe("/assets/logo.svg");
   });
