@@ -109,11 +109,12 @@ export interface KeyChordEvent {
   /**
    * The physical key, when the event carries one.
    *
-   * Optional, and read for exactly one purpose: with ⇧ held, `key` is the SHIFTED glyph, so ⌘⇧2
+   * Optional, and read for the glyphs ⇧ changes: with ⇧ held, `key` is the SHIFTED glyph, so ⌘⇧2
    * arrives as `"@"` on a US layout, `"\""` on a UK one and `"é"` on a French one. A chord table
    * that spelled `mod+shift+2` would then never fire — which is precisely the run of chords ⌘⇧1–4
    * (the Inspector tabs) needs. `code` is `"Digit2"` on all three, so the digit row resolves by
-   * position, the way a user counting tabs means it.
+   * position, the way a user counting tabs means it. The comma key needs it too
+   * ({@link commaFromShift}).
    */
   code?: string;
   metaKey: boolean;
@@ -169,6 +170,10 @@ export function parseChord(chord: string): ParsedChord {
     }
     parsed.key = KEY_ALIASES.get(lower) ?? lower;
   }
+  // `<` is ⇧, on US, UK and Dvorak keyboards. A rebinding stored under that glyph is the same chord.
+  if (parsed.shift && parsed.key === "<") {
+    parsed.key = ",";
+  }
   if (!parsed.key) {
     throw new Error(`keybinding "${chord}" has no key — a chord needs more than modifiers`);
   }
@@ -208,8 +213,19 @@ function digitFromCode(code: string | undefined): string | undefined {
   return match?.[1];
 }
 
+/**
+ * `","` when ⇧ turned the comma key into another glyph, so `mod+shift+,` can be pressed at all.
+ *
+ * US, UK and Dvorak keyboards send `<`. German, Nordic, Italian and Spanish ones send `;`, which
+ * only counts from the comma key's position: elsewhere `;` is a key of its own.
+ */
+function commaFromShift(event: KeyChordEvent): "," | undefined {
+  const shiftedComma = event.key === "<" || (event.key === ";" && event.code === "Comma");
+  return event.shiftKey && shiftedComma ? "," : undefined;
+}
+
 export function chordFromEvent(event: KeyChordEvent, mac: boolean): string {
-  const key = digitFromCode(event.code) ?? event.key.toLowerCase();
+  const key = digitFromCode(event.code) ?? commaFromShift(event) ?? event.key.toLowerCase();
   /* A modifier ALONE is not a chord, and holding one is how every chord starts. Serializing the
      keydown for a lone Ctrl produced "mod+control", which `parseChord` refuses by contract ("a
      chord needs more than modifiers") — so every bare modifier press threw out of `resolveEvent`,
@@ -228,6 +244,24 @@ export function chordFromEvent(event: KeyChordEvent, mac: boolean): string {
     key: KEY_ALIASES.get(key) ?? key,
   };
   return serializeChord(parsed);
+}
+
+/**
+ * Every chord a keystroke may be bound as, most specific first.
+ *
+ * German and Nordic ⇧, used to be recorded as `mod+shift+;`, so a saved rebinding still has to
+ * answer before the comma it now reads as.
+ */
+export function chordsFromEvent(event: KeyChordEvent, mac: boolean): string[] {
+  const chord = chordFromEvent(event, mac);
+  if (chord === "") {
+    return [];
+  }
+  if (event.key !== ";" || !commaFromShift(event)) {
+    return [chord];
+  }
+  const { altKey, ctrlKey, key, metaKey, shiftKey } = event;
+  return [chordFromEvent({ altKey, ctrlKey, key, metaKey, shiftKey }, mac), chord];
 }
 
 /** `"mod+shift+p"` → `⌘⇧P` on mac, `Ctrl+Shift+P` elsewhere. The only place a chord is styled. */
@@ -524,9 +558,9 @@ export function createKeymap(options: { mac?: boolean } = {}): Keymap {
         : { chord: normalized, commandId: held.id, scope };
     },
     resolveEvent(event, scopeStack) {
-      const chord = chordFromEvent(event, mac);
-      // A bare modifier press resolves to nothing rather than throwing on a keyless chord.
-      return chord === "" ? undefined : this.resolveChord(chord, scopeStack);
+      return chordsFromEvent(event, mac)
+        .map((chord) => this.resolveChord(chord, scopeStack))
+        .find((match) => match !== undefined);
     },
     entries() {
       const all: KeymapMatch[] = [];

@@ -243,6 +243,12 @@ describe("token references", () => {
     expect(tokenRefName(8)).toBeNull();
   });
 
+  test("a name may hold the letters of any script, as CSS allows", () => {
+    expect(tokenRefName("var(--color-café)")).toBe("--color-café");
+    expect(tokenRefName("var(--font-हिन्दी)")).toBe("--font-हिन्दी");
+    expect(resolveTokenValue({ "--color-синий": "#123456" }, "var(--color-синий)")).toBe("#123456");
+  });
+
   test("the reference form round-trips", () => {
     expect(tokenRefName(toTokenRef("--color-brand"))).toBe("--color-brand");
   });

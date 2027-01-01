@@ -48,7 +48,7 @@ import {
   refreshProjectDirectoriesFor,
   writeNewFile,
 } from "../files/files";
-import { slugify } from "../files/new-file-name";
+import { slugifyFileName } from "@jxsuite/schema/slug";
 import { uploadAccept, uploadAssets } from "../files/media-upload";
 import { commitProjectConfig } from "../tabs/project-config";
 import { convertibleSelection, convertSelectionToComponent } from "../editor/convert-to-component";
@@ -569,7 +569,7 @@ export async function addCollectionPage(name: string, locale?: string): Promise<
   }
   const language = declaredLocale(locale, ctx);
   const path = inLocale(
-    `pages/${slugify(name) || name}/[slug]${defaultNativeExt()}`,
+    `pages/${slugifyFileName(name) || name}/[slug]${defaultNativeExt()}`,
     language,
     ctx,
   );

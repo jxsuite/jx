@@ -430,6 +430,28 @@ describe("Insert panel — element insertion", () => {
     expect(activeTab.value?.doc.document.$elements).toBeUndefined();
   });
 
+  test("Enter and Space on a focused card insert it, and the key goes no further", async () => {
+    await renderElements();
+    const card = hostElement('[data-block-tag="h1"]');
+    expect(card.getAttribute("role")).toBe("button");
+    expect(card.getAttribute("tabindex")).toBe("0");
+    expect(card.getAttribute("aria-label")).toBe("Heading 1, <h1>");
+    // The specimen inside is a picture: nothing in it may take focus or be read out.
+    expect(card.querySelector('[part="element-card-preview"]')?.hasAttribute("inert")).toBe(true);
+    const heard: string[] = [];
+    const listen = (event: KeyboardEvent) => heard.push(event.key);
+    document.addEventListener("keydown", listen);
+    for (const key of ["Enter", " ", "a"]) {
+      card.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
+    }
+    // A held Space inserts once, as a button would.
+    const held = { bubbles: true, cancelable: true, key: " ", repeat: true };
+    card.dispatchEvent(new KeyboardEvent("keydown", held));
+    document.removeEventListener("keydown", listen);
+    expect(childrenOf(activeTab.value?.doc.document).length).toBe(2);
+    expect(heard).toEqual(["a"]);
+  });
+
   test("inserts into the selected parent node", async () => {
     resetWorkspaceWithTab({
       children: [{ children: [{ tagName: "p", textContent: "x" }], tagName: "section" }],
@@ -441,6 +463,25 @@ describe("Insert panel — element insertion", () => {
     const parent = childAt(activeTab.value?.doc.document, 0);
     expect(childrenOf(parent).length).toBe(2);
     expect(childAt(parent, 1).tagName).toBe("img");
+  });
+
+  test("a clicked element that holds no block is selected, under the selected parent", async () => {
+    resetWorkspaceWithTab({ children: [{ children: [], tagName: "section" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="h1"]').click();
+    expect(toRaw(activeTab.value!.session.selection)).toEqual([["children", 0, "children", 0]]);
+    hostElement('[data-block-tag="img"]').click();
+    expect(toRaw(activeTab.value!.session.selection)).toEqual([["children", 0, "children", 1]]);
+  });
+
+  test("a clicked container is left unselected, so the next card lands after it", async () => {
+    await renderElements({ elements: { text: [{ tag: "div" }, { tag: "h1" }] } });
+    hostElement('[data-block-tag="div"]').click();
+    expect(toRaw(activeTab.value!.session.selection)).toEqual([]);
+    hostElement('[data-block-tag="h1"]').click();
+    const root = childrenOf(activeTab.value?.doc.document);
+    expect(root.map((c) => (isString(c) ? "" : c.tagName))).toEqual(["div", "h1"]);
   });
 
   test("a block clicked in with a paragraph selected lands after it, not inside the sentence", async () => {
@@ -640,6 +681,20 @@ describe("Insert panel — components", () => {
     hostElement('[data-component-tag="fancy-button"]').click();
     const children = childrenOf(activeTab.value?.doc.document);
     expect(children).toEqual([{ $props: { label: "go" }, tagName: "fancy-button" }]);
+  });
+
+  test("a component card is a named button that Enter and Space insert", async () => {
+    await seedRegistry([projectComp]);
+    await renderElements();
+    const card = hostElement('[data-component-tag="my-card"]');
+    expect(card.getAttribute("role")).toBe("button");
+    expect(card.getAttribute("tabindex")).toBe("0");
+    expect(card.getAttribute("aria-label")).toBe("my-card");
+    expect(card.querySelector('[part="element-card-preview"]')?.hasAttribute("inert")).toBe(true);
+    for (const key of ["Enter", " "]) {
+      card.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
+    }
+    expect(childrenOf(activeTab.value?.doc.document).length).toBe(2);
   });
 
   test("component props with no default become empty strings", async () => {

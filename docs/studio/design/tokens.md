@@ -37,12 +37,12 @@ A change in the Variables view is saved to the project file as you make it, so t
 
 Tokens are grouped by what they name:
 
-- **Colors**: a grid of swatches, each with the token's name as CSS spells it (`--color-accent`) and its value. Click a swatch to choose it, and its details appear beside the grid: a color field to change it, how it reads against your page (its contrast with the page's background, such as "6.9:1 on --color-paper, passes AA", or with the page's text color when you chose the background), the rules in your project styles that use it, and its values in other contexts. Edits appear on the canvas immediately.
+- **Colors**: a grid of swatches, each with the token's name as CSS spells it (`--color-accent`) and its value. Click a swatch to choose it, and its details appear beside the grid: a color field to change it, how it reads against your page (its contrast with the page's background, such as "6.9:1 on --color-paper, passes AA", or with the page's text color when you chose the background; a see-through color gets no rating), the rules in your project styles that use it, and its values in other contexts. Edits appear on the canvas immediately.
 - **Fonts**: each font renders a preview sentence in its own face below the row.
 - **Sizes & Spacing**: widths, gaps, and radii.
 - **Other**: anything that doesn't fit the groups above. It appears only once something lands in it.
 
-To add a token, type a friendly name and a value in the group's empty row and click **Add**. Studio derives the stored variable name from the group and your name, so "Primary Blue" in Colors becomes `--color-primary-blue`. The trash button removes a token; anything still referencing it falls back to nothing, so remove with care.
+To add a token, type a friendly name and a value in the group's empty row and click **Add**, or press :kbd[Enter] in either field. Studio derives the stored variable name from the group and your name, so "Primary Blue" in Colors becomes `--color-primary-blue`. Accented letters and other alphabets are kept, so "Café" becomes `--color-café`. Adding never overwrites: if the project already has that variable, or the name has no letter or number in it, a message under the name field says so and nothing changes. The trash button removes a token; anything still referencing it falls back to nothing, so remove with care.
 
 A token can be built from another one: give it the value `var(--color-brand)` and the row grows a chip naming `--color-brand`, with the color that reference ends up at. Studio follows the chain to its end, so an alias of an alias still shows a color rather than more syntax.
 

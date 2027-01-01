@@ -17,6 +17,7 @@ code:
   - extensions/parser/src/content-rules.ts
   - packages/schema/src/content-query.ts
   - extensions/parser/src/content-routes.ts
+  - packages/schema/src/slug.ts
   - extensions/parser/src/content-links.ts
   - extensions/parser/src/walk.ts
   - extensions/parser/src/md.ts
