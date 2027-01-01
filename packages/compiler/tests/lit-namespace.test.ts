@@ -181,4 +181,9 @@ describe("the page target", () => {
     expect(text).toMatch(/html`<li/);
     expect(text).toMatch(/svg`<circle/);
   });
+
+  test("a repeater among the text of a pre keeps its whitespace and the html tag", () => {
+    const text = moduleText([{ children: ["a\n", rows({ tagName: "b" })], tagName: "pre" }]);
+    expect(text).toContain("() => html`a\n${");
+  });
 });
