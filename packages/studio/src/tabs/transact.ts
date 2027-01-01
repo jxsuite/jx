@@ -792,7 +792,7 @@ function closeSegment(tab: Tab, segment: Segment): void {
   /* A history delegate owns undo grouping while registered; an entry here would be dead weight.
      The receipt is still issued, with no entry, so Restore can tell a step it cannot check from a
      document the turn never wrote. */
-  if (_historyDelegates.has(tab)) {
+  if (delegateOf(tab)) {
     segment.lane.receipts.push({ entry: null, tab, turnId });
   } else {
     const record: TransactionRecord = {
@@ -863,6 +863,29 @@ export interface HistoryDelegate {
 
 const _historyDelegates = new WeakMap<Tab, HistoryDelegate>();
 
+/* A grid's pending cells are their own history, apart from the document's, which a collaboration
+   session claims for the same tab (a CSV file). It answers only while the grid says its rows are
+   what is on screen. Keyed by the raw tab, because the grid registers what `openTab` returned and
+   the toolbar and keyboard ask with the reactive `activeTab`. */
+const _gridDelegates = new WeakMap<Tab, GridHistoryDelegate>();
+
+export interface GridHistoryDelegate extends HistoryDelegate {
+  shown: () => boolean;
+}
+
+export function setGridHistoryDelegate(tab: Tab, delegate: GridHistoryDelegate | null) {
+  if (delegate) {
+    _gridDelegates.set(toRaw(tab), delegate);
+  } else {
+    _gridDelegates.delete(toRaw(tab));
+  }
+}
+
+function delegateOf(tab: Tab): HistoryDelegate | undefined {
+  const grid = _gridDelegates.get(toRaw(tab));
+  return grid?.shown() ? grid : _historyDelegates.get(tab);
+}
+
 export function setHistoryDelegate(tab: Tab, delegate: HistoryDelegate | null) {
   if (delegate) {
     _historyDelegates.set(tab, delegate);
@@ -872,17 +895,17 @@ export function setHistoryDelegate(tab: Tab, delegate: HistoryDelegate | null) {
 }
 
 export function getHistoryDelegate(tab: Tab): HistoryDelegate | null {
-  return _historyDelegates.get(tab) ?? null;
+  return delegateOf(tab) ?? null;
 }
 
 export function canUndo(tab: Tab): boolean {
-  const delegate = _historyDelegates.get(tab);
+  const delegate = delegateOf(tab);
   // An open segment is a step that has not been pushed yet; undo closes it and then takes it back.
   return delegate ? delegate.canUndo(tab) : tab.history.index > 0 || _segments.has(tab);
 }
 
 export function canRedo(tab: Tab): boolean {
-  const delegate = _historyDelegates.get(tab);
+  const delegate = delegateOf(tab);
   /* An open segment has already changed the document past the redo stack, and closing it truncates
      that stack, so there is nothing to redo while one is open. */
   return delegate
@@ -922,7 +945,7 @@ export function undo(tab: Tab) {
      takes back. Without this, ⌘Z mid-turn would skip the assistant's pending edits and undo the
      entry before them, leaving the segment's inverses pointing at a document they no longer fit. */
   closeForeignSegment(tab, null);
-  const delegate = _historyDelegates.get(tab);
+  const delegate = delegateOf(tab);
   if (delegate) {
     delegate.undo(tab);
     return;
@@ -975,7 +998,7 @@ export function undo(tab: Tab) {
 export function redo(tab: Tab) {
   // Same as {@link undo}: an open segment is history the redo stack is about to be measured against.
   closeForeignSegment(tab, null);
-  const delegate = _historyDelegates.get(tab);
+  const delegate = delegateOf(tab);
   if (delegate) {
     delegate.redo(tab);
     return;

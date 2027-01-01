@@ -67,16 +67,16 @@ tab.doc.document ──serialize (⌘S)──▶ file
 
 A document belongs to a tab (§14.1). Every surface reads the tab's one reactive tree, `tab.doc.document`. It is edited in place, inside a transaction (`studio-ui-guidelines.md` §9.1). Mutators write nested keys directly and record each change as a forward and inverse op pair, and the transaction then replaces only the root reference, so every effect that read the document re-runs while unchanged subtrees keep their identity. Each tab keeps its own history of at most 100 entries, with a whole-document checkpoint every 20th (`studio-ui-guidelines.md` §9.2). One actor's run of writes (an assistant turn) is folded by a batch lane (`openBatchLane`) into one entry per tab it wrote, tagged with the actor and the turn, and closed early by anyone else's write to that tab (`ai.md` §3.3).
 
-| Part                | Entry points                                                                                                          | Module                  |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| Document            | `tab.doc.document`, `tab.doc.content.frontmatter`, built by `createTab`                                               | `src/tabs/tab.ts`       |
-| Transaction         | `transactDoc(tab, fn, { skipHistory?, origin?, coalesceKey? })` → `boolean`, and `transact(tab, fn, opts?)`           | `src/tabs/transact.ts`  |
-| Mutators            | `mutate*(tab, …)`; the module's exports are the list                                                                  | `src/tabs/transact.ts`  |
-| History             | `undo(tab)`, `redo(tab)`, `canUndo(tab)`, `canRedo(tab)`, `openBatchLane(owner)`, `setHistoryDelegate(tab, delegate)` | `src/tabs/transact.ts`  |
-| Reload              | `reloadDocument(tab, document, frontmatter?)` and `rebaseHistory(tab)`                                                | `src/tabs/transact.ts`  |
-| Selection and hover | `tab.session.selection` (a `JxPath[]`, §6.7) and `tab.session.hover`                                                  | `src/tabs/selection.ts` |
-| Path utilities      | `getNodeAtPath`, `childList`, `flattenTree`, `pathsEqual`, `isAncestor`                                               | `src/state.ts`          |
-| Project state       | `projectState` / `setProjectState` / `requireProjectState`                                                            | `src/state.ts`          |
+| Part                | Entry points                                                                                                                                                   | Module                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Document            | `tab.doc.document`, `tab.doc.content.frontmatter`, built by `createTab`                                                                                        | `src/tabs/tab.ts`       |
+| Transaction         | `transactDoc(tab, fn, { skipHistory?, origin?, coalesceKey? })` → `boolean`, and `transact(tab, fn, opts?)`                                                    | `src/tabs/transact.ts`  |
+| Mutators            | `mutate*(tab, …)`; the module's exports are the list                                                                                                           | `src/tabs/transact.ts`  |
+| History             | `undo(tab)`, `redo(tab)`, `canUndo(tab)`, `canRedo(tab)`, `openBatchLane(owner)`, `setHistoryDelegate(tab, delegate)`, `setGridHistoryDelegate(tab, delegate)` | `src/tabs/transact.ts`  |
+| Reload              | `reloadDocument(tab, document, frontmatter?)` and `rebaseHistory(tab)`                                                                                         | `src/tabs/transact.ts`  |
+| Selection and hover | `tab.session.selection` (a `JxPath[]`, §6.7) and `tab.session.hover`                                                                                           | `src/tabs/selection.ts` |
+| Path utilities      | `getNodeAtPath`, `childList`, `flattenTree`, `pathsEqual`, `isAncestor`                                                                                        | `src/state.ts`          |
+| Project state       | `projectState` / `setProjectState` / `requireProjectState`                                                                                                     | `src/state.ts`          |
 
 `state.js`'s single-document store is gone, and with it `createState`, `selectNode`, `hoverNode`, `pushDocument` and `popDocument`. A tab is created by `createTab`, selection and hover are fields of its session, and the document stack was withdrawn (§14.3).
 

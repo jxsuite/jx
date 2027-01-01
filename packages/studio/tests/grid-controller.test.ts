@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
 import type { NotifyCall } from "./notify-mock";
 import { activities, resetActivities } from "../src/panels/activity-panel";
-import { closeAllTabs, openTab } from "../src/workspace/workspace";
-import { canRedo, canUndo, redo, undo } from "../src/tabs/transact";
+import { activeTab, closeAllTabs, openTab } from "../src/workspace/workspace";
+import { canRedo, canUndo, redo, setHistoryDelegate, undo } from "../src/tabs/transact";
 import type { GridController } from "../src/grid/grid-controller";
 import type {
   CommitResult,
@@ -213,6 +213,51 @@ describe("createGridController", () => {
     expect(canRedo(tab)).toBeTrue();
     redo(tab);
     expect(controller.buffer.effectiveValue("a", "title")).toBe("Edited");
+  });
+
+  /* The toolbar and the keyboard ask about `activeTab`, the reactive face of the tab that was
+     opened, so a grid's history has to answer to both. */
+  test("undo reaches the grid's history through the active tab", async () => {
+    installMockPlatform();
+    const controller = createGridController(openGridTab(), stubSource());
+    await controller.load();
+    controller.buffer.setCell("a", "title", "Edited");
+    const active = activeTab.value!;
+    expect(canUndo(active)).toBeTrue();
+    undo(active);
+    expect(controller.buffer.effectiveValue("a", "title")).toBe("One");
+  });
+
+  /* A CSV file tab also has a live collaboration session, which registers its own history for the
+     source text. In grid mode the cells are what is being edited. */
+  test("in grid mode the grid's history wins over the document's", async () => {
+    installMockPlatform();
+    const tab = openGridTab();
+    const controller = createGridController(tab, stubSource());
+    await controller.load();
+    const documentUndo = mock(() => {});
+    setHistoryDelegate(tab, {
+      canRedo: () => false,
+      canUndo: () => false,
+      redo: () => {},
+      undo: documentUndo,
+    });
+    controller.buffer.setCell("a", "title", "Edited");
+    expect(canUndo(tab)).toBeTrue();
+    undo(tab);
+    expect(controller.buffer.effectiveValue("a", "title")).toBe("One");
+    expect(documentUndo).not.toHaveBeenCalled();
+
+    // The record form over a row edits the same buffer.
+    tab.session.ui.canvasMode = "entry";
+    controller.buffer.setCell("a", "title", "Edited");
+    undo(tab);
+    expect(controller.buffer.effectiveValue("a", "title")).toBe("One");
+
+    // Back in the source text, the document's history answers again.
+    tab.session.ui.canvasMode = "source";
+    undo(tab);
+    expect(documentUndo).toHaveBeenCalledTimes(1);
   });
 
   test("effectiveRows overlays pending edits and appends pending inserts", async () => {
