@@ -527,3 +527,12 @@ describe("the shell taking the handles down", () => {
     mountShell();
   });
 });
+
+describe("what a dock's handle is announced as", () => {
+  test("is the dock's width in pixels, through a command and through a gesture", () => {
+    setDockSize("left", 260);
+    expect(left.valuetext).toBe("260 pixels");
+    report(left, (DOCK_LEAD.left + 400) / APP_W);
+    expect(left.valuetext).toBe("400 pixels");
+  });
+});

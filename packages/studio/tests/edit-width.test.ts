@@ -350,6 +350,7 @@ describe("mountEditWidthHandle", () => {
       max: 1,
       min: 0,
       value: 0,
+      valuetext: "",
     });
     handle.setAttribute("part", "edit-handle");
     handle.dataset.side = side;
