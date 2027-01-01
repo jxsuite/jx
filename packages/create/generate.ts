@@ -312,6 +312,11 @@ async function scaffoldFromStarter(
   }
   await writeFile(projectPath, serializeProjectFile(project, starterText, projectPath));
   await writeEditorSupport(destPath);
+  // An installed starter has no .gitignore (npm never packs one), and Studio would then offer
+  // Its node_modules for publishing.
+  if (!existsSync(join(destPath, ".gitignore"))) {
+    await cp(join(TEMPLATE_DIR, "gitignore"), join(destPath, ".gitignore"));
+  }
   // Copied from a read-only install as the rest was, so made writable as the rest was.
   await makeWritable(destPath);
 

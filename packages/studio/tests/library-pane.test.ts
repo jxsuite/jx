@@ -4,15 +4,15 @@
  *
  * The claims this file holds to account:
  *
- * 1. **A file is in one collection or in none.** Pages are the routed files under `pages/`; an entry
- *    is in the collection `collection-match.ts` names; a template, a component or a media file is
- *    in none, and the home never lists one.
+ * 1. **A file is in one collection or in none.** Pages are the routed files under `pages/`; an
+ *    entry is in the collection `collection-match.ts` names; a template, a component or a media
+ *    file is in none, and the home never lists one.
  * 2. **"No files found" is never printed for two different reasons.** A scan that could not read a
  *    directory raises a Problem carrying a Retry command and says the list is INCOMPLETE; a filter
  *    that matched nothing says which filter; an empty collection says that; and none of them is the
  *    sentence shown while the scan is still running.
- * 3. **Each collection keeps its own view**, and where its entries are published is read from the page
- *    whose `$paths.contentType` names it.
+ * 3. **Each collection keeps its own view**, and where its entries are published is read from the
+ *    page whose `$paths.contentType` names it.
  *
  * Everything is addressed by `part`, because the pane is a document (`surfaces/library-pane.json`).
  * A reader's choice on the language facet is made on the NATIVE `<select>` inside `jx-select` and
@@ -1151,6 +1151,61 @@ describe("collections", () => {
     await flush();
     expect(opened).toHaveLength(2);
     expect(opened[0]).toBe("pages/about.json");
+  });
+
+  test("a table row is named by its file, and a list item holds a button that opens it", async () => {
+    await mount();
+    setLibraryLayout("table");
+    await flush();
+    await flush();
+    const row = parts("table-row")[0]!;
+    expect(row.getAttribute("aria-label")).toBeTruthy();
+
+    setLibraryLayout("board");
+    await flush();
+    await flush();
+    const button = part("list-open")!;
+    expect(button.getAttribute("role")).toBe("button");
+    expect(button.getAttribute("tabindex")).toBe("0");
+    expect(button.textContent).toBeTruthy();
+  });
+
+  test("the keyboard goes to the opened document's tab, not the page", async () => {
+    await mount();
+    setLibraryLayout("table");
+    await flush();
+    await flush();
+    const row = parts("table-row")[0]!;
+    /* The strip is not mounted here and the opener is a double, so no tab follows the open: a chip
+       stands for the one the strip would draw for the pane's current tab. */
+    const chip = document.createElement("jx-tab");
+    chip.setAttribute("part", "tab");
+    chip.dataset["tab"] = homeTab().id;
+    chip.tabIndex = 0;
+    document.body.append(chip);
+    // Still on the row when the open settles, as it is until the next frame takes the home down.
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(chip);
+    chip.remove();
+  });
+
+  test("a reader who has moved on keeps the keyboard where it is", async () => {
+    await mount();
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    openLibraryFile({ collection: null, path: "pages/about.json" });
+    elsewhere.focus();
+    await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
 
   test("the view switch is named View, not Layout, which in Jx means a template", async () => {

@@ -216,6 +216,7 @@ import {
 
 import { registerKit } from "./ui/kit";
 import "./ui/panel-resize.js";
+import { focusOpenedDocumentTab } from "./ui/keyboard-home";
 // Built-in schema-form controls (schema-builder, secret) register on import
 import "./ui/form-controls.js";
 import { initLayers, isModalOpen, showAlertDialog } from "./ui/layers";
@@ -1645,6 +1646,7 @@ async function openRecentProject(root: string) {
     }
     ensureFsSync();
     activity.done(`Opened ${requireProjectState().name}`);
+    focusOpenedDocumentTab();
     void maybePromptJxsuiteUpdate(root);
   } catch (error) {
     // The project likely moved or was deleted — drop the stale entry so it stops cluttering the
@@ -1782,6 +1784,7 @@ const workspaceDeps = {
   },
   placeHome: placeWorkspaceHome,
   setInspectorTab: (tab: InspectorTabId) => rightPanelMod.setInspectorTab(tab),
+  focusHome: focusWorkspaceHome,
 };
 installWorkspaceFollow(workspaceDeps);
 /** Show a workspace with the bootstrap's homes: what `view.setWorkspace` and a reopen both run. */

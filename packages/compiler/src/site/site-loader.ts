@@ -102,8 +102,9 @@ export function loadProjectConfig(projectRoot: string) {
     build: { ...DEFAULTS.build, ...raw.build },
     defaults: { ...DEFAULTS.defaults, ...raw.defaults },
     images: { ...DEFAULTS.images, ...raw.images },
-    // An explicit JSON `null` url means no site URL, which every consumer reads as "".
-    url: raw.url ?? DEFAULTS.url,
+    // An explicit JSON `null` url means no site URL, which every consumer reads as "". A trailing
+    // Slash is dropped so `${$site.url}/og.png` does not double it (site-architecture.md §3.1).
+    url: (raw.url ?? DEFAULTS.url).replace(/\/+$/u, ""),
   };
 
   // Preserve arrays and objects that shouldn't be shallow-merged

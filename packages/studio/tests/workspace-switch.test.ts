@@ -552,3 +552,44 @@ describe("a workspace with no tab strip keeps its home within reach", () => {
     expect(wantsHomeBeside("styles", "project.json")).toBe(false);
   });
 });
+
+describe("switching and the keyboard", () => {
+  test("a workspace with no tab strip hands the keyboard to its home", () => {
+    const focusHome = mock((_pane: string, _id: string) => {});
+    switchWorkspace("media", { ...deps, focusHome });
+    expect(focusHome.mock.calls).toEqual([[workspace.activePaneId, "media"]]);
+  });
+
+  test("a switch takes the keyboard off what the workspace being left was showing", async () => {
+    tab("pages/home.json", { mode: "design" });
+    document.body.innerHTML = `<div data-jx-region="pane.${workspace.activePaneId}/stage">
+      <button>grid</button></div>
+      <div data-jx-region="pane.${workspace.activePaneId}/tabs">
+      <jx-tab tabindex="0" aria-selected="true">home</jx-tab></div>`;
+    document.querySelector("button")!.focus();
+    switchWorkspace("content", deps);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 5);
+      });
+    });
+
+    expect(document.activeElement).toBe(document.querySelector("jx-tab"));
+    document.body.innerHTML = "";
+  });
+
+  test("a switch that leaves the keyboard on nothing puts it on the tab now showing", async () => {
+    tab("pages/home.json", { mode: "design" });
+    document.body.innerHTML = `<div data-jx-region="pane.${workspace.activePaneId}/tabs">
+      <jx-tab tabindex="0" aria-selected="true">home</jx-tab></div>`;
+    switchWorkspace("design", deps);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, 5);
+      });
+    });
+
+    expect(document.activeElement).toBe(document.querySelector("jx-tab"));
+    document.body.innerHTML = "";
+  });
+});

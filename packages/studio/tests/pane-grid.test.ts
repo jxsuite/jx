@@ -368,6 +368,8 @@ describe("the second cell", () => {
     // 150px right of centre, over a 1000px grid, is +0.15 of the ratio.
     drag(500, 650);
     expect(shell.paneSplit).toBeCloseTo(0.65, 5);
+    await flush();
+    expect(splitter.getAttribute("aria-valuetext")).toBe("65%");
     /* The gesture's own mark, and it is an ATTRIBUTE the element mirrors rather than a class a
        module reaches in and writes: the surface emits no classes at all. Off again here, because
        the gesture ended. */

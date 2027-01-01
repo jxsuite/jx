@@ -365,3 +365,10 @@ describe("processMarkdown heading ids", () => {
     expect(ids).toEqual(["section", "section-2"]);
   });
 });
+
+describe("processMarkdown and a colon in prose", () => {
+  test("keeps the words in the excerpt", () => {
+    const result = processMarkdown("Doors open at 10:30am sharp, note:this.\n", "/x/doors.md");
+    expect(result.$excerpt).toBe("Doors open at 10:30am sharp, note:this.");
+  });
+});

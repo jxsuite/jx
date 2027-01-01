@@ -237,3 +237,9 @@ export function markdownMarkers(tree: MdastNode, source: string): MarkdownMarker
   visit(tree);
   return markers;
 }
+
+/** Whether most of `source`'s lines end in CRLF: one stray CRLF does not make a CRLF file. */
+export function usesCrlf(source: string): boolean {
+  const crlf = source.match(/\r\n/g)?.length ?? 0;
+  return crlf > (source.match(/\n/g)?.length ?? 0) - crlf;
+}

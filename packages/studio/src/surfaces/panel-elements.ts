@@ -152,6 +152,38 @@ function project(scope: ElementsScope, values: ElementsValues): void {
   scope.hasOtherMatches = values.otherMatches !== "";
 }
 
+/** Where an arrow, Home or End on a card goes, as an index into the cards on show. */
+const CARD_KEYS = {
+  ArrowDown: (at: number, count: number) => Math.min(at + 1, count - 1),
+  ArrowUp: (at: number) => Math.max(at - 1, 0),
+  End: (_at: number, count: number) => count - 1,
+  Home: () => 0,
+} satisfies Record<string, (at: number, count: number) => number>;
+
+/**
+ * Arrow-key movement among the cards of the tab on show, passing over closed sections. Every card
+ * stays a tab stop; this is the faster way down a long palette.
+ */
+function walkCards(event: Event): void {
+  if (!(event instanceof KeyboardEvent) || event.altKey || event.ctrlKey || event.metaKey) {
+    return;
+  }
+  // SAFETY: the cast is only reached for a key `CARD_KEYS` itself holds.
+  const move = Object.hasOwn(CARD_KEYS, event.key)
+    ? CARD_KEYS[event.key as keyof typeof CARD_KEYS]
+    : undefined;
+  const card = event.target instanceof HTMLElement ? event.target : null;
+  if (!move || card?.getAttribute("part") !== "element-card") {
+    return;
+  }
+  const cards = [
+    ...(card.closest("jx-tab-panel")?.querySelectorAll<HTMLElement>('[part="element-card"]') ?? []),
+  ].filter((other) => other.closest("details")?.open !== false);
+  event.preventDefault();
+  event.stopPropagation();
+  cards[move(cards.indexOf(card), cards.length)]?.focus();
+}
+
 /**
  * Mount the Insert document into `container`, wired to `actions`.
  *
@@ -199,6 +231,7 @@ export function mountElementsSurface(
       return;
     }
     mounted = surface;
+    surface.root.addEventListener("keydown", walkCards);
   });
 
   return {

@@ -214,3 +214,126 @@ describe("frontmatter", () => {
     expect(reread.excerpt).toBe(`${long}\n\n\n\nAfter three blank lines.`);
   });
 });
+
+describe("a colon in prose", () => {
+  test.each([
+    "note:this",
+    "Meet at 10:30am, ratio a:b",
+    "Open 9:30am-5pm",
+    "*Total*:12",
+    "Ok :D and :🙂",
+    "see a:b[x](/y)",
+  ])("%s saves as written", (line) => {
+    const source = `${line}\n`;
+    const saved = roundtrip(source);
+    expect(transpileJxMarkdown(saved)).toEqual(transpileJxMarkdown(source));
+    if (!line.includes("[")) {
+      expect(saved).toBe(source);
+    }
+  });
+
+  test("is text on the page, not an element", () => {
+    expect(transpileJxMarkdown("Meet at 10:30am\n").children).toEqual([
+      { tagName: "p", textContent: "Meet at 10:30am" },
+    ]);
+  });
+
+  test("a bare void or custom element is still an element", () => {
+    expect(transpileJxMarkdown("a :br b :my-mark c\n").children).toEqual([
+      {
+        children: ["a ", { tagName: "br" }, " b ", { tagName: "my-mark" }, " c"],
+        tagName: "p",
+      },
+    ]);
+  });
+});
+
+describe("a colon after an underscore emphasis", () => {
+  test("is written as itself", () => {
+    const source = "a _b_:c and _Total_:12\n";
+    expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
+  });
+});
+
+describe("colons the writer must leave to remark", () => {
+  test.each([
+    "<http://localhost:3000>",
+    "See https://example.com:8080/x now",
+    "<mailto:a@example.com>",
+    "https://en.wikipedia.org/wiki/Special:Search",
+    String.raw`Path C:\\:data`,
+    "config:base_url and photo:img_01",
+    "see br\u00E9:br\u00E9cole",
+    "**Time:**:30",
+    // A letter outside the basic plane, and a combining mark: both are part of the name.
+    "a\\:x\u{20BB7}\\{.c}",
+    "a\\:xe\u0301\\{.c}",
+    // A trailing `_` is written escaped, so the name stops short of it.
+    String.raw`see \:br_ here`,
+    // The parser counts an emoji as part of a name, or as the start of one.
+    "x \\:abc\u{1F600}-d y",
+    "\\:\u{1F600}\\{a}",
+    String.raw`w \~\:é{.z}`,
+    String.raw`w \_\:é{.z}`,
+    String.raw`w \*\:1{.z}`,
+    String.raw`w \*\:é{.z}`,
+  ])("%s keeps its meaning", (line) => {
+    const source = `${line}\n`;
+    const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
+    expect(transpileJxMarkdown(saved)).toEqual(transpileJxMarkdown(source));
+    expect(saved).not.toContain("&#");
+  });
+
+  test("an address with a port stays an autolink", () => {
+    const source = "<http://localhost:3000>\n";
+    expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
+  });
+});
+
+describe("a typed address with a colon past its host", () => {
+  test.each([
+    ["http://x.com:8080/a", "http://x.com:8080/a"],
+    [
+      "https://en.wikipedia.org/wiki/Special:Search",
+      "https://en.wikipedia.org/wiki/Special:Search",
+    ],
+    ["www.x.com:8080/a", "http://www.x.com:8080/a"],
+    ["https://x.com/?q=a:b", "https://x.com/?q=a:b"],
+  ])("%s stays one link", (textContent, href) => {
+    const saved = serializeJxMarkdown({ children: [{ tagName: "p", textContent }] }, {});
+    expect(transpileJxMarkdown(saved).children).toEqual([
+      { tagName: "p", children: [{ tagName: "a", attributes: { href }, textContent }] },
+    ]);
+  });
+});
+
+describe("colons beside something the writer escapes or encodes", () => {
+  test.each([
+    String.raw`*a\:hr_a*`,
+    String.raw`**a\:input_a**`,
+    String.raw`<\:hr_a`,
+    String.raw`:span[www.x.com/a\:b]`,
+  ])("%s reads the same after a save", (source) => {
+    const first = transpileJxMarkdown(source);
+    expect(transpileJxMarkdown(serializeJxMarkdown(first, {})).children).toEqual(first.children);
+  });
+
+  test("an address in a label stays one link", () => {
+    const textContent = "https://x.com/Help:Contents";
+    const saved = serializeJxMarkdown(
+      { children: [{ tagName: "p", children: [{ tagName: "span", textContent }] }] },
+      {},
+    );
+    expect(saved).toContain(String.raw`Help\:Contents`);
+  });
+});
+
+describe("an element with an empty text child", () => {
+  test("keeps its brackets, so it stays an element", () => {
+    const saved = serializeJxMarkdown(
+      { children: [{ tagName: "p", children: ["a ", { tagName: "span", children: [""] }, " b"] }] },
+      {},
+    );
+    expect(saved).toBe("a :span[] b\n");
+  });
+});
