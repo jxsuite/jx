@@ -1,5 +1,40 @@
 # Changelog
 
+## [11.4.0](https://github.com/jxsuite/jx/compare/desktop-v11.3.0...desktop-v11.4.0) (2027-01-01)
+
+
+### Features
+
+* **studio:** give a new project a first commit ([#1060](https://github.com/jxsuite/jx/issues/1060)) ([33307c5](https://github.com/jxsuite/jx/commit/33307c5705a140460ec542967617097edd023936))
+
+
+### Bug Fixes
+
+* **compiler:** never look up an extension that is still being installed ([#1088](https://github.com/jxsuite/jx/issues/1088)) ([26036d8](https://github.com/jxsuite/jx/commit/26036d80d5ab30b632a4c2d10c7d8772f247582d))
+* **compiler:** resolve an extension installed after the first look ([#1020](https://github.com/jxsuite/jx/issues/1020)) ([819f138](https://github.com/jxsuite/jx/commit/819f138478972db03de4ef3da40ae51b21f0541c))
+* **desktop:** switch to remote-only branches with a tracking branch ([#1034](https://github.com/jxsuite/jx/issues/1034)) ([6871ffb](https://github.com/jxsuite/jx/commit/6871ffb7d24031d84267aa18b81d92fc63f14235))
+* **git:** leave a file out before the first commit ([#1035](https://github.com/jxsuite/jx/issues/1035)) ([9586324](https://github.com/jxsuite/jx/commit/958632409c3396effea3d4c396f1f4c6aeb2ce3b))
+* **git:** push a branch that has never been pushed ([#1036](https://github.com/jxsuite/jx/issues/1036)) ([be8fb26](https://github.com/jxsuite/jx/commit/be8fb26bc0c4a096037c4dfacbfdfc6f9989c62a))
+* **studio:** Discard goes back to the last commit ([#1026](https://github.com/jxsuite/jx/issues/1026)) ([a753c09](https://github.com/jxsuite/jx/commit/a753c0957d7d40cd538efd8f331c2bfa6d20d305))
+* **studio:** Discard restores a renamed file under its old name ([#1064](https://github.com/jxsuite/jx/issues/1064)) ([364e773](https://github.com/jxsuite/jx/commit/364e773661f6d01b30efbc2660dc07f368703cb7))
+* **studio:** publish an included file as it is now ([#1027](https://github.com/jxsuite/jx/issues/1027)) ([416d013](https://github.com/jxsuite/jx/commit/416d0133b07f2565aa4b85b17d84eff592def1e1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 12.4.0
+    * @jxsuite/create bumped to 2.2.0
+    * @jxsuite/protocol bumped to 8.3.1
+    * @jxsuite/schema bumped to 9.4.0
+    * @jxsuite/server bumped to 10.4.0
+    * @jxsuite/starters bumped to 6.3.1
+    * @jxsuite/studio bumped to 15.4.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.4.0
+    * @jxsuite/ui bumped to 0.25.0
+
 ## [11.3.0](https://github.com/jxsuite/jx/compare/desktop-v11.2.0...desktop-v11.3.0) (2026-12-30)
 
 

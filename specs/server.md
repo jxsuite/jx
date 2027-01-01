@@ -2,9 +2,9 @@
 
 ## Development Server with Live Reload, Proxy Resolution, and Studio API
 
-**Version:** 0.4.29\
+**Version:** 0.4.32\
 **Status:** Implemented\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -400,6 +400,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.4.32** (2027-01-01) — §2: jx dev redirects a directory route to its trailing slash and serves <route>.html.
+- **0.4.31** (2027-01-01) — §4.1: a push from a branch with no upstream sets one.
+- **0.4.30** (2027-01-01) — The watchers skip the compiler's throwaway bundle entry.
 - **0.4.29** (2026-12-30) — §3 the routes that make and remove a store's optimized sizes.
 - **0.4.28** (2026-12-30) — §4.1 routes for what a store allows and for reading, writing, removing and renaming its files.
 - **0.4.27** (2026-12-30) — §4.1 the optional external store listing route.
@@ -493,4 +496,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/server` Specification v0.4.29_
+_`@jxsuite/server` Specification v0.4.32_

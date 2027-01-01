@@ -1,5 +1,43 @@
 # Changelog
 
+## [7.0.0](https://github.com/jxsuite/jx/compare/parser-v6.1.0...parser-v7.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **parser:** keep spaces inside CSV quotes, and an inch mark as text ([#1100](https://github.com/jxsuite/jx/issues/1100))
+* **parser:** read a colon in prose as text, not an empty element ([#1099](https://github.com/jxsuite/jx/issues/1099))
+
+### Features
+
+* **parser:** save Markdown pages without losing content ([#1025](https://github.com/jxsuite/jx/issues/1025)) ([3391c0a](https://github.com/jxsuite/jx/commit/3391c0a0b5789a476605d44f8df6407e7564dcd8))
+
+
+### Bug Fixes
+
+* **parser:** keep a Markdown file's CRLF line endings on save ([#1103](https://github.com/jxsuite/jx/issues/1103)) ([b337b1b](https://github.com/jxsuite/jx/commit/b337b1b9e82c0bd3957cf542562f281f6726076b))
+* **parser:** keep HTML comments when a Markdown file is saved ([#1143](https://github.com/jxsuite/jx/issues/1143)) ([caaf6e2](https://github.com/jxsuite/jx/commit/caaf6e2237823d3dd39b1981fa6eaaee035c57fe))
+* **parser:** keep spaces inside CSV quotes, and an inch mark as text ([#1100](https://github.com/jxsuite/jx/issues/1100)) ([2f08676](https://github.com/jxsuite/jx/commit/2f086766b74575e2d2becbd266add814a646d31e))
+* **parser:** keep the empty paragraphs a Markdown file writes as HTML ([#1144](https://github.com/jxsuite/jx/issues/1144)) ([f5520d3](https://github.com/jxsuite/jx/commit/f5520d30848a0d4ec8c3b3abbd1a081f5342d0d4))
+* **parser:** keep the frontmatter a document has no key for ([#1145](https://github.com/jxsuite/jx/issues/1145)) ([6c5f4da](https://github.com/jxsuite/jx/commit/6c5f4da9d2497f5369d9acd891a51ed3b8036174))
+* **parser:** keep the text of a footnote nothing cites ([#1098](https://github.com/jxsuite/jx/issues/1098)) ([ff22283](https://github.com/jxsuite/jx/commit/ff2228330c3a6c6a7333d03fef406a77742c955c))
+* **parser:** read a colon before a digit or symbol as text ([#1146](https://github.com/jxsuite/jx/issues/1146)) ([26c2221](https://github.com/jxsuite/jx/commit/26c222113bd0b645c6244a5833594b3251f986b3))
+* **parser:** read a colon in prose as text, not an empty element ([#1099](https://github.com/jxsuite/jx/issues/1099)) ([b0fcc01](https://github.com/jxsuite/jx/commit/b0fcc017fbca5c83de79d20ef0781372c96b8314))
+* **parser:** read a content folder with no format by each file's extension ([#1063](https://github.com/jxsuite/jx/issues/1063)) ([cfc86c8](https://github.com/jxsuite/jx/commit/cfc86c881b1ceb76c8cbc915c8adbac64fe99757))
+* **parser:** report a relationship value that is not an entry id ([#1177](https://github.com/jxsuite/jx/issues/1177)) ([d5864af](https://github.com/jxsuite/jx/commit/d5864af888ff8455668299902f9bf0555ad2fa11))
+* **studio,parser:** keep a list item that holds a comma as one item ([#1166](https://github.com/jxsuite/jx/issues/1166)) ([27d3ec0](https://github.com/jxsuite/jx/commit/27d3ec0f116190e1f2e994399bea9934b7e4da17))
+* **studio:** keep accents and symbols readable in slugs and names ([#1077](https://github.com/jxsuite/jx/issues/1077)) ([3e6d8a4](https://github.com/jxsuite/jx/commit/3e6d8a4962743b2b108eb846e517f64ed3b324fa))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.4
+    * @jxsuite/schema bumped to 9.4.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 10.3.0
+
 ## [6.1.0](https://github.com/jxsuite/jx/compare/parser-v6.0.2...parser-v6.1.0) (2026-12-30)
 
 

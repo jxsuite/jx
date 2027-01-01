@@ -1,5 +1,21 @@
 # Changelog
 
+## [9.4.0](https://github.com/jxsuite/jx/compare/schema-v9.3.0...schema-v9.4.0) (2027-01-01)
+
+
+### Features
+
+* **runtime:** let a function body await, and read a canvas binding's state from its code (JTC.3) ([#1046](https://github.com/jxsuite/jx/issues/1046)) ([5ed81fb](https://github.com/jxsuite/jx/commit/5ed81fbe186afb2677be25af221e2fa81fad6a8d))
+
+
+### Bug Fixes
+
+* **cli:** quiet a folder conversion and drop validate's format noise ([#1194](https://github.com/jxsuite/jx/issues/1194)) ([098adf9](https://github.com/jxsuite/jx/commit/098adf98cd82d2a58b965951a4453d5cc95f23be))
+* **schema:** refuse a document Jx Notation would write unreadably ([#1102](https://github.com/jxsuite/jx/issues/1102)) ([ba1232a](https://github.com/jxsuite/jx/commit/ba1232a37e3eabe867bc5c1eb74c36fab21e59c2))
+* **studio,parser:** keep a list item that holds a comma as one item ([#1166](https://github.com/jxsuite/jx/issues/1166)) ([27d3ec0](https://github.com/jxsuite/jx/commit/27d3ec0f116190e1f2e994399bea9934b7e4da17))
+* **studio:** handle #, ? and % in media file names ([#1078](https://github.com/jxsuite/jx/issues/1078)) ([e7fe304](https://github.com/jxsuite/jx/commit/e7fe30449cb12a3c613513f466cc66a75f66da3b))
+* **studio:** keep accents and symbols readable in slugs and names ([#1077](https://github.com/jxsuite/jx/issues/1077)) ([3e6d8a4](https://github.com/jxsuite/jx/commit/3e6d8a4962743b2b108eb846e517f64ed3b324fa))
+
 ## [9.3.0](https://github.com/jxsuite/jx/compare/schema-v9.2.0...schema-v9.3.0) (2026-12-30)
 
 

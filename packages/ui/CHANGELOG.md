@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.25.0](https://github.com/jxsuite/jx/compare/ui-v0.24.0...ui-v0.25.0) (2027-01-01)
+
+
+### Features
+
+* **ui:** number field hint and dialog confirm spinner ([#1043](https://github.com/jxsuite/jx/issues/1043)) ([b75eeac](https://github.com/jxsuite/jx/commit/b75eeac4920a096e801adab86679d87a4e313894))
+
+
+### Bug Fixes
+
+* **studio:** accept any CSS color in color fields and keep what you type ([#1079](https://github.com/jxsuite/jx/issues/1079)) ([af91e37](https://github.com/jxsuite/jx/commit/af91e37913f9597ebdda812e378ff01274ad299f))
+* **studio:** let Enter press a focused button instead of editing the page ([#1094](https://github.com/jxsuite/jx/issues/1094)) ([dc8f52a](https://github.com/jxsuite/jx/commit/dc8f52ae0c5000738298585cf467502a0d3ead80))
+* **studio:** show the inherited color dimmed in the color field ([#1082](https://github.com/jxsuite/jx/issues/1082)) ([c9dbf5a](https://github.com/jxsuite/jx/commit/c9dbf5a056772054cc33e3a95a073b4585fce611))
+* **ui,studio:** announce resize handles in pixels ([#1153](https://github.com/jxsuite/jx/issues/1153)) ([efd4a49](https://github.com/jxsuite/jx/commit/efd4a4956ef3b86f5f90ffb433d5240055b6ad98))
+* **ui:** say unsaved changes in a dirty tab's name ([#1105](https://github.com/jxsuite/jx/issues/1105)) ([3ee81fa](https://github.com/jxsuite/jx/commit/3ee81fa15e34211fcffd2e7d545177389db1badc))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 10.3.0
+    * @jxsuite/schema bumped to 9.4.0
+
 ## [0.24.0](https://github.com/jxsuite/jx/compare/ui-v0.23.0...ui-v0.24.0) (2026-12-30)
 
 

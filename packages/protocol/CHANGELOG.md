@@ -1,5 +1,24 @@
 # Changelog
 
+## [8.3.1](https://github.com/jxsuite/jx/compare/protocol-v8.3.0...protocol-v8.3.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **desktop:** switch to remote-only branches with a tracking branch ([#1034](https://github.com/jxsuite/jx/issues/1034)) ([6871ffb](https://github.com/jxsuite/jx/commit/6871ffb7d24031d84267aa18b81d92fc63f14235))
+* **studio:** block a database row that misses a required field ([#1119](https://github.com/jxsuite/jx/issues/1119)) ([530221c](https://github.com/jxsuite/jx/commit/530221cf0a7515f20dfc0eaab935f0953fe0a435))
+* **studio:** Discard restores a renamed file under its old name ([#1064](https://github.com/jxsuite/jx/issues/1064)) ([364e773](https://github.com/jxsuite/jx/commit/364e773661f6d01b30efbc2660dc07f368703cb7))
+* **studio:** draw checkboxes and date fields for sqlite columns in the data grid ([#1096](https://github.com/jxsuite/jx/issues/1096)) ([a940851](https://github.com/jxsuite/jx/commit/a9408515179212bc03e8d096cb4ca1d5dbc603cc))
+* **studio:** handle #, ? and % in media file names ([#1078](https://github.com/jxsuite/jx/issues/1078)) ([e7fe304](https://github.com/jxsuite/jx/commit/e7fe30449cb12a3c613513f466cc66a75f66da3b))
+* **studio:** sort a database grid without losing the project folder ([#1116](https://github.com/jxsuite/jx/issues/1116)) ([75f6211](https://github.com/jxsuite/jx/commit/75f6211e5f0149a256823e1e74c3e9a4c5b17022))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.4.0
+
 ## [8.3.0](https://github.com/jxsuite/jx/compare/protocol-v8.2.0...protocol-v8.3.0) (2026-12-30)
 
 

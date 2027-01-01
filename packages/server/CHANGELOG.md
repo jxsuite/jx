@@ -1,5 +1,54 @@
 # Changelog
 
+## [10.4.0](https://github.com/jxsuite/jx/compare/server-v10.3.0...server-v10.4.0) (2027-01-01)
+
+
+### Features
+
+* **runtime:** let a function body await, and read a canvas binding's state from its code (JTC.3) ([#1046](https://github.com/jxsuite/jx/issues/1046)) ([5ed81fb](https://github.com/jxsuite/jx/commit/5ed81fbe186afb2677be25af221e2fa81fad6a8d))
+* **studio:** give a new project a first commit ([#1060](https://github.com/jxsuite/jx/issues/1060)) ([33307c5](https://github.com/jxsuite/jx/commit/33307c5705a140460ec542967617097edd023936))
+
+
+### Bug Fixes
+
+* **cli:** quiet a folder conversion and drop validate's format noise ([#1194](https://github.com/jxsuite/jx/issues/1194)) ([098adf9](https://github.com/jxsuite/jx/commit/098adf98cd82d2a58b965951a4453d5cc95f23be))
+* **compiler:** never look up an extension that is still being installed ([#1088](https://github.com/jxsuite/jx/issues/1088)) ([26036d8](https://github.com/jxsuite/jx/commit/26036d80d5ab30b632a4c2d10c7d8772f247582d))
+* **compiler:** resolve an extension installed after the first look ([#1020](https://github.com/jxsuite/jx/issues/1020)) ([819f138](https://github.com/jxsuite/jx/commit/819f138478972db03de4ef3da40ae51b21f0541c))
+* **desktop:** switch to remote-only branches with a tracking branch ([#1034](https://github.com/jxsuite/jx/issues/1034)) ([6871ffb](https://github.com/jxsuite/jx/commit/6871ffb7d24031d84267aa18b81d92fc63f14235))
+* **git:** leave a file out before the first commit ([#1035](https://github.com/jxsuite/jx/issues/1035)) ([9586324](https://github.com/jxsuite/jx/commit/958632409c3396effea3d4c396f1f4c6aeb2ce3b))
+* **git:** push a branch that has never been pushed ([#1036](https://github.com/jxsuite/jx/issues/1036)) ([be8fb26](https://github.com/jxsuite/jx/commit/be8fb26bc0c4a096037c4dfacbfdfc6f9989c62a))
+* **server:** redirect a directory route to its trailing slash in previews ([#1163](https://github.com/jxsuite/jx/issues/1163)) ([a56b5df](https://github.com/jxsuite/jx/commit/a56b5df2220e4265ff9edcf650ce31648ff1e2e2))
+* **studio:** block a database row that misses a required field ([#1119](https://github.com/jxsuite/jx/issues/1119)) ([530221c](https://github.com/jxsuite/jx/commit/530221cf0a7515f20dfc0eaab935f0953fe0a435))
+* **studio:** Discard goes back to the last commit ([#1026](https://github.com/jxsuite/jx/issues/1026)) ([a753c09](https://github.com/jxsuite/jx/commit/a753c0957d7d40cd538efd8f331c2bfa6d20d305))
+* **studio:** Discard restores a renamed file under its old name ([#1064](https://github.com/jxsuite/jx/issues/1064)) ([364e773](https://github.com/jxsuite/jx/commit/364e773661f6d01b30efbc2660dc07f368703cb7))
+* **studio:** draw checkboxes and date fields for sqlite columns in the data grid ([#1096](https://github.com/jxsuite/jx/issues/1096)) ([a940851](https://github.com/jxsuite/jx/commit/a9408515179212bc03e8d096cb4ca1d5dbc603cc))
+* **studio:** drop a passed build check once a file is written ([#1030](https://github.com/jxsuite/jx/issues/1030)) ([990fd32](https://github.com/jxsuite/jx/commit/990fd324743da44a7de77c796f143f541ef4be25))
+* **studio:** handle #, ? and % in media file names ([#1078](https://github.com/jxsuite/jx/issues/1078)) ([e7fe304](https://github.com/jxsuite/jx/commit/e7fe30449cb12a3c613513f466cc66a75f66da3b))
+* **studio:** publish an included file as it is now ([#1027](https://github.com/jxsuite/jx/issues/1027)) ([416d013](https://github.com/jxsuite/jx/commit/416d0133b07f2565aa4b85b17d84eff592def1e1))
+* **studio:** sort a database grid without losing the project folder ([#1116](https://github.com/jxsuite/jx/issues/1116)) ([75f6211](https://github.com/jxsuite/jx/commit/75f6211e5f0149a256823e1e74c3e9a4c5b17022))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.4
+    * @jxsuite/catalog bumped to 0.3.1
+    * @jxsuite/collab bumped to 1.0.4
+    * @jxsuite/compiler bumped to 12.4.0
+    * @jxsuite/create bumped to 2.2.0
+    * @jxsuite/erase bumped to 0.4.4
+    * @jxsuite/import bumped to 1.0.4
+    * @jxsuite/protocol bumped to 8.3.1
+    * @jxsuite/runtime bumped to 10.3.0
+    * @jxsuite/schema bumped to 9.4.0
+    * @jxsuite/site bumped to 5.1.1
+    * @jxsuite/starters bumped to 6.3.1
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.3
+    * @jxsuite/connector bumped to 1.1.2
+    * @jxsuite/parser bumped to 7.0.0
+
 ## [10.3.0](https://github.com/jxsuite/jx/compare/server-v10.2.0...server-v10.3.0) (2026-12-30)
 
 

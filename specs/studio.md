@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.49-draft\
+**Version:** 0.18.86-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-01\
 **License:** MIT
 
 ---
@@ -2843,6 +2843,43 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.86-draft** (2027-01-01) — The Data panel keeps the definition hint on an expression that declares parameters, as it does on functions and assignments.
+- **0.18.85-draft** (2027-01-01) — An entry's form gives a field to each key its collection does not declare.
+- **0.18.84-draft** (2027-01-01) — Edit Text (F2) puts a caret in the selected block.
+- **0.18.83-draft** (2027-01-01) — Arrow keys, Home and End move among the Insert panel's cards.
+- **0.18.82-draft** (2027-01-01) — Opening a project gives a lost keyboard to the open document's tab.
+- **0.18.81-draft** (2027-01-01) — The Content home names its rows, gives list items a button, and moves the keyboard to the opened document's tab.
+- **0.18.80-draft** (2027-01-01) — The Page tab offers no fields on a grid's tab.
+- **0.18.79-draft** (2027-01-01) — The Media workspace keeps the keyboard through opening a file, saving its record and deleting it.
+- **0.18.78-draft** (2027-01-01) — History lists the grid's own delegate, which answers while the focused pane shows rows.
+- **0.18.77-draft** (2027-01-01) — A Value Source control is named with the field it belongs to.
+- **0.18.76-draft** (2027-01-01) — Typed names slugify as content routes do: accents fold and file names keep other scripts; tags, collection names and project names are ASCII, and never empty.
+- **0.18.75-draft** (2027-01-01) — The palette keeps Tab inside it while open and returns focus to its opener when it closes.
+- **0.18.74-draft** (2027-01-01) — §10: a bare Enter on a focused control presses the control and no longer inserts a paragraph after the selection.
+- **0.18.73-draft** (2027-01-01) — Insert panel cards are keyboard buttons with names, and their previews are inert.
+- **0.18.72-draft** (2027-01-01) — F6 and Shift+F6 step from the region last pressed in, typed in or given the keyboard, the canvas included, and step over a region that is not drawn.
+- **0.18.71-draft** (2027-01-01) — §7.1: adding a variable whose name the project already has is refused with a message instead of overwriting it, as is a name with no letter or digit; accented and non-Latin letters are kept in the variable name; and Enter in either add-row field adds.
+- **0.18.70-draft** (2027-01-01) — §6.2: the Custom section's add writes the initial value, or the initial keyword where there is none to write, custom properties included.
+- **0.18.69-draft** (2027-01-01) — §9.1.1: picking a kind in Add new with the pointer returns the caret to the name field.
+- **0.18.68-draft** (2027-01-01) — §5.3: an inserted img carries no alt, so the accessibility check lists it as missing.
+- **0.18.67-draft** (2027-01-01) — §5.3: a clicked Insert card that takes no block of its own is selected.
+- **0.18.66-draft** (2027-01-01) — §6.3: a numeric entry's Default refuses an emptied field and text that is not a number, keeping the stored value and saying why.
+- **0.18.65-draft** (2027-01-01) — ⇧ with the comma key resolves to `mod+shift+,`, so the Project settings chord fires.
+- **0.18.64-draft** (2027-01-01) — The Variables view gives no contrast verdict when either colour is translucent.
+- **0.18.63-draft** (2027-01-01) — Publishing commits an included file as it is now, and lists each changed file once.
+- **0.18.62-draft** (2027-01-01) — A deploy reports only a deployment started since its push.
+- **0.18.61-draft** (2027-01-01) — A pointer press returns the keyboard focus region to the pane.
+- **0.18.60-draft** (2027-01-01) — §22.8: a refused push after a commit stays in Problems.
+- **0.18.59-draft** (2027-01-01) — Discard restores a renamed file under its old name, which git status now carries.
+- **0.18.58-draft** (2027-01-01) — A build check no longer holds once a file is written.
+- **0.18.57-draft** (2027-01-01) — §5 Branches also lists branches that exist only on a remote; switching to one creates a local tracking branch.
+- **0.18.56-draft** (2027-01-01) — Discard goes back to the last commit, and is refused for a file that commit does not hold.
+- **0.18.55-draft** (2027-01-01) — §6.6: a repeater's Filter and Sort save typed text as a reference to the function it names, and From data… lists functions.
+- **0.18.54-draft** (2027-01-01) — §5.2: the Delete and Duplicate chords work with the keyboard in the Outline's tree.
+- **0.18.53-draft** (2027-01-01) — An Insert card clicked with a phrasing-only element (paragraph, heading, button, link, span) or a void element selected lands after it, or after the list or switch holding it, and is selected.
+- **0.18.52-draft** (2027-01-01) — §7 the font row mints a picked preset's token into the project's style (project.json) and saves it, so every page sees it.
+- **0.18.51-draft** (2027-01-01) — The canvas reads which state entries a binding uses from its code, function bodies included (§4.5).
+- **0.18.50-draft** (2027-01-01) — §10: Cmd+D / Ctrl+D fills down in a grid.
 - **0.18.49-draft** (2026-12-30) — §22.6 a store's picture has a focal point like the project's own.
 - **0.18.48-draft** (2026-12-30) — §9.3, §22.6 uploads and the media verbs work in an external store that allows writes.
 - **0.18.47-draft** (2026-12-30) — §9.3 and §22.6 the media library and pickers have a Location: the project, or an external store browsed by folder; nothing that writes is offered for a store's file.
@@ -3189,4 +3226,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.49-draft_
+_`@jxsuite/studio` Specification v0.18.86-draft_

@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.1](https://github.com/jxsuite/jx/compare/storage-s3-v1.0.0...storage-s3-v1.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **desktop:** switch to remote-only branches with a tracking branch ([#1034](https://github.com/jxsuite/jx/issues/1034)) ([6871ffb](https://github.com/jxsuite/jx/commit/6871ffb7d24031d84267aa18b81d92fc63f14235))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 9.4.0
+    * @jxsuite/storage bumped to 1.0.1
+  * devDependencies
+    * @jxsuite/compiler bumped to 12.4.0
+    * @jxsuite/parser bumped to 7.0.0
+
 ## 1.0.0 (2026-12-30)
 
 
