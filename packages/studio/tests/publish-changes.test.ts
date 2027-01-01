@@ -29,9 +29,11 @@ void mock.module("../src/ui/layers.js", () => ({
 
 let deploys = 0;
 let deployResult = true;
+let onDeploy: () => Promise<void> | void = () => {};
 void mock.module("../src/publish/publish-commands.js", () => ({
   runDeploy: async () => {
     deploys += 1;
+    await onDeploy();
     return deployResult;
   },
 }));
@@ -48,6 +50,8 @@ const { installMockPlatform, resetStudioState } = await import("./harness");
 const { resetProjectShell, shell } = await import("../src/shell.js");
 const { setProjectState } = await import("../src/state.js");
 const pc = await import("../src/publish/publish-changes.js");
+const { includeNewChanges, refreshGitStatus, unshownUnstagedChanges } =
+  await import("../src/publish/source-control.js");
 const { createMockCollabHub, HELLO_DOC, waitForCollab } = await import("./collab-mock");
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace.js");
 const { resetCollabForTests } = await import("../src/collab/collab-session.js");
@@ -98,6 +102,7 @@ beforeEach(() => {
   install();
   deploys = 0;
   deployResult = true;
+  onDeploy = () => {};
   notes.length = 0;
   cleared.length = 0;
   promptAnswer = null;
@@ -405,6 +410,114 @@ describe("publishChanges", () => {
     expect(shell.git.commitMessage).toBe("");
     expect(deploys).toBe(0);
   });
+
+  type Verb = "commit" | "push";
+
+  test.each([
+    ["the new change is included", () => includeNewChanges()],
+    ["the status is read again", () => refreshGitStatus()],
+  ])("…a deploy is not source control being busy after %s during it", async (_what, during) => {
+    const file = { path: "a.json", staged: false, status: "M" };
+    let files = [{ ...file, staged: true }];
+    install({
+      cfApi: async () => null,
+      // Saved while the commit ran, so it is new as soon as the deploy starts.
+      gitCommit: async () => {
+        files = [file];
+      },
+      gitStatus: async () => ({ ...emptyStatus(), files, isRepo: true, remotes: ["origin"] }),
+    });
+    resetStudioState({ projectConfig: { build: { deploy: DEPLOY }, name: "Demo" } });
+    status(files);
+    const busy: boolean[] = [];
+    onDeploy = async () => {
+      await during();
+      busy.push(shell.git.loading);
+    };
+    shell.git.commitMessage = "Fix the header";
+    expect(await pc.publishChanges("live")).toBe(true);
+    expect(busy).toEqual([false]);
+  });
+
+  /**
+   * Publish with one file included and one left out, both already shown by Review changes, saving
+   * the included one again during the commit or during the push.
+   *
+   * @returns The paths Review changes would include next.
+   */
+  async function publishWhileSaving(
+    destination: "live" | "review",
+    during: Verb,
+  ): Promise<string[]> {
+    const file = { path: "a.json", staged: false, status: "M" };
+    const left = { path: "b.json", staged: false, status: "M" };
+    let files = [{ ...file, staged: true }, left];
+    const at = (verb: Verb) => {
+      if (verb === "commit") {
+        files = [left];
+      }
+      if (verb === during) {
+        files = [file, left];
+      }
+    };
+    install({
+      createPullRequest: async () => ({ number: 7, url: "u" }),
+      gitCommit: async () => at("commit"),
+      gitPush: async () => at("push"),
+      gitStatus: async () => ({ ...emptyStatus(), files, isRepo: true, remotes: ["origin"] }),
+    });
+    status(files);
+    unshownUnstagedChanges();
+    shell.git.commitMessage = "Fix the header";
+    expect(await pc.publishChanges(destination)).toBe(true);
+    return unshownUnstagedChanges();
+  }
+
+  test.each([
+    ["live", "commit"],
+    ["live", "push"],
+    ["review", "commit"],
+    ["review", "push"],
+  ] as const)(
+    "…%s: a file saved again during the %s is included, one left out stays out",
+    async (destination, during) => {
+      expect(await publishWhileSaving(destination, during)).toEqual(["a.json"]);
+    },
+  );
+
+  test.each(["read", "not read"])(
+    "…deploying: a file saved during the deploy is included when the status after the commit was %s",
+    async (outcome) => {
+      const file = { path: "a.json", staged: false, status: "M" };
+      let files = [{ ...file, staged: true }];
+      let unreadable = false;
+      install({
+        cfApi: async () => null,
+        gitCommit: async () => {
+          files = [];
+          unreadable = outcome === "not read";
+        },
+        gitStatus: async () => {
+          if (unreadable) {
+            throw new Error("git is busy");
+          }
+          return { ...emptyStatus(), files, isRepo: true, remotes: ["origin"] };
+        },
+      });
+      resetStudioState({ projectConfig: { build: { deploy: DEPLOY }, name: "Demo" } });
+      status(files);
+      unshownUnstagedChanges();
+      onDeploy = () => {
+        // Review changes asks what is new as soon as the busy flag drops, then the file is saved.
+        unshownUnstagedChanges();
+        unreadable = false;
+        files = [file];
+      };
+      shell.git.commitMessage = "Fix the header";
+      expect(await pc.publishChanges("live")).toBe(true);
+      expect(unshownUnstagedChanges()).toEqual(["a.json"]);
+    },
+  );
 
   test("…a push the branch's rules refuse offers a branch of its own instead", async () => {
     install({
@@ -847,6 +960,27 @@ describe("a publish the remote conflicts with", () => {
     });
     expect(shell.git.error).toBeNull();
     expect(shell.git.commitMessage).toBe("");
+  });
+
+  test("…and a file saved while the pull request opens is included when it shows again", async () => {
+    const file = { path: "a.json", staged: false, status: "M" };
+    let files = [{ ...file, staged: true }];
+    hosted(["a.json"], {
+      createPullRequest: async () => {
+        files = [file];
+        return { number: 21, url: "https://github.test/pr/21" };
+      },
+      gitCommitBranch: async (opts) => {
+        files = [];
+        return { branch: opts.branch, kept: [], moved: ["a.json"], sha: "c9" };
+      },
+      gitStatus: async () => ({ ...emptyStatus(), files, isRepo: true, remotes: ["origin"] }),
+    });
+    unshownUnstagedChanges();
+    shell.git.commitMessage = "Update";
+    promptAnswer = "studio/update";
+    expect(await pc.publishChanges("live")).toBe(true);
+    expect(unshownUnstagedChanges()).toEqual(["a.json"]);
   });
 
   test("declining keeps the change set, the summary and the reason", async () => {
