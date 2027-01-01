@@ -2453,14 +2453,19 @@ describe("custom attributes section", () => {
     expect(firstChild().attributes?.["data-x"]).toBeUndefined();
   });
 
-  test("+ Add attribute runs without mutating (an empty value is a delete)", async () => {
-    openDoc({ children: [{ attributes: { "data-x": "1" }, tagName: "div" }], tagName: "div" }, [
-      "children",
-      0,
-    ]);
+  test("+ Add attribute asks for a name and writes it, on an element with none yet", async () => {
+    openDoc({ children: [{ tagName: "p" }], tagName: "div" }, ["children", 0]);
     const c = await renderPanel();
     action(section(c, "__custom")!, "+ Add attribute")!.click();
-    expect(Object.keys(firstChild().attributes!)).toEqual(["data-x"]);
+    await flush();
+    const field = document.querySelector<HTMLInputElement>(
+      'jx-dialog input, [role="dialog"] input',
+    )!;
+    field.value = "data-role";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await flush();
+    expect(firstChild().attributes).toEqual({ "data-role": "true" });
   });
 
   /** A div whose `data-level` reads a state entry, as `user-card`'s root does in the examples. */

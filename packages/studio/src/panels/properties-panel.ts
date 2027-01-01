@@ -1467,11 +1467,10 @@ function sectionsFor(node: JxMutableNode, path: JxPath): ContentSectionView[] {
     sections.push(sectionView(sec.key, sec.label, open, rows));
   }
 
-  if (customAttrs.length > 0 || Object.keys(attrs).length > 0) {
-    const custom = customRows(customAttrs, attrCtx);
-    const open = isInspectorSectionOpen("__custom", autoOpen.has("__custom"));
-    sections.push(sectionView("__custom", "Custom", open, custom));
-  }
+  // Always drawn: it holds Add attribute, the only way to a first attribute the sections above lack.
+  const custom = customRows(customAttrs, attrCtx);
+  const customOpen = isInspectorSectionOpen("__custom", autoOpen.has("__custom"));
+  sections.push(sectionView("__custom", "Custom", customOpen, custom));
   return sections;
 }
 
@@ -2248,11 +2247,34 @@ function customRows(customAttrs: [string, JxAttributeValue][], ctx: AttrCtx): Co
     return withPlan(row, plan);
   });
   rows.push(
-    actionRow("kv|add", "addAttribute", "+ Add attribute", () =>
-      transactDoc(activeTab.value, (t) => mutateUpdateAttribute(t, path, "data-", "")),
-    ),
+    actionRow("kv|add", "addAttribute", "+ Add attribute", () => {
+      void addCustomAttribute(path, Object.keys(ctx.node.attributes ?? {}));
+    }),
   );
   return rows;
+}
+
+/**
+ * Ask for the new attribute's name and write it. It starts as `true` because an empty value removes
+ * an attribute, so a row with nothing in it cannot exist; the value is then edited in its row.
+ */
+async function addCustomAttribute(path: JxPath, taken: string[]) {
+  const tab = activeTab.value;
+  const name = await showPromptDialog("Add attribute", {
+    confirmLabel: "Add",
+    mono: true,
+    placeholder: "data-role",
+    validate: (candidate) => {
+      const next = candidate.trim();
+      if (!/^[^\s"'/<=>]+$/.test(next)) {
+        return "Enter a name with no spaces, quotes, slashes or equals signs.";
+      }
+      return taken.includes(next) ? `This element already has ${next}.` : "";
+    },
+  });
+  if (name) {
+    transactDoc(tab, (t) => mutateUpdateAttribute(t, path, name, "true"));
+  }
 }
 
 // ─── Usage (§9.1.1) ──────────────────────────────────────────────────────────
