@@ -328,11 +328,13 @@ describe("cell-editor gaps", () => {
     const column: GridColumn = { editable: true, field: "f", kind: "date", title: "F" };
     expect(openEditor(column, "2026-03-04").host.querySelector("input")!.type).toBe("date");
     expect(openEditor(column, null).host.querySelector("input")!.type).toBe("date");
-    for (const value of ["March 4, 2026", "2026-03-04T10:00:00Z"]) {
-      const input = openEditor(column, value).host.querySelector("input")!;
-      expect(input.type).toBe("text");
-      expect(input.value).toBe(value);
-    }
+    const prose = openEditor(column, "March 4, 2026").host.querySelector("input")!;
+    expect(prose.type).toBe("text");
+    expect(prose.value).toBe("March 4, 2026");
+    const timed = openEditor(column, "2026-03-04T10:00:00Z");
+    timed.host.querySelector("input")!.dispatchEvent(new Event("blur"));
+    expect(timed.outcome.success).toEqual([]);
+    expect(timed.outcome.cancel).toBe(1);
   });
 
   test("select editor cancels on Escape, once", () => {

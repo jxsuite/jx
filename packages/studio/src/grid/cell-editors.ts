@@ -95,8 +95,14 @@ function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: strin
     const host = makeHost("jx-grid-editor");
     let done = false;
     const commit = (raw: string) => {
-      if (!done) {
-        done = true;
+      if (done) {
+        return;
+      }
+      done = true;
+      /* Leaving a date field as it opened is no edit: committing it would drop a value's time. */
+      if (column.kind === "date" && raw === cellToText(cell.getValue()).slice(0, 10)) {
+        cancel();
+      } else {
         success(coerceCellInput(raw, column));
       }
     };
@@ -106,13 +112,14 @@ function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: strin
         cancel();
       }
     };
-    const initial = cellToText(cell.getValue());
-    /* A date field shows nothing for text that is not `YYYY-MM-DD` and would commit that nothing, so
-       such a value (prose, or a date with a time) is edited as the text it is. */
+    const text = cellToText(cell.getValue());
+    /* A date field shows nothing for text that does not start `YYYY-MM-DD` and would commit that
+       nothing, so such a value is edited as the text it is. */
     const type =
-      inputType === "date" && initial !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(initial)
+      inputType === "date" && text !== "" && !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(text)
         ? "text"
         : inputType;
+    const initial = type === "date" ? text.slice(0, 10) : text;
     render(
       html`<input
         class="jx-grid-input"
