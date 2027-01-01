@@ -1118,6 +1118,15 @@ describe("frontmatter section", () => {
     expect("tags" in tab.doc.content.frontmatter).toBe(false);
   });
 
+  test("an array item holding a comma stays one item when another is edited", async () => {
+    const tab = setupContentTab({ tags: ["Smith, John", "news"] });
+    const drawn = await draw({ tagName: "div" });
+    const fm = section(drawn.host, "frontmatter")!;
+    expect(control(fm, "tags").value).toBe('"Smith, John", news');
+    setAndFire(fm, "tags", '"Smith, John", guides');
+    expect(tab.doc.content.frontmatter.tags).toEqual(["Smith, John", "guides"]);
+  });
+
   test("an enum picker sets and clears the field", async () => {
     const tab = setupContentTab({ category: "news" });
     const drawn = await draw({ tagName: "div" });

@@ -1,3 +1,4 @@
+import { parseListLine } from "@jxsuite/schema/list-line";
 /**
  * Grid cell editors and formatters — the lit → Tabulator bridge.
  *
@@ -23,9 +24,9 @@
  *    that is the `onRendered` callback below, whose whole job is to focus and select the control.
  *    With nothing in the box there is nothing to focus, so the keystroke that opened the editor
  *    lands on the table and the edit module blur-cancels the session.
- * 2. The statement after that walks `element.children` and adds a click-stopper to each. A child
- *    that arrives later never gets one, so the first click inside the editor bubbles to the cell
- *    and the SelectRange module reads it as a range interaction.
+ * 2. The statement after that walks `element.children` and adds a click-stopper to each. A child that
+ *    arrives later never gets one, so the first click inside the editor bubbles to the cell and the
+ *    SelectRange module reads it as a range interaction.
  * 3. `navigateNext`/`navigatePrev` call `nextCell.getComponent().edit()` SYNCHRONOUSLY inside the
  *    keydown handler, so Tab commits one editor and builds the next in one turn. That is what rules
  *    out the obvious escape — a pool of pre-mounted documents re-seeded per session — because a
@@ -278,7 +279,7 @@ function pillEditor(makeHost: HostFactory, column: GridColumn): CellEditorFn {
       if (text === "") {
         return false;
       }
-      chips.push(text);
+      chips.push(...parseListLine(text));
       input.value = "";
       return true;
     };
@@ -307,7 +308,12 @@ function pillEditor(makeHost: HostFactory, column: GridColumn): CellEditorFn {
             placeholder=${chips.length === 0 ? "add…" : ""}
             @keydown=${(e: KeyboardEvent) => {
               const input = inputOf(e);
-              if (e.key === "Enter" || e.key === ",") {
+              // A comma typed inside an opening quote is part of the item.
+              const quoting =
+                e.key === "," &&
+                input.value.trimStart().startsWith('"') &&
+                input.value.split('"').length % 2 === 0;
+              if (e.key === "Enter" || (e.key === "," && !quoting)) {
                 e.preventDefault();
                 if (addFromInput(input)) {
                   doRender();
