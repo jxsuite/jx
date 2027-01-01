@@ -52,8 +52,8 @@ interface UnreadFrontmatter {
 
 /**
  * The parts of a source's frontmatter that no document key carries, which a save would delete: the
- * whole block when it is not a mapping (a comment alone, a list, a line of text), and a `children`
- * entry the Markdown body takes the place of.
+ * whole block when it is not a mapping (a comment alone, a list, a line of text), and the
+ * `children` entry of a mapping.
  */
 export function unreadFrontmatter(source: string): UnreadFrontmatter {
   const match = FRONTMATTER_RE.exec(source);
@@ -69,8 +69,7 @@ export function unreadFrontmatter(source: string): UnreadFrontmatter {
     return { block: match[0].trimEnd(), children: undefined };
   }
   const values: unknown = doc.toJS();
-  const shadowed = bodyText(source).trim() !== "" && isJsonObject(values);
-  return { block: null, children: shadowed ? values.children : undefined };
+  return { block: null, children: isJsonObject(values) ? values.children : undefined };
 }
 
 /** A frontmatter value as `yaml.parse` and a Jx document both hold it. */

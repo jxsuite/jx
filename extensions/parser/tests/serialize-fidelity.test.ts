@@ -233,6 +233,32 @@ describe("frontmatter a document has no key for", () => {
     expect(Object.keys(transpileJxMarkdown("---\n- one\n---\n\na\n"))).toEqual(["children"]);
   });
 
+  test("a block that is no mapping outlives a key added beside it", () => {
+    const source = "---\n\nText one.\n\n---\n\nmore\n";
+    const doc = transpileJxMarkdown(source);
+    doc.title = "T";
+    const saved = serializeJxMarkdown(doc, { source });
+    expect(saved).toBe("---\ntitle: T\n---\n\n---\n\nText one.\n\n---\n\nmore\n");
+    expect(resave(saved)).toContain("Text one.");
+  });
+
+  test("a body the author emptied does not come back from a children entry", () => {
+    const source = "---\nchildren:\n  - Isaiah\ntitle: t\n---\n\nbody\n";
+    const doc = transpileJxMarkdown(source);
+    doc.children = [];
+    const saved = serializeJxMarkdown(doc, { source });
+    expect(saved).toBe("---\ntitle: t\n---\n");
+  });
+
+  test.each([
+    "---\nchildren: Isaiah and Asher\n---\n",
+    "---\nchildren:\n  - Isaiah\n---\n\n<!-- c -->\n",
+  ])("%j keeps its children entry once", (source) => {
+    const saved = resave(source);
+    expect(saved.match(/Isaiah/g)).toHaveLength(1);
+    expect(resave(saved)).toBe(saved);
+  });
+
   test("keys the author deleted stay deleted", () => {
     const source = "---\ntitle: t\n---\n\na\n";
     const doc = transpileJxMarkdown(source);

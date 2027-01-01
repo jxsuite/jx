@@ -51,6 +51,7 @@ import {
   frontmatterText,
   markdownMarkers,
   spliceFrontmatter,
+  sameValue,
   unreadFrontmatter,
 } from "./source-style.ts";
 import type { MarkdownMarkers } from "./source-style.ts";
@@ -2551,6 +2552,9 @@ function serializeRoundtrip<ScopeValue>(
   opts: SerializeOptions<ScopeValue>,
 ): string {
   const lines: string[] = [];
+  const unread = opts.source === undefined ? null : unreadFrontmatter(opts.source);
+  const ownsChildren = unread?.children !== undefined && sameValue(unread.children, doc.children);
+  const hasChildren = Array.isArray(doc.children) && doc.children.length > 0;
 
   if (opts.frontmatter !== false) {
     const frontmatter: DirectiveProps = {};
@@ -2561,12 +2565,10 @@ function serializeRoundtrip<ScopeValue>(
       frontmatter[key] = value;
     }
 
-    const unread = opts.source === undefined ? null : unreadFrontmatter(opts.source);
-    if (unread?.children !== undefined) {
+    /* A `children` entry stays while a body takes its place, or while it IS what the document holds
+       (an empty body). A body the author emptied takes the entry with it, or it would come back. */
+    if (unread?.children !== undefined && (ownsChildren || hasChildren)) {
       frontmatter.children = unread.children;
-    }
-    if (Object.keys(frontmatter).length === 0 && unread?.block) {
-      lines.push(unread.block, "");
     }
     if (Object.keys(frontmatter).length > 0) {
       const sourceYaml = opts.source === undefined ? null : frontmatterText(opts.source);
@@ -2576,9 +2578,13 @@ function serializeRoundtrip<ScopeValue>(
           : spliceFrontmatter(frontmatter, sourceYaml, (values) => stringifyFrontmatter(values));
       lines.push("---", spliced ?? stringifyFrontmatter(frontmatter), "---", "");
     }
+    // A block that is no mapping keeps its place, below any keys the author has since added.
+    if (unread?.block) {
+      lines.push(unread.block, "");
+    }
   }
 
-  if (Array.isArray(doc.children) && doc.children.length > 0) {
+  if (hasChildren && !(ownsChildren && opts.frontmatter !== false)) {
     const mdast = jxToMdast(doc, opts);
     const markers =
       opts.source === undefined
