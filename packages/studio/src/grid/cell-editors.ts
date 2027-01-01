@@ -125,7 +125,10 @@ function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: strin
         cancel();
       } else if (isRefusedNumber(raw, column)) {
         cancel();
-        notify.warn(refusedNumberMessage(raw), { key: "grid.number" });
+        /* Text the cell already held, left as it was, is no edit and needs no warning. */
+        if (raw !== initial) {
+          notify.warn(refusedNumberMessage(raw), { key: "grid.number" });
+        }
       } else {
         success(coerceCellInput(raw, column));
       }

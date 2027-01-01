@@ -35,10 +35,17 @@ import type {
 /** Page size when the query does not specify one (matches the old modal grid). */
 export const DATA_PAGE_SIZE = 50;
 
+/**
+ * A numeric type named as a whole word, so `multipoint` or an enum called `order_status_enum` stays
+ * text. The digit suffixes are Postgres's own names (`int4`, `float8`).
+ */
+const NUMBER_TYPE =
+  /\b(?:(?:tiny|small|medium|big)?int\d*|integer|(?:small|big)?serial\d*|real|float\d*|double|numeric|num|decimal|dec|number)\b/;
+
 /** SQL type → column kind (best-effort across sqlite/postgres type names). */
 export function kindForSqlType(type: string): GridColumnKind {
   const t = type.toLowerCase();
-  if (/(int|real|floa|doub|num|dec)/.test(t) && !/^(interval|point)/.test(t)) {
+  if (NUMBER_TYPE.test(t)) {
     return "number";
   }
   if (t.includes("bool")) {
