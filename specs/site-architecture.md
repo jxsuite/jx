@@ -228,34 +228,34 @@ The project file at the project root (`project.jxn`, or `project.json` in an old
 
 > **Status: Implemented.** Every key below is in the project schema (`packages/schema/defs/project-config.schema.ts`) except `content`, which the parser extension contributes (`extensions/parser/src/Content.class.json`). Each is read by the build or the page context (`packages/site/src/context.ts`, `packages/compiler/src/site/site-build.ts`), except `$schema`, which binds editors to the generated `project.schema.json`, and `$defs`, which is tooling-only and is read by the type-reference resolver that `jx validate` and Studio's Data panel share (`packages/schema/src/type-refs.ts`).
 
-| Property           | Type                  | Description                                                                                                                                           |
-| ------------------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `$schema`          | `string`              | The editor binding to the generated `project.schema.json` (extensions.md §5.2)                                                                        |
-| `name`             | `string`              | Site name, used in default `<title>` and meta tags                                                                                                    |
-| `url`              | `string`              | Production URL. The base URI every emitted reference resolves against — canonical links, the sitemap, and the path the site is deployed under (§14.7) |
-| `defaults.layout`  | `string`              | Default layout applied to all pages that don't specify `$layout`                                                                                      |
-| `defaults.format`  | `string`              | The notation Studio writes new documents in: `jxn` (default) or `json`. Both are read everywhere; studio.md §8.6                                      |
-| `defaults.lang`    | `string`              | Default `<html lang>` attribute                                                                                                                       |
-| `defaults.dir`     | `string`              | Default `<html dir>`: `ltr`, `rtl` or `auto`; omitted when unset (§13.4)                                                                              |
-| `defaults.shadow`  | `string` or `false`   | Default shadow-DOM mode for every component (spec.md §16.6)                                                                                           |
-| `defaults.charset` | `string`              | `<meta charset>` on every page (§8.4); `utf-8` unless set, the only value the HTML Standard allows                                                    |
-| `$head`            | `array`               | Global `<head>` elements injected into every page                                                                                                     |
-| `$media`           | `object`              | Named media query breakpoints, available to all components                                                                                            |
-| `style`            | `object`              | Root-level CSS custom properties and global styles                                                                                                    |
-| `state`            | `object`              | Site-wide state every page and layout reads (§10.4); components get none at build time                                                                |
-| `redirects`        | `object`              | Static redirect rules (see §11)                                                                                                                       |
-| `imports`          | `object`              | Import map: `$prototype` name → `.class.json` path (see spec §12.4)                                                                                   |
-| `extensions`       | `array`               | Extension packages (bare npm names or relative paths) providing formats, connectors, and project sections                                             |
-| `content`          | `object`              | Content type definitions: name → `source`/`format`/`schema` (see §6)                                                                                  |
-| `copy`             | `object`              | Declarative file copy map: source path (project-root relative) → destination path (relative to `outDir`)                                              |
-| `$defs`            | `object`              | JSON Schema type definitions every page, layout and component can reference as `#/$defs/<Name>` (see below)                                           |
-| `$elements`        | `array`               | Global custom element dependencies (`$ref` objects or npm specifier strings)                                                                          |
-| `build`            | `object`              | Build output configuration (see §14)                                                                                                                  |
-| `images`           | `object`              | Image optimization settings (see §9.2)                                                                                                                |
-| `i18n`             | `object`              | Locales and locale routing (§13.2)                                                                                                                    |
-| `manifest`         | `object`              | Web App Manifest; absent means none (§14.5)                                                                                                           |
-| `securityTxt`      | `object`              | `.well-known/security.txt` (§14.5)                                                                                                                    |
-| `serviceWorker`    | `boolean` or `object` | Optional service worker (§14.6)                                                                                                                       |
+| Property           | Type                  | Description                                                                                                                                                                          |
+| ------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `$schema`          | `string`              | The editor binding to the generated `project.schema.json` (extensions.md §5.2)                                                                                                       |
+| `name`             | `string`              | Site name, used in default `<title>` and meta tags                                                                                                                                   |
+| `url`              | `string`              | Production URL, read without a trailing slash. The base URI every emitted reference resolves against — canonical links, the sitemap, and the path the site is deployed under (§14.7) |
+| `defaults.layout`  | `string`              | Default layout applied to all pages that don't specify `$layout`                                                                                                                     |
+| `defaults.format`  | `string`              | The notation Studio writes new documents in: `jxn` (default) or `json`. Both are read everywhere; studio.md §8.6                                                                     |
+| `defaults.lang`    | `string`              | Default `<html lang>` attribute                                                                                                                                                      |
+| `defaults.dir`     | `string`              | Default `<html dir>`: `ltr`, `rtl` or `auto`; omitted when unset (§13.4)                                                                                                             |
+| `defaults.shadow`  | `string` or `false`   | Default shadow-DOM mode for every component (spec.md §16.6)                                                                                                                          |
+| `defaults.charset` | `string`              | `<meta charset>` on every page (§8.4); `utf-8` unless set, the only value the HTML Standard allows                                                                                   |
+| `$head`            | `array`               | Global `<head>` elements injected into every page                                                                                                                                    |
+| `$media`           | `object`              | Named media query breakpoints, available to all components                                                                                                                           |
+| `style`            | `object`              | Root-level CSS custom properties and global styles                                                                                                                                   |
+| `state`            | `object`              | Site-wide state every page and layout reads (§10.4); components get none at build time                                                                                               |
+| `redirects`        | `object`              | Static redirect rules (see §11)                                                                                                                                                      |
+| `imports`          | `object`              | Import map: `$prototype` name → `.class.json` path (see spec §12.4)                                                                                                                  |
+| `extensions`       | `array`               | Extension packages (bare npm names or relative paths) providing formats, connectors, and project sections                                                                            |
+| `content`          | `object`              | Content type definitions: name → `source`/`format`/`schema` (see §6)                                                                                                                 |
+| `copy`             | `object`              | Declarative file copy map: source path (project-root relative) → destination path (relative to `outDir`)                                                                             |
+| `$defs`            | `object`              | JSON Schema type definitions every page, layout and component can reference as `#/$defs/<Name>` (see below)                                                                          |
+| `$elements`        | `array`               | Global custom element dependencies (`$ref` objects or npm specifier strings)                                                                                                         |
+| `build`            | `object`              | Build output configuration (see §14)                                                                                                                                                 |
+| `images`           | `object`              | Image optimization settings (see §9.2)                                                                                                                                               |
+| `i18n`             | `object`              | Locales and locale routing (§13.2)                                                                                                                                                   |
+| `manifest`         | `object`              | Web App Manifest; absent means none (§14.5)                                                                                                                                          |
+| `securityTxt`      | `object`              | `.well-known/security.txt` (§14.5)                                                                                                                                                   |
+| `serviceWorker`    | `boolean` or `object` | Optional service worker (§14.6)                                                                                                                                                      |
 
 **Project type definitions.** A document's type reference (`{ "$ref": "#/$defs/<Name>" }`, spec.md §5.2 and §5.3) resolves against the document's own `$defs` first and then against the project's, by definition name: a document that defines `<Name>` shadows the project's whole definition, and a longer pointer (`#/$defs/<Name>/properties/id`) is walked inside whichever definition the name chose. A reference written in `project.json`'s own `$defs` resolves against the project alone. Nothing is copied into a page, because `$defs` has no runtime artifact (spec.md §5.1): `jx validate` reports a reference that resolves in neither place as an error on the file that carries it, and Studio's Data panel offers the document's and the project's definitions as a value's type. The name fallback departs from JSON Schema, which reads `#/…` against the document alone (§16).
 
@@ -364,7 +364,7 @@ A dynamic page must declare which paths it generates. This is done via a top-lev
 { "paginate": { "$ref": "#/state/posts" }, "pageSize": 10 }
 ```
 
-The compiler iterates `$paths` at build time, injecting each set of parameters into `$params` and compiling one HTML page per entry.
+The compiler iterates `$paths` at build time, injecting each set of parameters into `$params` and compiling one HTML page per entry. A `$ref` data file that cannot be read or parsed, or that is not an array, is a build error naming the route, and every other page still builds.
 
 **Paging a list.** A `paginate` source splits a list the page already declares into numbered pages. It names an entry of the page's own `state`, which must resolve to an array at build time: a `ContentCollection`, any class entry with `timing: "compiler"`, or a literal array. The build resolves the entry once, and the list fills ⌈items ÷ `pageSize`⌉ pages, at least one, so a listing URL exists before its first item does. Each page is compiled with the entry replaced by its slice, so the entry's own `filter`, `sort` and `limit` decide what is paged and in what order, and the query is written once.
 
@@ -736,7 +736,7 @@ Pages access collection data via state entries with `$prototype: "ContentCollect
       "tagName": "ul",
       "children": {
         "$prototype": "Array",
-        "of": { "$ref": "#/state/posts" },
+        "items": { "$ref": "#/state/posts" },
         "map": {
           "tagName": "li",
           "children": [
@@ -1136,7 +1136,8 @@ A page at the route `/404` (`pages/404.json`, `pages/404.md`, or any registered 
 - writes the page to `dist/404.html` under either `build.trailingSlash` setting, and not also to `dist/404/index.html`, since the second is a URL that answers 200 with a page that says the URL is missing;
 - gives it no canonical link and no `og:url`, because the URL it answers at is whatever the visitor mistyped;
 - leaves it out of the sitemap (§8.4.1);
-- writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none.
+- writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none;
+- names its own script module from the site root (the base path included), since a relative URL would resolve against the mistyped address.
 
 A `404.html` in `public/` is copied over it like any other `public/` file, so a project that wants a hand-written one can ship it. Only the route `/404` is special: `/docs/404` and a locale-prefixed `/fr/404` are ordinary pages. The exception is `origin` routing (§13.8), where each locale is its own site and `/fr/404` is published as the French origin's `/404`; the shared `pages/404.*` is then compiled once per locale that has none of its own.
 
@@ -1846,7 +1847,7 @@ jx validate              # Validate project.json against its generated schema
 jx db push               # Sync data tables, then section owners' steps, to their connections (additive-only)
 ```
 
-`jx build`, `jx preview`, `jx schema`, `jx validate`, and `jx db push` run inside the `jx` CLI itself (`@jxsuite/compiler`). `jx dev` resolves the project's `@jxsuite/server/dev` entry and spawns it under **Bun** — the dev server builds the site up front, serves the built pages from `dist/` ahead of the static-source fallback, and rebuilds before each live-reload broadcast so the browser always reloads into fresh output. It requires `@jxsuite/server` in the project's dependencies and Bun on the PATH. `jx preview` is a plain static file server over `dist/`. Both accept `--port` (defaults: 3000 for dev, 4173 for preview).
+`jx build`, `jx preview`, `jx schema`, `jx validate`, and `jx db push` run inside the `jx` CLI itself (`@jxsuite/compiler`). `jx dev` resolves the project's `@jxsuite/server/dev` entry and spawns it under **Bun** — the dev server builds the site up front, serves the built pages from `dist/` ahead of the static-source fallback, and rebuilds before each live-reload broadcast so the browser always reloads into fresh output. It requires `@jxsuite/server` in the project's dependencies and Bun on the PATH. `jx preview` is a plain static file server over `dist/`. Both, and Studio's build preview, redirect a route that has a directory index to its trailing slash, so a page's relative URLs resolve beside it, and answer a route with `<route>.html` when a flat build wrote one. Both accept `--port` (defaults: 3000 for dev, 4173 for preview).
 
 ### 12.3 Incremental Builds
 
@@ -2163,7 +2164,7 @@ The value is an **origin** in the WHATWG URL Standard's sense — a scheme, a ho
 
 **Links are written in the route table's form and published by the build.** A page in `pages/es/` links to `/es/about/`, which is the URL `jx dev` serves it at; the build rewrites it to `/about/` on the page's own origin and to `https://videostorytelling.org/about/` from a page in another locale. It is the same pass over finished HTML as the base-path rewrite (§14.7), over the same attributes, for the same reason: a list of emitters is complete until the next one is added, and one pass over the bytes that ship cannot drift from them. An unprefixed link is left as written and resolves on the page's own origin. A component's module is shared by every root, so its markup is not rewritten per locale; a component that links into a locale takes the URL from the page.
 
-**Origins are a build concern.** `jx dev`, the live preview, Studio's canvas and the build previews (the server's and the desktop app's) serve every locale from one origin, prefixed exactly as `prefix-always` would — a preview that needed N hostnames to show N languages could not be opened from a link. `buildSite` takes `localeRoots: false` for that, and every value above (`$site.url`, `$page.url`, the alternates) takes its prefixed, single-origin form under it: `$site.url` is the project's `url` as written, or empty, exactly as the live preview and the canvas give it.
+**Origins are a build concern.** `jx dev`, the live preview, Studio's canvas and the build previews (the server's and the desktop app's) serve every locale from one origin, prefixed exactly as `prefix-always` would — a preview that needed N hostnames to show N languages could not be opened from a link. `buildSite` takes `localeRoots: false` for that, and every value above (`$site.url`, `$page.url`, the alternates) takes its prefixed, single-origin form under it: `$site.url` is the project's `url` (§3.1), or empty, exactly as the live preview and the canvas give it.
 
 ## 14. Deployment
 
@@ -2256,6 +2257,8 @@ dist/
                                  # named _worker.js, paired with _routes.json, and skipped entirely
                                  # when there are no server entries, no active mounts and no root to negotiate)
 ```
+
+A page with client behaviour has a module of its own beside its HTML: `app.js` beside an `index.html`, and `<name>.app.js` beside a flat `<name>.html`, whose directory it shares with its siblings (a custom-element page's is `<tagName>.js` beside an `index.html`).
 
 A page carries its own CSS. Page and layout styles, and the sheet of every light-DOM component the page uses, are inlined into its `<head>` in the order §10.7 gives (compiler.md §8.2). There is no site-wide bundled stylesheet and no hashed `_assets/` directory, and the document never links a component sheet: `dist/components/<tag>.css` is still written for every component that has styles, and is linked only from inside a shadow component's declarative shadow root (`spec.md` §16.6). A component with a non-static instance on the page, or one an island renders, is loaded with `<script type="module" src="/components/<tag>.js">` and hinted with `<link rel="modulepreload">` (§12.4). A component whose every instance is prerendered, and which no island renders, ships no script.
 

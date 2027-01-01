@@ -16,6 +16,13 @@ function idOf(node: JxElement | string | undefined): JxElement["id"] {
 // ─── processMarkdown ──────────────────────────────────────────────────────────
 
 describe("processMarkdown", () => {
+  test("reads a time before a footnote as text with directives on", () => {
+    const { $children } = processMarkdown("10:30am[^1]\n\n[^1]: note\n", "/x.md", {
+      directives: true,
+    });
+    expect(JSON.stringify($children)).toContain('"10:30am"');
+  });
+
   test("parses frontmatter and strips the yaml node from $children", () => {
     const source = ["---", "title: Hello", "date: 2026-01-02", "---", "", "Body text."].join("\n");
     const result = processMarkdown(source, "/posts/hello.md");
@@ -363,5 +370,12 @@ describe("processMarkdown heading ids", () => {
     const { $children } = processMarkdown("## !!!\n\n## !!!", "/t.md");
     const ids = $children.map((el) => idOf(el));
     expect(ids).toEqual(["section", "section-2"]);
+  });
+});
+
+describe("processMarkdown and a colon in prose", () => {
+  test("keeps the words in the excerpt", () => {
+    const result = processMarkdown("Doors open at 10:30am sharp, note:this.\n", "/x/doors.md");
+    expect(result.$excerpt).toBe("Doors open at 10:30am sharp, note:this.");
   });
 });

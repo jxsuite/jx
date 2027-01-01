@@ -20,6 +20,7 @@ import type { ContentTypeSchema, JsonValue } from "@jxsuite/schema/types";
 import type { GridCellValue, GridColumn, GridColumnKind } from "./grid-source";
 import type { JsonSchema } from "../ui/schema-form";
 import { isMediaFormat } from "../utils/studio-utils";
+import { formatListLine, parseListLine } from "@jxsuite/schema/list-line";
 
 /** JSON-Schema property as it appears in content-type schemas (superset of ui JsonSchema). */
 interface PropSchema extends JsonSchema {
@@ -237,12 +238,7 @@ export function coerceCellInput(raw: JsonValue | undefined, col: GridColumn): Gr
         return raw.map(String);
       }
       const text = String(raw).trim();
-      return text === ""
-        ? []
-        : text
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean);
+      return parseListLine(text);
     }
     case "reference": {
       // Relationship VALUES are plain target-entry ids ("jane-doe") — the $ref lives on the
@@ -267,7 +263,7 @@ export function cellToText(value: GridCellValue | undefined): string {
     return "";
   }
   if (Array.isArray(value)) {
-    return value.join(", ");
+    return formatListLine(value);
   }
   if (isNonNullObject(value)) {
     return value.$ref;

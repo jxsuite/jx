@@ -314,7 +314,7 @@ The `build` section of the project file:
 
 ### trailingSlash
 
-`"always"` (the default) writes every route as a directory index, so `/about` becomes `dist/about/index.html`, so the canonical served URL is `/about/`. `"never"` writes flat files, `dist/about.html`, for hosts that serve extensionless or `.html` URLs. Pick whichever matches how your host serves files, and keep it stable: changing it changes every URL on the site.
+`"always"` (the default) writes every route as a directory index, so `/about` becomes `dist/about/index.html`, so the canonical served URL is `/about/`. `"never"` writes flat files, `dist/about.html` (and `dist/about.app.js` for a page with scripting), for hosts that serve extensionless or `.html` URLs. Pick whichever matches how your host serves files, and keep it stable: changing it changes every URL on the site.
 
 The setting also decides the form of the URLs the build writes into the canonical link, `og:url`, `sitemap.xml` and the `hreflang` alternates, so they name the URL your host answers with the page: `/about/` with `"always"` and `/about` with `"never"`.
 

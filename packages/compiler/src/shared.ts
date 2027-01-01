@@ -80,6 +80,7 @@ import {
   isTemplateString,
   tagNameCandidates,
   maskCode,
+  templateExpressions,
 } from "@jxsuite/schema/guards";
 import type { TagNameSlot } from "@jxsuite/schema/guards";
 import { isRunnableScript } from "@jxsuite/schema/document-scripts";
@@ -521,9 +522,9 @@ function requestParamsExpr(p: JxPrototypeDef["urlParams"], statePrefix: string):
 export function emitRequestFetch(
   key: string,
   def: JxPrototypeDef,
-  opts: { statePrefix?: string; indent?: string; collect?: string } = {},
+  opts: { statePrefix?: string; indent?: string; collect?: string; track?: boolean } = {},
 ) {
-  const { statePrefix = "state", indent = "", collect } = opts;
+  const { statePrefix = "state", indent = "", collect, track = false } = opts;
   const { url } = def;
   const isTemplateUrl = isTemplateString(url);
   const usesHelper = requestNeedsUrlHelper(def);
@@ -578,10 +579,10 @@ export function emitRequestFetch(
   fetchOpts.push("signal: _ac.signal");
 
   const chain = [
-    `fetch(url, { ${fetchOpts.join(", ")} })`,
+    `${track ? "__jxLookup(" : ""}fetch(url, { ${fetchOpts.join(", ")} })`,
     "  .then(r => r.ok ? r.json() : Promise.reject(r.statusText))",
     `  .then(d => { ${statePrefix}.${key} = d; })`,
-    `  .catch(e => { if (e?.name !== "AbortError") ${statePrefix}.${key} = { error: String(e) }; });`,
+    `  .catch(e => { if (e?.name !== "AbortError") ${statePrefix}.${key} = { error: String(e) }; })${track ? ")" : ""};`,
   ];
 
   if (debounceMs > 0) {
@@ -597,6 +598,120 @@ export function emitRequestFetch(
   lines.push(collect ? "}));" : "});");
 
   return lines.map((line) => `${indent}${line}`).join("\n");
+}
+
+/**
+ * A handler compiled from data names its row `_item` and `_index`, as an aggregate names the
+ * element it folds. Outside an aggregate they are the repeater's row, read off state (spec.md
+ * §10.2).
+ *
+ * @param code - The compiled handler statements
+ * @param statePrefix - The expression the scope is reached through
+ */
+export function bindRow(code: string, statePrefix = "state"): string {
+  return /\b_(?:item|index)\b/.test(code)
+    ? `const _item = ${statePrefix}.$map?.item, _index = ${statePrefix}.$map?.index; ${code}`
+    : code;
+}
+
+/**
+ * Guard each hole of a list row's lit template, so one that throws writes nothing and the row and
+ * its neighbours still render (spec.md §6.1). Where the hole sits decides what "nothing" is: a
+ * child renders empty, and an attribute or property is left as it was (lit's `noChange`), which
+ * keeps the static half of a mixed attribute. A listener is left as written: making one cannot
+ * throw.
+ *
+ * @param template - The row template, without the backticks of the literal
+ * @returns The template with each expression read through `__jxRow`, which needs the row's `item`
+ *   and `index` in scope.
+ */
+export function guardRowHoles(template: string): string {
+  let out = "";
+  let from = 0;
+  const at = { inTag: false, quote: "" };
+  /* Only the text between holes is read, so a `<` or `>` inside an expression cannot mislead. */
+  const scan = (text: string) => {
+    for (const char of text) {
+      if (at.quote) {
+        at.quote = char === at.quote ? "" : at.quote;
+      } else if (at.inTag && (char === '"' || char === "'")) {
+        at.quote = char;
+      } else if (char === "<" || char === ">") {
+        at.inTag = char === "<";
+      }
+    }
+  };
+  for (const { start, end, expr } of templateExpressions(template)) {
+    const listener = /^(?:async )?\(e\) =>/u.test(expr);
+    const before = template.slice(from, start);
+    scan(before);
+    out += before;
+    const miss = at.inTag ? ", noChange" : "";
+    out += listener
+      ? template.slice(start, end)
+      : `\${__jxRow(() => (${expr}), index, item${miss})}`;
+    from = end;
+  }
+  return out + template.slice(from);
+}
+
+/**
+ * What a generated module needs to survive a throwing binding (spec.md §6.1): each is warned once,
+ * and the warning waits while a lookup the module started is in flight, so a binding that only
+ * needed the answer is never reported.
+ */
+export function bindingGuardSource(): string {
+  return [
+    "const __jxWarned = new Set();",
+    "const __jxHeld = new Map();",
+    // One count for the page: a component waits on a Request its page is still making.
+    "const __jxLookups = (globalThis.__jxLookups ??= { pending: 0, flush: new Set() });",
+    "__jxLookups.flush.add(() => {",
+    "  for (const { e, key } of __jxHeld.values()) __jxWarn(key, e);",
+    "  __jxHeld.clear();",
+    "});",
+    // A task later, not now: a component renders as it is defined, before its page has passed it
+    // Anything or asked for anything.
+    "function __jxSettle() {",
+    "  setTimeout(() => {",
+    "    if (__jxLookups.pending === 0) for (const flush of __jxLookups.flush) flush();",
+    "  });",
+    "}",
+    "function __jxWarn(key, e) {",
+    "  if (!__jxWarned.has(key)) { __jxWarned.add(key); console.warn('Jx binding failed:', e); }",
+    "}",
+    "function __jxFail(key, held, e, item) {",
+    "  __jxHeld.set(held, { e, item, key });",
+    "  if (__jxLookups.pending === 0) __jxSettle();",
+    "}",
+    "function __jxLookup(lookup) {",
+    "  __jxLookups.pending++;",
+    "  lookup.finally(() => {",
+    "    if (--__jxLookups.pending === 0) __jxSettle();",
+    "  });",
+    "}",
+  ].join("\n");
+}
+
+/**
+ * The row half of {@link bindingGuardSource}, for a module whose document holds a list: `__jxRow`
+ * reads a row's expression and answers lit's `nothing` for one that throws.
+ */
+export function rowGuardSource(): string {
+  return [
+    "function __jxRow(read, index, item, miss = nothing) {",
+    "  const key = String(read);",
+    "  const held = key + ':' + index;",
+    "  try {",
+    "    const value = read();",
+    "    if (__jxHeld.get(held)?.item === item) __jxHeld.delete(held);",
+    "    return value;",
+    "  } catch (e) {",
+    "    __jxFail(key, held, e, item);",
+    "    return miss;",
+    "  }",
+    "}",
+  ].join("\n");
 }
 
 /**
@@ -632,9 +747,16 @@ const SERVER_CALL_REFUSED_REFS = ["$map/", "event#/", "$args/", "$reduce/"];
 export function emitServerCall(
   key: string,
   def: JxServerFnDef | JxServerRequestDef,
-  opts: { statePrefix?: string; indent?: string; collect?: string; serverBaseUrl?: string } = {},
+  opts: {
+    statePrefix?: string;
+    indent?: string;
+    collect?: string;
+    serverBaseUrl?: string;
+    track?: boolean;
+  } = {},
 ): string {
   const { statePrefix = "state", indent = "", collect, serverBaseUrl = "/_jx/server" } = opts;
+  const [open, close] = opts.track ? ["__jxLookup(", ")"] : ["", ""];
   const isRequest = isServerRequestDef(def);
   const route = isRequest ? key : def.$export;
   const label = isRequest ? `server request ${key}` : `server function ${def.$export}`;
@@ -666,17 +788,17 @@ export function emitServerCall(
         "  let _jxSeq = 0;",
         collect ? `  ${collect}.push(effect(() => {` : "  effect(() => {",
         "    const _seq = ++_jxSeq;",
-        `    ${call}`,
+        `    ${open}${call}`,
         `      .then((d) => { if (_seq === _jxSeq) ${target} = d; })`,
-        `      .catch((e) => { if (_seq === _jxSeq) ${failed}; });`,
+        `      .catch((e) => { if (_seq === _jxSeq) ${failed}; })${close};`,
         collect ? "  }));" : "  });",
         "}",
       ]
     : [
         `// ${key}: ${label}, called once`,
-        call,
+        `${open}${call}`,
         `  .then((d) => { ${target} = d; })`,
-        `  .catch((e) => { ${failed}; });`,
+        `  .catch((e) => { ${failed}; })${close};`,
       ];
   return lines.map((line) => `${indent}${line}`).join("\n");
 }
@@ -828,12 +950,12 @@ export { isPureNamedFormula } from "@jxsuite/runtime/expression";
  * component reads is merged, so a component that calls no project formula is byte-for-byte what it
  * was, and each formula it does call is written once, into that component's own module:
  *
- * - A formula is read when the document names it ({@link referencesStateKey}), or when another merged
- *   formula's body calls it.
- * - An entry the component declares is never replaced. That includes one a merged formula calls: the
- *   call resolves in the component's scope, so it reaches the component's entry.
- * - While the component declares a `$src` Function every inheritable formula is merged, because that
- *   module's reads cannot be seen (the rule compiler.md §3 states for a page).
+ * - A formula is read when the document names it ({@link referencesStateKey}), or when another
+ *   merged formula's body calls it.
+ * - An entry the component declares is never replaced. That includes one a merged formula calls:
+ *   the call resolves in the component's scope, so it reaches the component's entry.
+ * - While the component declares a `$src` Function every inheritable formula is merged, because
+ *   that module's reads cannot be seen (the rule compiler.md §3 states for a page).
  *
  * @param {T} doc - The component definition
  * @param {Record<string, JxStateDefinition> | null | undefined} projectState - `project.json`
@@ -1244,11 +1366,11 @@ export function isRuntimeOnlyRef(ref: string, scope: JxScope): boolean {
  * state entry. `===`/`!==`/`<=`/`>=` are excluded by the `(?!=)` guard and by the operator set.
  */
 const STATE_ASSIGNMENT_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
 
 /** `state.list.push(…)` and friends mutate in place without ever assigning to the entry. */
 const STATE_MUTATING_METHOD_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)\s*\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*?\s*\??\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
 
 /** A character that continues an identifier, or a `.` that makes `state` someone's member. */
 const JOINS_STATE = /[\w$.]/u;
@@ -1560,6 +1682,14 @@ export interface BuildScopeOptions {
 }
 
 /**
+ * A scope function that wraps authored data answers `String()` with that data, as a function built
+ * from source text does, so a reader asking what it mentions finds out.
+ */
+function readingAs<Fn extends object>(source: string, fn: Fn): Fn {
+  return Object.defineProperty(fn, "toString", { value: () => source });
+}
+
+/**
  * The build-time scope of a `state` block: what each entry holds before any handler has run.
  *
  * @param {Record<string, JxStateDefinition>} [defs]
@@ -1663,8 +1793,12 @@ export function buildInitialScope(
         // Named formula: callable, positional args mapped onto its declared parameters.
         setOwnScopeValue(scope, key, formulaCallable(node, def.parameters, scope));
       } else if (isMutating(node.operator)) {
-        setOwnScopeValue(scope, key, (s: JxScope, event: Event) =>
-          evaluateExpression(node, s, event),
+        setOwnScopeValue(
+          scope,
+          key,
+          readingAs(JSON.stringify(node), (s: JxScope, event: Event) =>
+            evaluateExpression(node, s, event),
+          ),
         );
       } else {
         defineLazyScopeValue(scope, key, () => evaluateExpression(node, scope, null));
@@ -1682,12 +1816,20 @@ export function buildInitialScope(
           // A non-empty `parameters` list makes a positional callable (spec.md §20.3). No dispatch
           // Target: the build has no DOM.
           const params: readonly FormulaParameter[] = def.parameters;
-          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) =>
-            runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (...argValues: JxScope[string][]) =>
+              runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+            ),
           );
         } else {
-          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) =>
-            runStatements(body, s ?? scope, event ?? null),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (s?: JxScope, event?: Event) =>
+              runStatements(body, s ?? scope, event ?? null),
+            ),
           );
         }
       } else if (isString(def.body)) {
@@ -2118,8 +2260,8 @@ export function inlineStyleDeclarations(
  * - `null`, `undefined` and anything that is not a string, number or boolean write nothing.
  * - A `text` row writes the value's string form, the empty string included (`alt=""` and `value=""`
  *   mean something).
- * - A `boolean` row applies ToBoolean, then writes its keyword (`translate` is `yes` or `no`) or what
- *   `booleanAttrValue` gives the attribute: `""` for presence, a word for an enumerated one.
+ * - A `boolean` row applies ToBoolean, then writes its keyword (`translate` is `yes` or `no`) or
+ *   what `booleanAttrValue` gives the attribute: `""` for presence, a word for an enumerated one.
  * - `hidden` keeps the `until-found` keyword and otherwise follows truthiness.
  *
  * @param {Reflection} reflection - The row `reflectedAttribute` returned for the property
@@ -2172,7 +2314,8 @@ function valueReflects(def: JxMutableNode): boolean {
  *
  * - `attribute`: it reflects, so the attribute is bound and a missing value removes it;
  * - `text`: it is live text, or `attributes` names the same attribute, so a missing value is `""`;
- * - `property`: anything else is assigned as it is. A custom element's properties are props (§13.2).
+ * - `property`: anything else is assigned as it is. A custom element's properties are props
+ *   (§13.2).
  *
  * @param {JxMutableNode} def - The element
  * @param {string} key - The DOM property name
@@ -2942,6 +3085,8 @@ export interface MappedArrayFeatures {
   arranged: boolean;
   /** Some list declares a `key`, so the module carries the keyed-list directive. */
   keyed: boolean;
+  /** There is a list at all, so the module carries the row guard. */
+  mapped: boolean;
 }
 
 /**
@@ -2953,10 +3098,11 @@ export interface MappedArrayFeatures {
  * @returns {MappedArrayFeatures}
  */
 export function mappedArrayFeatures(doc: JxElement | JxMutableNode): MappedArrayFeatures {
-  const features: MappedArrayFeatures = { keyed: false, arranged: false };
+  const features: MappedArrayFeatures = { arranged: false, keyed: false, mapped: false };
   const visit = (children: SlotChildren): void => {
     for (const child of slotChildList(children)) {
       if (isMappedArray(child)) {
+        features.mapped = true;
         features.arranged ||= isRef(child.filter) || isRef(child.sort);
         features.keyed ||= isRef(child.key);
         visit(child.map ? [child.map] : []);
@@ -3130,8 +3276,8 @@ export const KEYED_LIST_IMPORTS: readonly string[] = [
  *   live array would reconcile against an array that is half of each state and tear down the row
  *   whose key exists to keep it. The directive's effect runs on one microtask per burst, as
  *   `renderMappedArrayInto`'s does, and only then hands the host a new snapshot.
- * - **A plain copy.** The snapshot is `Array.from` of the arranged list, taken inside that effect, so
- *   the host render never iterates the reactive source and is not re-run per index.
+ * - **A plain copy.** The snapshot is `Array.from` of the arranged list, taken inside that effect,
+ *   so the host render never iterates the reactive source and is not re-run per index.
  *
  * Row templates stay in the host's render: `row(item, index)` is called by `repeat()` there, so a
  * row's own bindings update synchronously with the rest of the template.
@@ -4908,10 +5054,10 @@ export function renderStaticNode(
  * Render one component instance met inside a definition, with everything the page walk gives a
  * page-level instance — the expansion is the same in both places, so the pieces are shared.
  *
- * - Props: `props.*` attributes lifted, then `$props`; a template value resolves against the PARENT's
- *   scope, which is what `resolveDocTemplates` does for a page-level instance before the page walk
- *   reaches it. Beneath them, the instance's observed attributes, coerced (spec.md §16.5), which
- *   feed the scope and the path but never `data-jx-props`.
+ * - Props: `props.*` attributes lifted, then `$props`; a template value resolves against the
+ *   PARENT's scope, which is what `resolveDocTemplates` does for a page-level instance before the
+ *   page walk reaches it. Beneath them, the instance's observed attributes, coerced (spec.md
+ *   §16.5), which feed the scope and the path but never `data-jx-props`.
  * - Slot content: the instance's own children, rendered in the parent's scope and with the parent's
  *   fill, so a `<slot>` written among them passes the grandparent's group of that name through, and
  *   placed in the definition's slots by name (`createSlotFill`, spec.md §8.5). A live instance
@@ -4921,8 +5067,8 @@ export function renderStaticNode(
  * - Host style: the definition's template-string entries resolved against the INSTANCE, written on
  *   the element — the page walk's `resolvedStyle` in inline form, since there is no page stylesheet
  *   to append a class rule to from here.
- * - `data-jx-props` when the instance is not static, so the props survive the element's re-render on
- *   upgrade (compiler.md §4.4); `data-jx-static` / `data-jx-prerendered` by the same predicate.
+ * - `data-jx-props` when the instance is not static, so the props survive the element's re-render
+ *   on upgrade (compiler.md §4.4); `data-jx-static` / `data-jx-prerendered` by the same predicate.
  *
  * Termination: a frame equal to one already on the path — same tag, same props — is the instance
  * rendering itself, and a path at the cap is recursion that never settled. Both are the author's
@@ -5208,9 +5354,10 @@ export function orderComponentTags(
  * Check if a component definition is fully static (no runtime behavior needed).
  *
  * Returns true when: no event handlers, no $prototype entries (Functions, Request, Storage), no
- * $ref values, no `$switch`, no tag chosen at creation, and no observed attributes. A repeater is
- * static only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and
- * its `map` is static. Conservative — returns false when uncertain.
+ * $ref values, no `$switch`, no tag chosen at creation, no observed attributes, and no form
+ * association (spec.md §16.11), which only the element's class can give it. A repeater is static
+ * only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and its `map`
+ * is static. Conservative — returns false when uncertain.
  *
  * A definition that declares `observedAttributes` is never static (spec.md §16.5): declaring the
  * list is declaring a runtime interface, since every later change and removal of one must apply and
@@ -5221,7 +5368,7 @@ export function orderComponentTags(
  * @returns {boolean}
  */
 export function isComponentFullyStatic(doc: JxElement) {
-  if (observedAttributeNames(doc).length > 0) {
+  if (observedAttributeNames(doc).length > 0 || doc.formAssociated === true) {
     return false;
   }
   return _isStaticNode(doc);

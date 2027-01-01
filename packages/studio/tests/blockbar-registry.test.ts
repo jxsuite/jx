@@ -12,7 +12,9 @@ import { isBoolean } from "@jxsuite/schema/guards";
 import { componentRegistry } from "../src/files/components";
 import { initLayers } from "../src/ui/layers";
 import { view } from "../src/view";
-import { activeTab } from "../src/workspace/workspace";
+import { activeTab, workspace } from "../src/workspace/workspace";
+import { registerCanvasSurface, unregisterCanvasSurface } from "../src/canvas/surface-registry";
+import { activeCanvasSurface } from "../src/canvas/canvas-surface";
 import { createCommandRegistry } from "../src/commands/registry";
 import { keyScopeStack, makeContext } from "../src/commands/context";
 import { checkPlacements } from "../src/commands/levels";
@@ -862,5 +864,77 @@ describe("a non-canvas editor refuses the movers, as it already refused Delete",
     for (const id of MOVERS) {
       expect([id, registry.isEnabled(id)]).toEqual([id, false]);
     }
+  });
+});
+
+describe("Edit Text", () => {
+  beforeEach(async () => {
+    setup();
+    resumeSpy.mockClear();
+    await render();
+  });
+
+  test("f2 binds it on a selected block, and not while a caret is live", () => {
+    const registry = createCommandRegistry({ getContext: () => makeContext({}) });
+    registry.registerAll(blockBarCommands());
+    const base = { document: { open: true }, editor: { kind: "canvas" as const } };
+    const selected = makeContext({ ...base, selection: { count: 1 } });
+    const typing = makeContext({ ...base, caret: { active: true, inCanvas: true } });
+    expect(registry.keymap.resolveChord("f2", keyScopeStack(selected))?.commandId).toBe(
+      "selection.editText",
+    );
+    expect(registry.keymap.resolveChord("f2", keyScopeStack(typing))).toBeUndefined();
+  });
+
+  test("running it asks the pane's canvas frame for a caret in the selected block", async () => {
+    const stage = document.createElement("div");
+    const frame = fakeFrame();
+    frame.remove();
+    Object.defineProperty(stage, "querySelector", {
+      value: (selector: string) => (selector.startsWith("iframe.") ? frame : null),
+    });
+    document.body.append(stage);
+    registerCanvasSurface(workspace.activePaneId, stage);
+    const registry = createCommandRegistry({
+      getContext: () =>
+        makeContext({
+          document: { open: true },
+          editor: { kind: "canvas" },
+          selection: { count: 1 },
+        }),
+    });
+    registry.registerAll(blockBarCommands());
+    await registry.run("selection.editText");
+    expect(resumeSpy.mock.calls[0]?.[0]).toBe(frame);
+    expect(resumeSpy.mock.calls[0]?.[1]).toEqual(["children", 1]);
+    unregisterCanvasSurface(workspace.activePaneId);
+    stage.remove();
+  });
+
+  test("with a frame per breakpoint it asks the active one, not the first", async () => {
+    const surface = activeCanvasSurface();
+    const [first, active] = ["tablet", "base"].map((mediaName) => {
+      const canvas = document.createElement("div");
+      const frame = fakeFrame();
+      Object.defineProperty(canvas, "querySelector", { value: () => frame });
+      const panel: Partial<(typeof surface.panels)[number]> = { canvas, mediaName };
+      // SAFETY: picking a panel and finding its frame read these two members only.
+      surface.panels.push(panel as (typeof surface.panels)[number]);
+      return frame;
+    });
+    const registry = createCommandRegistry({
+      getContext: () =>
+        makeContext({
+          document: { open: true },
+          editor: { kind: "canvas" },
+          selection: { count: 1 },
+        }),
+    });
+    registry.registerAll(blockBarCommands());
+    await registry.run("selection.editText");
+    expect(resumeSpy.mock.calls[0]?.[0]).toBe(active);
+    surface.panels.length = 0;
+    first?.remove();
+    active?.remove();
   });
 });

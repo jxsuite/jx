@@ -426,6 +426,15 @@ function partOf(def: JxElement | string): string {
   return isString(part) ? part : "";
 }
 
+/** Give a keyboard lost to a replaced tab strip to the tab now selected. */
+function keepTab(tab: string): void {
+  const active = document.activeElement;
+  if (!active || active === document.body || !active.isConnected) {
+    // The new strip can stand in another host than the old one: look across the document.
+    document.querySelector<HTMLElement>(`jx-tabs[part="tabs"] jx-tab[data-tab="${tab}"]`)?.focus();
+  }
+}
+
 /**
  * Mount the Publish workspace into a pane's stage.
  *
@@ -441,10 +450,19 @@ export function mountPublishWorkspaceSurface(
 ): PublishWorkspaceSurfaceHandle {
   host.replaceChildren();
   const { adapterHost, environmentHost, ...controls } = actions;
+  const { selectTab } = controls;
   const scope = reactive<PublishWorkspaceScope>({
     ...emptyPublishWorkspaceView(),
     ...branchesPanel(view.tab, false),
     ...controls,
+    selectTab: (tab) => {
+      const held = host.contains(document.activeElement);
+      selectTab(tab);
+      if (held) {
+        // Review changes draws its own header, so the strip the keyboard was on can be replaced.
+        requestAnimationFrame(() => setTimeout(keepTab, 0, tab));
+      }
+    },
   });
   Object.assign(scope, view);
 

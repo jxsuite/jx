@@ -42,7 +42,18 @@ Once connected, the panel offers to create a Pages project tied to your reposito
 4. **Production Branch**: the branch that publishes to your live site, normally `main`.
 5. Click **Create & Connect**.
 
-Studio creates the Pages project (or reuses one with that name if it already exists) and configures it to build and publish your site on every push. If Cloudflare reports it can't see the repository, the error includes a link to install the **Cloudflare Pages** GitHub App. Install it on the repository and try again.
+Studio creates the Pages project (or reuses one with that name if it already exists) and configures it to build and publish your site on every push. If Cloudflare reports it can't see the repository, the error includes a link to install the **Cloudflare Workers and Pages** GitHub App. Install it on the repository and try again.
+
+### Connect GitHub to Cloudflare the first time
+
+A Cloudflare account that has never been connected to GitHub has to be connected once, in Cloudflare's dashboard. Until then, **Create & Connect** fails and says there is no GitHub installation for your owner name. Start with these steps rather than the error's install link.
+
+1. In the Cloudflare dashboard, go to **Workers & Pages**, choose **Create application**, then **From Git repository** › **Connect GitHub**.
+2. Choose **Connect GitHub account** and approve the request on GitHub.
+3. On GitHub's install page for the **Cloudflare Workers and Pages** app, choose the account that owns your site's repository. **Only select repositories** is enough: pick that repository, then **Install & Authorize**. GitHub may ask you to confirm it's you. If Cloudflare lists an organization's repositories instead of opening that page, choose **Add GitHub account** in the account picker above the list.
+4. Go back to Studio and click **Create & Connect** again. Studio creates the project, so you don't need to finish the dashboard's setup.
+
+Cloudflare advises connecting a GitHub account to only one Cloudflare account. If yours is already connected to a different one, publish with that account. **[Cloudflare's GitHub integration guide](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)** covers changing or removing the app.
 
 ### Preview deployments skip image optimization
 

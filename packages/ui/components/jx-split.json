@@ -12,7 +12,8 @@
     "step",
     "large-step",
     "collapse",
-    "disabled"
+    "disabled",
+    "valuetext"
   ],
   "state": {
     "orientation": {
@@ -85,7 +86,13 @@
       "default": -1,
       "description": "Where the collapse toggle returns to, recorded on the way down. Negative until a collapse has recorded one, which is a value no share can be."
     },
-    "valueText": "${Math.round(((state.value - state.min) / ((state.max - state.min) || 1)) * 100) + '%'}",
+    "valuetext": {
+      "type": "string",
+      "default": "",
+      "attribute": "valuetext",
+      "description": "What the value is announced as, as on jx-slider, for a host that sizes one side in units of its own (\"280 pixels\"). Empty announces the share's place between min and max as a percentage."
+    },
+    "valueText": "${state.valuetext || Math.round(((state.value - state.min) / ((state.max - state.min) || 1)) * 100) + '%'}",
     "onPointerDown": {
       "$prototype": "Function",
       "$src": "jx-ui:/behaviors/split.ts",
