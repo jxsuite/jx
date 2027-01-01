@@ -376,10 +376,11 @@ function resultOf(
     };
   }
   if (preview) {
+    const result = preview.values.get("");
     return {
       hasResultNote: preview.mutating,
       resultNote: preview.mutating ? "(mutates target)" : "",
-      resultText: `= ${preview.values.get("") ?? "undefined"}`,
+      resultText: result === undefined ? "" : `= ${result}`,
       resultTone: "value",
     };
   }

@@ -504,6 +504,8 @@ interface IterCtx {
   index?: number;
   /** Named-formula arguments bound for the current `call` body ($args/<name> refs). */
   args?: FormulaArgs;
+  /** An editor evaluation: set wherever a trace started one, traced or not (spec §19.9). */
+  isEditing?: boolean | undefined;
 }
 
 /** Recursion bound for `call` chains (formula → formula), mirroring MAX_REPORT_DEPTH. */
@@ -786,6 +788,10 @@ function resolveOperand(
 
   // $ref pointer
   if (isRefOperand(operand)) {
+    // In an editor an empty pointer is one not picked yet: it has no value, not the whole scope.
+    if (!operand.$ref && iterCtx?.isEditing) {
+      return null;
+    }
     const resolved = resolveExprRef(operand.$ref, state, event, iterCtx);
     trace?.report(trace.path ?? [], resolved);
     return resolved;
@@ -965,6 +971,41 @@ function resolveWritableRef(
   return { key: ref, obj: state };
 }
 
+/**
+ * Whether a target is not picked yet (`null`, missing or an empty `$ref`), or is made from a step
+ * whose target is not (spec §19.9).
+ */
+function isUnpicked(target: JxExpressionOperand | undefined): boolean {
+  // A node an editor is rebuilding can lack the key altogether, not only hold `null`.
+  return (target ?? null) === null || hasUnpicked(target);
+}
+
+/** {@link isUnpicked} for any other operand, where `null` is a value the author wrote. */
+function hasUnpicked(operand: JxExpressionOperand | undefined): boolean {
+  if (!operand) {
+    return false;
+  }
+  if (isRefOperand(operand)) {
+    return !operand.$ref;
+  }
+  if (Array.isArray(operand)) {
+    return operand.some((member) => hasUnpicked(member));
+  }
+  if (!isNodeOperand(operand)) {
+    return false;
+  }
+  const { target, value, initial, cases, default: fallback } = operand;
+  return (
+    isUnpicked(target) ||
+    [value, initial, fallback, ...Object.values(cases ?? {})].some((other) => hasUnpicked(other))
+  );
+}
+
+/** Whether a value is nothing to work with: absent, or the `NaN` of arithmetic over absences. */
+function isBlank(value: JxScopeValue): boolean {
+  return (value ?? null) === null || Number.isNaN(value);
+}
+
 /** Evaluate an expression node at runtime. */
 export function evaluateExpression(
   node: JxExpressionNode,
@@ -973,8 +1014,17 @@ export function evaluateExpression(
   iterCtx?: IterCtx,
   trace?: ExpressionTrace,
 ): JxScopeValue {
-  const result = evaluateNode(node, state, event, iterCtx, trace);
-  trace?.report(trace.path ?? [], result);
+  const result = evaluateNode(
+    node,
+    state,
+    event,
+    trace ? { ...iterCtx, isEditing: true } : iterCtx,
+    trace,
+  );
+  // A step that an unpicked target leaves without a value has nothing to report.
+  if (trace && !(result === undefined && hasUnpicked(node))) {
+    trace.report(trace.path ?? [], result);
+  }
   return result;
 }
 
@@ -1087,13 +1137,24 @@ function evaluateNode(
 
   // ─── Call (spec §19.4c) ───
   if (operator === "call") {
-    const calleeRef = isRefOperand(target) ? target.$ref : undefined;
+    const written = isRefOperand(target) ? target.$ref : undefined;
+    // In an editor, a call with no callee yet reads as an empty one and waits below.
+    const calleeRef = written ?? (iterCtx?.isEditing && isUnpicked(target) ? "" : undefined);
     if (!isString(calleeRef)) {
       throw new TypeError("$expression: call target must be a $ref pointer");
     }
     const argValues = Array.isArray(value)
       ? value.map((o, i) => resolveOperand(o, state, event, iterCtx, subTrace(trace, ["value", i])))
       : [];
+
+    // In an editor, wait for a callee or an argument that is not picked yet.
+    if (
+      iterCtx?.isEditing &&
+      (!calleeRef ||
+        (Array.isArray(value) && value.some((o, i) => isBlank(argValues[i]) && hasUnpicked(o))))
+    ) {
+      return undefined;
+    }
 
     // Blessed pure global via the window#/ scheme (Math.max, JSON.parse, …).
     if (calleeRef.startsWith("window#/")) {
@@ -1140,6 +1201,7 @@ function evaluateNode(
       return withCallDepth(() =>
         evaluateExpression(def.$expression, state, event, {
           args: bindFormulaArgs(def.parameters ?? [], argValues),
+          isEditing: iterCtx?.isEditing,
         }),
       );
     }
@@ -1223,7 +1285,10 @@ function evaluateNode(
   // ─── Assignment ───
   if (ASSIGNMENT_OPS.has(operator)) {
     const rhs = resolveOperand(value, state, event, iterCtx, subTrace(trace, "value"));
-    applyAssignment(node, rhs, state, event, iterCtx);
+    // In an editor, an assignment with no target yet writes nothing.
+    if (!(iterCtx?.isEditing && isUnpicked(target))) {
+      applyAssignment(node, rhs, state, event, iterCtx);
+    }
     return;
   }
 
@@ -1238,6 +1303,11 @@ function evaluateNode(
       iterCtx,
       subTrace(trace, "target"),
     ) as JxScopeValue[];
+    // In an editor, a mutation with no array to work on yet only evaluates its `value`.
+    if (iterCtx?.isEditing && !Array.isArray(arr) && isUnpicked(target)) {
+      void resolveOperand(value, state, event, iterCtx, subTrace(trace, "value"));
+      return undefined;
+    }
     switch (operator) {
       case "push": {
         return arr.push(resolveOperand(value, state, event, iterCtx, subTrace(trace, "value")));
@@ -1300,10 +1370,21 @@ function evaluateNode(
     /* SAFETY: an aggregate's `value` is its per-item expression node (spec §19.4a), the only shape
        the schema admits there; anything else fails evaluateExpression's operator check. */
     const perItem = value as JxExpressionNode;
+    const start =
+      operator === "reduce"
+        ? resolveOperand(initial, state, event, iterCtx, subTrace(trace, "initial"))
+        : undefined;
+    // In an editor, wait for a source array or a starting value that is not picked yet.
+    if (
+      iterCtx?.isEditing &&
+      ((!Array.isArray(arr) && isUnpicked(target)) || (isBlank(start) && hasUnpicked(initial)))
+    ) {
+      return undefined;
+    }
     // Trace only the first iteration's per-item expression — one sample badge per node,
     // Not one report per array element.
     if (operator === "reduce") {
-      let acc = resolveOperand(initial, state, event, iterCtx, subTrace(trace, "initial"));
+      let acc = start;
       for (const [index, item] of arr.entries()) {
         acc = evaluateExpression(
           perItem,

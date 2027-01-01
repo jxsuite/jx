@@ -9,7 +9,7 @@
  * of the clone cannot retroactively change a badge.
  */
 
-import { evaluateExpression, isMutating } from "@jxsuite/runtime/expression";
+import { evaluateExpression, isAssignmentOperator, isMutating } from "@jxsuite/runtime/expression";
 import { isNonNullObject } from "@jxsuite/schema/guards";
 import { toRaw } from "../reactivity";
 // Imported for local use AND re-exported below so existing consumers keep their import site.
@@ -33,6 +33,37 @@ export interface ExpressionPreview {
 // (dependency-light, safe for the iframe bundle) and is re-exported here so existing consumers
 // Keep their import site.
 export { formatPreviewValue };
+
+/**
+ * Drop what each assignment node reported, at any depth: it evaluates to nothing, so its value
+ * would badge as "undefined". A node's path is the keys leading to it, as the trace spells them.
+ */
+function dropAssignmentValues(
+  operand: JxExpressionOperand | undefined,
+  values: Map<string, string>,
+  path: string[] = [],
+): void {
+  if (!isNonNullObject(operand)) {
+    return;
+  }
+  if ("operator" in operand && isAssignmentOperator(String(operand.operator))) {
+    values.delete(path.join("/"));
+  }
+  for (const [key, child] of Object.entries(operand)) {
+    // SAFETY: every member of a node, a case table or an argument list is itself an operand.
+    dropAssignmentValues(child as JxExpressionOperand, values, [...path, key]);
+  }
+}
+
+/** What the editor shows of one evaluation, whichever realm ran it (`spec.md` §19.9). */
+export function toPreview(
+  node: JxExpressionNode,
+  values: Map<string, string>,
+  error: string | null,
+): ExpressionPreview {
+  dropAssignmentValues(node, values);
+  return { error, mutating: isMutating(node.operator), values };
+}
 
 /**
  * Evaluate `node` against a scope snapshot for display. Returns null when no snapshot is available
@@ -76,5 +107,5 @@ export function previewExpression(
     errorMessage = error instanceof Error ? error.message : String(error);
   }
 
-  return { error: errorMessage, mutating: isMutating(expr.operator), values };
+  return toPreview(expr, values, errorMessage);
 }
