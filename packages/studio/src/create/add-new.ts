@@ -32,6 +32,7 @@ import { slugifyAscii, slugifyFileName } from "@jxsuite/schema/slug";
 import { customElementNameProblem, deriveTagName } from "./element-name";
 import { uploadDestination, uploadPlace } from "../files/media-upload";
 import { itemNoun } from "../content/content-collections";
+import { titleFieldOf } from "../content/entry-title";
 import type {
   ContentTypeSchema,
   ContentTypeSchemaField,
@@ -418,10 +419,37 @@ export function schemaPresets(
   hasBody: boolean,
 ): FieldPreset[] {
   const properties = schema?.properties ?? {};
+  const bound = boundFields(schema);
   return FIELD_PRESETS.filter((preset) => {
+    if (preset === "title" || preset === "image") {
+      return bound[preset] !== null;
+    }
     const { key } = FIELD_PRESET_INFO[preset];
     return key === null ? hasBody : Object.hasOwn(properties, key);
   });
+}
+
+export interface BoundFields {
+  title: string | null;
+  image: string | null;
+}
+
+/**
+ * The schema fields an entry page's heading and picture read. A collection need not spell them the
+ * way the presets do: a menu item is called by its `name`, and its picture may be `image`.
+ */
+export function boundFields(schema: ContentTypeSchema | null | undefined): BoundFields {
+  const properties = schema?.properties ?? {};
+  const image = Object.hasOwn(properties, "cover")
+    ? "cover"
+    : (Object.keys(properties).find((key) => properties[key]?.format === "image") ?? null);
+  return { image, title: titleFieldOf(schema) };
+}
+
+/** The template expression that reads an entry's field, bracketed when the key is no identifier. */
+function entryField(key: string): string {
+  const access = /^[A-Za-z_$][\w$]*$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`;
+  return `\${state.entry.data${access}}`;
 }
 
 /**
@@ -460,17 +488,21 @@ export function collectionPageBody(
   fields: readonly FieldPreset[],
   layout: string | false | undefined,
   ctx: Pick<CreationContext, "contentFormat">,
+  schema?: ContentTypeSchema | null,
 ): JsonObject {
+  // A new collection has no schema yet: its fields are the presets' own keys.
+  const bound = boundFields(schema);
+  const title = entryField(bound.title ?? "title");
   const children: JsonObject[] = [];
   if (fields.includes("title")) {
-    children.push({ tagName: "h1", textContent: "${state.entry.data.title}" });
+    children.push({ tagName: "h1", textContent: title });
   }
   if (fields.includes("image")) {
     children.push({
       attributes: {
-        alt: fields.includes("title") ? "${state.entry.data.title}" : "",
+        alt: fields.includes("title") ? title : "",
         loading: "lazy",
-        src: "${state.entry.data.cover}",
+        src: entryField(bound.image ?? "cover"),
       },
       tagName: "img",
     });
@@ -483,7 +515,7 @@ export function collectionPageBody(
     page.$layout = layout;
   }
   page.$paths = { contentType: name, field: "id", param: "slug" };
-  page.title = fields.includes("title") ? "${state.entry.data.title}" : itemNoun(name);
+  page.title = fields.includes("title") ? title : itemNoun(name);
   page.state = {
     entry: {
       // Bare, as the build resolves it: through the extension that owns `content` (spec.md §12.5).

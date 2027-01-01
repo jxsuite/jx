@@ -285,6 +285,28 @@ describe("collections", () => {
     );
   });
 
+  test("binds an existing collection's own heading and picture fields", () => {
+    const schema = {
+      properties: { name: { type: "string" }, "menu-photo": { format: "image", type: "string" } },
+      type: "object" as const,
+    };
+    const fields = schemaPresets(schema, false);
+    expect(fields).toEqual(["title", "image"]);
+    const page = collectionPageBody("menu", fields, undefined, { contentFormat: null }, schema);
+    expect(page.title).toBe("${state.entry.data.name}");
+    expect(page.children).toEqual([
+      { tagName: "h1", textContent: "${state.entry.data.name}" },
+      {
+        attributes: {
+          alt: "${state.entry.data.name}",
+          loading: "lazy",
+          src: '${state.entry.data["menu-photo"]}',
+        },
+        tagName: "img",
+      },
+    ]);
+  });
+
   test("the own page is the blog starter's shape: $paths, a ContentEntry, the template, a bound body", () => {
     const page = collectionPageBody(
       "recipes",
