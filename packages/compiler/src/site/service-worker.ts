@@ -10,8 +10,8 @@
  * Three rules, and each exists because its absence produces a specific failure:
  *
  * 1. **Off by default.** A worker nobody asked for is a caching layer nobody debugged.
- * 2. **HTML is always network-first.** A cache-first worker serves a stale page indefinitely, and the
- *    author's next deploy cannot reach the visitor to fix it.
+ * 2. **HTML is always network-first.** A cache-first worker serves a stale page indefinitely, and
+ *    the author's next deploy cannot reach the visitor to fix it.
  * 3. **`serviceWorker: false` emits a tombstone** at the same URL: a worker that unregisters itself
  *    and deletes every cache it made. Without it, "off" only means "new visitors get nothing" —
  *    everyone who already registered keeps the old worker forever, and there is no way to reach
@@ -22,8 +22,9 @@
 
 import { withBase } from "@jxsuite/schema/asset-paths";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pageDependencies } from "./page-dependencies.ts";
 import type { ServiceWorkerConfig } from "@jxsuite/schema/types";
 
 /** The URL a worker is served from. Fixed: its scope cannot exceed its own path. */
@@ -147,6 +148,21 @@ export function buildServiceWorker(
         );
       }
     }
+  }
+
+  /*
+   * A page kept without its modules is markup nothing ever fills in, and the first visit cannot
+   * keep them another way: the page has loaded them before the worker answers any request. Read
+   * after the check above, so an author's typo is still reported as the URL they wrote.
+   */
+  if (outDir !== undefined && errors.length === 0) {
+    const needed = precache.flatMap((url) => {
+      const file = outputFileFor(url, outDir);
+      return file.endsWith(".html")
+        ? pageDependencies(readFileSync(file, "utf8"), url, outDir, base)
+        : [];
+    });
+    precache.push(...new Set(needed.filter((url) => !precache.includes(url))));
   }
 
   /*
