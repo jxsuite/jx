@@ -47,7 +47,7 @@ These resolve automatically, with no imports or `$src`, and each maps to a genui
 - `Array`: a reactive array driving a [mapped list](/docs/framework/concepts/lists).
 
 :::doc-warning
-**A built site does not run all of these yet.** `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` reach a built page as the entry you wrote rather than the object it describes. Inside a component, a storage or `Cookie` entry holds its `default` and is not read or saved.
+**A built site does not run all of these yet.** `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` reach a built page as the entry you wrote rather than the object it describes. Inside a component, a storage or `Cookie` entry is not read or saved: it holds its `default`, if it has one.
 :::
 
 Field-level documentation for each source lives in [Data sources](/docs/studio/logic/data-sources). A storage entry is as small as:
