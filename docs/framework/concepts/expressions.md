@@ -340,6 +340,10 @@ Three rules make this different from every other formula:
 A component's own `tagName`, the name at the top of the file, is always a plain name, as is a `$head` entry's. Those become a custom element's registered name and a tag in the page head, which can't vary per instance.
 :::
 
+:::doc-warning
+**A built page does not allow a chosen tag yet.** `jx build` stops with an error when a page that needs JavaScript has one. Move the element into a component, or give it a literal `tagName`.
+:::
+
 ## How it works
 
 An expression lowers to the same target a `body` string would, but the function is constructed from the node tree and never parsed from a string, so no `eval` or `new Function` is involved. A mutating expression becomes a handler over the reactive `state` proxy (`(state, event) => { state.darkMode = !state.darkMode; }`); a pure expression becomes a `computed()`, recomputing whenever the state it reads changes. See [Reactivity](/docs/framework/concepts/reactivity).

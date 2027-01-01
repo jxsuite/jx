@@ -167,8 +167,11 @@ export interface PagePanelActions {
   editText: (key: string, value: string) => void;
   /** The reader left the field or pressed Enter: commit now, cancelling any pending write. */
   commitText: (key: string, value: string) => void;
-  /** A numeric field settled on a value. Arrives as text, because an empty field means empty. */
-  setNumber: (key: string, value: string) => void;
+  /**
+   * A numeric field settled on a value. Arrives as text, because an empty field means empty.
+   * `badInput` is a control holding text it cannot read, whose `value` then reads empty.
+   */
+  setNumber: (key: string, value: string, badInput?: boolean) => void;
   /** A checkbox moved. */
   setBoolean: (key: string, checked: boolean) => void;
   /** A picker settled on a row. */

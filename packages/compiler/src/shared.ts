@@ -1244,11 +1244,11 @@ export function isRuntimeOnlyRef(ref: string, scope: JxScope): boolean {
  * state entry. `===`/`!==`/`<=`/`>=` are excluded by the `(?!=)` guard and by the operator set.
  */
 const STATE_ASSIGNMENT_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*\s*(?:\+\+|--|(?:\*\*|\|\||&&|\?\?|<<|>>>|>>|[-+*/%&|^])?=(?!=))/g;
 
 /** `state.list.push(…)` and friends mutate in place without ever assigning to the entry. */
 const STATE_MUTATING_METHOD_RE =
-  /\bstate\.([A-Za-z_$][\w$]*)\s*\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
+  /\bstate\.([A-Za-z_$][\w$]*)(?:\s*\??\.\s*[A-Za-z_$][\w$]*|\s*\[(?:[^[\]]|\[(?:[^[\]]|\[[^[\]]*\])*\])*\])*?\s*\??\.\s*(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\(/g;
 
 /** A character that continues an identifier, or a `.` that makes `state` someone's member. */
 const JOINS_STATE = /[\w$.]/u;
@@ -1560,6 +1560,14 @@ export interface BuildScopeOptions {
 }
 
 /**
+ * A scope function that wraps authored data answers `String()` with that data, as a function built
+ * from source text does, so a reader asking what it mentions finds out.
+ */
+function readingAs<Fn extends object>(source: string, fn: Fn): Fn {
+  return Object.defineProperty(fn, "toString", { value: () => source });
+}
+
+/**
  * The build-time scope of a `state` block: what each entry holds before any handler has run.
  *
  * @param {Record<string, JxStateDefinition>} [defs]
@@ -1663,8 +1671,12 @@ export function buildInitialScope(
         // Named formula: callable, positional args mapped onto its declared parameters.
         setOwnScopeValue(scope, key, formulaCallable(node, def.parameters, scope));
       } else if (isMutating(node.operator)) {
-        setOwnScopeValue(scope, key, (s: JxScope, event: Event) =>
-          evaluateExpression(node, s, event),
+        setOwnScopeValue(
+          scope,
+          key,
+          readingAs(JSON.stringify(node), (s: JxScope, event: Event) =>
+            evaluateExpression(node, s, event),
+          ),
         );
       } else {
         defineLazyScopeValue(scope, key, () => evaluateExpression(node, scope, null));
@@ -1682,12 +1694,20 @@ export function buildInitialScope(
           // A non-empty `parameters` list makes a positional callable (spec.md §20.3). No dispatch
           // Target: the build has no DOM.
           const params: readonly FormulaParameter[] = def.parameters;
-          setOwnScopeValue(scope, key, (...argValues: JxScope[string][]) =>
-            runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (...argValues: JxScope[string][]) =>
+              runStatements(body, scope, null, { args: bindFormulaArgs(params, argValues) }),
+            ),
           );
         } else {
-          setOwnScopeValue(scope, key, (s?: JxScope, event?: Event) =>
-            runStatements(body, s ?? scope, event ?? null),
+          setOwnScopeValue(
+            scope,
+            key,
+            readingAs(JSON.stringify(body), (s?: JxScope, event?: Event) =>
+              runStatements(body, s ?? scope, event ?? null),
+            ),
           );
         }
       } else if (isString(def.body)) {
@@ -5209,9 +5229,10 @@ export function orderComponentTags(
  * Check if a component definition is fully static (no runtime behavior needed).
  *
  * Returns true when: no event handlers, no $prototype entries (Functions, Request, Storage), no
- * $ref values, no `$switch`, no tag chosen at creation, and no observed attributes. A repeater is
- * static only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and
- * its `map` is static. Conservative — returns false when uncertain.
+ * $ref values, no `$switch`, no tag chosen at creation, no observed attributes, and no form
+ * association (spec.md §16.11), which only the element's class can give it. A repeater is static
+ * only when its `items` is a literal array, it declares no `filter`, `sort` or `key`, and its `map`
+ * is static. Conservative — returns false when uncertain.
  *
  * A definition that declares `observedAttributes` is never static (spec.md §16.5): declaring the
  * list is declaring a runtime interface, since every later change and removal of one must apply and
@@ -5222,7 +5243,7 @@ export function orderComponentTags(
  * @returns {boolean}
  */
 export function isComponentFullyStatic(doc: JxElement) {
-  if (observedAttributeNames(doc).length > 0) {
+  if (observedAttributeNames(doc).length > 0 || doc.formAssociated === true) {
     return false;
   }
   return _isStaticNode(doc);

@@ -13,7 +13,11 @@ export interface CsvDocument {
   rows: string[][];
   eol: "\n" | "\r\n";
   trailingNewline: boolean;
+  /** The file opened with a byte-order mark, as Excel's "CSV UTF-8" does. */
+  bom?: boolean;
 }
+
+const BOM = "\uFEFF";
 
 /** Split CSV text into records of raw fields, honoring quotes across commas and newlines. */
 function splitRecords(text: string): string[][] {
@@ -22,6 +26,7 @@ function splitRecords(text: string): string[][] {
   let field = "";
   let inQuotes = false;
   let fieldStarted = false;
+  let quoted = false;
 
   const endField = () => {
     fields.push(field);
@@ -31,12 +36,12 @@ function splitRecords(text: string): string[][] {
   const endRecord = () => {
     endField();
     // A completely empty line is structure, not data — skip it (common trailing-blank case).
-    if (fields.length === 1 && fields[0] === "") {
-      fields = [];
-      return;
+    // A quoted empty field (`""`) is a value the author wrote.
+    if (fields.length !== 1 || fields[0] !== "" || quoted) {
+      records.push(fields);
     }
-    records.push(fields);
     fields = [];
+    quoted = false;
   };
 
   for (let i = 0; i < text.length; i++) {
@@ -57,6 +62,7 @@ function splitRecords(text: string): string[][] {
     if (ch === '"' && !fieldStarted) {
       inQuotes = true;
       fieldStarted = true;
+      quoted = true;
     } else if (ch === '"') {
       // Quote inside an unquoted field — keep it literal (lenient, matches common parsers).
       field += ch;
@@ -74,7 +80,7 @@ function splitRecords(text: string): string[][] {
       fieldStarted = true;
     }
   }
-  if (field !== "" || fields.length > 0) {
+  if (fieldStarted || fields.length > 0) {
     endRecord();
   }
   return records;
@@ -84,7 +90,10 @@ function splitRecords(text: string): string[][] {
  * Parse CSV text into headers + positional rows. Rows are padded to the header width; when a data
  * row is wider than the header row, headers are padded with "" so no column is lost.
  */
-export function parseCsv(text: string): CsvDocument {
+export function parseCsv(source: string): CsvDocument {
+  // Left in place, the mark would sit before a quoted first header and read as part of it.
+  const bom = source.startsWith(BOM);
+  const text = bom ? source.slice(1) : source;
   const crlf = (text.match(/\r\n/g) ?? []).length;
   const bareLf = (text.match(/(?<!\r)\n/g) ?? []).length;
   const eol: CsvDocument["eol"] = crlf > bareLf ? "\r\n" : "\n";
@@ -102,7 +111,7 @@ export function parseCsv(text: string): CsvDocument {
       row.push("");
     }
   }
-  return { eol, headers, rows, trailingNewline };
+  return { bom, eol, headers, rows, trailingNewline };
 }
 
 /** Quote a field iff it contains a delimiter, quote, or newline; double embedded quotes. */
@@ -116,7 +125,10 @@ function encodeField(value: string): string {
 /** Serialize back to CSV text, preserving the document's EOL flavor and trailing-newline flag. */
 export function serializeCsv(doc: CsvDocument): string {
   const lines = [doc.headers, ...doc.rows].map((fields) =>
-    fields.map((field) => encodeField(field)).join(","),
+    // A lone empty field is quoted: a bare empty line reads back as no row at all.
+    fields.length === 1 && fields[0] === ""
+      ? '""'
+      : fields.map((field) => encodeField(field)).join(","),
   );
-  return lines.join(doc.eol) + (doc.trailingNewline ? doc.eol : "");
+  return (doc.bom ? BOM : "") + lines.join(doc.eol) + (doc.trailingNewline ? doc.eol : "");
 }

@@ -21,12 +21,13 @@
  */
 
 import { propLabel } from "../utils/labels";
-import { isBoolean, isString } from "@jxsuite/schema/guards";
+import { isBoolean, isNumber, isString } from "@jxsuite/schema/guards";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
 import { referenceEntryState } from "../ui/form-controls";
 import { findContentTypeSchema, isMediaFormat } from "../utils/studio-utils";
 import { referenceTarget } from "../ui/schema-form";
+import { formatListLine, parseListLine } from "@jxsuite/schema/list-line";
 
 import type { JsonValue } from "../types";
 import type { Tab } from "../tabs/tab";
@@ -59,6 +60,18 @@ export interface FmFieldSet {
   requiredFields: Set<string>;
   /** True when the matched collection declares `schema.properties`. */
   hasSchema: boolean;
+}
+
+/* The type of a key no schema declares, read from the value it holds. Typed as text, a number or
+   a list drew an empty field, and editing it wrote a string over what was there. */
+function heldType(value: JsonValue | undefined): string {
+  if (isBoolean(value)) {
+    return "boolean";
+  }
+  if (isNumber(value)) {
+    return "number";
+  }
+  return Array.isArray(value) && value.every((item) => isString(item)) ? "array" : "string";
 }
 
 /**
@@ -104,7 +117,7 @@ export function collectFmFields(
         continue;
       }
       fields.push({
-        entry: { type: isBoolean(value) ? "boolean" : "string" },
+        entry: { type: heldType(value) },
         field,
         value,
       });
@@ -115,7 +128,7 @@ export function collectFmFields(
         continue;
       }
       fields.push({
-        entry: { type: isBoolean(value) ? "boolean" : "string" },
+        entry: { type: heldType(value) },
         field,
         value,
       });
@@ -256,17 +269,12 @@ export function projectFmField(
   }
 
   if (entry.type === "array") {
-    row.value = Array.isArray(value) ? value.join(", ") : text(value);
+    row.value = Array.isArray(value) ? formatListLine(value.map(String)) : text(value);
     row.placeholder = "comma, separated";
     return {
       parse: (raw) => {
-        const list = String(raw);
-        return list
-          ? list
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : undefined;
+        const line = String(raw);
+        return line ? parseListLine(line) : undefined;
       },
       row,
     };

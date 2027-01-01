@@ -49,7 +49,7 @@ import { importSite } from "@jxsuite/import/run";
 const result = await importSite(
   {
     url: "https://example.com",
-    outDir: "/abs/path/to/project", // must be empty or absent
+    outDir: "/abs/path/to/project", // must be empty or absent; gets project.jxn and a .gitignore first
     maxDepth: 1,
     ai: { apiKey, baseUrl, model }, // optional LLM naming pass
     signal: abortController.signal,

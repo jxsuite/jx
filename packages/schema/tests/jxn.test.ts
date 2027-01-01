@@ -16,6 +16,7 @@ import {
   parseJxn,
   parseJxnWithSpans,
   serializeJxn,
+  serializeProject,
 } from "../src/jxn/index.ts";
 import { EVENT_HANDLER_NAMES } from "../src/jxn/event-handlers.ts";
 import { moduleScriptElement } from "../src/document-scripts.ts";
@@ -1105,4 +1106,36 @@ describe("the corpus", () => {
     // Enough that this cannot pass by finding nothing.
     expect(checked).toBeGreaterThan(400);
   }, 60_000);
+});
+
+describe("a document the notation cannot spell", () => {
+  test.each([
+    { tagName: "ul", map: [] },
+    { tagName: "p", map: [11] },
+    { tagName: "p", map: 1e21 },
+    { tagName: "div", onclick: [] },
+  ])("is refused rather than written: %p", (document) => {
+    // SAFETY: deliberately schema-invalid, which is the input under test.
+    expect(() => serializeJxn(document as JxDocument)).toThrow(JxnError);
+  });
+});
+
+describe("an empty attributes object", () => {
+  test("is dropped, not refused", () => {
+    const text = serializeJxn({ tagName: "div", attributes: {} });
+    expect(parseJxn(text)).toEqual({ tagName: "div" });
+  });
+});
+
+describe("a key holding undefined", () => {
+  test("is left out of the file, as JSON leaves it out", () => {
+    const document = { tagName: "div", id: undefined, style: { color: undefined } };
+    // SAFETY: the type forbids the `undefined` values this is about.
+    expect(serializeJxn(document as never)).toBe(serializeJxn({ tagName: "div", style: {} }));
+  });
+
+  test("is left out of a project file", () => {
+    // SAFETY: the type forbids the `undefined` value this is about.
+    expect(serializeProject({ name: "p", url: undefined } as never)).not.toContain("url");
+  });
 });

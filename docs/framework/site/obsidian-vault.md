@@ -172,7 +172,7 @@ A listing page, such as a section's index, links to entries with the URL the loa
   "tagName": "ul",
   "children": {
     "$prototype": "Array",
-    "of": { "$ref": "#/state/docs" },
+    "items": { "$ref": "#/state/docs" },
     "map": {
       "tagName": "li",
       "children": [

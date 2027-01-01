@@ -38,6 +38,7 @@ import {
   formContext,
   setEntryHold,
   titleFirst,
+  withUndeclared,
 } from "./entry-editor";
 import { mountEntryInspectorSurface } from "../surfaces/entry-inspector";
 import type { EntryInspectorHandle, EntryInspectorView } from "../surfaces/entry-inspector";
@@ -120,7 +121,11 @@ function paintForm(standing: StandingInspector, tab: Tab): void {
      text, so every value is JSON. The same reading `entry-editor.ts` makes. */
   const form = mountSchemaForm(
     "entry-inspector",
-    titleFirst(collection.schema as JsonSchema, collection.schema, fields),
+    titleFirst(
+      withUndeclared(collection.schema as JsonSchema, tab, fields),
+      collection.schema,
+      fields,
+    ),
     fields as JsonObject,
     {
       context: formContext(tab),
