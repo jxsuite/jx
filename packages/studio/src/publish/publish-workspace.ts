@@ -661,32 +661,26 @@ const _started = reactive(new Set<string>());
 
 /** Name a control that spins until its own `work` settles. */
 function start(id: string, work: Promise<unknown>): void {
+  const held = document.activeElement !== document.body;
   _started.add(id);
   void work.finally(() => {
     _started.delete(id);
+    if (held) {
+      requestAnimationFrame(() => setTimeout(keepKeyboardOnTab, 0));
+    }
   });
 }
 
 /**
- * Start a branch verb, and give a keyboard it loses to the Branches tab: the row's Switch goes once
- * the branch is current, and Create Branch… is off whenever git is working, which can be again
- * after the verb has settled.
+ * Give a keyboard that a verb lost to the selected Publish tab: a row's Switch goes once its branch
+ * is current, Commit goes with the change it saved, and a button is off whenever git is working,
+ * which can be again after its verb has settled.
  */
-function startBranch(id: string, work: Promise<unknown>): void {
-  const held = document.activeElement !== document.body;
-  start(id, work);
-  if (held) {
-    void work.finally(() => {
-      requestAnimationFrame(() => setTimeout(keepBranchKeyboard, 0));
-    });
-  }
-}
-
-function keepBranchKeyboard(): void {
+function keepKeyboardOnTab(): void {
   const active = document.activeElement;
   if (!active || active === document.body || !active.isConnected) {
     document
-      .querySelector<HTMLElement>('jx-tabs[part="tabs"] jx-tab[data-tab="branches"]')
+      .querySelector<HTMLElement>(`jx-tabs[part="tabs"] jx-tab[data-tab="${shell.publish.tab}"]`)
       ?.focus();
   }
 }
@@ -950,10 +944,7 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       renderEnvironmentSection(element);
     },
     checkout: (name) => {
-      startBranch(
-        `git.checkout:${name}`,
-        runActiveReported("git.checkout", { branch: name }, "Publish"),
-      );
+      start(`git.checkout:${name}`, runActiveReported("git.checkout", { branch: name }, "Publish"));
     },
     clone: () => {
       start("git.clone", runActiveReported("git.clone", undefined, "Publish"));
@@ -983,7 +974,7 @@ function actionsFor(paneId: string): PublishWorkspaceActions {
       start("git.init", runActiveReported("git.init", undefined, "Publish"));
     },
     newBranch: () => {
-      startBranch("git.createBranch", runActiveReported("git.createBranch", undefined, "Publish"));
+      start("git.createBranch", runActiveReported("git.createBranch", undefined, "Publish"));
     },
     openUrl: (url) => {
       if (url) {
