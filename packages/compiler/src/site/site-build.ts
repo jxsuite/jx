@@ -271,8 +271,8 @@ const ADAPTER_REMEDY =
  * between two points in `buildSite`, so together they account for all of `total`:
  *
  * - `setup`: reading the project file, the extension registry, document scripts and server mounts.
- * - `content`: discovering pages, loading extension project sections (collections), asset mounts and
- *   expanding dynamic routes. This is extension code, not the compiler's own.
+ * - `content`: discovering pages, loading extension project sections (collections), asset mounts
+ *   and expanding dynamic routes. This is extension code, not the compiler's own.
  * - `components`: compiling the site's components to modules and style sheets.
  * - `routes`: compiling every route, including optimizing the images each one uses.
  * - `bundles`: the image cache, the server worker, client bundles and extension-emitted assets.
@@ -3067,6 +3067,9 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     if (k === "children" && Array.isArray(template.children)) {
       node.children = template.children.flatMap((child) => {
         if (isString(child)) {
+          if (isTemplateString(child) && isAbsentInRow(child, scope)) {
+            return [];
+          }
           const text = isTemplateString(child)
             ? textChildValue(evaluateMapTemplate(child, scope))
             : null;
@@ -3079,6 +3082,10 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
       const style: JxStyle = { ...template.style };
       for (const [sk, sv] of Object.entries(style)) {
         if (isTemplateString(sv)) {
+          if (isAbsentInRow(sv, scope)) {
+            delete style[sk];
+            continue;
+          }
           /* SAFETY: template evaluation yields a substituted scalar for the declaration it was
              written as, and the style compilers interpolate declaration values into CSS text. */
           const resolved = evaluateMapTemplate(sv, scope) as string | number | undefined;
@@ -3090,6 +3097,10 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
       const attrs = { ...template.attributes };
       for (const [ak, av] of Object.entries(attrs)) {
         if (isTemplateString(av)) {
+          if (isAbsentInRow(av, scope)) {
+            delete attrs[ak];
+            continue;
+          }
           /* SAFETY: the result replaces the attribute value it was written as, and the compile
              targets write attribute values into markup as their string form. */
           const resolved = evaluateMapTemplate(av, scope) as JxAttributeValue | undefined;
@@ -3109,13 +3120,16 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
              `data-jx-props` with JSON.stringify), so a result is serialized exactly as a value
              authored at that prop would be. */
           const resolved = evaluateMapTemplate(pv, scope) as JsonValue | undefined;
-          // Null = evaluation error → keep template string; undefined = missing data → use null
-          props[pk] = resolved !== null ? (inertValue(resolved) ?? null) : pv;
+          // A template that threw is kept; one that found nothing passes null.
+          props[pk] = isAbsentInRow(pv, scope) ? null : (inertValue(resolved) ?? pv);
         }
       }
       node.$props = props;
     } else if (isTemplateString(v) && !(k === "textContent" && scriptCode(template) !== null)) {
       // A script's code is not a template (spec.md §23.2), so it is copied as it stands.
+      if (isAbsentInRow(v, scope)) {
+        continue;
+      }
       const resolved = evaluateMapTemplate(v, scope);
       if (k === "textContent" && isString(resolved) && resolved.includes("${")) {
         node.innerHTML = inertTextHtml(resolved);
@@ -3141,6 +3155,20 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
  * @returns {JxScope[string]} Whatever the expression yields, or null when it throws
  */
 function evaluateMapTemplate(str: string, scope: JxScope): JxScope[string] {
+  return runMapTemplate(str, scope)?.value ?? null;
+}
+
+/**
+ * Whether a row's template evaluated and found nothing there. The page's module never has a row of
+ * a list the build expanded, so a template left in place for that would throw when it hydrated; the
+ * caller writes nothing instead (spec.md §8.3). A template that THROWS is not this: it is kept.
+ */
+function isAbsentInRow(str: string, scope: JxScope): boolean {
+  const result = runMapTemplate(str, scope);
+  return result !== null && (result.value === null || result.value === undefined);
+}
+
+function runMapTemplate(str: string, scope: JxScope): { value: JxScope[string] } | null {
   try {
     const frame = scope.$map;
     const item = isNonNullObject(frame) && "item" in frame ? frame.item : undefined;
@@ -3151,7 +3179,7 @@ function evaluateMapTemplate(str: string, scope: JxScope): JxScope[string] {
     const fn = new Function("state", "$map", "item", "index", body) as (
       ...args: JxScope[string][]
     ) => JxScope[string];
-    return fn(scope, frame, item, index);
+    return { value: fn(scope, frame, item, index) };
   } catch {
     return null;
   }
