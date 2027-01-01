@@ -83,6 +83,8 @@ export interface RepeaterField {
   pointer: string;
   /** Whether the field holds a list, which is all a nested repeater's Items can read. */
   isArray: boolean;
+  /** Set when the schema says the field is an object, members declared or not. */
+  isObject?: true;
   /** Whether the field holds child nodes, which only an element's computed children can draw. */
   holdsNodes: boolean;
   /** The title the field's schema declares, when it declares one: what a person calls the field. */
@@ -351,6 +353,9 @@ export function repeaterItemFields(
           pointer: `$map/item/${memberPath.map((m) => escapeToken(m)).join("/")}`,
           token: fieldToken(memberPath),
         };
+        if (resolved?.type === "object") {
+          field.isObject = true;
+        }
         // The member's own title, then the one the schema it points at declares.
         const declared = isJsonObject(member) && isString(member.title) ? member.title : null;
         const title = declared ?? (isString(resolved?.title) ? resolved.title : null);

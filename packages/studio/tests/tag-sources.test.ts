@@ -14,6 +14,7 @@ const config: ProjectConfig = {
         properties: {
           author: { properties: { name: { type: "string" } }, type: "object" },
           date: { title: "Post date", type: "string" },
+          meta: { type: "object" },
           title: { type: "string" },
         },
         type: "object",
@@ -64,6 +65,8 @@ describe("sourceGroups", () => {
     const marked = (row?.rows ?? []).filter((option) => option.composite).map((o) => o.value);
     expect(marked).toContain("item");
     expect(marked).toContain("item.data.author");
+    // An object the schema declares no members for prints as "[object Object]" all the same.
+    expect(marked).toContain("item.data.meta");
     expect(marked).not.toContain("item.data.author.name");
     expect(marked).not.toContain("item.data.title");
     expect(marked).not.toContain("index");

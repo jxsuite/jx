@@ -70,7 +70,8 @@ export function sourceGroups(
       composite ? { composite, label, value } : { label, value };
     const fieldRows = fields.map((field) => {
       const label = field.title ?? pathWords(field.token);
-      return row(label, field.token, field.isArray || holdsMore(field.path));
+      const composite = field.isArray || field.isObject === true || holdsMore(field.path);
+      return row(label, field.token, composite);
     });
     const hasMembers = fields.some((field) => field.path.length > 0);
     const rows = [
