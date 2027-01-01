@@ -18,7 +18,7 @@ Jx Studio is one web app that runs against whatever backend hosts it. The `@jxsu
 
 Studio's backend abstraction has two layers, and you implement exactly one of them:
 
-- **The platform adapter (PAL)** is an in-page JavaScript object implementing the `StudioPlatform` interface, registered via `registerPlatform()` before Studio boots. Every Studio operation calls the current adapter; nothing in Studio fetches a backend URL directly.
+- **The platform adapter (PAL)** is an in-page JavaScript object implementing the `StudioPlatform` interface, registered via `registerPlatform()` before Studio boots. Studio's backend operations go through the current adapter. The exceptions are canvas previews, which the runtime posts to Studio's own origin: class-backed state goes to `/__jx_resolve__` when the adapter has no `resolveClass`, and `timing: "server"` functions go to `/__jx_server__` unless the adapter has no `resolveClass` or sets `serverFunctions: false`.
 - **The backend protocol** is the wire contract behind the adapters, defined once in `@jxsuite/protocol`: a canonical route table plus the request/response types. The sub-path, method, and body shapes are the contract; the transport and path prefix are free.
 
 Every adapter ultimately speaks the protocol. The stock adapters differ only in transport: one speaks literal HTTP, one speaks native RPC, one speaks HTTP behind a session gateway.
@@ -33,7 +33,7 @@ Every adapter ultimately speaks the protocol. The stock adapters differ only in 
 
 ## Choosing your integration path
 
-**Serve the HTTP protocol** when your backend can expose HTTP endpoints. Implement the protocol's core routes at `/__studio/*` (or an equivalent prefix) and reuse the stock dev-server adapter unchanged, because Studio registers it automatically when no other platform is present and your page declares no boot module of its own. Your backend can be written in any language; a conformance check is just iterating the route table and asserting every core route answers. This is the least code and the path most hosted backends take. Start at [the backend protocol](/docs/extending/embedding/backend-protocol).
+**Serve the HTTP protocol** when your backend can expose HTTP endpoints. Implement the protocol's core routes at `/__studio/*` and reuse the stock dev-server adapter unchanged, because Studio registers it automatically when no other platform is present and your page declares no boot module of its own. That adapter has the `/__studio/` prefix built in, so serving the routes anywhere else means writing your own adapter. Your backend can be written in any language; a conformance check is just iterating the route table and asserting every core route answers. This is the least code and the path most hosted backends take. Start at [the backend protocol](/docs/extending/embedding/backend-protocol).
 
 **Implement `StudioPlatform` in-page** when the transport isn't plain HTTP (a native RPC bridge like the desktop app's, a session gateway with its own path scheme and auth like the cloud adapter's), or when you need to own the client-side pieces the protocol can't cover. Project opening is the clearest example: it's inherently a client concern (a native file dialog on desktop, a project list on cloud), so it lives in the adapter, not on the wire. Start at [writing a platform adapter](/docs/extending/embedding/platform-adapter).
 

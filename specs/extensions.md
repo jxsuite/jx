@@ -186,7 +186,7 @@ Standalone validation registers the shipped defaults (`@jxsuite/schema/schemas/p
 
 > **Why not `$dynamicRef`?** The 2020-12 dynamic-anchor keywords are the textbook fit on paper, but ajv (8.x) supports `$dynamicAnchor` only at schema-resource roots — and our recursion unit (a field schema) is not the document root, so the entry document cannot legally host the override anchor. `$id` shadowing achieves the identical outermost-wins override with plain `$ref`s and first-class validator support (verified against ajv 8.20; see `packages/schema/tests/project-schemas.test.ts`).
 
-**Everything else is plain composition.** Top-level section keys combine via `allOf` + `unevaluatedProperties: false` at the entry document (2020-12 `unevaluatedProperties` sees annotations from adjacent `allOf` branches — its designed use). Cross-extension unions and enums (format names, connection names) are emitted by the generator, which is the single aggregation party.
+**Everything else is plain composition.** Top-level section keys combine via `allOf` + `unevaluatedProperties: false` at the entry document (2020-12 `unevaluatedProperties` sees annotations from adjacent `allOf` branches — its designed use). Cross-extension unions and enums (such as the provider names a `connections` entry accepts) are emitted by the generator, which is the single aggregation party.
 
 ### 5.4 Validation
 
@@ -876,12 +876,12 @@ With that entry in place: the content loader discovers and loads `.toml` entries
 `@acme/jx-guestbook` demonstrates the full surface: a dynamic table, a studio form, a server mount, and an auth gate — using the connector and auth extensions as dependencies.
 
 1. **Manifest + fragment** — the package contributes a `guestbook` section whose fragment schema defines `{ table, moderation }`; the section class declares `project: { "key": "guestbook" }` with a `$studio.settings` form (`layout: "form"`).
-2. **Table** — the section class declares a section-owner `deploySchema` capability (§11.1) contributing the guestbook table's migration steps (columns `name`, `message`) to `jx db push` — the same channel the auth extension uses for its Better Auth system tables; the steps land as `kind: "guestbook"` in the push plan.
+2. **Table** — the project declares the table in its own `data` section (columns `name`, `message`, `approved`) with every permission `none`, and the `guestbook` section names it. It rides the connector's DDL sync and the owner's data grid, and the public data mount refuses it.
 
-   > **Open design note.** There is no registry hook yet by which a non-connector section could _materialize_ a `data`-section table definition — one that would ride the connector's own DDL sync, standard data mount, and permission rules (`permissions: { read: "public", insert: "authenticated" }`) without declaring its own `deploySchema`. Until that hook is designed, the section-owner `deploySchema` channel is today's supported mechanism for extension-owned tables.
+   > **Open design note.** There is no registry hook yet by which a non-connector section could _materialize_ a `data`-section table definition. A section owner that needs tables of its own contributes them through `deploySchema` (§11.1), which the data mount does not serve.
 
 3. **Mount** — a `server` block (`/_jx/guestbook`, order 30, module `@acme/jx-guestbook/worker`) with a `mount` returning a fetch handler that reads `ctx.auth` for session lookups and performs moderated guestbook reads/writes against the connection through the shared connector providers (`options.connectors`).
-4. **Page** — a form posting via a lowered `TableInsert` action; a `TableQuery` state entry listing approved entries.
+4. **Page** — a `Request` state entry listing approved entries and a form handler posting to the mount.
 
 A project adds `"@acme/jx-guestbook"` to `extensions`, runs `jx schema && jx db push`, and has a moderated, auth-gated guestbook — with project.json validation, a studio settings section, and dev-server parity, none of it requiring changes to any core package.
 
