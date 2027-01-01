@@ -3,18 +3,18 @@
  *
  * Three properties are the reason it is not a bare `readdirSync(dir, { recursive: true })`:
  *
- * - **Sorted.** Entries are visited by name within each directory, depth first, so a collection
- *   loads in the same order on every machine. The platform's own directory order is whatever the
+ * - **Sorted.** Entries are visited by name within each directory, depth first, so a collection loads
+ *   in the same order on every machine. The platform's own directory order is whatever the
  *   filesystem returns, and "first one wins" rules (a duplicate id, a duplicate route) must not
  *   depend on it.
  * - **Pruned.** A directory an `exclude` pattern excludes whole (`**` + `/node_modules/**`,
  *   `internal/**`, a dot-folder) is never read, which is the difference between a vault that sits
  *   beside a website's `node_modules` building in a blink and building after listing every file in
  *   it. A directory that cannot be read is skipped rather than failing the whole collection.
- * - **Loop-safe.** A symlinked directory is followed, as `readdirSync` always did, because a
- *   monorepo that mounts shared documentation into a collection (`content/docs` pointing at
- *   `../../docs`) is a real layout. What it refuses is a link back into a directory it is already
- *   inside, which would otherwise recurse until the platform gave up.
+ * - **Loop-safe.** A symlinked directory is followed, as `readdirSync` always did, because a monorepo
+ *   that mounts shared documentation into a collection (`content/docs` pointing at `../../docs`) is
+ *   a real layout. What it refuses is a link back into a directory it is already inside, which
+ *   would otherwise recurse until the platform gave up.
  *
  * @module @jxsuite/parser/walk
  * @license MIT
