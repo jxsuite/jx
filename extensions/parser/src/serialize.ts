@@ -823,50 +823,52 @@ function holdAddresses(node: MdastNode, inLabel = false) {
   }
 }
 
-/* Remark escapes every colon that a letter or digit follows, because it could open a directive. One
-   that reads back as prose (see `isBareDirectiveElement`) is written verbatim, so the author's
-   `note:this` and `10:30am` stay as written. A placeholder character would not do: the writer
-   takes one for a letter and encodes it beside an `_`. */
-// The name is the parser's: no whitespace, punctuation or symbol, save `-` and `_` past the first.
-// It reads UTF-16 units, so everything outside the basic plane counts, emoji included.
-const NAME_CHAR = String.raw`[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]`;
-const PROSE_COLON = new RegExp(
-  String.raw`(?<![:\\]):(?=((?:${NAME_CHAR})(?:${NAME_CHAR}|[-_])*))`,
-  "gu",
-);
+/* Remark escapes every colon that a letter or digit follows, because it could open a directive. The
+   author's `note:this` and `9:30am-5pm` read back as prose (see `isBareDirectiveElement`), so they are
+   written as typed. Only in a plain word: beside anything else remark writes (an escape, an address,
+   a held character) a bare colon can read as something new, and remark's own spelling is safe. A
+   placeholder character would not do: the writer takes one for a letter and encodes it beside an
+   `_`. */
+const PROSE_COLON = /(?<![:\\]):/g;
 
-/** What makes the word it is in a GFM literal autolink. */
-const ADDRESS_START = /:\/\/|www\./i;
+const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*/;
 
-/** `value` cut at every colon that remark must not be left to write. */
+/* Remark's colon rule is skipped after an escaped character, and its repeat for that case looks for an
+   ASCII letter. So a name starting with a digit or a non-ASCII character, then `[` or `{`, needs
+   the escape written here. */
+const UNESCAPED_DIRECTIVE =
+  /^(?:[0-9]|[\u{80}-\u{10FFFF}])(?:[^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}]|[-_])*[[{]/u;
+
+/** A word with nothing in it that is escaped, encoded or linked when written. */
+const PLAIN_WORD = /^[A-Za-z0-9:.,;!?'"()-]*$/;
+
+/** `value` cut at every colon that is written here rather than by remark. */
 function splitProseColons(value: string, followed: boolean): MdastNode[] {
   const out: MdastNode[] = [];
   let done = 0;
-  for (const match of value.matchAll(PROSE_COLON)) {
-    // A typed address keeps its link only with its later colons escaped, as remark does it.
-    if (ADDRESS_START.test(value.slice(0, match.index).split(/\s/).at(-1)!)) {
-      continue;
-    }
-    const name = match[1]!;
-    const after = value[match.index + 1 + name.length];
-    // At the end of the run, a following `[` or `{` would be read as the directive's.
-    const open = after === undefined ? followed : "[{:".includes(after);
-    // A trailing `_` is written escaped, which ends the name before it.
-    const bare = isBareDirectiveElement(name) || isBareDirectiveElement(name.replace(/[-_]+$/, ""));
+  for (const { index } of value.matchAll(PROSE_COLON)) {
+    const rest = value.slice(index + 1);
+    const name = PLAIN_NAME.exec(rest)?.[0];
+    const word = value.slice(0, index).split(/\s/).at(-1)! + value.slice(index).split(/\s/)[0]!;
     let written: string | undefined;
-    if (!open && !bare) {
-      written = ":";
-    } else if (!/^[A-Za-z]/.test(name) && after !== ":") {
-      // Remark skips its own colon rule after an escaped character (`\*:é`), and the rule repeated
-      // For that case below looks only for an ASCII letter.
+    if (UNESCAPED_DIRECTIVE.test(rest)) {
       written = String.raw`\:`;
+    } else if (
+      name !== undefined &&
+      // At the end of the run, whatever follows would be read with the name.
+      (name.length === rest.length ? !followed : rest[name.length] !== ":") &&
+      PLAIN_WORD.test(word) &&
+      !/www\./i.test(word) &&
+      !isBareDirectiveElement(name.replace(/-+$/, ""))
+    ) {
+      written = ":";
     }
     if (written !== undefined) {
       out.push(
-        { type: "text", value: value.slice(done, match.index) },
+        { type: "text", value: value.slice(done, index) },
         { type: "jxRaw", value: written },
       );
-      done = match.index + 1;
+      done = index + 1;
     }
   }
   out.push({ type: "text", value: value.slice(done) });

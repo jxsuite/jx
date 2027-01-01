@@ -306,3 +306,22 @@ describe("a typed address with a colon past its host", () => {
     ]);
   });
 });
+
+describe("colons beside something the writer escapes or encodes", () => {
+  test.each([String.raw`*a\:hr_a*`, String.raw`**a\:input_a**`, String.raw`<\:hr_a`, String.raw`:span[www.x.com/a\:b]`])(
+    "%s reads the same after a save",
+    (source) => {
+      const first = transpileJxMarkdown(source);
+      expect(transpileJxMarkdown(serializeJxMarkdown(first, {})).children).toEqual(first.children);
+    },
+  );
+
+  test("an address in a label stays one link", () => {
+    const textContent = "https://x.com/Help:Contents";
+    const saved = serializeJxMarkdown(
+      { children: [{ tagName: "p", children: [{ tagName: "span", textContent }] }] },
+      {},
+    );
+    expect(saved).toContain(String.raw`Help\:Contents`);
+  });
+});
