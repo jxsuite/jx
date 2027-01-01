@@ -4,7 +4,16 @@ import { notifyModule } from "./notify-mock";
 import type { NotifyCall } from "./notify-mock";
 import { activities, resetActivities } from "../src/panels/activity-panel";
 import { activeTab, closeAllTabs, openTab } from "../src/workspace/workspace";
-import { canRedo, canUndo, redo, setHistoryDelegate, undo } from "../src/tabs/transact";
+import {
+  canRedo,
+  canUndo,
+  openBatchLane,
+  redo,
+  setHistoryDelegate,
+  transactDoc,
+  undo,
+  undoDocument,
+} from "../src/tabs/transact";
 import type { GridController } from "../src/grid/grid-controller";
 import type {
   CommitResult,
@@ -258,6 +267,32 @@ describe("createGridController", () => {
     tab.session.ui.canvasMode = "source";
     undo(tab);
     expect(documentUndo).toHaveBeenCalledTimes(1);
+  });
+
+  /* A CSV tab opens in grid mode. The assistant's turn there changes the document, and Restore
+     must take that back rather than the cell someone is editing. */
+  test("an assistant turn on a tab showing its grid still restores the document", async () => {
+    installMockPlatform();
+    const tab = openGridTab();
+    const controller = createGridController(tab, stubSource());
+    await controller.load();
+    controller.buffer.setCell("a", "title", "Edited");
+
+    const actor = { id: "assistant:t", kind: "assistant", turnId: "t1" } as const;
+    const lane = openBatchLane(actor);
+    transactDoc(
+      tab,
+      (t) => {
+        t.doc.document.tagName = "main";
+      },
+      { actor },
+    );
+    const [receipt] = lane.close();
+
+    expect(receipt!.entry).not.toBeNull();
+    undoDocument(tab);
+    expect(tab.doc.document.tagName).toBe("div");
+    expect(controller.buffer.effectiveValue("a", "title")).toBe("Edited");
   });
 
   test("effectiveRows overlays pending edits and appends pending inserts", async () => {

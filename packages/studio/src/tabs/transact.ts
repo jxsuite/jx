@@ -792,7 +792,8 @@ function closeSegment(tab: Tab, segment: Segment): void {
   /* A history delegate owns undo grouping while registered; an entry here would be dead weight.
      The receipt is still issued, with no entry, so Restore can tell a step it cannot check from a
      document the turn never wrote. */
-  if (delegateOf(tab)) {
+  // The document's own delegate only: a grid's history holds cells, never this step.
+  if (_historyDelegates.has(tab)) {
     segment.lane.receipts.push({ entry: null, tab, turnId });
   } else {
     const record: TransactionRecord = {
@@ -941,11 +942,19 @@ function assertHistoryConsistency(tab: Tab, index: number) {
 
 /** @param {Tab} tab */
 export function undo(tab: Tab) {
+  undoWith(tab, delegateOf(tab));
+}
+
+/** Undo in the document's history even while a grid is shown: what Restore takes back. */
+export function undoDocument(tab: Tab) {
+  undoWith(tab, _historyDelegates.get(tab));
+}
+
+function undoWith(tab: Tab, delegate: HistoryDelegate | undefined) {
   /* Undo is the person's, so a segment open on this tab closes first and becomes the step undo
      takes back. Without this, ⌘Z mid-turn would skip the assistant's pending edits and undo the
      entry before them, leaving the segment's inverses pointing at a document they no longer fit. */
   closeForeignSegment(tab, null);
-  const delegate = delegateOf(tab);
   if (delegate) {
     delegate.undo(tab);
     return;
