@@ -755,7 +755,8 @@ function buildClientNode(
       const key = `_t${counter.t}`;
       counter.t += 1;
       bindAttrs.push(`:${camelToKebab(prop)}="${key}"`);
-      bindings.set(key, `() => \`${val}\``);
+      // One whole expression keeps its type, so `hidden` is written a boolean and not "false".
+      bindings.set(key, `() => ${templateValueSource(val)}`);
       needsBind = true;
     }
   }
@@ -773,7 +774,7 @@ function buildClientNode(
       if (isRefObject(val)) {
         bindings.set(key, `() => ${mapRefToClientExpr(val.$ref)}`);
       } else if (isTemplateString(val)) {
-        bindings.set(key, `() => \`${val}\``);
+        bindings.set(key, `() => ${templateValueSource(val)}`);
       } else {
         bindings.set(key, `() => (${JSON.stringify(val)})`);
       }
@@ -1494,8 +1495,25 @@ function emitClientModule(
   } else {
     lines.push("const on = {};");
   }
-  // Hydration function
-  lines.push("", "function hydrate(root) {");
+  /* A binding that throws writes nothing and keeps listening (spec.md §6.1): the read is caught
+     inside its own effect, so what it read before it threw stays tracked, and the bindings after it
+     still run. */
+  lines.push(
+    "",
+    "const __jxWarned = new Set();",
+    "function __jxBind(key, write) {",
+    "  effect(() => {",
+    "    let value;",
+    "    try { value = bind[key](); } catch (e) {",
+    "      if (!__jxWarned.has(key)) { __jxWarned.add(key); console.warn('Jx binding failed:', e); }",
+    "      return;",
+    "    }",
+    "    write(value);",
+    "  });",
+    "}",
+    "",
+    "function hydrate(root) {",
+  );
   if (textParts) {
     /* Collected BEFORE the element pass, so a region lit renders during it is never walked. 128 is
        `NodeFilter.SHOW_COMMENT`, written as a literal so the module needs no further global. */
@@ -1518,30 +1536,30 @@ function emitClientModule(
   if (needsLit) {
     lines.push(
       "        if (parts[0] === 'render') {",
-      "          effect(() => { render(bind[key](), el); });",
+      "          __jxBind(key, (v) => { render(v, el); });",
       "        } else if (parts[0] === 'style' && parts.length > 1) {",
     );
   } else {
     lines.push("        if (parts[0] === 'style' && parts.length > 1) {");
   }
   lines.push(
-    "          effect(() => { el.style[parts[1]] = bind[key](); });",
+    "          __jxBind(key, (v) => { el.style[parts[1]] = v; });",
     "        } else if (parts[0] === 'prop' && parts.length > 1) {",
     "          const name = key;",
     "          const k = parts[1];",
-    "          effect(() => { el[name] = bind[k](); });",
+    "          __jxBind(k, (v) => { el[name] = v; });",
     "        } else if (parts[0] === 'attr' && parts.length > 1) {",
     // A binding that flips back has to take the attribute WITH it: the element is being re-used, so
     // Anything left behind is the state the page just said it had left. Same decision as the
     // Runtime's `applyAttributes`, through the same inlined rule — see `attrHelperSource`.
-    "          effect(() => {",
-    `            const _t = ${ATTR_HELPER}(parts[1], bind[key]());`,
+    "          __jxBind(key, (v) => {",
+    `            const _t = ${ATTR_HELPER}(parts[1], v);`,
     "            if (_t === null || _t === undefined) { el.removeAttribute(parts[1]); }",
     "            else { el.setAttribute(parts[1], _t); }",
     "          });",
     "        } else {",
     "          const prop = parts[0].replace(/-([a-z])/g, (_, c) => c.toUpperCase());",
-    "          effect(() => { el[prop] = bind[key](); });",
+    "          __jxBind(key, (v) => { el[prop] = v; });",
     "        }",
     "      } else if (a.name.startsWith('@')) {",
     "        el.addEventListener(a.name.slice(1), on[a.value]);",
@@ -1559,7 +1577,7 @@ function emitClientModule(
       "      text = document.createTextNode('');",
       "      c.after(text);",
       "    }",
-      "    effect(() => { text.data = bind[key](); });",
+      "    __jxBind(key, (v) => { text.data = v; });",
       "  });",
     );
   }
