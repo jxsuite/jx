@@ -1126,6 +1126,16 @@ describe("frontmatter section", () => {
     expect("weight" in tab.doc.content.frontmatter).toBe(false);
   });
 
+  test("a number field that cannot read its text keeps the held value", async () => {
+    const tab = setupContentTab({ weight: 7 });
+    const drawn = await draw({ tagName: "div" });
+    const fm = section(drawn.host, "frontmatter")!;
+    const input = fm.querySelector('jx-number-field [part="input"]')!;
+    Object.defineProperty(input, "validity", { configurable: true, value: { badInput: true } });
+    setAndFire(fm, "weight", "");
+    expect(tab.doc.content.frontmatter.weight).toBe(7);
+  });
+
   test("a string field commits text; the clear dot deletes the value", async () => {
     const tab = setupContentTab({ description: "old" });
     const drawn = await draw({ tagName: "div" });

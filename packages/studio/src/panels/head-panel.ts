@@ -40,6 +40,7 @@ import { clearProblems, notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { mutateUpdateFrontmatter, transact, transactDoc } from "../tabs/transact";
 import { collectFmFields, projectFmField } from "./frontmatter-fields";
+import { refusedNumber } from "../ui/schema-form";
 import { isGoogleFontEntry, isGoogleFontPreconnect } from "../utils/google-fonts";
 import { getEffectiveLayoutPath, invalidateLayoutCache, resolveLayoutDoc } from "../site-context";
 import { getPlatform } from "../platform";
@@ -1917,7 +1918,11 @@ const ACTIONS: PagePanelActions = {
   },
   setBoolean: (key, checked) => commitNow(key, checked),
   setChoice: (key, value) => commitNow(key, value),
-  setNumber: (key, value) => commitNow(key, value),
+  setNumber: (key, value, badInput) => {
+    if (!refusedNumber(badInput)) {
+      commitNow(key, value);
+    }
+  },
   upload: (key) => {
     flushPending(key);
     void mediaPicker().then((m) => {
