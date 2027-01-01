@@ -6,8 +6,8 @@
  *
  * 1. **Wheel, the middle-button and Space pans, and resize.** Unchanged: these are gestures over
  *    `canvasWrap`, not commands, and there is no chord to register them under.
- * 2. **Keyboard.** Formerly a 403-line `keydown` switch — twelve modifier chords and seven bare keys
- *    hand-matched against the canvas mode, with three blanket guards in front. It is now a
+ * 2. **Keyboard.** Formerly a 403-line `keydown` switch — twelve modifier chords and seven bare
+ *    keys hand-matched against the canvas mode, with three blanket guards in front. It is now a
  *    dispatcher of about thirty lines: build the scope stack from the command context, hand the
  *    event to the registry, and `preventDefault()` iff a command claimed it.
  *
@@ -577,10 +577,20 @@ function followUse(event: Event): boolean {
   return true;
 }
 
+/** A region the frame draws. An engine that cannot say gets the benefit of the doubt. */
+function isDrawn(region: Element | null | undefined): boolean {
+  if (!region) {
+    return false;
+  }
+  // Absent on engines that predate it, whatever lib.dom says.
+  const check: Element["checkVisibility"] | undefined = region.checkVisibility;
+  return !isFunction(check) || check.call(region);
+}
+
 function cycleRegion(direction: 1 | -1): void {
   const target = nextRegion(shell.lastUsedRegion, direction, (region) =>
     // A collapsed dock, and a rail its workspace does not draw, are `display: none` in the frame.
-    Boolean(resolveRegion(REGION_FOR_FOCUS[region])?.checkVisibility()),
+    isDrawn(resolveRegion(REGION_FOR_FOCUS[region])),
   );
   if (target) {
     focusShellRegion(target);
