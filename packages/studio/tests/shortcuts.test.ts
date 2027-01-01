@@ -1715,6 +1715,31 @@ describe("dispatcher", () => {
     }
   });
 
+  test.each([
+    ["button", ""],
+    ["summary", ""],
+    ["div", "separator"],
+  ])("Enter on a focused %s %s is that control's own", (tag, role) => {
+    activeTab.value!.session.selection = [["children", 0]];
+    const before = documentChildren().length;
+    const control = document.createElement(tag);
+    control.tabIndex = 0;
+    if (role) {
+      control.setAttribute("role", role);
+    }
+    document.body.append(control);
+    try {
+      control.focus();
+      const press = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" });
+      control.dispatchEvent(press);
+      // Not claimed, so the browser goes on to press the control.
+      expect(press.defaultPrevented).toBe(false);
+      expect(documentChildren()).toHaveLength(before);
+    } finally {
+      control.remove();
+    }
+  });
+
   test("F8 runs view.focusNotifications from the canvas stack", async () => {
     activeTab.value!.session.selection = [["children", 0]];
     // The real store, which the notify mock re-exports; the mock's own recorder stores nothing.

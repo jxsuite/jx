@@ -612,6 +612,21 @@ describe("jx-tree", () => {
     expect(selects.at(-1)!.mode).toBe("toggle");
   });
 
+  test.each(["Enter", " "])(
+    "%j on a button inside a row is the button's own press",
+    async (name) => {
+      const { rows, activates, selects } = await render(treeDoc({ multiple: true }));
+      const button = document.createElement("button");
+      rows[0]!.append(button);
+      const press = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: name });
+      button.dispatchEvent(press);
+      // Not claimed, so the browser goes on to press the button and the row is left alone.
+      expect(press.defaultPrevented).toBe(false);
+      expect(activates).toEqual([]);
+      expect(selects).toEqual([]);
+    },
+  );
+
   test("the counts describe the FULL set, never the drawn slice", async () => {
     /* Four rows drawn out of eight hundred and twelve. If either count were derived from the DOM a
        reader would be told this directory holds three files. */
