@@ -59,6 +59,13 @@ export interface CompileOptions {
    */
   runtimeImports?: Record<string, string>;
   projectStyle?: JxStyle | null;
+  /**
+   * The file the page's own module is written to, relative to the page. A site build names it where
+   * two pages share a directory. Default `app.js`, or `<tagName>.js` for a custom-element page.
+   */
+  modulePath?: string;
+  /** The URL the page loads that module from, when it is not `./<modulePath>`. */
+  moduleSrc?: string;
   formats?: FormatRegistry;
   /** Rewrite Function-def `$src` specifiers to served URLs (see CompileElementOptions). */
   rewriteSrc?: (specifier: string) => string;
@@ -182,9 +189,10 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
       null,
       opts.caseModules,
     );
+    const modulePath = opts.modulePath ?? `${tagName}.js`;
     const moduleFile = {
       content: moduleContent,
-      path: `${tagName}.js`,
+      path: modulePath,
       tagName,
     };
     const styleBlock = compileStyles(raw, raw.$media ?? {}, projectStyle);
@@ -200,7 +208,7 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
 </head>
 <body>
   <${tagName}></${tagName}>
-  <script type="module" src="./${tagName}.js"></script>
+  <script type="module" src="${opts.moduleSrc ?? `./${modulePath}`}"></script>
 </body>
 </html>`;
 
@@ -226,6 +234,12 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
   }
   if (opts.caseModules !== undefined) {
     clientOptions.caseModules = opts.caseModules;
+  }
+  if (opts.modulePath !== undefined) {
+    clientOptions.modulePath = opts.modulePath;
+  }
+  if (opts.moduleSrc !== undefined) {
+    clientOptions.moduleSrc = opts.moduleSrc;
   }
   return compileClient(raw, clientOptions);
 }
