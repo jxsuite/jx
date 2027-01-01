@@ -444,6 +444,9 @@ describe("Insert panel — element insertion", () => {
     for (const key of ["Enter", " ", "a"]) {
       card.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
     }
+    // A held Space inserts once, as a button would.
+    const held = { bubbles: true, cancelable: true, key: " ", repeat: true };
+    card.dispatchEvent(new KeyboardEvent("keydown", held));
     document.removeEventListener("keydown", listen);
     expect(childrenOf(activeTab.value?.doc.document).length).toBe(2);
     expect(heard).toEqual(["a"]);
@@ -678,6 +681,20 @@ describe("Insert panel — components", () => {
     hostElement('[data-component-tag="fancy-button"]').click();
     const children = childrenOf(activeTab.value?.doc.document);
     expect(children).toEqual([{ $props: { label: "go" }, tagName: "fancy-button" }]);
+  });
+
+  test("a component card is a named button that Enter and Space insert", async () => {
+    await seedRegistry([projectComp]);
+    await renderElements();
+    const card = hostElement('[data-component-tag="my-card"]');
+    expect(card.getAttribute("role")).toBe("button");
+    expect(card.getAttribute("tabindex")).toBe("0");
+    expect(card.getAttribute("aria-label")).toBe("my-card");
+    expect(card.querySelector('[part="element-card-preview"]')?.hasAttribute("inert")).toBe(true);
+    for (const key of ["Enter", " "]) {
+      card.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
+    }
+    expect(childrenOf(activeTab.value?.doc.document).length).toBe(2);
   });
 
   test("component props with no default become empty strings", async () => {
