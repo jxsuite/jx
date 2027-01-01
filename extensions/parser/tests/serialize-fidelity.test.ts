@@ -262,6 +262,8 @@ describe("colons the writer must leave to remark", () => {
     "<mailto:a@example.com>",
     "https://en.wikipedia.org/wiki/Special:Search",
     String.raw`Path C:\\:data`,
+    "config:base_url and photo:img_01",
+    "see br\u00E9:br\u00E9cole",
     "**Time:**:30",
   ])("%s keeps its meaning", (line) => {
     const source = `${line}\n`;

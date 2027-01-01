@@ -827,7 +827,7 @@ function holdAddresses(node: MdastNode, inLabel = false) {
    that reads back as prose (see `isBareDirectiveElement`) is written verbatim, so the author's
    `note:this` and `10:30am` stay as written. A placeholder character would not do: the writer
    takes one for a letter and encodes it beside an `_`. */
-const PROSE_COLON = /(?<![:\\]):(?=([\p{L}\p{N}]+(?:[-_][\p{L}\p{N}]+)*))/gu;
+const PROSE_COLON = /(?<![:\\]):(?=([A-Za-z0-9][A-Za-z0-9-]*))/g;
 
 /** `value` cut at every colon that needs no escape. */
 function splitProseColons(value: string, followed: boolean): MdastNode[] {
@@ -837,7 +837,7 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
     const name = match[1]!;
     const after = value[match.index + 1 + name.length];
     // At the end of the run, a following `[` or `{` would be read as the directive's.
-    const open = after === undefined ? followed : "[{:_-".includes(after);
+    const open = after === undefined ? followed : /[[{:_\-\p{L}\p{N}]/u.test(after);
     if (!open && !isBareDirectiveElement(name)) {
       out.push(
         { type: "text", value: value.slice(done, match.index) },
