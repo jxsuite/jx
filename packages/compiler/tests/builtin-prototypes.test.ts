@@ -292,6 +292,15 @@ for (const [tier, fill] of [
       const state = await fill(entry("s", { version: -1 }));
       expect(await settled(state)).toEqual({ error: expect.any(String) });
     });
+
+    test("holds the error when the browser refuses by throwing", async () => {
+      // A sandboxed frame has an `indexedDB` whose `open` throws.
+      indexedDB.open = () => {
+        throw new DOMException("denied", "SecurityError");
+      };
+      const state = await fill(entry("s"));
+      expect(await settled(state)).toEqual({ error: "denied" });
+    });
   });
 }
 

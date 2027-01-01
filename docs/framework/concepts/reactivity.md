@@ -120,7 +120,7 @@ Built-in prototypes for common web APIs:
 | `FormData`        | FormData API | Field population                        |
 | `LocalStorage`    | Storage API  | Reactive persistence                    |
 | `SessionStorage`  | Storage API  | Session-scoped storage                  |
-| `IndexedDB`       | IDB API      | Store creation, CRUD                    |
+| `IndexedDB`       | IDB API      | Store creation, `getStore`              |
 | `Array`           | —            | Dynamic mapped lists                    |
 
 ## Timing
