@@ -1129,6 +1129,8 @@ When `url` is set in `project.json`, the build emits `dist/sitemap.xml` from the
 
 Redirect sources are not pages and never appear in the sitemap.
 
+A page with client behaviour has a module of its own beside its HTML: `app.js` beside an `index.html`, and `<name>.app.js` beside a flat `<name>.html`, whose directory it shares with its siblings.
+
 #### 8.4.2 The not-found page
 
 A page at the route `/404` (`pages/404.json`, `pages/404.md`, or any registered page format) is the site's not-found page. Static hosts look for it by name: Cloudflare Pages, GitHub Pages and Netlify serve `/404.html` for a URL nothing answers, and Cloudflare Pages treats a site with no top-level `404.html` as a single-page application, answering every unknown path with the root page. `jx preview` already serves `dist/404.html` for an unknown URL. So the build:
@@ -1136,7 +1138,8 @@ A page at the route `/404` (`pages/404.json`, `pages/404.md`, or any registered 
 - writes the page to `dist/404.html` under either `build.trailingSlash` setting, and not also to `dist/404/index.html`, since the second is a URL that answers 200 with a page that says the URL is missing;
 - gives it no canonical link and no `og:url`, because the URL it answers at is whatever the visitor mistyped;
 - leaves it out of the sitemap (§8.4.1);
-- writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none.
+- writes no Markdown twin for it (§8.4.3), since a twin is of a URL and this page has none;
+- names its own script module from the site root (the base path included), since a relative URL would resolve against the mistyped address.
 
 A `404.html` in `public/` is copied over it like any other `public/` file, so a project that wants a hand-written one can ship it. Only the route `/404` is special: `/docs/404` and a locale-prefixed `/fr/404` are ordinary pages. The exception is `origin` routing (§13.8), where each locale is its own site and `/fr/404` is published as the French origin's `/404`; the shared `pages/404.*` is then compiled once per locale that has none of its own.
 
