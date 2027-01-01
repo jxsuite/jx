@@ -164,12 +164,19 @@ export class FakeTabulator {
     if (!data) {
       return false;
     }
-    const row = fakeRow(data);
-    for (const field of Object.keys(data)) {
-      fakeCell(row, field, this);
+    // The real table answers with the same row each time it is asked.
+    let row = this.builtRows.get(data);
+    if (!row) {
+      row = fakeRow(data);
+      for (const field of Object.keys(data)) {
+        fakeCell(row, field, this);
+      }
+      this.builtRows.set(data, row);
     }
     return row;
   }
+
+  private readonly builtRows = new WeakMap<RowData<GridCellValue>, FakeRow>();
 
   scrollToRow(index: string, _position?: string, _ifVisible?: boolean) {
     this.scrolledTo.push(index);
