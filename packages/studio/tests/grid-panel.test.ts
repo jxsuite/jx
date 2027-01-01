@@ -1078,6 +1078,17 @@ describe("saved-view commands", () => {
     expect(printedBy(part(wrap, "views")!)).toBe("View");
   });
 
+  test("Reset Grid View empties the filter box too", async () => {
+    const { wrap } = await mountGrid(viewSource());
+    type(wrap, "filter", "one");
+    await flush(3);
+
+    await runView("grid.resetView");
+    await flush(3);
+
+    expect(field(wrap, "filter").value).toBe("");
+  });
+
   test("the palette can ask which view to apply or delete", async () => {
     await mountGrid(viewSource());
     // Nothing saved: a list with nothing to pick is not offered.
