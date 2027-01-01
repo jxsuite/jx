@@ -21,7 +21,17 @@ import {
   stubRect,
   topDialog,
 } from "./harness";
-import { afterEach, beforeAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
 import { setPanHeld } from "../src/canvas/stage-pan";
 import { mountShellTree } from "../src/shell/tree";
 import { notifyModule } from "./notify-mock";
@@ -142,8 +152,15 @@ const { initShellRefs } = store;
 const { activeTab, closeAllTabs, openTab, workspace } = await import("../src/workspace/workspace");
 const { initLayers, isModalOpen, layerHost } = await import("../src/ui/layers");
 const { toasts } = await import("../src/services/notify");
-const { isInspectorTabId, registerShellViewCommands, shell, resetProjectShell, setDockCollapsed } =
-  await import("../src/shell");
+const {
+  isInspectorTabId,
+  registerShellViewCommands,
+  shell,
+  resetProjectShell,
+  setDockCollapsed,
+  setFrameHidden,
+  applyDockLayout,
+} = await import("../src/shell");
 
 /**
  * The Inspector tab, read and written where `right-panel.ts` reads and writes it.
@@ -288,6 +305,7 @@ beforeEach(() => {
   document.body.focus();
   resetProjectShell();
   shell.focusRegion = "pane";
+  shell.lastUsedRegion = "pane";
   resetWorkspaceWithTab(freshDoc());
 });
 
@@ -1791,7 +1809,7 @@ describe("direct keys", () => {
     // Read through a helper: a literal assignment narrows `shell.focusRegion` for the rest of the
     // Block, and the point of the test is that the record MOVES.
     const focused = (): string => shell.focusRegion;
-    shell.focusRegion = "rail";
+    focusShellRegion("rail");
     pressDoc("F6");
     expect(focused()).toBe("navigator");
     pressDoc("F6");
@@ -1804,6 +1822,127 @@ describe("direct keys", () => {
     expect(focused()).toBe("status");
     pressDoc("F6");
     expect(focused()).toBe("rail");
+    pressDoc("F6", { shiftKey: true });
+    expect(focused()).toBe("status");
+  });
+});
+
+describe("F6 continues from the region last used", () => {
+  const focused = (): string => shell.focusRegion;
+
+  function host(selector: string): HTMLElement {
+    const el = document.querySelector(selector);
+    if (!(el instanceof HTMLElement)) {
+      throw new TypeError(`the shell tree drew no ${selector} host`);
+    }
+    return el;
+  }
+
+  function press(el: Element): void {
+    el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  }
+
+  test("a press in a region is where the next F6 steps from, in both directions", () => {
+    press(host("#left-panel"));
+    // The press still hands the element chords back to the pane.
+    expect(focused()).toBe("pane");
+    pressDoc("F6");
+    expect(focused()).toBe("pane");
+
+    press(host("#left-panel"));
+    pressDoc("F6", { shiftKey: true });
+    expect(focused()).toBe("rail");
+
+    press(host("#statusbar"));
+    pressDoc("F6");
+    expect(focused()).toBe("rail");
+  });
+
+  test("a press outside every region, such as in a menu, leaves the starting point", () => {
+    press(host("#statusbar"));
+    press(document.body);
+    pressDoc("F6");
+    expect(focused()).toBe("rail");
+  });
+
+  test("Tab into a region moves the starting point there", () => {
+    const button = document.createElement("button");
+    host("#left-panel").append(button);
+    try {
+      press(host("#statusbar"));
+      // What Tab does to the page: focus arrives with no press.
+      button.focus();
+      pressDoc("F6");
+      expect(focused()).toBe("pane");
+    } finally {
+      button.remove();
+    }
+  });
+
+  test("typing in a field a press elsewhere left focused counts as the later use", () => {
+    const field = document.createElement("input");
+    host("#left-panel").append(field);
+    try {
+      field.focus();
+      press(host("#statusbar"));
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      pressDoc("F6");
+      expect(focused()).toBe("pane");
+    } finally {
+      field.remove();
+    }
+  });
+});
+
+describe("F6 skips a region that is not drawn", () => {
+  const focused = (): string => shell.focusRegion;
+  const frame = document.createElement("style");
+
+  // The real frame rules: a closed side dock keeps its host and its region, and only CSS hides it.
+  beforeAll(async () => {
+    frame.textContent = await Bun.file(
+      new URL("../styles/shell-frame.css", import.meta.url),
+    ).text();
+    document.head.append(frame);
+  });
+  afterAll(() => {
+    frame.remove();
+  });
+  afterEach(() => {
+    setDockCollapsed("left", false);
+    setDockCollapsed("right", false);
+    setFrameHidden("right", false);
+    shell.workspace = "design";
+    applyDockLayout();
+  });
+
+  test("a closed Inspector is stepped over in one press", () => {
+    setDockCollapsed("right", true);
+    applyDockLayout();
+    focusShellRegion("pane");
+    pressDoc("F6");
+    expect(focused()).toBe("status");
+    pressDoc("F6", { shiftKey: true });
+    expect(focused()).toBe("pane");
+  });
+
+  test("an Inspector the workspace's frame hides is stepped over too", () => {
+    setFrameHidden("right", true);
+    applyDockLayout();
+    focusShellRegion("pane");
+    pressDoc("F6");
+    expect(focused()).toBe("status");
+  });
+
+  test("a closed Navigator, and a rail the workspace does not draw, are stepped over", () => {
+    setDockCollapsed("left", true);
+    applyDockLayout();
+    focusShellRegion("rail");
+    pressDoc("F6");
+    expect(focused()).toBe("pane");
+
+    shell.workspace = "media";
+    applyDockLayout();
     pressDoc("F6", { shiftKey: true });
     expect(focused()).toBe("status");
   });

@@ -21,6 +21,7 @@
  * @docs studio/projects/media
  */
 
+import { encodeRefPath } from "@jxsuite/schema/asset-paths";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform, hasPlatform } from "../platform";
 import { notify } from "../services/notify";
@@ -200,9 +201,14 @@ export function isUploadDestination(dir: string): boolean {
  * `public/` is served from the site root, so its contents get a root-relative `/name`. A content
  * asset is referenced relative to the entry that owns it (`./images/name`) so the collection loader
  * rewrites it to the asset mount. Anything else is project-root relative (`./dir/name`), which is
- * how the compiler resolves a non-`/` path.
+ * how the compiler resolves a non-`/` path. A name a URL would read differently is encoded.
  */
 export function assetRef(destPath: string): string {
+  return encodeRefPath(unencodedAssetRef(destPath));
+}
+
+/** {@link assetRef} before any encoding. */
+function unencodedAssetRef(destPath: string): string {
   const path = destPath.replaceAll("\\", "/");
   if (path.startsWith("public/")) {
     return path.slice("public".length);

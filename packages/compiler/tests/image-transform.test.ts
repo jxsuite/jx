@@ -1656,3 +1656,35 @@ describe("image-transform — a picture's own focal point", () => {
     expect(doc.style).toBeUndefined();
   });
 });
+
+describe("resolveImagePath — an encoded reference", () => {
+  beforeEach(setup);
+  afterEach(teardown);
+
+  test("names the file it decodes to", async () => {
+    const { resolveImagePath } = await import("../src/site/image-transform.ts");
+    writeFileSync(join(TMP, "public/images/my hero #1.png"), "fake-png-data");
+    writeFileSync(join(TMP, "my hero #1.png"), "fake-png-data");
+    expect(resolveImagePath("/images/my%20hero%20%231.png", TMP)).toBe(
+      join(TMP, "public/images/my hero #1.png"),
+    );
+    expect(resolveImagePath("./my%20hero%20%231.png", TMP)).toBe(join(TMP, "my hero #1.png"));
+  });
+
+  test("a file whose name really holds the escape wins", async () => {
+    const { resolveImagePath } = await import("../src/site/image-transform.ts");
+    writeFileSync(join(TMP, "public/images/a%20b.png"), "fake-png-data");
+    expect(resolveImagePath("/images/a%20b.png", TMP)).toBe(join(TMP, "public/images/a%20b.png"));
+  });
+
+  test("a malformed escape is left as written", async () => {
+    const { resolveImagePath } = await import("../src/site/image-transform.ts");
+    expect(resolveImagePath("/images/100%.png", TMP)).toBe(join(TMP, "public/images/100%.png"));
+  });
+
+  test("never decodes its way out of the directory", async () => {
+    const { resolveImagePath } = await import("../src/site/image-transform.ts");
+    writeFileSync(join(TMP, "secret.png"), "fake-png-data");
+    expect(resolveImagePath("/%2e%2e/secret.png", TMP)).toBe(join(TMP, "public/%2e%2e/secret.png"));
+  });
+});

@@ -724,8 +724,8 @@ export interface RemoteWire {
  * - `resolved`: it has its value.
  * - `pending`: it reads a lookup that has not answered yet.
  * - `failed`: its expression threw, or the lookup it reads failed; `error` says how.
- * - `not-run`: it reads something the canvas does not run (a request that is not a `GET`, a `manual`
- *   one, a server function on a host with no backend).
+ * - `not-run`: it reads something the canvas does not run (a request that is not a `GET`, a
+ *   `manual` one, a server function on a host with no backend).
  */
 export type BindingState = "resolved" | "pending" | "failed" | "not-run";
 

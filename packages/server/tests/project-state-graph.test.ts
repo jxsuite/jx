@@ -319,6 +319,20 @@ describe("edge kinds (§8.1)", () => {
     expect(plain(graph.dependentsAt("site/posts"))).toEqual({});
   });
 
+  /* The edge is what a rename reads to choose the documents it rewrites, so a reference the
+     usage query counts and this misses is one a rename leaves broken. */
+  test.each([
+    ["public/my hero #1.png", "/my%20hero%20%231.png"],
+    ["public/my hero #1.png", "/my hero #1.png"],
+    ["public/really?.png", "/really?.png"],
+    ["pages/images/100%.png", "./images/100%25.png"],
+    ["pages/images/a #1.png", "./images/a #1.png"],
+  ])("media-referrer: %s written %s", (file, src) => {
+    const graph = createDependencyGraph();
+    put(graph, "home", "pages/index.json", { children: [{ src, tagName: "img" }] }, "page");
+    expect(plain(graph.dependentsAt(file))).toEqual({ "media-referrer": ["home"] });
+  });
+
   test("media-referrer: relative, root-relative and mounted references", () => {
     const graph = createDependencyGraph();
     graph.configure({ mounts: [{ dir: "content/blog", urlPrefix: "/content/blog" }] });

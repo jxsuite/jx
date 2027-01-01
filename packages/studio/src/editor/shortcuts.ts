@@ -6,8 +6,8 @@
  *
  * 1. **Wheel, the middle-button and Space pans, and resize.** Unchanged: these are gestures over
  *    `canvasWrap`, not commands, and there is no chord to register them under.
- * 2. **Keyboard.** Formerly a 403-line `keydown` switch — twelve modifier chords and seven bare keys
- *    hand-matched against the canvas mode, with three blanket guards in front. It is now a
+ * 2. **Keyboard.** Formerly a 403-line `keydown` switch — twelve modifier chords and seven bare
+ *    keys hand-matched against the canvas mode, with three blanket guards in front. It is now a
  *    dispatcher of about thirty lines: build the scope stack from the command context, hand the
  *    event to the registry, and `preventDefault()` iff a command claimed it.
  *
@@ -490,8 +490,8 @@ export const REGION_CYCLE: readonly FocusRegion[] = [
  * The next region in the ring that is actually on screen, or `null` when none is.
  *
  * Absent regions are SKIPPED rather than focused-and-lost: a closed Bottom dock has no region
- * (§16.3) and a collapsed Navigator has no host, so a ring that did not skip would strand the caret
- * every second press. Pure, and injectable, so the walk is testable without a shell.
+ * (§16.3) and a closed side dock keeps its host but is not drawn, so a ring that did not skip would
+ * spend a press on nothing. Pure, and injectable, so the walk is testable without a shell.
  */
 export function nextRegion(
   current: FocusRegion,
@@ -537,6 +537,7 @@ export function focusShellRegion(region: FocusRegion): boolean {
     return false;
   }
   shell.focusRegion = region;
+  shell.lastUsedRegion = region;
   const inner = host.querySelector<HTMLElement>(REGION_FOCUSABLE);
   if (inner) {
     inner.focus();
@@ -557,14 +558,39 @@ export function focusShellRegion(region: FocusRegion): boolean {
  * does the same for those. A press outside every region is an overlay's and changes nothing.
  */
 function followPointer(event: PointerEvent): void {
-  if (event.target instanceof Element && focusRegionOf(event.target) !== null) {
+  if (followUse(event)) {
     shell.focusRegion = "pane";
   }
 }
 
+/**
+ * Note the region an event happened in as the one F6 steps from. A press is not the only way into
+ * one: Tab moves focus there (`focusin`), and typing can carry on in a field a press elsewhere left
+ * focused (`input`). False outside every region, which leaves the note alone.
+ */
+function followUse(event: Event): boolean {
+  const region = event.target instanceof Element ? focusRegionOf(event.target) : null;
+  if (region === null) {
+    return false;
+  }
+  shell.lastUsedRegion = region;
+  return true;
+}
+
+/** A region the frame draws. An engine that cannot say gets the benefit of the doubt. */
+function isDrawn(region: Element | null | undefined): boolean {
+  if (!region) {
+    return false;
+  }
+  // Absent on engines that predate it, whatever lib.dom says.
+  const check: Element["checkVisibility"] | undefined = region.checkVisibility;
+  return !isFunction(check) || check.call(region);
+}
+
 function cycleRegion(direction: 1 | -1): void {
-  const target = nextRegion(shell.focusRegion, direction, (region) =>
-    Boolean(resolveRegion(REGION_FOR_FOCUS[region])),
+  const target = nextRegion(shell.lastUsedRegion, direction, (region) =>
+    // A collapsed dock, and a rail its workspace does not draw, are `display: none` in the frame.
+    isDrawn(resolveRegion(REGION_FOR_FOCUS[region])),
   );
   if (target) {
     focusShellRegion(target);
@@ -1063,6 +1089,8 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
   // Before the dispatcher and every surface handler: a key an input method is using is not ours.
   installCompositionGuard();
   document.addEventListener("pointerdown", followPointer, true);
+  document.addEventListener("focusin", followUse, true);
+  document.addEventListener("input", followUse, true);
   document.addEventListener("keydown", (e) => {
     dispatchKey(registry, e);
     // Space is not a chord: it arms the stage pan only when nothing else has the key (§4.3).
