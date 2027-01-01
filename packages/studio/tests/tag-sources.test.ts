@@ -72,6 +72,15 @@ describe("sourceGroups", () => {
     expect(marked).not.toContain("index");
   });
 
+  test("a whole row that is an object with no declared members is marked too", () => {
+    const bare: JxMutableNode = {
+      ...doc,
+      state: { posts: { items: { type: "object" }, type: "array" } },
+    };
+    const [row] = sourceGroups(bare, ["children", 0, "map", "children", 0], config, null);
+    expect(row?.rows.find((option) => option.value === "item")?.composite).toBe(true);
+  });
+
   test("outside a repeater there is no row to read", () => {
     const groups = sourceGroups(doc, ["children", 0], config, null);
     expect(groups.map((group) => group.id)).toEqual(["state"]);

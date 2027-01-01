@@ -373,6 +373,15 @@ export function repeaterItemFields(
   return fields;
 }
 
+/** Whether the schema says each row is an object, whether or not it declares any members. */
+export function repeaterItemIsObject(
+  doc: JxMutableNode,
+  path: JxPath,
+  config: ProjectConfig | null | undefined,
+): boolean {
+  return itemSchemaAt(path, { config, doc })?.type === "object";
+}
+
 /**
  * The titles the document's repeaters give their items' fields, by the field as a template reads it
  * (`item.data.date`), for naming tags (studio.md §6.9). A field two repeaters title differently
