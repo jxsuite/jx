@@ -46,7 +46,7 @@ Saved views are per table: arrange `comments` the way you review it (the three c
 
 Editing works exactly as in **[Grid mode](/docs/studio/editing/grid)**: double-click a cell, edit ranges, **Fill Down**, **Replace**, undo and redo. Nothing touches the database until **Save**:
 
-- **Add Row** appends a pending row; fill in its cells (required fields must be provided).
+- **Add Row** appends a pending row; fill in its cells. **Save** holds back a row that misses a field the table requires (a checkbox left unchecked counts as provided).
 - **Delete Rows** marks the selected rows; they're removed on save, after a confirmation.
 - **Save** (:kbd[⌘S] / :kbd[Ctrl+S]) writes the whole batch, and the button counts your pending changes.
 

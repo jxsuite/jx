@@ -118,7 +118,11 @@ beforeAll(() => {
       },
       notes: {
         connection: "main",
-        schema: { properties: { body: { type: "string" } }, type: "object" },
+        schema: {
+          properties: { body: { type: "string" }, topic: { $ref: "#/data/tags" } },
+          required: ["topic"],
+          type: "object",
+        },
         timestamps: false,
       },
     },
@@ -373,6 +377,13 @@ describe("rows", () => {
     expect(res!.status).toBe(400);
   });
 
+  test("a required reference marks the key column it is stored in", async () => {
+    const page = await json<DataRowsResult>(
+      await call("GET", "/__studio/data/rows", { params: { dir: ".", table: "notes" } }),
+    );
+    expect(page.columns.filter((c) => c.required).map((c) => c.name)).toEqual(["topic_id"]);
+  });
+
   test("a declared boolean or date column is reported as its schema type", async () => {
     await insertDataRow(TMP, {
       table: "posts",
@@ -386,6 +397,9 @@ describe("rows", () => {
     const typeOf = (name: string) => page.columns.find((c) => c.name === name)?.type;
     expect(typeOf("published")).toBe("boolean");
     expect(typeOf("day")).toBe("date");
+    // The schema's `required` is not a database constraint, so the console has to be told.
+    const requiredNames = page.columns.filter((c) => c.required).map((c) => c.name);
+    expect(requiredNames).toEqual(["title"]);
     const typed = page.rows.find((r) => r.title === "Typed")!;
     expect(typed.published).toBe(false);
     expect(typed.day).toBe("2026-03-04");

@@ -323,11 +323,26 @@ function asDeclared(
 ): Pick<DataRowsResult, "columns" | "rows"> {
   const booleans = declaredColumns(declared, "boolean");
   const dates = declaredColumns(declared, "string", "date");
+  // The connector creates every declared column nullable, so `required` lives only in the schema.
+  const schema: unknown = declared?.schema;
+  const properties = isJsonObject(schema) ? schema.properties : undefined;
+  const required = new Set(
+    isJsonObject(schema) && Array.isArray(schema.required)
+      ? schema.required
+          .filter(isString)
+          // A to-one reference is stored as `<name>_id`.
+          .map((name) => {
+            const property = isJsonObject(properties) ? properties[name] : undefined;
+            return isJsonObject(property) && isString(property.$ref) ? `${name}_id` : name;
+          })
+      : [],
+  );
   const typed = columns.map((column) => {
+    const out = required.has(column.name) ? { ...column, required: true } : column;
     if (booleans.has(column.name)) {
-      return { ...column, type: "boolean" };
+      return { ...out, type: "boolean" };
     }
-    return dates.has(column.name) ? { ...column, type: "date" } : column;
+    return dates.has(column.name) ? { ...out, type: "date" } : out;
   });
   return { columns: typed, rows: rows.map((row) => readRow(declared, row)) };
 }

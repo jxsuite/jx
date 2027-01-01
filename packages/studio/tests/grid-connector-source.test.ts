@@ -57,6 +57,8 @@ function installDataPlatform(total = 120): Calls {
   return calls;
 }
 
+const { getPlatform } = await import("../src/platform");
+
 beforeEach(() => {
   resetStudioState();
 });
@@ -74,6 +76,23 @@ describe("kindForSqlType", () => {
 });
 
 describe("columns and rows", () => {
+  test("a declared-required column is required, except a checkbox", async () => {
+    installDataPlatform();
+    const platform = getPlatform();
+    const dataRows = platform.dataRows!;
+    platform.dataRows = async (query) => {
+      const result = await dataRows(query);
+      const columns = result.columns.map((c) => ({
+        ...c,
+        required: c.name === "title" || c.name === "published",
+      }));
+      return { ...result, columns };
+    };
+    const columns = await createConnectorSource("main", "posts").columns();
+    // An untouched checkbox reads as unchecked, so requiring one would refuse a row that looks set.
+    expect(columns.filter((c) => c.required).map((c) => c.field)).toEqual(["title"]);
+  });
+
   test("columns from introspection: pk and timestamps read-only, SQL types mapped", async () => {
     installDataPlatform();
     const source = createConnectorSource("main", "posts");
@@ -87,6 +106,25 @@ describe("columns and rows", () => {
     expect(byField.get("published")!.kind).toBe("boolean");
     expect(source.capabilities.remotePaging).toBeTrue();
     expect(source.capabilities.remoteSort).toBeTrue();
+  });
+
+  test("a new row stores false for a required checkbox left alone", async () => {
+    const calls = installDataPlatform();
+    const platform = getPlatform();
+    const dataRows = platform.dataRows!;
+    platform.dataRows = async (query) => {
+      const result = await dataRows(query);
+      const columns = result.columns.map((c) => ({ ...c, required: c.name === "published" }));
+      return { ...result, columns };
+    };
+    const source = createConnectorSource("main", "posts");
+    await source.columns();
+    await source.commit({
+      cells: [],
+      deletes: [],
+      inserts: [{ cells: { title: "New" }, tempKey: "t1" }],
+    });
+    expect(calls.inserts[0]).toMatchObject({ values: { published: false, title: "New" } });
   });
 
   test("rows pass paging/ordering straight to DataRowsQuery and key by pk", async () => {
