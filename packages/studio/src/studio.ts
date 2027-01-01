@@ -462,19 +462,19 @@ function setCanvasMode(tab: Tab | null, mode: string) {
  *
  * Four deliberate properties, three of them new and each with a failure behind it:
  *
- * 1. **To the side.** §14.2 says so, the shell redesign had promised it since its chrome phase, and it
- *    never shipped — the chain ran `openFileInTab` → `openTab` → `activePane()`, so "open the
+ * 1. **To the side.** §14.2 says so, the shell redesign had promised it since its chrome phase, and
+ *    it never shipped — the chain ran `openFileInTab` → `openTab` → `activePane()`, so "open the
  *    layout that wraps this page" opened it ON TOP of the page it was teaching about.
- * 2. **The focus FOLLOWS.** The open is a gesture, not a read: the author asked to edit the component,
- *    so the pane it lands in takes the keyboard. The failure it replaces is the opposite one — an
- *    assistant pane that takes the keyboard means the author's next keystroke edits the definition
- *    instead of the document they are looking at, which is why the READS (`pane.compareWith`, the
- *    derivation follow, session restore) browse with `focus: false`.
+ * 2. **The focus FOLLOWS.** The open is a gesture, not a read: the author asked to edit the
+ *    component, so the pane it lands in takes the keyboard. The failure it replaces is the opposite
+ *    one — an assistant pane that takes the keyboard means the author's next keystroke edits the
+ *    definition instead of the document they are looking at, which is why the READS
+ *    (`pane.compareWith`, the derivation follow, session restore) browse with `focus: false`.
  * 3. **A PREVIEW tab**, because drilling in is browsing: the second drill-in takes the same slot
  *    instead of littering the side strip, and an edit promotes it (`promoteDirtyPreviewTabs`).
- * 4. **An ordinary tab, not a derivation.** "Edit definition" is a commitment to edit one component; a
- *    following pane would yank to a different one on the author's next canvas click. The following
- *    form is `pane.derive { preset: "component" }`, opted into by name.
+ * 4. **An ordinary tab, not a derivation.** "Edit definition" is a commitment to edit one
+ *    component; a following pane would yank to a different one on the author's next canvas click.
+ *    The following form is `pane.derive { preset: "component" }`, opted into by name.
  *
  * `openedFrom` is unchanged — §14.2's relationship, which nothing pops and nothing restores from.
  *
