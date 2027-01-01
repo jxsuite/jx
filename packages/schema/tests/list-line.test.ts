@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatListLine, parseListLine } from "../src/utils/list-line";
+import { formatListLine, parseListLine } from "../src/list-line";
 
 describe("a list on one line", () => {
   test("quotes only the items that need it", () => {

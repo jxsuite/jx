@@ -27,7 +27,7 @@ import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
 import { referenceEntryState } from "../ui/form-controls";
 import { findContentTypeSchema, isMediaFormat } from "../utils/studio-utils";
 import { referenceTarget } from "../ui/schema-form";
-import { formatListLine, parseListLine } from "../utils/list-line";
+import { formatListLine, parseListLine } from "@jxsuite/schema/list-line";
 
 import type { JsonValue } from "../types";
 import type { Tab } from "../tabs/tab";

@@ -9,6 +9,7 @@
  * (replaceData under a suppress guard).
  */
 import {
+  AccessorModule,
   ClipboardModule,
   EditModule,
   ExportModule,
@@ -90,6 +91,7 @@ function ensureModules() {
     return;
   }
   Tabulator.registerModule([
+    AccessorModule,
     ClipboardModule,
     EditModule,
     ExportModule,
@@ -179,6 +181,8 @@ export function createGridView(host: HTMLElement, controller: GridController): G
   const columnDefs: ColumnDefinition<GridCellValue>[] = columns.map((column) => {
     const baseFormatter = formatterForColumn(column, makeHost);
     return {
+      // Tabulator would copy a list as JSON, which pastes back split at every comma.
+      accessorClipboard: column.kind === "array" ? cellToText : undefined,
       editable: (cell: CellComponent<GridCellValue>) =>
         cellEditable(column, rowKeyOf(cell.getRow())),
       // Image/reference cells edit through an anchored popover (dblclick), not an editor session.

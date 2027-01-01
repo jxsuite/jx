@@ -210,6 +210,7 @@ export class FakeTabulator {
 
 /** Module shape handed to mock.module for the tabulator-tables specifier. */
 export const tabulatorMockModule = {
+  AccessorModule: {},
   ClipboardModule: {},
   EditModule: {},
   ExportModule: {},
