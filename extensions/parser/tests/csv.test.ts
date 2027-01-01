@@ -239,3 +239,26 @@ describe("quoted values", () => {
     ]);
   });
 });
+
+describe("a file that ends inside a quote", () => {
+  test("keeps what was typed after it, spaces included", () => {
+    expect(parseCSV('a,b\nx,"  open ')).toEqual([{ a: "x", b: "  open " }]);
+  });
+});
+
+describe("Csv sources that are not there", () => {
+  test("discover finds nothing in a missing directory", async () => {
+    expect(await Csv.discover(resolve(import.meta.dir, "no-such-directory"))).toEqual([]);
+  });
+
+  test("load reports a URL that does not answer with the file", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Response("no", { status: 404 }) });
+    try {
+      const url = `http://localhost:${server.port}/missing.csv`;
+      await expect(Csv.load(url)).rejects.toThrow("404");
+      await expect(new Csv({ src: url }).resolve()).rejects.toThrow("404");
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
