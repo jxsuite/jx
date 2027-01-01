@@ -73,7 +73,25 @@ function collectionRoots(config: ProjectConfig): string[] {
   });
 }
 
-/** Every convertible file a path names: itself, or what is under it. */
+/** Folders a directory walk does not enter: installed, built and tool-owned files. */
+const SKIPPED = /^(?:node_modules|dist|\..*)$/u;
+
+/**
+ * Every file a path names that a conversion is about: itself, or the documents under it. A file
+ * named outright is answered with why it cannot convert; one a walk merely passes (a
+ * `package.json`, a generated schema) is not a document and is not mentioned.
+ */
+function documentsNamed(root: string, path: string): string[] {
+  if (!existsSync(path) || !statSync(path).isDirectory()) {
+    return [path];
+  }
+  return expand(path).filter((file) => {
+    const name = relative(root, file).replaceAll("\\", "/");
+    return isProjectFileAt(root, file) || DOCUMENT_ROOTS.some((prefix) => name.startsWith(prefix));
+  });
+}
+
+/** Every `.json` and `.jxn` file under a directory, or the path itself. */
 function expand(path: string): string[] {
   // A path that is not there comes through as itself, so `refusal` can say so.
   if (!existsSync(path) || !statSync(path).isDirectory()) {
@@ -82,7 +100,7 @@ function expand(path: string): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
     const child = join(path, entry.name);
     if (entry.isDirectory()) {
-      return expand(child);
+      return SKIPPED.test(entry.name) ? [] : expand(child);
     }
     return /\.(?:json|jxn)$/iu.test(entry.name) ? [child] : [];
   });
@@ -189,7 +207,7 @@ export async function convertDocuments(
   const sources = collectionRoots(config);
   const { formats } = await buildProjectExtensionRegistry(root, config);
   const rows: ConvertRow[] = [];
-  for (const path of paths.flatMap((item) => expand(resolve(root, item)))) {
+  for (const path of paths.flatMap((item) => documentsNamed(root, resolve(root, item)))) {
     const from = relative(root, path);
     const target = targetOf(path, options.to);
     const row: ConvertRow = { from, references: 0, problem: null, to: relative(root, target) };

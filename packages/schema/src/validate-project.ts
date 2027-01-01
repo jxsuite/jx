@@ -45,6 +45,7 @@ interface AjvInstance {
 type AjvCtor = new (opts: {
   allErrors: boolean;
   strict: boolean;
+  validateFormats: boolean;
   loadSchema: (uri: string) => Promise<JsonValue>;
 }) => AjvInstance;
 
@@ -129,6 +130,8 @@ export async function validateProjectFile(projectRoot: string): Promise<ProjectV
     allErrors: true,
     loadSchema: (uri) => loadProjectSchemaRef(uri, root),
     strict: false,
+    // No format is registered, so checking them only prints "unknown format" for each.
+    validateFormats: false,
   });
 
   const validate = await ajv.compileAsync(entrySchema);

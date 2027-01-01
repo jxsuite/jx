@@ -171,6 +171,18 @@ describe("the project file", () => {
     expect(existsSync(resolve(root, "pages/a.jxn"))).toBe(true);
   });
 
+  test("is the only root file a walk mentions, and installed packages are not entered", async () => {
+    write("pages/a.json", JSON.stringify({ tagName: "main" }));
+    write("package.json", "{}");
+    write("node_modules/dep/package.json", "{}");
+    write("pages/.cache/b.json", "{}");
+    const rows = await convertDocuments(root, ["."], OPTIONS);
+    expect(rows.map((row) => row.from).toSorted()).toEqual(["pages/a.json", "project.json"]);
+    // Named outright, a file that is no document still says why.
+    const [named] = await convertDocuments(root, ["package.json"], OPTIONS);
+    expect(named?.problem).toContain("hold documents");
+  });
+
   test("with comments stays .jxn, unless they may go", async () => {
     rmSync(resolve(root, "project.json"));
     write("project.jxn", "/- kdl-version 2\n// why\nproject Fixture\n");
