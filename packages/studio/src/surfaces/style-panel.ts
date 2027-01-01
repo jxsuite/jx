@@ -294,7 +294,8 @@ export interface StylePanelActions {
   /** The reader is typing: commit after a pause, so the canvas follows without a write per key. */
   editText: (key: string, value: string) => void;
   /** The reader left the field or pressed Enter: commit now, cancelling any pending write. */
-  commitText: (key: string, value: string) => void;
+  /** `badInput` is a number control holding text it cannot read, whose `value` then reads empty. */
+  commitText: (key: string, value: string, badInput?: boolean) => void;
   /** The provenance chip, a custom pair's remove and a nested rule's remove are one verb. */
   chipClick: (key: string) => void;
   /** Open the Value Source picker under the chip that was pressed. */
