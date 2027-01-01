@@ -3,8 +3,10 @@ title: "Elements"
 description: "How element objects map to the DOM: direct property names, the attributes object, children arrays, text nodes, and protected properties."
 spec:
   - spec.md#8
+  - compiler.md#4.3 # a template inside svg or math is parsed in that namespace
 code:
   - packages/compiler/src/shared.ts
+  - packages/compiler/src/targets/lit-namespace.ts
   - packages/runtime/src/dom-properties.ts
   - packages/runtime/src/runtime.ts
 ---
@@ -28,15 +30,17 @@ An element definition is a JSON object describing one DOM element. Its keys are 
 
 ## DOM properties
 
-Property names follow the DOM, not HTML source: `className` (not `class`), `textContent` (not inner text), `tabIndex` (not `tabindex`). Any string-valued property may contain a `${}` template for a reactive value (see [Reactivity](/docs/framework/concepts/reactivity)), or be an object with `$ref` bound to state (see [References](/docs/framework/concepts/references)):
+Property names follow the DOM, not HTML source: `className` (not `class`), `textContent` (not inner text), `tabIndex` (not `tabindex`). Any string-valued property may contain a `${}` template for a reactive value (see [Reactivity](/docs/framework/concepts/reactivity)), and most properties may be an object with `$ref` bound to state, but not `id`, `tagName`, `dir` or `children` (see [References](/docs/framework/concepts/references)):
 
 ```json
 {
   "tagName": "div",
   "textContent": "${state.count} items remaining",
-  "hidden": "${state.items.length === 0}"
+  "hidden": { "$ref": "#/state/isEmpty" }
 }
 ```
+
+A boolean property such as `hidden` or `disabled` takes `true`, `false` or a `$ref`, never a template: a template yields text, and the text `"false"` counts as true. See [boolean properties](/docs/framework/concepts/reactivity#boolean-properties).
 
 Two properties are **protected**: `id` and `tagName` identify the element and may not be set via `$ref` bindings.
 
@@ -47,6 +51,8 @@ A page the build prerenders is HTML, which has attributes rather than properties
 A property bound with a `$ref` can have nothing to read yet, for example while a request is loading. A text or number property then writes nothing: the element has no `href` or `title`, and an input's `value` is empty. The attribute appears when the value arrives and goes away if the value does.
 
 Some properties have no attribute at all, such as `indeterminate` on a checkbox or `scrollTop`. The build cannot write those, so they take effect only where the runtime renders the element. A custom element's own properties are the same: pass them as [props](/docs/framework/concepts/props-and-scope). Write an SVG element's attributes under `attributes`.
+
+Inside `<svg>` and `<math>`, the rows of a [list](/docs/framework/concepts/lists), the cases of a [`$switch`](/docs/framework/concepts/switching) and an element whose tag an expression chooses are drawn as SVG or MathML, in Studio and in a built page alike. The children of a `foreignObject` are ordinary HTML.
 
 Set each attribute one way. If a property and `attributes` both set one, `attributes` wins, except for a form control's live value, `checked` and `selected`.
 

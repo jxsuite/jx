@@ -38,7 +38,7 @@ The quickest way is **Add new** (:kbd[⌘N], or :kbd[⌘⌥N] in a browser): cho
 - **Each recipe has** offers the fields most collections start with: **Title**, **Image**, **Rich text** (the entry's body, when your project writes Markdown), **Date**, **Tags**, **Number** and **Link**. Title, Image and Rich text start chosen; click a chip to add or drop it. You can change the fields here afterwards.
 - **Give each recipe its own page** (on by default) also creates the page every entry opens at, `/recipes/:slug`, using the template you pick. It is the same page a blog starter ships: the entry's title, image and body, bound to whichever entry the address names.
 
-**Create collection** adds the `recipes` type to the project file, a `content/recipes/` folder with a first entry, and the page `pages/recipes/[slug].json`. The dialog says all of that before you click.
+**Create collection** adds the `recipes` type to the project file, a `content/recipes/` folder with a first entry, and the page `pages/recipes/[slug].jxn`. The dialog says all of that before you click.
 
 You can also start a type here, from scratch:
 
@@ -81,7 +81,7 @@ Two things make an entry different from a blank file: it is named with the colle
 
 A **localized** collection (a `{locale}` in its source) keeps one folder per language, so Add new asks which **Language** the entry is written in. It starts on the language you are [working in](/docs/studio/interface/languages#work-in-one-language) (or the language of the entry you are writing, from **+ New** in the entries list), else on the site's default, and the entry is saved in that language's folder: `content/exhibitions/fr-CA/night-tide.md`.
 
-In a multilingual project a new **Collection** is localized too, with **One folder per language** checked: its source is `./content/<name>/{locale}`, its first entry goes in the default language's folder, and with **Give each item its own page** on it gets a template page in every language (`pages/<name>/[slug].jxn`, `pages/fr-ca/<name>/[slug].jxn`, and so on), each drawn in its language's own template when your project has one named for the language (`layouts/fr-ca.json`). Uncheck it for a collection whose entries are the same in every language, which is then served under every language's URLs.
+In a multilingual project a new **Collection** is localized too, with **One folder per language** checked: its source is `./content/<name>/{locale}`, its first entry goes in the default language's folder, and with **Give each item its own page** on it gets a template page in every language (`pages/<name>/[slug].jxn`, `pages/fr-ca/<name>/[slug].jxn`, and so on), each drawn in its language's own template when your project has one named for the language (`layouts/fr-ca.jxn`). Uncheck it for a collection whose entries are the same in every language, which is then served under every language's URLs.
 
 An entry is also not something you can convert: **Convert Format…** is not offered inside a content type's folder, in either direction. Changing the format of one entry would remove it from the collection; the collection's format belongs to the type, and you change it here.
 

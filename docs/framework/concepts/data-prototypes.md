@@ -5,6 +5,8 @@ spec:
   - spec.md#11
   - spec.md#12
 code:
+  - packages/compiler/src/targets/builtin-prototypes.ts
+  - packages/runtime/src/indexed-db.ts
   - packages/runtime/src/request-url.ts
 ---
 
@@ -39,16 +41,12 @@ These resolve automatically, with no imports or `$src`, and each maps to a genui
 - `LocalStorage`: a persistent key-value entry that survives closing the browser.
 - `SessionStorage`: the same, scoped to the visit.
 - `Cookie`: a cookie with `maxAge`, `path`, `domain`, `secure`, and `sameSite`. Name it with the `__Host-` prefix and the rest is filled in for you: `Secure`, `Path=/`, and no `Domain`, which is what the browser requires of that name and refuses the cookie without. `SameSite: "none"` likewise implies `Secure`. There is no `expires`, because `maxAge` wins wherever both appear, and no `HttpOnly`, which a cookie written by the page could never read back. The cookie is written when the page loads, with the `default` if none is stored yet, and again on every change, in built pages as in the interpreter. A site that gates cookies on consent should not declare a `Cookie` entry before consent is given, because a visitor receives it on their first visit.
-- `IndexedDB`: a browser database store with indexes and CRUD helpers.
+- `IndexedDB`: a browser database store with indexes. Once the database opens, `getStore(mode, options)` gives you the object store in a transaction of its own. Entries may name the same `database`: each gets its own `store`, including one you add after the site has visitors.
 - `FormData`: form fields assembled for submission.
 - `URLSearchParams`: a computed query string.
 - `Set` / `Map`: reactive wrappers over the corresponding collections.
 - `Blob`: binary data from parts and a MIME type.
 - `Array`: a reactive array driving a [mapped list](/docs/framework/concepts/lists).
-
-:::doc-warning
-**A built site does not run all of these yet.** `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` reach a built page as the entry you wrote rather than the object it describes. Inside a component, a storage or `Cookie` entry is not read or saved: it holds its `default`, if it has one.
-:::
 
 Field-level documentation for each source lives in [Data sources](/docs/studio/logic/data-sources). A storage entry is as small as:
 
@@ -57,6 +55,8 @@ Field-level documentation for each source lives in [Data sources](/docs/studio/l
   "theme": { "$prototype": "LocalStorage", "key": "theme", "default": "light" }
 }
 ```
+
+In a component, the stored value is read once per instance, before its props arrive. A value the parent passes in for the same entry replaces it and is stored, on every load, so leave the prop out when the visitor's own choice should last. Where the browser refuses storage or cookies, the entry holds its `default`.
 
 ## Content prototypes
 

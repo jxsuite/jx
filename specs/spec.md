@@ -1263,28 +1263,30 @@ Parameters are serialized in key order with `URLSearchParams` encoding. An array
 
 ### 11.2 Supported Prototypes
 
-> **Status: Partial.** The interpreter's `resolvePrototype` handles every Web API row but `ReadableStream`, whose case returns `null`; the `Array` row is the §10 children node, not a state prototype. The client target (`compile-client.ts`) lowers `LocalStorage`, `SessionStorage`, `Request` and `Cookie`; the element target (`compile-element.ts`), which compiles every site component, lowers only `Request` and turns a storage or cookie entry into a plain initial value (its `default`), with no read and no persistence. `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` reach a built page as the literal definition object in both targets. Each cell below that reads Partial names its compiled gap.
+> **Status: Implemented.** Every row but `Array`, which is the §10 children node rather than a state prototype, and `ReadableStream` (see its row) resolves in the interpreter, through `resolvePrototype` (`packages/runtime/src/runtime.ts`), and in both compiled targets: `Request` through `emitRequestFetch` (`packages/compiler/src/shared.ts`), the rest through `lowerBuiltInPrototype` (`packages/compiler/src/targets/builtin-prototypes.ts`). Tests in `packages/compiler/tests` hold each lowering to the interpreter's result: `builtin-prototypes.test.ts`, with `request-fetch-agreement.test.ts` for `Request` and `cookie-helper.test.ts` for `Cookie`.
 
-| `$prototype`      | Web API      | Status                                                                                            |
-| ----------------- | ------------ | ------------------------------------------------------------------------------------------------- |
-| `Request`         | Fetch API    | **Implemented** — reactive URL, debounce, manual mode, abort controller                           |
-| `URLSearchParams` | URL API      | **Partial** — computed `.toString()`; compiled: not lowered                                       |
-| `FormData`        | FormData API | **Partial** — basic field population; compiled: not lowered                                       |
-| `LocalStorage`    | Storage API  | **Partial** — reactive read/write with persistence; element target: `default` only                |
-| `SessionStorage`  | Storage API  | **Partial** — session-scoped reactive storage; element target: `default` only                     |
-| `Cookie`          | Cookie API   | **Partial** — maxAge, path, domain, secure, sameSite (see §11.2a); element target: `default` only |
-| `IndexedDB`       | IDB API      | **Partial** — store creation, indexes, CRUD helper; compiled: not lowered                         |
-| `Array`           | —            | **Implemented** — dynamic mapped list (see §10)                                                   |
-| `Set`             | —            | **Partial** — `new Set(default)`; compiled: not lowered                                           |
-| `Map`             | —            | **Partial** — `new Map(Object.entries(default))`; compiled: not lowered                           |
-| `Blob`            | Blob API     | **Partial** — parts and type; compiled: not lowered                                               |
-| `ReadableStream`  | Streams API  | **Pending** — stub returns `null`                                                                 |
+| `$prototype`      | Web API      | Status                                                                                                                                                                                                                                                    |
+| ----------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Request`         | Fetch API    | **Implemented** — reactive URL, debounce, manual mode, abort controller                                                                                                                                                                                   |
+| `URLSearchParams` | URL API      | **Implemented** — computed `.toString()`                                                                                                                                                                                                                  |
+| `FormData`        | FormData API | **Implemented** — basic field population                                                                                                                                                                                                                  |
+| `LocalStorage`    | Storage API  | **Implemented** — reactive read/write with persistence                                                                                                                                                                                                    |
+| `SessionStorage`  | Storage API  | **Implemented** — session-scoped reactive storage                                                                                                                                                                                                         |
+| `Cookie`          | Cookie API   | **Implemented** — maxAge, path, domain, secure, sameSite (see §11.2a)                                                                                                                                                                                     |
+| `IndexedDB`       | IDB API      | **Implemented** — store creation, indexes, `getStore` (see §11.2b)                                                                                                                                                                                        |
+| `Array`           | —            | **Implemented** — dynamic mapped list (see §10)                                                                                                                                                                                                           |
+| `Set`             | —            | **Implemented** — `new Set(default)`                                                                                                                                                                                                                      |
+| `Map`             | —            | **Implemented** — `new Map(Object.entries(default))`                                                                                                                                                                                                      |
+| `Blob`            | Blob API     | **Implemented** — parts and type                                                                                                                                                                                                                          |
+| `ReadableStream`  | Streams API  | **Removed** — not a built-in: a stream is read once, by one reader, so it cannot be an entry's value, and a streamed body belongs to `Request`. An entry that names it is an external class with no class (§12): the interpreter warns, and a build fails |
 
 A `Request` entry that is not `manual` fetches inside an effect, so a `${…}` template or a `$ref` in its `url`, or any value its `urlParams` reads (§11.1), re-fetches when the state it reads changes; nothing is fetched while `url` interpolates `undefined` or a `urlParams` value is `undefined`. `debounce` (milliseconds, default `0`) delays every fetch, the first included, and a change inside the delay restarts it. A change also aborts the fetch the previous value started, whether it is still waiting out its delay or in flight; an aborted fetch leaves the entry as it was, and any other failure sets the entry to an object whose `error` is the failure's reason as a string.
 
+A component reads its `LocalStorage`, `SessionStorage` and `Cookie` entries once per instance, before it takes its props, and persists every later change for as long as the instance exists. **A supplied prop wins:** it replaces the stored value and is stored, so a parent that passes one sets it again on every load, and an author who wants the visitor's stored value kept passes none. Storage or cookies the browser refuses to open (a sandboxed frame, blocked site data) leave the entry at its `default`.
+
 #### 11.2a The `Cookie` prototype's attribute rules
 
-> **Status: Implemented.** Both tiers read and write through one rule. The runtime calls `readCookieValue` and `serializeCookie` (`packages/runtime/src/cookie.ts`); the client target (`compile-client.ts`) reads on load and persists through an effect, calling an inlined copy (`cookieHelperSource()` in `packages/compiler/src/shared.ts`) whose prefixes are serialized from the runtime's exports, and a test holds that copy to the runtime's output for every combination of prefix, attribute and value. The element target lowers no `Cookie` entry yet; that gap is §11.2's.
+> **Status: Implemented.** Both tiers read and write through one rule. The runtime calls `readCookieValue` and `serializeCookie` (`packages/runtime/src/cookie.ts`); both compiled targets read when the entry is created (§11.2) and persist through an effect, calling an inlined copy (`cookieHelperSource()` in `packages/compiler/src/shared.ts`) whose prefixes are serialized from the runtime's exports, and a test holds that copy to the runtime's output for every combination of prefix, attribute and value.
 
 Three attributes are **derived rather than taken as declared**, because a browser that disagrees with a cookie's attributes drops it silently — the write appears to succeed and the value is simply never there again ([RFC 6265bis](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis) §4.1.3, §5.4.7):
 
@@ -1300,6 +1302,16 @@ Two attributes are absent on purpose, and neither is a missing feature:
 The cookie **name is data, never pattern syntax**: the reader splits the cookie header rather than building a regular expression from an author-supplied name.
 
 The binding writes the cookie when the entry is created and again on every change, so a declared `default` reaches the server from the first load, in the interpreter and in compiled output alike. **Consent consequence:** a page with a `Cookie` entry sets that cookie on the visitor's first visit, before any interaction, in a built site as in the interpreter. A site that gates cookies on consent must not declare the entry until consent is given, or must treat it as a cookie it sets on load.
+
+#### 11.2b The `IndexedDB` prototype's database
+
+> **Status: Implemented.** The runtime opens an entry through `openIndexedStore` (`packages/runtime/src/indexed-db.ts`), and a built module through an inlined copy (`idbHelperSource()` in `packages/compiler/src/targets/builtin-prototypes.ts`). One set of tests runs over both.
+
+An entry is `null` until its database opens. It then holds `{ database, store, version, isReady: true, getStore }`, or `{ error }` with the reason when the browser refuses. `getStore(mode = "readwrite", options)` opens a transaction on the entry's store alone, with the [IndexedDB](https://w3c.github.io/IndexedDB/) transaction options, and resolves to the `IDBObjectStore`.
+
+**Entries may share a `database`.** An entry whose store the open database lacks opens it again one version up and creates the store, whatever the entry's order and whenever it was added, so every entry has its store and nothing stored is lost. The declared `version` is therefore the lowest version the database opens at, not the one it stays at: a database already past it opens as it is. `keyPath`, `autoIncrement` and `indexes` apply when the store is created, and changing them does not change a store that exists.
+
+**An entry's connection gives way to an upgrade.** It closes when another entry, tab or script asks to upgrade or delete the database, and the next `getStore` opens it again. A connection some other script holds open without doing the same delays the upgrade until it closes, and an entry waiting on that upgrade stays `null` until then.
 
 ### 11.3 Timing Values
 
@@ -1413,7 +1425,7 @@ When `build.adapter` is set in `project.json`, all `timing: "server"` entries ac
 
 ### 12.1 Built-in Prototypes
 
-> **Status: Partial.** `Function`, `LocalStorage`, `SessionStorage` and `Request` resolve in the interpreter; their compiled lowering is §11.2's. The compile-time rows do not match the code: there is no `MarkdownFile` (the parser's manifest, `extensions/parser/jx-extension.json`, names it `Markdown`); `MarkdownCollection`, `ContentCollection` and `ContentEntry` resolve only through the extension registry, once `@jxsuite/parser` is listed in `project.json` `extensions` (`registryClassPath` in `packages/compiler/src/site/prototype-resolver.ts`); `Array` is a children-level node (§10), not a state prototype; and the runtime built-ins `URLSearchParams`, `Cookie`, `IndexedDB`, `Set`, `Map`, `FormData`, `Blob` and `ReadableStream` (§11.2) are missing from the table.
+> **Status: Partial.** `Function`, `LocalStorage`, `SessionStorage` and `Request` resolve in the interpreter; their compiled lowering is §11.2's. The compile-time rows do not match the code: there is no `MarkdownFile` (the parser's manifest, `extensions/parser/jx-extension.json`, names it `Markdown`); `MarkdownCollection`, `ContentCollection` and `ContentEntry` resolve only through the extension registry, once `@jxsuite/parser` is listed in `project.json` `extensions` (`registryClassPath` in `packages/compiler/src/site/prototype-resolver.ts`); `Array` is a children-level node (§10), not a state prototype; and the runtime built-ins `URLSearchParams`, `Cookie`, `IndexedDB`, `Set`, `Map`, `FormData` and `Blob` (§11.2) are missing from the table.
 
 Jx provides several `$prototype` types that resolve automatically without any `imports` or `$src` configuration:
 

@@ -57,7 +57,7 @@ Two subpaths let any host edit and write a Jx document the way Studio does, with
 - **`style`**: all CSSOM camelCase properties from `@webref/css`
 - **Event handlers**: all `EventHandler` names (`onclick`, `oninput`, …)
 - **`state` shapes**: naked value, typed value, computed, function, external class
-- **Built-in `$prototype` values**: `Request`, `LocalStorage`, `SessionStorage`, `Cookie`, `IndexedDB`, `Array`, `Set`, `Map`, `Blob`, `ReadableStream`, `URLSearchParams`, `FormData`
+- **Built-in `$prototype` values**: `Request`, `LocalStorage`, `SessionStorage`, `Cookie`, `IndexedDB`, `Array`, `Set`, `Map`, `Blob`, `URLSearchParams`, `FormData`
 
 ## VSCode / editor integration
 

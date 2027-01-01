@@ -151,6 +151,14 @@ describe("resolvePrototypes", () => {
     expect(doc.state.data.$prototype).toBe("CSVLoader");
   });
 
+  test("ReadableStream is no built-in, so an entry naming it fails like any unknown name", async () => {
+    const doc = { imports: {}, state: { body: { $prototype: "ReadableStream" } } };
+    const error = await rejection(resolvePrototypes(doc, {}, "/tmp"));
+    expect(error.message).toStartWith(
+      'state entry "body" ($prototype "ReadableStream") names no class: ',
+    );
+  });
+
   test("resolves $prototype with $src pointing to .class.json", async () => {
     setup();
     try {

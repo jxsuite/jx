@@ -57,6 +57,7 @@ import { nothing } from "lit-html";
 import { projectState } from "../store";
 import { registerPanel } from "./panel-registry";
 import { scanLibrary } from "../browse/library-model";
+import { isTranslatablePath } from "../content/collection-match";
 import type {
   I18nActions,
   I18nParityCell,
@@ -522,7 +523,11 @@ function panelValues(ctx: NavigatorPanelContext): I18nValues {
     return blankValues("scanning");
   }
 
-  const rows = parityRows(scanned.files, i18n, scanned.declared);
+  const rows = parityRows(
+    scanned.files.filter((file) => isTranslatablePath(file.path)),
+    i18n,
+    scanned.declared,
+  );
   const shown = rows.slice(0, PARITY_ROW_LIMIT);
   const hidden = rows.length - shown.length;
   return {

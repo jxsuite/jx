@@ -32,8 +32,6 @@ import {
   caseLoaderSource,
   formulaGuardSource,
   hasCallableEntries,
-  cookieHelperSource,
-  emitCookieBinding,
   collectClientClasses,
   emitExternalClassResolution,
   externalClassHelperSource,
@@ -112,16 +110,17 @@ import {
   tagNameCandidates,
 } from "@jxsuite/schema/guards";
 import { blockChildren, joinChildren } from "../child-separator.ts";
+import { lowerBuiltInPrototype } from "./builtin-prototypes.ts";
 import type { ClientClasses, CompileContext, MappedArrayFeatures, SrcImports } from "../shared.ts";
 import {
   canonicalMapRef,
-  escapeToken,
+  memberAccessor,
   objectKey,
-  refAccessor,
   refBindingKey,
   refReader,
   refSegments,
 } from "@jxsuite/runtime/pointer";
+import { emitLitModule, insideElement, litTag, litTagImports } from "./lit-namespace.ts";
 import type {
   JsonObject,
   JsonPrimitive,
@@ -241,7 +240,7 @@ export function compileClient(raw: JxDocument, opts: CompileClientOptions = {}) 
   const previous = caseState;
   caseState = { modules: opts.caseModules ?? new Map(), needsLoader: false, warned: new Set() };
   try {
-    return compileClientDocument(raw, opts);
+    return emitLitModule(() => compileClientDocument(raw, opts));
   } finally {
     caseState = previous;
   }
@@ -287,7 +286,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   const initBlocks: string[] = []; // Lines emitted after state for prototype init
   const stateCallables = new Set<string>(); // String-body callables also assigned to `state[key]`
   let needsRequestUrl = false; // A Request that reads urlParams or a $ref url carries the URL helper
-  let needsCookie = false; // A Cookie entry makes the module carry the cookie helper
+  const builtInHelpers = new Set<string>(); // What the lowered built-ins call, each source once
   const serverCalls: string[] = []; // One block per `timing: "server"` entry, after the computed block
 
   const defs = raw.state ?? {};
@@ -390,15 +389,6 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     if (isPrototypeDef(def)) {
       refuseBuiltInCompilerTiming(key, def);
       // $prototype: "LocalStorage" / "SessionStorage"
-      if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
-        const storeName = def.$prototype === "LocalStorage" ? "localStorage" : "sessionStorage";
-        const storageKey = def.key ?? key;
-        const defaultVal = def.default ?? null;
-        stateEntries.push([key, null]);
-        initBlocks.push(emitStorageInit(key, storeName, storageKey, defaultVal));
-        continue;
-      }
-
       // $prototype: "Request"
       if (def.$prototype === "Request") {
         stateEntries.push([key, null]);
@@ -410,11 +400,18 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
         continue;
       }
 
-      // $prototype: "Cookie"
-      if (def.$prototype === "Cookie") {
+      const builtIn = lowerBuiltInPrototype(key, def);
+      if (builtIn) {
         stateEntries.push([key, null]);
-        initBlocks.push(emitCookieBinding(key, def));
-        needsCookie = true;
+        if (builtIn.computed !== undefined) {
+          computedEntries.push([key, builtIn.computed]);
+        }
+        if (builtIn.setup !== undefined) {
+          initBlocks.push(builtIn.setup);
+        }
+        for (const helper of builtIn.helpers) {
+          builtInHelpers.add(helper);
+        }
         continue;
       }
 
@@ -484,7 +481,7 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     clientClasses,
     mappedArrayFeatures(raw),
     autoFetch,
-    { needsCookie, needsRequestUrl },
+    { builtInHelpers, needsRequestUrl },
   );
 
   // The page's import map: lit-html always, since compiled custom elements need it.
@@ -535,7 +532,7 @@ function buildClientNode(
   bindings: Map<string, string>,
   handlers: Map<string, HandlerDef>,
   counter: ClientCounter,
-) {
+): string {
   // String children are text nodes
   if (isString(def)) {
     if (!isTemplateString(def)) {
@@ -586,6 +583,22 @@ function buildClientNode(
     );
   }
   const tag = def.tagName ?? "div";
+  // Every template written from here on renders into this element, so it takes its namespace.
+  return insideElement(tag, () =>
+    buildClientElement(def, tag, nextContext, context, bindings, handlers, counter),
+  );
+}
+
+/** {@link buildClientNode} for an element with a literal tag, its own context already made. */
+function buildClientElement(
+  def: JxMutableNode,
+  tag: string,
+  nextContext: CompileContext,
+  context: CompileContext,
+  bindings: Map<string, string>,
+  handlers: Map<string, HandlerDef>,
+  counter: ClientCounter,
+): string {
   // `white-space` inherits, so once inside a <pre> the whole subtree stays whitespace-significant.
   nextContext.preformatted = context.preformatted === true || PREFORMATTED_TAGS.has(tag);
   const bindAttrs = [];
@@ -882,8 +895,8 @@ function buildClientNode(
     bindings.set(
       listKey,
       nextContext.preformatted
-        ? `() => html\`${childrenTpl}\``
-        : `() => html\`\n      ${childrenTpl}\n    \``,
+        ? `() => ${litTag()}\`${childrenTpl}\``
+        : `() => ${litTag()}\`\n      ${childrenTpl}\n    \``,
     );
     bindAttrs.push(`:render="${listKey}"`);
     needsBind = true;
@@ -942,7 +955,9 @@ function emitSwitchLookup(
       continue;
     }
     const markup = emitChildLit(caseDef, preformatted);
-    templates.push(`${JSON.stringify(key)}: html\`${inRow ? guardRowHoles(markup) : markup}\``);
+    templates.push(
+      `${JSON.stringify(key)}: ${litTag()}\`${inRow ? guardRowHoles(markup) : markup}\``,
+    );
     const specifier =
       isNonNullObject(caseDef) && isString(caseDef.tagName)
         ? caseState?.modules.get(caseDef.tagName)
@@ -954,9 +969,9 @@ function emitSwitchLookup(
   const lookup = `({${templates.join(", ")}})`;
   if (modules.length > 0 && caseState) {
     caseState.needsLoader = true;
-    return `_jxSwitch(${lookup}, {${modules.join(", ")}}, String(${discriminant})) ?? html\`\``;
+    return `_jxSwitch(${lookup}, {${modules.join(", ")}}, String(${discriminant})) ?? ${litTag()}\`\``;
   }
-  return `${lookup}[String(${discriminant})] ?? html\`\``;
+  return `${lookup}[String(${discriminant})] ?? ${litTag()}\`\``;
 }
 
 /** Warn, once per compilation, that an external case reached a target outside a site build. */
@@ -982,7 +997,7 @@ function warnExternalCase(key: string, ref: string): void {
  * @param {boolean} [preformatted]
  * @returns {string}
  */
-function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted = false) {
+function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted = false): string {
   if (!def) {
     return "";
   }
@@ -996,6 +1011,11 @@ function emitLitMapTemplate(def: JxMutableNode | null | undefined, preformatted 
     );
   }
   const tag = def.tagName ?? "div";
+  return insideElement(tag, () => emitLitElement(def, tag, preformatted));
+}
+
+/** {@link emitLitMapTemplate} for an element with a literal tag. */
+function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean): string {
   // `white-space` inherits, so once inside a <pre> the whole subtree stays whitespace-significant.
   const inPre = preformatted || PREFORMATTED_TAGS.has(tag);
   let attrs = "";
@@ -1291,7 +1311,7 @@ function emitClientList(arrayDef: RepeaterSlot): string {
   }
   const filterExpr = isRefObject(filter) ? listSourceRead(filter.$ref) : "undefined";
   const sortExpr = isRefObject(sort) ? listSourceRead(sort.$ref) : "undefined";
-  const row = `(item, index) => html\`${guardRowHoles(emitLitMapTemplate(arrayDef.map))}\``;
+  const row = `(item, index) => ${litTag()}\`${guardRowHoles(emitLitMapTemplate(arrayDef.map))}\``;
   if (keyed) {
     const pointer = key.$ref;
     const args = [
@@ -1363,7 +1383,10 @@ function emitClientModule(
   clientClasses: ClientClasses,
   lists: MappedArrayFeatures,
   needsEffectCleanup: boolean,
-  features: { needsCookie?: boolean; needsRequestUrl?: boolean } = {},
+  features: {
+    builtInHelpers?: ReadonlySet<string>;
+    needsRequestUrl?: boolean;
+  },
 ) {
   const lines: string[] = [];
   const { needsLit, textParts } = counter;
@@ -1387,8 +1410,8 @@ function emitClientModule(
 
   // Lit-html imports (only when arrays are present)
   if (needsLit) {
-    const held = lists.mapped ? "noChange, " : "";
-    lines.push(`import { html, ${held}nothing, render } from 'lit-html';`);
+    const names = [...litTagImports(), ...(lists.mapped ? ["noChange"] : []), "nothing", "render"];
+    lines.push(`import { ${names.join(", ")} } from 'lit-html';`);
   }
   if (lists.keyed) {
     lines.push(...KEYED_LIST_IMPORTS);
@@ -1419,9 +1442,7 @@ function emitClientModule(
   if (features.needsRequestUrl) {
     lines.push(requestUrlHelperSource());
   }
-  if (features.needsCookie) {
-    lines.push(cookieHelperSource());
-  }
+  lines.push(...(features.builtInHelpers ?? []));
   /* The list rules (compiler.md §4.7), carried only by a module whose document filters, sorts or
      keys a list. */
   if (lists.arranged || lists.keyed) {
@@ -1452,7 +1473,7 @@ function emitClientModule(
   for (const [key, def] of onEntries) {
     if (stateCallables.has(key)) {
       lines.push(
-        `${refAccessor("state", escapeToken(key))} = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body}\n};`,
+        `${memberAccessor("state", key)} = ${def.async ? "async " : ""}(${def.args.join(", ")}) => { ${def.body}\n};`,
       );
     }
   }
@@ -1468,7 +1489,7 @@ function emitClientModule(
   // Computed signals on state
   if (computedEntries.length > 0) {
     for (const [key, expr] of computedEntries) {
-      lines.push(`${refAccessor("state", escapeToken(key))} = computed(${expr});`);
+      lines.push(`${memberAccessor("state", key)} = computed(${expr});`);
     }
     lines.push("");
   }
@@ -1499,9 +1520,7 @@ function emitClientModule(
     lines.push("const on = {");
     for (const [key, def] of onEntries) {
       if (stateCallables.has(key)) {
-        lines.push(
-          `  ${objectKey(key)}: (e) => ${refAccessor("state", escapeToken(key))}(state, e),`,
-        );
+        lines.push(`  ${objectKey(key)}: (e) => ${memberAccessor("state", key)}(state, e),`);
         continue;
       }
       // Every entry's list starts with `state`, and the event is the one argument after it.
@@ -1615,40 +1634,6 @@ function emitClientModule(
   }
   lines.push("hydrate(document);", "");
 
-  return lines.join("\n");
-}
-
-// ─── Prototype init emitters ─────────────────────────────────────────────────
-// Request auto-fetch (`emitRequestFetch`) and the cookie binding (`emitCookieBinding`) live in
-// Shared.ts, so the element target can emit the same effects against `this.state`.
-
-/**
- * @param {string} key
- * @param {string} storeName
- * @param {string} storageKey
- * @param {JsonValue} defaultVal
- * @returns {string}
- */
-function emitStorageInit(
-  key: string,
-  storeName: string,
-  storageKey: string,
-  defaultVal: JsonValue,
-) {
-  const lines: string[] = [
-    `// ${key}: ${storeName} (key: "${storageKey}")`,
-    "try {",
-    `  const _s = ${storeName}.getItem(${JSON.stringify(storageKey)});`,
-    `  state.${key} = _s !== null ? JSON.parse(_s) : ${JSON.stringify(defaultVal)};`,
-    `} catch { state.${key} = ${JSON.stringify(defaultVal)}; }`,
-    "effect(() => {",
-    `  const v = state.${key};`,
-    "  try {",
-    `    if (v === null) ${storeName}.removeItem(${JSON.stringify(storageKey)});`,
-    `    else ${storeName}.setItem(${JSON.stringify(storageKey)}, JSON.stringify(v));`,
-    "  } catch {}",
-    "});",
-  ];
   return lines.join("\n");
 }
 

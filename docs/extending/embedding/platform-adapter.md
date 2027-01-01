@@ -26,7 +26,7 @@ code:
 
 # Writing a platform adapter
 
-A platform adapter is a plain JavaScript object implementing the `StudioPlatform` interface, registered once before Studio boots. Every backend-touching operation in Studio goes through the registered adapter: file I/O, project loading, git, component discovery, the AI proxy. Studio itself never fetches a backend URL directly. Write one when your host can't simply serve the HTTP protocol (see the [embedding overview](/docs/extending/embedding) for that decision).
+A platform adapter is a plain JavaScript object implementing the `StudioPlatform` interface, registered once before Studio boots. Every backend-touching operation in Studio goes through the registered adapter: file I/O, project loading, git, component discovery, the AI proxy. Studio does not fetch a backend URL directly, apart from canvas previews: without `resolveClass`, class lookups are posted to `/__jx_resolve__`, and `timing: "server"` functions are posted to `/__jx_server__` unless `resolveClass` is missing or `serverFunctions` is `false`. Write one when your host can't simply serve the HTTP protocol (see the [embedding overview](/docs/extending/embedding) for that decision).
 
 The authoritative interface is `StudioPlatform` in `packages/studio/src/types.ts`. It is wider than the sketch in the desktop spec §3.1. The real interface adds git, packages, collaboration, the data surface, and publish members on top of the original file and project operations.
 

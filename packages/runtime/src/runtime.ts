@@ -38,6 +38,7 @@ import {
   transposeCanvasOverlaySelector,
 } from "./css.ts";
 import type { CssBuildOptions, HostTree, ShadowSetting } from "./css.ts";
+import { openIndexedStore } from "./indexed-db.ts";
 import { requestUrl } from "./request-url.ts";
 import type { RequestUrlValue } from "./request-url.ts";
 import { associateForm } from "./form-association.ts";
@@ -4564,11 +4565,12 @@ export async function resolvePrototype(
 
     case "LocalStorage":
     case "SessionStorage": {
-      const store = def.$prototype === "LocalStorage" ? localStorage : sessionStorage;
+      // Called inside each `try`: where the browser refuses storage, the getter itself throws.
+      const store = () => (def.$prototype === "LocalStorage" ? localStorage : sessionStorage);
       const k = def.key ?? key;
       let init: JxScopeValue;
       try {
-        const s = store.getItem(k);
+        const s = store().getItem(k);
         /* SAFETY: `JSON.parse` answers the JSON value the stored text encodes, or throws, which the
            catch below answers with the entry's default. */
         init = s !== null ? (JSON.parse(s) as JsonValue) : (def.default ?? null);
@@ -4581,11 +4583,11 @@ export async function resolvePrototype(
         const v = storageState.value;
         if (v === null) {
           try {
-            store.removeItem(k);
+            store().removeItem(k);
           } catch {}
         } else {
           try {
-            store.setItem(k, JSON.stringify(v));
+            store().setItem(k, JSON.stringify(v));
           } catch {}
         }
       });
@@ -4594,14 +4596,22 @@ export async function resolvePrototype(
 
     case "Cookie": {
       const name = def.name ?? key;
-      const cookieState = scopeRef(readCookieValue(document.cookie, name) ?? def.default ?? null);
+      let stored: JsonValue = null;
+      // A browser that refuses cookies throws from `document.cookie`, as it does from a store.
+      try {
+        stored = readCookieValue(document.cookie, name);
+      } catch {}
+      const cookieState = scopeRef(stored ?? def.default ?? null);
       // Persist on change
       effect(() => {
         /* SAFETY: the store is seeded with JSON (`read` parses it, `default` is JSON) and holds
            what the page writes back; `serializeCookie` reads it only through `JSON.stringify`,
            which is defined for any value and keeps exactly the JSON a cookie can carry. */
-        // oxlint-disable-next-line unicorn/no-document-cookie -- the Cookie $prototype IS the cookie store binding
-        document.cookie = serializeCookie(name, cookieState.value as JsonValue, def);
+        const text = serializeCookie(name, cookieState.value as JsonValue, def);
+        try {
+          // oxlint-disable-next-line unicorn/no-document-cookie -- the Cookie $prototype IS the cookie store binding
+          document.cookie = text;
+        } catch {}
       });
       return cookieState;
     }
@@ -4619,32 +4629,14 @@ export async function resolvePrototype(
       if (!database || !store) {
         throw new Error(`Jx: IndexedDB entry '${key}' requires database and store`);
       }
-      const req = indexedDB.open(database, version);
-      req.addEventListener("upgradeneeded", (e) => {
-        // SAFETY: an open request's events are dispatched at the request itself.
-        const db: IDBDatabase = (e.target as IDBOpenDBRequest).result;
-        if (!db.objectStoreNames.contains(store)) {
-          const os = db.createObjectStore(store, { autoIncrement, keyPath });
-          for (const i of indexes) {
-            os.createIndex(i.name, i.keyPath, { unique: i.unique ?? false });
-          }
-        }
-      });
-      req.addEventListener("success", (e) => {
-        // SAFETY: an open request's events are dispatched at the request itself.
-        const db: IDBDatabase = (e.target as IDBOpenDBRequest).result;
-        idbState.value = {
-          database,
-          getStore: (mode: IDBTransactionMode = "readwrite") =>
-            Promise.resolve(db.transaction(store, mode).objectStore(store)),
-          isReady: true,
-          store,
-          version,
-        };
-      });
-      req.addEventListener("error", () => {
-        idbState.value = { error: req.error?.message };
-      });
+      openIndexedStore({ autoIncrement, database, indexes, keyPath, store, version }).then(
+        (opened) => {
+          idbState.value = { ...opened };
+        },
+        (error: DOMException) => {
+          idbState.value = { error: error.message };
+        },
+      );
       return idbState;
     }
 
@@ -4673,10 +4665,6 @@ export async function resolvePrototype(
       return new Blob(parts ?? [], {
         type: isString(def.type) ? def.type : "text/plain",
       });
-    }
-
-    case "ReadableStream": {
-      return null;
     }
 
     default: {

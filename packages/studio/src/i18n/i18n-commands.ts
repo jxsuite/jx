@@ -36,6 +36,7 @@ import { getPlatform } from "../platform";
 import { getEffectiveLocales } from "../site-context";
 import { canonicalizeLocale, localeLabel, translationPathFor } from "@jxsuite/schema/locale";
 import { notify } from "../services/notify";
+import { isTranslatablePath } from "../content/collection-match";
 import { persistProjectShell, setActivityTab } from "../shell";
 import { ALL_LANGUAGES, setWorkingLanguage, workingLanguageChoices } from "./working-language";
 import { tabOfPane } from "../canvas/canvas-surface";
@@ -113,6 +114,15 @@ function addressedDocument(commandId: string, args: CommandArgValues): string {
     throw new RangeError(`command "${commandId}" needs a document that has been saved to a file`);
   }
   return tab.documentPath;
+}
+
+/** An entry that serves every language has no copy of its own to create or open. */
+function sayUntranslatable(source: string): void {
+  notify.error(`${source} cannot have a translation.`, {
+    detail: "Its collection's source has no {locale} folder, so it serves every language.",
+    path: source,
+    source: "Languages",
+  });
 }
 
 /**
@@ -224,6 +234,10 @@ export function i18nCommands(): AnyCommand[] {
           return;
         }
         if (!(await fileExists(path))) {
+          if (!isTranslatablePath(source)) {
+            sayUntranslatable(source);
+            return;
+          }
           /* `actionArgs` carries the whole address, not just the locale: the toast's button runs
              `registry.run(action, actionArgs)` whenever the author clicks it, and by then the
              focused document may be another file. `locale` is required, so without it the action
@@ -273,6 +287,10 @@ export function i18nCommands(): AnyCommand[] {
       run: async (_ctx, args) => {
         const source = addressedDocument("i18n.createTranslation", args);
         const locale = stringArg("i18n.createTranslation", args, "locale");
+        if (!isTranslatablePath(source)) {
+          sayUntranslatable(source);
+          return;
+        }
         const path = siblingPath(source, locale);
         if (path === null) {
           return;

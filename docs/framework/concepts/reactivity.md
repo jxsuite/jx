@@ -21,10 +21,32 @@ A template resolves `state.propertyName` against the current component's reactiv
 {
   "tagName": "div",
   "textContent": "${state.count} items remaining",
-  "className": "${state.active ? 'card active' : 'card'}",
-  "hidden": "${state.items.length === 0}"
+  "className": "${state.active ? 'card active' : 'card'}"
 }
 ```
+
+### Boolean properties
+
+`hidden`, `disabled`, `checked` and `selected` take a boolean, and a template yields text. Name the condition as a `state` entry and bind the property to it by pointer:
+
+```json
+{
+  "state": {
+    "items": [],
+    "isEmpty": {
+      "$expression": {
+        "operator": "===",
+        "target": { "$ref": "#/state/items/length" },
+        "value": 0
+      }
+    }
+  },
+  "tagName": "div",
+  "children": [{ "tagName": "ul", "hidden": { "$ref": "#/state/isEmpty" } }]
+}
+```
+
+`jx validate` refuses a template on one of these properties.
 
 :::doc-note
 **A binding that throws waits for its data.** State that loads asynchronously reads `null` first, so `${state.posts.length}` throws until the posts arrive. The binding renders nothing in the meantime, logs one console warning, and fills in on its own once the value it reads is valid.
@@ -120,7 +142,7 @@ Built-in prototypes for common web APIs:
 | `FormData`        | FormData API | Field population                        |
 | `LocalStorage`    | Storage API  | Reactive persistence                    |
 | `SessionStorage`  | Storage API  | Session-scoped storage                  |
-| `IndexedDB`       | IDB API      | Store creation, CRUD                    |
+| `IndexedDB`       | IDB API      | Store creation, `getStore`              |
 | `Array`           | —            | Dynamic mapped lists                    |
 
 ## Timing

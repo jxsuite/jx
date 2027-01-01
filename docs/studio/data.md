@@ -23,7 +23,7 @@ Open **[Project settings](/docs/studio/projects/settings)** from the **Settings*
 - **[Connections](/docs/studio/data/connections)**: which database (or databases) the project talks to.
 - **[Data Tables](/docs/studio/data/tables)**: the tables inside them, with their fields, ids, and access rules.
 
-Both sections carry an action row with **Test Connection**, **Push Schema**, and **Open Data Grid**. The grid opens as its own tab on the canvas; see **[Data grid](/docs/studio/data/grid)**.
+Both sections carry an action row with **Push Schema** and **Open Data Grid**, and Connections adds **Test Connection**. The grid opens as its own tab on the canvas; see **[Data grid](/docs/studio/data/grid)**.
 
 :::doc-note
 The sections are contributed by the `@jxsuite/connector` extension, listed in the `extensions` array of the project file, the same mechanism that brings Content Types. Everything you edit in them is stored as the `connections` and `data` sections of the project file; only the table _definitions_ live there. The rows themselves stay in the database. See [the project file](/docs/framework/site/project-json).

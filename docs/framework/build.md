@@ -216,7 +216,7 @@ Work the static-detection list backwards:
 - **`$switch`, `$ref` bindings, and mapped arrays** over runtime state need the client tier; mapped arrays over build-resolved content do not.
 - **An external class with no `timing`**, such as a `ContentEntry`, is resolved during the build and its value also ships as page state. Write `timing: "compiler"` when only the HTML reads it.
 - **Interactive components** cost their own module on the pages that use them. The rest of the page stays static. A component is interactive when it has an event handler, a function or request in its `state`, a `$ref` binding, a `$switch`, a tag chosen at creation, or a mapped array over anything but a literal array with no `filter`, `sort` or `key`. So does a component whose prop is bound to changing state, on the page that binds it.
-- **A component that a live component renders** ships its module on the pages where that live component appears. On a page where it stands alone it stays static.
+- **A component that a live component renders** ships its module on the pages where that live component appears. On a page where it stands alone it stays static. The same goes for a component that an external `$switch` case draws, unless the case lists it in `$elements`: then it loads with the case.
 - **An external class with `timing: "client"`** loads its class module and the page's hydration script.
 - **A component that declares `observedAttributes`** ships its module, because an attribute can change after the page loads.
 

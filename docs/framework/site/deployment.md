@@ -12,6 +12,7 @@ code:
   - packages/compiler/src/site/csp.ts
   - packages/compiler/src/site/well-known.ts
   - packages/compiler/src/site/service-worker.ts
+  - packages/compiler/src/site/page-dependencies.ts
   - packages/compiler/src/site/base-path.ts
   - packages/compiler/src/site/locale-roots.ts
   - packages/compiler/src/cli.ts
@@ -277,6 +278,7 @@ That writes `dist/sw.js` and adds a small registration script to every page. Wha
 - **HTML is always network-first.** The cache is a fallback for a request that failed, never a substitute for one; otherwise a stale page outlives every attempt you make to fix it.
 - **Only `/images/_optimized/*` is cache-first**, because it's the one output whose filename embeds a hash of the source and of the format and quality it was encoded at. A cached hit there can't be wrong. Your components and assets aren't cached first for the same reason they aren't marked `immutable`: editing one reuses its URL.
 - **Sessions and data are never cached.** The worker leaves every `/_jx/*` request alone, so a signed-in visitor's session and rows always come from the network, and it doesn't keep any response your host marks `Cache-Control: no-store` or `private`.
+- **A precached page brings its scripts and stylesheets with it.** You list `/`, and the build adds the component modules the page loads, so it works offline after a single visit. Images and other files the page uses are kept once a visitor has loaded them, or from the start if you list them.
 - **`offlineFallback` is served for a failed navigation.** If you forget to precache it, the build adds it and tells you, because a page that was never cached can't be served offline.
 
 :::doc-warning

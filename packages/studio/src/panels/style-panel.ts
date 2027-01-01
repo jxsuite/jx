@@ -414,8 +414,8 @@ function partScopeLabel(path: string): string {
  *
  * - **element** — an element is selected; the rule is scoped to it and to nothing else.
  * - **document** — Stylebook on an ordinary document: every `<tag>` on this page.
- * - **project** — the same keystroke restyles files that are not open. Two documents reach this far:
- *   a LAYOUT, whose root style is inherited by every page declaring it, and
+ * - **project** — the same keystroke restyles files that are not open. Two documents reach this
+ *   far: a LAYOUT, whose root style is inherited by every page declaring it, and
  *   {@link isProjectStylesheet}, which is inherited by all of them.
  *
  * The project stylesheet reaches it with NO tag as well, which no other document does: deselecting

@@ -99,6 +99,13 @@ import {
   rowGuardSource,
 } from "../shared.ts";
 import {
+  childLitTag,
+  emitLitModule,
+  insideElement,
+  litTag,
+  litTagImports,
+} from "./lit-namespace.ts";
+import {
   hasStructuredBody,
   isExpressionDef,
   isBoolean,
@@ -116,10 +123,11 @@ import {
   isTagExpression,
 } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
+import { lowerBuiltInPrototype } from "./builtin-prototypes.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import type { ToggleState } from "../shadow.ts";
 import type { FormatRegistry } from "@jxsuite/schema/format-registry";
-import { escapeToken, objectKey, refAccessor } from "@jxsuite/runtime/pointer";
+import { memberAccessor, objectKey } from "@jxsuite/runtime/pointer";
 import type {
   JsonPrimitive,
   JxDocument,
@@ -475,10 +483,7 @@ function extractInitialValue(def: JxStateDefinition) {
   if (isPureTypeDef(def)) {
     return; // Caller should skip this entry
   }
-  // $prototype entries (LocalStorage, SessionStorage, Request, etc.)
-  if (def.$prototype === "LocalStorage" || def.$prototype === "SessionStorage") {
-    return JSON.stringify(def.default ?? null);
-  }
+  // A `Request` holds nothing until it is fetched
   if (def.$prototype === "Request") {
     return "null";
   }
@@ -518,18 +523,22 @@ export function emitElementModule(
   const previous = caseState;
   caseState = { modules: caseModules ?? new Map(), needsLoader: false, warned: new Set() };
   try {
-    const text = emitElementModuleText(
-      doc,
-      className,
-      elementImports,
-      rewriteSrc,
-      shadow,
-      serverBaseUrl,
-      inherited,
-      resolveClass,
-      stylesheetHref,
-      caseHost,
-    );
+    const text = emitLitModule(() => {
+      const emitted = emitElementModuleText(
+        doc,
+        className,
+        elementImports,
+        rewriteSrc,
+        shadow,
+        serverBaseUrl,
+        inherited,
+        resolveClass,
+        stylesheetHref,
+        caseHost,
+      );
+      const lit = ["render", ...litTagImports(), "nothing"].join(", ");
+      return emitted.replace(LIT_IMPORT_MARKER, `import { ${lit}`);
+    });
     return text.replace(CASE_LOADER_MARKER, caseState.needsLoader ? `\n${caseLoaderSource()}` : "");
   } finally {
     caseState = previous;
@@ -538,6 +547,9 @@ export function emitElementModule(
 
 /** Where a module that holds a lowered `$switch` case gets `_jxSwitch`, before any class uses it. */
 const CASE_LOADER_MARKER = "\n// @jx-case-loader";
+
+/** The start of the lit import: which tags it names is known once the template is written. */
+const LIT_IMPORT_MARKER = "// @jx-lit-import";
 
 /**
  * The external-case state of the module being emitted. `emitNodeInner` is reached through helpers
@@ -625,7 +637,7 @@ function emitElementModuleText(
     /* `nothing` is what REMOVES an attribute in a lit template, and it is the only way to express a
        false presence attribute: writing `open="false"` produces an OPEN <details>. See
        `attrHelperSource`. */
-    `import { render, html, nothing${lists.mapped ? ", noChange" : ""} } from 'lit-html';`,
+    `${LIT_IMPORT_MARKER}${lists.mapped ? ", noChange" : ""} } from 'lit-html';`,
     ...(lists.keyed ? KEYED_LIST_IMPORTS : []),
     attrHelperSource(),
     CASE_LOADER_MARKER.slice(1),
@@ -637,6 +649,15 @@ function emitElementModuleText(
   if (requestEntries.some(([, d]) => requestNeedsUrlHelper(d))) {
     lines.push(requestUrlHelperSource());
   }
+  /* The built-in data prototypes (spec.md §11.2): each starts as `null` in the state literal and the
+     constructor gives it its value, once per instance, as the interpreter's scope does. */
+  const builtIns = new Map(
+    Object.entries(defs).flatMap(([key, def]) => {
+      const lowered = isPrototypeDef(def) ? lowerBuiltInPrototype(key, def, "this.state") : null;
+      return lowered ? [[key, lowered] as const] : [];
+    }),
+  );
+  lines.push(...new Set([...builtIns.values()].flatMap((lowered) => lowered.helpers)));
   if (hasCallableEntries(defs)) {
     lines.push(formulaGuardSource());
   }
@@ -791,7 +812,7 @@ function emitElementModuleText(
       templateEntries.push([key, def]);
     } else {
       // Use extractInitialValue to get the correct initial value
-      const initVal = extractInitialValue(def);
+      const initVal = builtIns.has(key) ? "null" : extractInitialValue(def);
       if (initVal !== undefined) {
         stateEntries.push([key, initVal]);
       }
@@ -808,6 +829,15 @@ function emitElementModuleText(
     lines.push(`      ${objectKey(key)}: ${initVal},`);
   }
   lines.push("    });");
+  for (const [key, { computed, setup }] of builtIns) {
+    if (computed !== undefined) {
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(${computed});`);
+    }
+    if (setup !== undefined) {
+      // A document string is a JSON literal in `setup`, so no line break here is inside one.
+      lines.push(...setup.split("\n").map((line) => `    ${line}`));
+    }
+  }
 
   // Emit functions: this.state.fnName = (state) => { body } or imported $src function
   for (const [key, def] of functionEntries) {
@@ -818,7 +848,7 @@ function emitElementModuleText(
         statePrefix: "s",
       });
       lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = (s, e) => { ${bindRow(compiled, "s")}; };`,
+        `    ${memberAccessor("this.state", key)} = (s, e) => { ${bindRow(compiled, "s")}; };`,
       );
     } else if (hasStructuredBody(def)) {
       // Structured body (spec §20) — statements compiled against this.state; dispatch target is
@@ -832,13 +862,13 @@ function emitElementModuleText(
       });
       if (Array.isArray(def.parameters) && def.parameters.length > 0) {
         lines.push(
-          `    ${refAccessor("this.state", escapeToken(key))} = ${emitStatementsFn(def, compiled)};`,
+          `    ${memberAccessor("this.state", key)} = ${emitStatementsFn(def, compiled)};`,
         );
       } else {
         /* A lifecycle hook takes no event: the host the element passes second never reaches a verb. */
         const lifecycle = LIFECYCLE_KEYS.has(key);
         lines.push(
-          `    ${refAccessor("this.state", escapeToken(key))} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
+          `    ${memberAccessor("this.state", key)} = ${lifecycle ? "async (s)" : "async (s, e)"} => {`,
           ...(lifecycle ? ["      const e = null;"] : []),
           bindRow(compiled, "this.state"),
           "    };",
@@ -849,7 +879,7 @@ function emitElementModuleText(
          `s.fn(s, e)`, so a string body is built with `state` first and its other declared names after
          it, which binds `state` by name and the event by position. A `$src` entry is its import,
          called as its call site calls it. Nothing here maps a name onto an argument. */
-      const target = refAccessor("this.state", escapeToken(key));
+      const target = memberAccessor("this.state", key);
       if (def.$src) {
         lines.push(`    ${target} = ${key};`);
       } else {
@@ -870,9 +900,7 @@ function emitElementModuleText(
       eventParam: "e",
       statePrefix: "this.state",
     });
-    lines.push(
-      `    ${refAccessor("this.state", escapeToken(key))} = ${emitFormulaFn(def, compiled)};`,
-    );
+    lines.push(`    ${memberAccessor("this.state", key)} = ${emitFormulaFn(def, compiled)};`);
   }
 
   /* Emitted with the same `state.` → `this.state.` rewrite the inline-body path below uses. A
@@ -887,8 +915,8 @@ function emitElementModuleText(
     lines.push(
       "",
       holesReadBareState(rewritten)
-        ? `    ${refAccessor("this.state", escapeToken(key))} = computed(() => { const state = this.state; return ${value}; });`
-        : `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${value});`,
+        ? `    ${memberAccessor("this.state", key)} = computed(() => { const state = this.state; return ${value}; });`
+        : `    ${memberAccessor("this.state", key)} = computed(() => ${value});`,
     );
   }
 
@@ -900,17 +928,13 @@ function emitElementModuleText(
         eventParam: "e",
         statePrefix: "this.state",
       });
-      lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${compiled});`,
-      );
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(() => ${compiled});`);
     } else if (def.$src) {
-      lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(() => ${key}(this.state));`,
-      );
+      lines.push(`    ${memberAccessor("this.state", key)} = computed(() => ${key}(this.state));`);
     } else {
       const body = rewriteState(isString(def.body) ? def.body : "", "this.state");
       lines.push(
-        `    ${refAccessor("this.state", escapeToken(key))} = computed(${asyncPrefix(body)}() => {`,
+        `    ${memberAccessor("this.state", key)} = computed(${asyncPrefix(body)}() => {`,
         `      ${body}`,
         "    });",
       );
@@ -1376,14 +1400,16 @@ function createHoistScope(): HoistScope {
  * @returns {string}
  */
 function hoistSubtree(scope: HoistScope, text: string): string {
-  const existing = scope.byText.get(text);
+  // The same text is another template in another namespace.
+  const template = `${litTag()}\`\n${text}\n    \``;
+  const existing = scope.byText.get(template);
   if (existing) {
     return existing;
   }
   const name = `_c${scope.decls.length}`;
-  scope.decls.push(`    const ${name} = html\`\n${text}\n    \`;`);
+  scope.decls.push(`    const ${name} = ${template};`);
   const ref = `\${${name}}`;
-  scope.byText.set(text, ref);
+  scope.byText.set(template, ref);
   return ref;
 }
 
@@ -1499,18 +1525,23 @@ function emitLitNode(
     const candidateTags = branches.map(([, candidate]) => candidate);
     const sharedPre = candidateTags.map((t) => preformatted || PREFORMATTED_TAGS.has(t));
     let innerRef: string | null = null;
-    if (scope && sharedPre.every((p) => p === sharedPre[0])) {
-      const sharedInner = emitNodeInner(
-        def,
-        `${indent}  `,
-        sharedPre[0] === true,
-        inMap,
-        scope,
-        candidateTags.some((t) => t.includes("-")),
-      );
-      if (sharedInner.trim() !== "") {
-        innerRef = hoistSubtree(scope, guardInRow(sharedInner, inMap));
-      }
+    const [firstTag = "div"] = candidateTags;
+    // Nor is it shared when they disagree about the namespace it is in.
+    const sameNamespace = candidateTags.every((t) => childLitTag(t) === childLitTag(firstTag));
+    if (scope && sameNamespace && sharedPre.every((p) => p === sharedPre[0])) {
+      innerRef = insideElement(firstTag, () => {
+        const sharedInner = emitNodeInner(
+          def,
+          `${indent}  `,
+          sharedPre[0] === true,
+          inMap,
+          scope,
+          candidateTags.some((t) => t.includes("-")),
+        );
+        return sharedInner.trim() === ""
+          ? null
+          : hoistSubtree(scope, guardInRow(sharedInner, inMap));
+      });
     }
     const rendered: [string | boolean, string][] = branches.map(([key, candidate]) => {
       const asLiteral = { ...def, tagName: candidate };
@@ -1520,22 +1551,22 @@ function emitLitNode(
       const yes = guardInRow(rendered[0]![1], inMap);
       const no = guardInRow(rendered[1]![1], inMap);
       return `${indent}\${${discriminant}
-  ? html\`
+  ? ${litTag()}\`
 ${yes}
   \`
-  : html\`
+  : ${litTag()}\`
 ${no}
   \`}`;
     }
     const entries = rendered.flatMap(([key, text]) =>
       key === "__default__"
         ? []
-        : [`  ${JSON.stringify(key)}: html\`\n${guardInRow(text, inMap)}\n  \``],
+        : [`  ${JSON.stringify(key)}: ${litTag()}\`\n${guardInRow(text, inMap)}\n  \``],
     );
     const [, fallback] = rendered.at(-1)!;
     return (
       `${indent}${"$"}{{\n${entries.join(",\n")}\n}` +
-      `[String(${discriminant})] ?? html\`\n${guardInRow(fallback, inMap)}\n\`}`
+      `[String(${discriminant})] ?? ${litTag()}\`\n${guardInRow(fallback, inMap)}\n\`}`
     );
   }
 
@@ -1633,7 +1664,9 @@ ${no}
   }
 
   // A custom element's children are distributed into its slots, so their parts need guards.
-  const inner = innerOverride ?? emitNodeInner(def, indent, inPre, inMap, scope, tag.includes("-"));
+  const inner =
+    innerOverride ??
+    insideElement(tag, () => emitNodeInner(def, indent, inPre, inMap, scope, tag.includes("-")));
 
   /* A `<slot>` is replaced after the first render, so no part may end at it or at its last child:
      one guard before the slot (where an adjacent part ends) and one before `</slot>` (where a last
@@ -1713,7 +1746,7 @@ function emitNodeInner(
     const caseEntries = rendered.map(([key, text]) => {
       const markup = guardInRow(text, inMap);
       const body = scope && repeated.has(text) ? hoistSubtree(scope, markup) : markup;
-      return `  ${JSON.stringify(key)}: html\`\n${body}\n  \``;
+      return `  ${JSON.stringify(key)}: ${litTag()}\`\n${body}\n  \``;
     });
     if (modules.length > 0 && caseState) {
       caseState.needsLoader = true;
@@ -1862,14 +1895,17 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
   if (mapDef.textContent !== undefined) {
     inner = toLitTextContent(mapDef.textContent);
   } else if (mapDef.children) {
+    const { children } = mapDef;
     inner = padChildren(
-      emitLitChildren(mapDef.children, null, `${indent}      `, false, true, mapScope),
+      insideElement(String(tag), () =>
+        emitLitChildren(children, null, `${indent}      `, false, true, mapScope),
+      ),
       { close: `\n${indent}    `, lead: `${indent}      `, open: "\n" },
     );
   }
 
   const markup = `\n${indent}  <${tag}${attrsStr}\n${indent}  >${inner}</${tag}>\n${indent}`;
-  const body = `html\`${guardRowHoles(markup)}\``;
+  const body = `${litTag()}\`${guardRowHoles(markup)}\``;
 
   // `${$map.item…}` and `${$map.index}` are spec-sanctioned template forms: spec.md §6.6 names
   // `$map` alongside `item`/`index` as an iteration binding, and the interpreter passes it into the
