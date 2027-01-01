@@ -60,7 +60,7 @@ A project has one project file. Projects created before `project.jxn` became the
 | --------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `$schema`       | `string`              | Path to the generated `project.schema.json` that editors validate against; `jx schema` writes it                               |
 | `name`          | `string`              | Site name, the default `<title>` and `$site.name`                                                                              |
-| `url`           | `string`              | Production URL, used for canonical URLs and the sitemap                                                                        |
+| `url`           | `string`              | Production URL, used for canonical URLs and the sitemap. A trailing slash is dropped                                           |
 | `defaults`      | `object`              | `layout`, `lang`, `charset`, `dir`, `shadow`, and `format` (the notation Studio writes new documents in) applied to every page |
 | `$head`         | `array`               | Global `<head>` entries injected into every page                                                                               |
 | `$elements`     | `array`               | Custom elements available to every page: `$ref` objects or npm specifiers                                                      |

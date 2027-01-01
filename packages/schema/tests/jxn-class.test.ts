@@ -277,3 +277,23 @@ describe("the corpus", () => {
     expect(sorted(back)).toEqual(sorted({ $prototype: "Class", ...json }));
   });
 });
+
+describe("a descriptor the notation cannot spell", () => {
+  test("is refused rather than written", () => {
+    const def = {
+      $prototype: "Class",
+      title: "A",
+      $defs: { parameters: { n: { identifier: "n", default: 1e21 } } },
+    };
+    expect(() => serializeJxn(def)).toThrow(JxnError);
+  });
+});
+
+describe("a key holding undefined in a class file", () => {
+  test("is left out of the file", () => {
+    const def = { title: "C", $prototype: "Class", description: undefined, $defs: {} };
+    // SAFETY: the type forbids the `undefined` value this is about.
+    const text = serializeClass(def as never);
+    expect(text).not.toContain("description");
+  });
+});

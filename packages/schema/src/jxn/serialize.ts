@@ -9,7 +9,7 @@ import type { JsonObject, JsonValue, JxDocument } from "../../types.ts";
 import { isJsonObject, isNumber, isString } from "../guards.ts";
 import { JxnError } from "./errors.ts";
 import { parseJxnWithSpans } from "./parse.ts";
-import { reconcileJxn } from "./reconcile.ts";
+import { assertReadsBack, reconcileJxn, withoutUndefined } from "./reconcile.ts";
 import type { JxnReading } from "./reconcile.ts";
 
 export const INDENT = "    ";
@@ -591,7 +591,11 @@ function readDocument(text: string): JxnReading {
  * @throws {JxnError} When it holds what Jx Notation cannot spell, naming the JSON Pointer.
  */
 export function serializeJxn(document: JxDocument, previous?: string): string {
-  const canonical = writeCanonical(document);
+  // SAFETY: only keys JSON would not write are removed, so it is the same document.
+  const held = withoutUndefined(document as JsonValue) as JxDocument;
+  const canonical = writeCanonical(held);
+  // SAFETY: a document is JSON values, which is what the reader returns.
+  assertReadsBack(canonical, readDocument, held as JsonValue);
   return previous === undefined ? canonical : reconcileJxn(previous, canonical, readDocument);
 }
 

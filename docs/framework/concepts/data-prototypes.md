@@ -46,6 +46,10 @@ These resolve automatically, with no imports or `$src`, and each maps to a genui
 - `Blob`: binary data from parts and a MIME type.
 - `Array`: a reactive array driving a [mapped list](/docs/framework/concepts/lists).
 
+:::doc-warning
+**A built site does not run all of these yet.** `URLSearchParams`, `FormData`, `IndexedDB`, `Set`, `Map` and `Blob` reach a built page as the entry you wrote rather than the object it describes. Inside a component, a storage or `Cookie` entry is not read or saved: it holds its `default`, if it has one.
+:::
+
 Field-level documentation for each source lives in [Data sources](/docs/studio/logic/data-sources). A storage entry is as small as:
 
 ```json
@@ -56,9 +60,9 @@ Field-level documentation for each source lives in [Data sources](/docs/studio/l
 
 ## Content prototypes
 
-Content loaders are built in too, and resolve at build time (`timing: "compiler"`; see [Timing](/docs/framework/concepts/timing)):
+Content loaders come with the `@jxsuite/parser` extension: list it under `extensions` in `project.json`. They resolve at build time (`timing: "compiler"`; see [Timing](/docs/framework/concepts/timing)):
 
-- `MarkdownFile`: parses one `.md` file into frontmatter and a content tree.
+- `Markdown`: parses one `.md` file into frontmatter and a content tree.
 - `MarkdownCollection`: globs and parses many `.md` files.
 - `ContentCollection`: a schema-validated, multi-format content source.
 - `ContentEntry`: a single entry within a collection.
@@ -67,13 +71,13 @@ Content loaders are built in too, and resolve at build time (`timing: "compiler"
 {
   "posts": {
     "$prototype": "MarkdownCollection",
-    "src": "./content/posts/*.md",
+    "src": "../content/posts/*.md",
     "timing": "compiler"
   }
 }
 ```
 
-These names map internally to `.class.json` implementations shipped with Jx, with no configuration needed.
+With the extension listed, these names need no `$src` or `imports` entry. A relative `src` is read from the folder of the file that declares the entry, so the example above belongs to a page in `pages/`.
 
 ## External classes
 

@@ -71,7 +71,20 @@ describe("kindForSqlType", () => {
     expect(kindForSqlType("boolean")).toBe("boolean");
     expect(kindForSqlType("timestamp with time zone")).toBe("date");
     expect(kindForSqlType("text")).toBe("string");
+    // "int" inside a word does not make a number column, which would refuse what is typed there.
+    expect(kindForSqlType("interval")).toBe("string");
+    expect(kindForSqlType("point")).toBe("string");
+    expect(kindForSqlType("bigint")).toBe("number");
     expect(kindForSqlType("varchar(80)")).toBe("string");
+    expect(kindForSqlType("order_status_enum")).toBe("string");
+    expect(kindForSqlType("enum")).toBe("string");
+    expect(kindForSqlType("multipoint")).toBe("string");
+    expect(kindForSqlType("geometry(Point,4326)")).toBe("string");
+    // Postgres introspection reports its internal names.
+    for (const type of ["int2", "int4", "int8", "float4", "float8", "numeric"]) {
+      expect(kindForSqlType(type)).toBe("number");
+    }
+    expect(kindForSqlType("UNSIGNED BIG INT")).toBe("number");
   });
 });
 

@@ -8,7 +8,7 @@
  * JavaScript, so verification does not follow the pipeline anywhere).
  */
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { closeBrowser, launchBrowser } from "./browser-local.ts";
@@ -21,6 +21,17 @@ import type { Browser } from "puppeteer-core";
 import { NEW_PROJECT_FILE_NAME, serializeProjectFile } from "@jxsuite/schema/project-file";
 
 export type { ImportPhase, ImportProgressEvent } from "./pipeline.ts";
+
+/* An install in the imported project must not offer node_modules for publishing. */
+const GITIGNORE = ".cache\ndist\nnode_modules\n.dev.vars\n.jx\n";
+
+/** Whether an entry already in the destination is one this import's own seed wrote. */
+function isSeed(outDir: string, entry: string): boolean {
+  return (
+    entry === NEW_PROJECT_FILE_NAME ||
+    (entry === ".gitignore" && readFileSync(join(outDir, entry), "utf8") === GITIGNORE)
+  );
+}
 
 export interface ImportSiteOptions {
   /** The page to import; must be http(s). */
@@ -150,7 +161,7 @@ export async function importSite(
      given a `project.json` before the browser launches, so a host can open the project and watch the
      rest of the run arrive in its file tree — and a guard that could not tell that seed from a
      stranger's files would refuse every import at its second statement. */
-  if (existsSync(outDir) && readdirSync(outDir).some((entry) => entry !== NEW_PROJECT_FILE_NAME)) {
+  if (existsSync(outDir) && readdirSync(outDir).some((entry) => !isSeed(outDir, entry))) {
     throw new Error(`Directory "${outDir}" is not empty`);
   }
 
@@ -235,6 +246,7 @@ export async function importSite(
     await mkdir(outDir, { recursive: true });
     const seed = { name: seedName(url), imports: {}, images: { optimize: false } };
     await writeFile(join(outDir, NEW_PROJECT_FILE_NAME), serializeProjectFile(seed, null));
+    await writeFile(join(outDir, ".gitignore"), GITIGNORE);
     onProgress?.({
       message: `Created ${outDir}`,
       phase: "seed",
