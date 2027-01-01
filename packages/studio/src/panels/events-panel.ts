@@ -975,7 +975,9 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
         const tab = activeTab.value;
         if (selection && tab) {
           // Selecting it is not seeing it: the canvas draws the live case until told otherwise.
-          if (switchCaseNames(getNodeAtPath(tab.doc.document, selection)).includes(key)) {
+          const node = getNodeAtPath(tab.doc.document, selection);
+          // No case can be chosen for a switch read from anything but a reference (§4.5).
+          if (switchCaseNames(node).includes(key) && isRef(node?.["$switch"])) {
             void runActiveReported(
               "canvas.setSwitchCase",
               { case: key, path: [...selection] },
@@ -1614,11 +1616,21 @@ function addEventBinding(): void {
   if (!selection || !tab) {
     return;
   }
+  // A repeating list in the selection is not an element, so it has no events to bind.
+  const bound = targets.filter((path) => {
+    const node = getNodeAtPath(tab.doc.document, path);
+    return node !== undefined && !("$prototype" in node);
+  });
   // Free on every selected element, so adding never overwrites what one of them already does.
-  const nodes = targets.map((path) => getNodeAtPath(tab.doc.document, path));
-  const evName = EVENT_NAMES.find((name) => nodes.every((node) => !node?.[name])) ?? "onclick";
+  const evName = EVENT_NAMES.find((name) =>
+    bound.every((path) => !getNodeAtPath(tab.doc.document, path)?.[name]),
+  );
+  if (evName === undefined) {
+    notify.warn("Every common event is already bound here. Pick Other name on a binding instead.");
+    return;
+  }
   commitToTargets(
-    targets,
+    bound,
     evName,
     functionDefs.length > 0
       ? { $ref: stateRef(functionDefs[0]![0]) }
