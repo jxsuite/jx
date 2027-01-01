@@ -62,6 +62,8 @@ Each definition takes these keys, and only `source` is usually needed:
 - **`links`**: how a relative link to an entry with no page is reported. See [Links between entries](#links-between-entries).
 - **`alerts`**: which component renders a `> [!NOTE]` callout, or `false` for none. See [Callouts](/docs/framework/site/jx-markdown#callouts).
 
+In a CSV file, a value keeps what its quotes hold, spaces and line breaks included. A bare value is trimmed, as are header names. A quote opens a quoted value only where the value starts, so `5" pipe` is read as written.
+
 An option name that is one typo away from a real one (`excludes`, `wher`, `idfield`) is a build error that names the one you meant, because these options keep things out of a site and a filter that is silently ignored publishes what it was written to hide. A key that resembles no option is ignored, with a warning.
 
 ## Entry ids

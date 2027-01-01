@@ -1,6 +1,6 @@
 ---
 spec: parser.md
-level: patch
+level: major
 ---
 
 CSV keeps what is inside quotes, and a quote inside a bare value is text
