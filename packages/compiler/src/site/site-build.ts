@@ -3693,15 +3693,17 @@ function injectComponentScripts(
      is read from the definition (compiler.md §8.1), and each one found is asked in turn. */
   const fromModule = new Set<string>();
   const shipsModule = (tag: string) => inIsland(tag) || fromModule.has(tag) || !staticTags.has(tag);
-  // What a case renders is loaded by the case's own module, so a case is not asked.
-  const queue = [...direct].filter((tag) => shipsModule(tag) && !cases.tags.has(tag));
-  for (const tag of queue) {
+  /* A case's module imports what the case declares in its `$elements`, so the page loads no script
+     for those. It imports nothing else, so any other component the case draws is the page's. */
+  const asked = new Set([...direct].filter((tag) => cases.tags.has(tag) || shipsModule(tag)));
+  for (const tag of asked) {
     const definition = definitions.get(tag);
+    const imported = cases.tags.has(tag) ? cases.reach.get(tag) : undefined;
     for (const next of definition ? renderedComponentTags(definition, definitions) : []) {
-      if (!fromModule.has(next)) {
+      asked.add(next);
+      if (!imported?.includes(next)) {
         fromModule.add(next);
         direct.add(next);
-        queue.push(next);
       }
     }
   }
