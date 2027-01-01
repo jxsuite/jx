@@ -59,6 +59,16 @@ describe("sourceGroups", () => {
     );
   });
 
+  test("a row or field that holds more fields is marked, since a tag cannot print it", () => {
+    const [row] = sourceGroups(doc, ["children", 0, "map", "children", 0], config, null);
+    const marked = (row?.rows ?? []).filter((option) => option.composite).map((o) => o.value);
+    expect(marked).toContain("item");
+    expect(marked).toContain("item.data.author");
+    expect(marked).not.toContain("item.data.author.name");
+    expect(marked).not.toContain("item.data.title");
+    expect(marked).not.toContain("index");
+  });
+
   test("outside a repeater there is no row to read", () => {
     const groups = sourceGroups(doc, ["children", 0], config, null);
     expect(groups.map((group) => group.id)).toEqual(["state"]);

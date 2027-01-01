@@ -61,18 +61,24 @@ export function sourceGroups(
   if (path.includes("map")) {
     // Fields that hold nodes are not listed unless asked for, and a text source is not that.
     const fields = repeaterItemFields(doc, path, config);
-    groups.push({
-      id: "row",
-      label: "This row",
-      rows: distinct([
-        ...fields.map((field) => ({
-          label: field.title ?? pathWords(field.token),
-          value: field.token,
-        })),
-        { label: "Whole item", value: "item" },
-        { label: "Row number", value: "index" },
-      ]),
+    /** A list, or a field that has fields of its own: nothing a tag in text can print. */
+    const holdsMore = (at: readonly string[]) =>
+      fields.some(
+        (other) => other.path.length > at.length && at.every((name, i) => other.path[i] === name),
+      );
+    const row = (label: string, value: string, composite: boolean): SourceRow =>
+      composite ? { composite, label, value } : { label, value };
+    const fieldRows = fields.map((field) => {
+      const label = field.title ?? pathWords(field.token);
+      return row(label, field.token, field.isArray || holdsMore(field.path));
     });
+    const hasMembers = fields.some((field) => field.path.length > 0);
+    const rows = [
+      ...fieldRows,
+      row("Whole item", "item", hasMembers),
+      { label: "Row number", value: "index" },
+    ];
+    groups.push({ id: "row", label: "This row", rows: distinct(rows) });
   }
   const state = buildMergeTags(doc.state, scope, null);
   if (state.length > 0) {

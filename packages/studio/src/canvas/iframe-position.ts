@@ -410,7 +410,7 @@ function sealedInIsland(el: HTMLElement, container: HTMLElement): boolean {
   while (cur && cur !== container) {
     if (isIslandBoundary(cur)) {
       // The instance's own slot content settles it, whatever the component wraps the slot in.
-      if (isSlotContentOf(el, cur)) {
+      if (cur.tagName.includes("-") && isSlotContentOf(el, cur)) {
         return false;
       }
       sealed = true;

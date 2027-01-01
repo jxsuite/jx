@@ -1052,9 +1052,10 @@ describe("block action bar", () => {
     expect(isSlashMenuOpen()).toBe(true);
     const slashed = await slashRows();
     // A row is a `jx-option` now, so its words are the kit's `[part="label"]`: the field's name,
-    // The row's own two words, and the page's data after them.
+    // The row's own word, and the page's data after it.
     const labels = slashed.map((el) => el.querySelector('[part="label"]')!.textContent!.trim());
-    expect(labels.slice(0, 5)).toEqual(["Id", "Body", "Title", "Whole item", "Row number"]);
+    // The whole item is an object here, so the list does not offer it.
+    expect(labels.slice(0, 4)).toEqual(["Id", "Body", "Title", "Row number"]);
     // The pick is still what a template reads, and it is placed as a chip by the frame.
     slashed[2]!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await flush();
