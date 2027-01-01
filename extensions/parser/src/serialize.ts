@@ -827,7 +827,7 @@ function holdAddresses(node: MdastNode, inLabel = false) {
    that reads back as prose (see `isBareDirectiveElement`) is written verbatim, so the author's
    `note:this` and `10:30am` stay as written. A placeholder character would not do: the writer
    takes one for a letter and encodes it beside an `_`. */
-const PROSE_COLON = /(?<!:):(?=([\p{L}\p{N}]+(?:[-_][\p{L}\p{N}]+)*))/gu;
+const PROSE_COLON = /(?<![:\\]):(?=([\p{L}\p{N}]+(?:[-_][\p{L}\p{N}]+)*))/gu;
 
 /** `value` cut at every colon that needs no escape. */
 function splitProseColons(value: string, followed: boolean): MdastNode[] {
@@ -859,7 +859,16 @@ function holdProseColons(node: MdastNode) {
     if (child.type === "text") {
       return splitProseColons(child.value ?? "", index < all.length - 1);
     }
-    holdProseColons(child);
+    // An address that is its own text is written `<…>`, which splitting its colons would undo.
+    const [only, ...rest] = child.children ?? [];
+    const autolink =
+      child.type === "link" &&
+      rest.length === 0 &&
+      only?.type === "text" &&
+      (child.url === only.value || child.url === `mailto:${only.value}`);
+    if (!autolink) {
+      holdProseColons(child);
+    }
     return [child];
   });
 }

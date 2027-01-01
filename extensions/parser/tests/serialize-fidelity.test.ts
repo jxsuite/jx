@@ -254,3 +254,24 @@ describe("a colon after an underscore emphasis", () => {
     expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
   });
 });
+
+describe("colons the writer must leave to remark", () => {
+  test.each([
+    "<http://localhost:3000>",
+    "See https://example.com:8080/x now",
+    "<mailto:a@example.com>",
+    "https://en.wikipedia.org/wiki/Special:Search",
+    String.raw`Path C:\\:data`,
+    "**Time:**:30",
+  ])("%s keeps its meaning", (line) => {
+    const source = `${line}\n`;
+    const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
+    expect(transpileJxMarkdown(saved)).toEqual(transpileJxMarkdown(source));
+    expect(saved).not.toContain("&#");
+  });
+
+  test("an address with a port stays an autolink", () => {
+    const source = "<http://localhost:3000>\n";
+    expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
+  });
+});
