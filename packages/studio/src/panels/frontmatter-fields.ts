@@ -21,7 +21,7 @@
  */
 
 import { propLabel } from "../utils/labels";
-import { isBoolean, isString } from "@jxsuite/schema/guards";
+import { isBoolean, isNumber, isString } from "@jxsuite/schema/guards";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
 import { referenceEntryState } from "../ui/form-controls";
@@ -59,6 +59,18 @@ export interface FmFieldSet {
   requiredFields: Set<string>;
   /** True when the matched collection declares `schema.properties`. */
   hasSchema: boolean;
+}
+
+/* The type of a key no schema declares, read from the value it holds. Typed as text, a number or
+   a list drew an empty field, and editing it wrote a string over what was there. */
+function heldType(value: JsonValue | undefined): string {
+  if (isBoolean(value)) {
+    return "boolean";
+  }
+  if (isNumber(value)) {
+    return "number";
+  }
+  return Array.isArray(value) && value.every((item) => isString(item)) ? "array" : "string";
 }
 
 /**
@@ -104,7 +116,7 @@ export function collectFmFields(
         continue;
       }
       fields.push({
-        entry: { type: isBoolean(value) ? "boolean" : "string" },
+        entry: { type: heldType(value) },
         field,
         value,
       });
@@ -115,7 +127,7 @@ export function collectFmFields(
         continue;
       }
       fields.push({
-        entry: { type: isBoolean(value) ? "boolean" : "string" },
+        entry: { type: heldType(value) },
         field,
         value,
       });
