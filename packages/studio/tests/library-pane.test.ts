@@ -1183,8 +1183,13 @@ describe("collections", () => {
     chip.dataset["tab"] = homeTab().id;
     chip.tabIndex = 0;
     document.body.append(chip);
+    // Still on the row when the open settles, as it is until the next frame takes the home down.
+    row.focus();
     row.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
     await flush(12);
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 10));
+    });
     expect(document.activeElement).toBe(chip);
     chip.remove();
   });

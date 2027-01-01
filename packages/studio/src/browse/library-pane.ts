@@ -744,16 +744,20 @@ function scheduleSettle(panel: ActiveLibraryPane): void {
  * Design's, and activating it enters Design (§22.1).
  */
 export function openLibraryFile(file: Pick<LibraryFile, "path" | "collection" | "record">): void {
+  const from = document.activeElement;
   void open(file).then(() => {
-    // The row or card that was activated is gone with the home it stood on.
-    setTimeout(focusOpenedTab, 0);
+    // After the render frame, which draws the new tab and takes the home down.
+    requestAnimationFrame(() => setTimeout(focusOpenedTab, 0, from));
   });
 }
 
-/** Give a keyboard left on the page to the tab of the document that just opened. */
-function focusOpenedTab(): void {
+/**
+ * Give the tab of the document that just opened a keyboard that is lost, or still on the row or
+ * card (`from`) of a home that is going.
+ */
+function focusOpenedTab(from: Element | null): void {
   const active = document.activeElement;
-  if (active && active !== document.body && active.isConnected) {
+  if (active && active !== document.body && active.isConnected && active !== from) {
     return;
   }
   const id = tabOfPane(workspace.activePaneId)?.id;
