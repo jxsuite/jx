@@ -556,7 +556,7 @@ export async function pushCurrentBranch(): Promise<void> {
       const synced = await noteSyncBranch();
       await plat.gitPush();
       clearRefusedPush();
-      synced();
+      await synced();
       await refreshGitStatus();
     } catch (error) {
       shell.git.loading = false;
@@ -611,7 +611,7 @@ export async function pullRemote(): Promise<void> {
       try {
         const synced = await noteSyncBranch();
         await pullWithPackageSync();
-        synced();
+        await synced();
         await refreshGitStatus();
         notify.success("Pulled the latest changes.", { key: "git.pull" });
       } catch (error) {

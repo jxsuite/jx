@@ -230,7 +230,7 @@ export async function createGithubRepository({ projectName }: { projectName: str
     const synced = await noteSyncBranch();
     await platform.gitPush({ setUpstream: true });
     clearRefusedPush();
-    synced();
+    await synced();
   } catch (error) {
     activity.log(errorMessage(error));
     activity.fail("The repository was created, but the push failed.", {

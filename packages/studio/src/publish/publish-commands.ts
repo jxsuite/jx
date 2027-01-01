@@ -177,7 +177,7 @@ export async function runDeploy(
     const synced = await noteSyncBranch();
     await getPlatform().gitPush({ setUpstream: true });
     clearRefusedPush();
-    synced();
+    await synced();
     activity.log("Pushed the current branch.");
   } catch (error) {
     // Logged BEFORE the failure: `fail()` snapshots the log into the Problem's `detail`, so a line

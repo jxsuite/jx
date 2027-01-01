@@ -25,12 +25,13 @@ const UNSYNCED = "The project could not be synced with its remote.";
 const listed = () => problems.map((problem) => problem.message);
 
 let branch = "main";
+let behind = 0;
 let pullFailure: Error | null = null;
 
 /** A branch nobody has pushed: it has a remote to sync with and no upstream to pull from. */
 const status = (): GitStatusResult => ({
   ahead: 0,
-  behind: 0,
+  behind,
   branch,
   files: [{ path: "pages/index.json", staged: true, status: "M" }],
   isRepo: true,
@@ -56,6 +57,7 @@ function install(overrides: Partial<StudioPlatform> = {}) {
 
 beforeEach(async () => {
   branch = "main";
+  behind = 0;
   resetProjectShell();
   resetStudioState({ name: "Demo", projectConfig: { name: "Demo" }, projectRoot: "/p" });
   resetNotifications();
@@ -151,6 +153,33 @@ describe("a sync that failed on open", () => {
     promptAnswer = "studio/update";
     expect(await publishAsBranch("Update", ["pages/index.json"])).toBe(true);
     expect(listed()).not.toContain(UNSYNCED);
+  });
+
+  test.each([
+    ["Push", pushCurrentBranch],
+    ["Commit and push", () => publishChanges("live")],
+    ["a deploy's push", () => runDeploy()],
+    ["Pull Updates", pullRemote],
+    ["a sync on open", autoSyncProjectOnOpen],
+  ])("stays listed when %s succeeds and the branch is still behind", async (_verb, run) => {
+    behind = 2;
+    pullFailure = null;
+    await run();
+    expect(listed()).toContain(UNSYNCED);
+  });
+
+  test("stays listed when a branch that was behind is switched away from during a push", async () => {
+    behind = 2;
+    install(checkingOut("elsewhere"));
+    await pushCurrentBranch();
+    expect(listed()).toContain(UNSYNCED);
+  });
+
+  test("stays listed when another branch is checked out by the time a sync on open pulls", async () => {
+    install(checkingOut("elsewhere"));
+    await autoSyncProjectOnOpen();
+    expect(branch).toBe("elsewhere");
+    expect(listed()).toContain(UNSYNCED);
   });
 
   test("stays listed when the push is refused", async () => {

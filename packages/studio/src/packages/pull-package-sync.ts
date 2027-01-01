@@ -16,7 +16,7 @@ import { getPlatform } from "../platform";
 import { showConfirmDialog } from "../ui/layers";
 import { showProgressModal } from "../ui/progress-modal";
 import { notify } from "../services/notify";
-import { clearSyncProblem, syncProblemKey } from "../publish/sync-problem";
+import { clearSyncProblemIfLevel, syncProblemKey } from "../publish/sync-problem";
 import { projectState } from "../store";
 import { JXSUITE_PREFIX, applyJxsuiteUpdate, checkJxsuiteUpdate } from "./jxsuite-update";
 import type { GitStatusResult } from "../types";
@@ -364,7 +364,7 @@ export async function autoSyncProjectOnOpen(): Promise<void> {
   notify.info("Syncing project…", { key: "project.sync", source: "Source Control" });
   try {
     await pullWithPackageSync();
-    clearSyncProblem(key);
+    await clearSyncProblemIfLevel(key);
   } catch (error) {
     // A skipped sync leaves the project behind its remote, which is a state to FIX rather than
     // A moment to read about — it stays listed until a pull or a push of this branch gets through.

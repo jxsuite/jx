@@ -522,7 +522,7 @@ export async function publishChanges(
           const synced = await noteSyncBranch();
           await plat.gitPush();
           clearRefusedPush();
-          synced();
+          await synced();
         }
       }
       await refreshGitStatus();
@@ -641,7 +641,7 @@ export async function publishAsBranch(
       try {
         const synced = await noteSyncBranch();
         await plat.gitPull();
-        synced();
+        await synced();
       } catch {
         // Reported by the next Pull, where it can be acted on.
       }
