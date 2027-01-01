@@ -32,6 +32,7 @@ import { restoreTurn } from "../services/ai-writes";
 import { isString } from "@jxsuite/schema/guards";
 import { notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
+import { getHistoryDelegate } from "../tabs/transact";
 import { activeTab } from "../workspace/workspace";
 import { setOpenAiKey } from "../services/ai-settings";
 import { trackSettings } from "../services/settings/kernel";
@@ -344,7 +345,8 @@ export function handleRestore(messageId: string): void {
   /* Redo reaches the active tab only, so it is offered only when that is the one tab restored;
      across documents it would bring back part of the turn. */
   const [only, ...rest] = restored;
-  const redoable = rest.length === 0 && only === activeTab.value;
+  /* And not while that tab shows a grid: Redo would reach the cells, not the turn. */
+  const redoable = rest.length === 0 && only === activeTab.value && !getHistoryDelegate(only!);
   const options: NotifyOptions = { source: "Assistant" };
   if (redoable) {
     options.action = "edit.redo";

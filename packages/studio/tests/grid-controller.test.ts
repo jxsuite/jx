@@ -12,8 +12,8 @@ import {
   setHistoryDelegate,
   transactDoc,
   undo,
-  undoDocument,
 } from "../src/tabs/transact";
+import { fileTurn, restoreTurn } from "../src/services/ai-writes";
 import type { GridController } from "../src/grid/grid-controller";
 import type {
   CommitResult,
@@ -289,8 +289,12 @@ describe("createGridController", () => {
     );
     const [receipt] = lane.close();
 
-    expect(receipt!.entry).not.toBeNull();
-    undoDocument(tab);
+    fileTurn(
+      "m1",
+      [{ disk: false, ok: true, path: "pages/a.json", tool: "set_property" }],
+      [receipt!],
+    );
+    expect(restoreTurn("m1")).toEqual([tab]);
     expect(tab.doc.document.tagName).toBe("div");
     expect(controller.buffer.effectiveValue("a", "title")).toBe("Edited");
   });
