@@ -25,6 +25,7 @@ import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import type { CommandArgValues } from "../src/commands/command-args";
 import type { OpenMenuOptions } from "../src/surfaces/menu";
 import type {
   JsonObject,
@@ -43,6 +44,14 @@ import type {
  * settled surface, so what is asserted here is what it is OFFERED and what a pick commits.
  */
 const menus: OpenMenuOptions[] = [];
+const ran: [string, CommandArgValues | undefined][] = [];
+const reported = await import("../src/commands/run-reported");
+void mock.module("../src/commands/run-reported", () => ({
+  ...reported,
+  runActiveReported: async (id: string, args?: CommandArgValues) => {
+    ran.push([id, args]);
+  },
+}));
 void mock.module("../src/surfaces/menu", () => ({
   openMenu: (options: OpenMenuOptions) => {
     menus.push(options);
@@ -1056,6 +1065,17 @@ describe("Logic tab — condition", () => {
     const c = await logic(switchDoc(), inMap);
     press(row(c, "case:alpha")!.querySelector('[part="case-open"]'));
     expect(activeTab.value!.session.selection).toEqual([["children", 0, "map", "cases", "alpha"]]);
+  });
+
+  test("the edit arrow also draws that case, so what it renders is on screen", async () => {
+    const doc: JxMutableNode = {
+      children: [{ $switch: { $ref: "#/state/kind" }, cases: { beta: { tagName: "span" } } }],
+      tagName: "ul",
+    };
+    const c = await logic(doc, [["children", 0]]);
+    ran.length = 0;
+    press(row(c, "case:beta")!.querySelector('[part="case-open"]'));
+    expect(ran).toEqual([["canvas.setSwitchCase", { case: "beta", path: ["children", 0] }]]);
   });
 
   test("Add case appends a numbered one", async () => {

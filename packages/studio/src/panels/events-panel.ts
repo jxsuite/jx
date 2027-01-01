@@ -44,6 +44,8 @@
  */
 
 import { parseStateRef, stateRef } from "../ui/state-pointer";
+import { switchCaseNames } from "../canvas/switch-cases";
+import { runActiveReported } from "../commands/run-reported";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
 import { cssPartCarriers } from "@jxsuite/schema/cem-manifest";
 import { resolveShadowMode } from "@jxsuite/runtime/css";
@@ -970,8 +972,17 @@ export function bindLogicPanelHost(el: HTMLElement | null): void {
       },
       openCase: (key) => {
         const { selection } = plans;
-        if (selection && activeTab.value) {
-          activeTab.value.session.selection = [[...selection, "cases", key]];
+        const tab = activeTab.value;
+        if (selection && tab) {
+          // Selecting it is not seeing it: the canvas draws the live case until told otherwise.
+          if (switchCaseNames(getNodeAtPath(tab.doc.document, selection)).includes(key)) {
+            void runActiveReported(
+              "canvas.setSwitchCase",
+              { case: key, path: [...selection] },
+              "Logic",
+            );
+          }
+          tab.session.selection = [[...selection, "cases", key]];
         }
       },
       openEditor: (key) => {
