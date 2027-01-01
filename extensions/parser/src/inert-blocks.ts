@@ -15,6 +15,10 @@ const INERT =
 
 const isInert = (node: MdastNode) => node.type === "html" && INERT.test(node.value ?? "");
 
+/** The writer gathers definitions at the end, so they say nothing about where a block stood. */
+const isDefinition = (node: MdastNode) =>
+  node.type === "footnoteDefinition" || node.type === "definition";
+
 /** A block's meaning without where it sat, so the same block matches in two texts. */
 const blockKey = (node: MdastNode) =>
   JSON.stringify(node, (key, value: JsonValue) => (key === "position" ? undefined : value));
@@ -104,11 +108,16 @@ export function keepInertBlocks(
   sourceBody: string,
   parse: (markdown: string) => MdastNode,
 ): string {
-  const held: { text: string; count: number }[] = [];
+  const held: { text: string; count: number; beforeDefinition: boolean }[] = [];
   const sourceKeys: string[] = [];
   for (const node of parse(sourceBody).children ?? []) {
-    if (isInert(node)) {
+    if (isDefinition(node)) {
+      for (const comment of held) {
+        comment.beforeDefinition = true;
+      }
+    } else if (isInert(node)) {
       held.push({
+        beforeDefinition: false,
         count: sourceKeys.length,
         text: (node.value ?? "").replaceAll("\r\n", "\n").trimStart(),
       });
@@ -119,12 +128,23 @@ export function keepInertBlocks(
   if (held.length === 0) {
     return body;
   }
-  const blocks = parse(body).children ?? [];
+  const written = parse(body).children ?? [];
+  const blocks = written.filter((node) => !isDefinition(node));
   const writtenKeys = blocks.map((block) => blockKey(block));
   const pairs = align(sourceKeys, writtenKeys);
   const gaps: string[][] = Array.from({ length: blocks.length + 1 }, () => []);
-  for (const { count, text } of held) {
-    gaps[gapFor(count, pairs, blocks.length)]?.push(text);
+  // Comments that followed the last block but preceded a definition go back above the definitions.
+  const [definitionStart] = written
+    .slice(written.findLastIndex((node) => !isDefinition(node)) + 1)
+    .map((node) => startOffset(node) ?? undefined);
+  const aboveDefinitions: string[] = [];
+  for (const { count, text, beforeDefinition } of held) {
+    const gap = gapFor(count, pairs, blocks.length);
+    if (gap === blocks.length && beforeDefinition && definitionStart !== undefined) {
+      aboveDefinitions.push(text);
+    } else {
+      gaps[gap]?.push(text);
+    }
   }
   let out = "";
   let done = 0;
@@ -133,6 +153,11 @@ export function keepInertBlocks(
     out += body.slice(done, start);
     out += (gaps[index] ?? []).map((text) => `${text}\n\n`).join("");
     done = start;
+  }
+  if (definitionStart !== undefined) {
+    out += body.slice(done, definitionStart);
+    out += aboveDefinitions.map((text) => `${text}\n\n`).join("");
+    done = definitionStart;
   }
   out += body.slice(done);
   const tail = gaps[blocks.length] ?? [];

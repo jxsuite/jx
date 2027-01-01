@@ -89,3 +89,25 @@ describe("a comment whose neighbours are both written differently", () => {
     );
   });
 });
+
+describe("a comment in a file with footnotes", () => {
+  test("stays put when a footnote definition above it is saved at the end", () => {
+    expect(resave("[^1]: n\n\nsee\n\n<!-- x -->\n\nt[^1]\n")).toBe(
+      "see\n\n<!-- x -->\n\nt[^1]\n\n[^1]: n\n",
+    );
+  });
+
+  test.each(["a[^1]\n\n<!-- x -->\n\n[^1]: n\n", "a[^1]\n\n[^1]: n\n\n<!-- x -->\n"])(
+    "keeps its side of a trailing definition in %j",
+    (source) => {
+      expect(resave(source)).toBe(source);
+    },
+  );
+});
+
+describe("a comment under a footnote definition, between rewritten blocks", () => {
+  test.each(["[^1]: n", String.raw`[^1]: n \:a`])("stays between them after %j", (definition) => {
+    const saved = resave(`${definition}\n\nsee \\:this\n\n<!-- x -->\n\nt[^1] \\:z\n`);
+    expect(saved).toStartWith("see :this\n\n<!-- x -->\n\nt[^1] :z\n");
+  });
+});
