@@ -331,6 +331,12 @@ describe("cell-editor gaps", () => {
     const prose = openEditor(column, "March 4, 2026").host.querySelector("input")!;
     expect(prose.type).toBe("text");
     expect(prose.value).toBe("March 4, 2026");
+    expect(openEditor(column, "2026-02-30").host.querySelector("input")!.type).toBe("text");
+    const spaced = openEditor(column, "2026-03-04 10:00:00");
+    const input = spaced.host.querySelector("input")!;
+    input.value = "2026-03-04";
+    input.dispatchEvent(new Event("blur"));
+    expect(spaced.outcome.success).toEqual(["2026-03-04"]);
     const timed = openEditor(column, "2026-03-04T10:00:00Z");
     timed.host.querySelector("input")!.dispatchEvent(new Event("blur"));
     expect(timed.outcome.success).toEqual([]);

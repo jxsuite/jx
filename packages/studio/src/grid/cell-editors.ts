@@ -89,18 +89,33 @@ function inputOf(e: Event): HTMLInputElement {
   return e.target as HTMLInputElement;
 }
 
+/** Whether a date field can show this value: a real calendar day, alone or ahead of a `T` time. */
+function isDateText(text: string): boolean {
+  const day = /^(\d{4}-\d{2}-\d{2})(?:T|$)/.exec(text)?.[1];
+  if (!day || day.startsWith("0000")) {
+    return false;
+  }
+  const time = Date.parse(`${day}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(day);
+}
+
 /** Commit/cancel wiring shared by every text-ish editor. */
 function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: string): CellEditorFn {
   return (cell, onRendered, success, cancel) => {
     const host = makeHost("jx-grid-editor");
     let done = false;
+    const text = cellToText(cell.getValue());
+    /* A date field shows nothing for text it cannot read and would commit that nothing, so such a
+       value is edited as the text it is. */
+    const type = inputType === "date" && text !== "" && !isDateText(text) ? "text" : inputType;
+    const initial = type === "date" ? text.slice(0, 10) : text;
     const commit = (raw: string) => {
       if (done) {
         return;
       }
       done = true;
-      /* Leaving a date field as it opened is no edit: committing it would drop a value's time. */
-      if (column.kind === "date" && raw === cellToText(cell.getValue()).slice(0, 10)) {
+      /* Leaving a date editor as it opened is no edit: committing it would drop a value's time. */
+      if (column.kind === "date" && raw === initial) {
         cancel();
       } else {
         success(coerceCellInput(raw, column));
@@ -112,14 +127,6 @@ function inputEditor(makeHost: HostFactory, column: GridColumn, inputType: strin
         cancel();
       }
     };
-    const text = cellToText(cell.getValue());
-    /* A date field shows nothing for text that does not start `YYYY-MM-DD` and would commit that
-       nothing, so such a value is edited as the text it is. */
-    const type =
-      inputType === "date" && text !== "" && !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(text)
-        ? "text"
-        : inputType;
-    const initial = type === "date" ? text.slice(0, 10) : text;
     render(
       html`<input
         class="jx-grid-input"
