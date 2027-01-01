@@ -3524,16 +3524,7 @@ function handlersReadRow(node: JxDocumentValue, scope: JxScope): boolean {
       /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
       return handlersReadRow(value as JxDocumentValue, scope);
     }
-    if (JSON.stringify(value).includes("$map")) {
-      return true;
-    }
-    const named =
-      isRef(value) && value.$ref.startsWith("#/state/")
-        ? scope[value.$ref.slice("#/state/".length)]
-        : undefined;
-    return isNonNullObject(named) && !isFunction(named)
-      ? JSON.stringify(named).includes("$map")
-      : anyFunctionReadsRow(scope);
+    return JSON.stringify(value).includes("$map") || anyFunctionReadsRow(scope);
   });
 }
 

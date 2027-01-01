@@ -121,6 +121,20 @@ describe("rows of a built list", () => {
       }),
       state: { rows: [{ color: "red", text: "${6*7}" }] },
     });
+    const note = {
+      operator: "push",
+      target: { $ref: "#/state/cart" },
+      value: { $ref: "$map/item" },
+    };
+    for (const [page, onclick] of [
+      ["inline", { $expression: note }],
+      ["index", { $ref: "#/state/add" }],
+    ] as const) {
+      writeJson(`pages/written-${page}.json`, {
+        children: list("#/state/names", { onclick, tagName: "li" }),
+        state: { add: { $expression: note }, cart: [], names: ["a"] },
+      });
+    }
     await buildSite(TMP);
   });
 
@@ -160,6 +174,11 @@ describe("rows of a built list", () => {
     expect(html).not.toContain("title=");
     expect(html).not.toContain("data-none");
     expect(html).toContain("&#36;{6*7}");
+  });
+
+  it("renders a list in the browser for a data handler on the row, inline or named", () => {
+    expect(read("written-inline/app.js")).toContain("state.$map = { item, index }");
+    expect(read("written-index/app.js")).toContain("state.$map = { item, index }");
   });
 
   it("renders a list in the browser when a handler writes into it", () => {
