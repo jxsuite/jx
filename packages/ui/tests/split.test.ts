@@ -716,3 +716,10 @@ describe("trackOf memoizes the resolved track", () => {
     expect(trackOf(host, false)).toBe(0);
   });
 });
+
+describe("a host that sizes in units of its own", () => {
+  test("has its words announced in place of the percentage", async () => {
+    const { el } = await split({ valuetext: "280 pixels" });
+    expect(el.getAttribute("aria-valuetext")).toBe("280 pixels");
+  });
+});
