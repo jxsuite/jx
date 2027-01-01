@@ -1970,6 +1970,13 @@ function validateEntries(
         }
         continue;
       }
+      // A to-many may be declared by `items` alone, which the type check below never sees.
+      if (relationship && def.type === undefined) {
+        console.warn(
+          `Content validation: "${contentTypeName}/${entry.id}" field "${field}" expected array, got ${jsTypeName(value)}`,
+        );
+        continue;
+      }
 
       /* A declared date is not checked here: the coercion pass ahead of this one has either
          normalized it or reported it, once. */
