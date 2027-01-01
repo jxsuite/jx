@@ -12,6 +12,7 @@ code:
   - packages/compiler/src/site/csp.ts
   - packages/compiler/src/site/well-known.ts
   - packages/compiler/src/site/service-worker.ts
+  - packages/compiler/src/site/page-dependencies.ts
   - packages/compiler/src/site/base-path.ts
   - packages/compiler/src/site/locale-roots.ts
   - packages/compiler/src/cli.ts
