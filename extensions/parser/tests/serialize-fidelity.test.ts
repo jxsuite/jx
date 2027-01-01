@@ -288,3 +288,10 @@ describe("frontmatter a document has no key for", () => {
     expect(serializeJxMarkdown(doc, { source })).toBe("a\n");
   });
 });
+
+describe("a source whose frontmatter does not parse", () => {
+  test("is not copied into the saved file", () => {
+    const doc = { children: [{ tagName: "p", textContent: "a" }] };
+    expect(serializeJxMarkdown(doc, { source: "---\nb: [\n---\n\na\n" })).toBe("a\n");
+  });
+});
