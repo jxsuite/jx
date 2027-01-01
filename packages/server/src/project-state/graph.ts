@@ -30,7 +30,7 @@ import type {
   EventOrigin,
   ProjectEventInit,
 } from "@jxsuite/protocol/project-state";
-import { classifyRef, joinPosix, projectPathsForRootedRef } from "../refactor/paths.ts";
+import { classifyRef, joinPosix, refCandidates } from "../refactor/paths.ts";
 import { collectTagUses, walkDocRefs } from "../refactor/refs.ts";
 
 // ─── What a document references ───────────────────────────────────────────────────────────────
@@ -313,16 +313,9 @@ function projectPath(value: string): string | null {
 
 /** Every project path a reference in the document at `from` could name. */
 function resolveRef(from: string, ref: ExtractedRef, mounts: readonly AssetMount[]): string[] {
-  const cls = classifyRef(ref.value);
-  if (cls.kind !== "path") {
-    return [];
-  }
-  if (cls.rooted) {
-    return projectPathsForRootedRef(cls.core, mounts);
-  }
-  const base = ref.rootRelativeBare ? "/" : `/${dirOf(from)}`;
-  const resolved = joinPosix(base, cls.core).slice(1);
-  return resolved === "" ? [] : [resolved];
+  return refCandidates(ref, "/", `/${dirOf(from)}`, mounts)
+    .map((path) => path.slice(1))
+    .filter((path) => path !== "");
 }
 
 interface GraphNode {

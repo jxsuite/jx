@@ -1,6 +1,7 @@
 import "./harness";
 import { describe, expect, test } from "bun:test";
 import { defaultDef, mediaDisplayName, unsafeTags } from "../src/panels/shared";
+import { checkDocument } from "../src/services/a11y-report";
 
 // ─── mediaDisplayName ─────────────────────────────────────────────────────────
 
@@ -109,8 +110,12 @@ describe("defaultDef", () => {
     });
   });
 
-  test("img gets alt attribute", () => {
-    expect(defaultDef("img").attributes).toEqual({ alt: "Image" });
+  test("img arrives with no alt, so the accessibility check lists it as missing", () => {
+    expect(defaultDef("img")).toEqual({ tagName: "img" });
+    const page = { children: [defaultDef("img")], lang: "en", tagName: "my-page" };
+    expect(checkDocument(page).map((finding) => finding.id.replace(/:.*$/, ""))).toEqual([
+      "img-alt-missing",
+    ]);
   });
 
   test("iframe gets empty src", () => {

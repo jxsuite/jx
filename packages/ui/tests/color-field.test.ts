@@ -26,6 +26,7 @@ type JxColorField = HTMLElement & {
   disabled: boolean;
   tabindex: string;
   resolved: string;
+  placeholder: string;
 };
 
 /**
@@ -218,6 +219,21 @@ describe("jx-color-field", () => {
       "Choose Background in the system picker",
     );
     expect(el.querySelector('[part="dropper"]')).not.toBeNull();
+  });
+
+  test("a placeholder shows in the empty text box, follows the host, and is never the value", async () => {
+    const el = await field({ placeholder: "red" });
+    expect(textInput(el).getAttribute("placeholder")).toBe("red");
+    expect(textInput(el).value).toBe("");
+    expect(el.value).toBe("");
+
+    el.placeholder = "green";
+    await tick();
+    expect(textInput(el).getAttribute("placeholder")).toBe("green");
+
+    el.placeholder = "";
+    await tick();
+    expect(textInput(el).hasAttribute("placeholder")).toBe(false);
   });
 
   test("takes the value apart into the picker's channels at mount", async () => {
