@@ -125,7 +125,7 @@
         "postgres": "^4.4.0",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261223.1",
+        "@cloudflare/workers-types": "^5.20261225.1",
         "ajv": "^8.21.0",
         "hono": "^5.0.7",
       },
@@ -248,7 +248,7 @@
         "@vue/reactivity": "3.5.48",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261223.1",
+        "@cloudflare/workers-types": "^5.20261225.1",
         "@happy-dom/global-registrator": "^21.0.4",
         "ajv": "^8.21.0",
       },
@@ -826,7 +826,7 @@
 
     "@bgotink/kdl": ["@bgotink/kdl@0.4.2", "", {}, "sha512-g0Atx31WrqePx0PMyBQ+GWTKRzrZpfj7K+wrcmGRpeNpsgz/U1iQIYIkGsZdCM9+zEQ7ADzOuQBcPiQKQoRCVw=="],
 
-    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261223.1", "", {}, "sha512-PEjuRkN/BvRDV2Wi56s2LQLjmQplNfApEa9eA27NLV+Nk5NGjSpoharpasnc16Dxs7TesTsu+fsN3FOqXdGiHA=="],
+    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261225.1", "", {}, "sha512-3c/yTUEo8Th4aKwTkBikA+Q00JJKyvAT94K6Akj3dsopC+x0buwN1znORnK9MxG7DCCTHDugozhUjRa/ej1SJg=="],
 
     "@codspeed/core": ["@codspeed/core@6.1.1", "", { "dependencies": { "axios": "^1.21.0", "form-data": "^4.0.6", "node-gyp-build": "^4.6.0", "stack-trace": "1.0.0-pre2" } }, "sha512-Lz9xqyeoHI2T7QoLjcJGFrKzyOJKzJM8/2kNRiCcMsqeLzntFpMXHj1No4efraWmdAG+6+7DZmKodrjh+9H6ng=="],
 
