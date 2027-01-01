@@ -29,13 +29,20 @@ export const IDB_HELPER = "__jxIdbOpen";
 /**
  * The source of {@link IDB_HELPER}, which restates the runtime's `IndexedDB` case. It is inlined,
  * as the attribute rule is (`attrHelperSource`), because a built site's module loads without
- * `@jxsuite/runtime`.
+ * `@jxsuite/runtime`. A browser may refuse by throwing, in a sandboxed frame for one; the entry
+ * then holds the error, because a throw here would stop the whole page module or element.
  *
  * @returns {string}
  */
 export function idbHelperSource(): string {
   return `function ${IDB_HELPER}(o, set) {
-  const r = indexedDB.open(o.database, o.version);
+  let r;
+  try {
+    r = indexedDB.open(o.database, o.version);
+  } catch (e) {
+    set({ error: e.message });
+    return;
+  }
   r.addEventListener('upgradeneeded', (e) => {
     const db = e.target.result;
     if (!db.objectStoreNames.contains(o.store)) {

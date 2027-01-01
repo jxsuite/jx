@@ -251,6 +251,25 @@ describe("a compiled IndexedDB entry agrees with the interpreter", () => {
   }
 });
 
+describe("a browser that refuses IndexedDB by throwing", () => {
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "indexedDB");
+  });
+
+  test("leaves the error on the entry, and the module runs on", () => {
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      value: {
+        open: () => {
+          throw new DOMException("denied", "SecurityError");
+        },
+      },
+    });
+    const state = compiled({ $prototype: "IndexedDB", database: "d", store: "s" });
+    expect(valueOf(state)).toEqual({ error: "denied" });
+  });
+});
+
 const TMP = resolve(import.meta.dir, "__test-builtin-prototypes__");
 
 /** `tags`, `seats` and `query` cover a built-in with a default, one without, and a computed. */
