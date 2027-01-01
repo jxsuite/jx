@@ -265,6 +265,9 @@ describe("colons the writer must leave to remark", () => {
     "config:base_url and photo:img_01",
     "see br\u00E9:br\u00E9cole",
     "**Time:**:30",
+    // A letter outside the basic plane, and a combining mark: both are part of the name.
+    "a\\:x\u{20BB7}\\{.c}",
+    "a\\:xe\u0301\\{.c}",
     String.raw`w \_\:é{.z}`,
     String.raw`w \*\:1{.z}`,
     String.raw`w \*\:é{.z}`,
