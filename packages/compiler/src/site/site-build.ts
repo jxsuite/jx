@@ -36,6 +36,8 @@ import {
   isRef,
   isString,
   isTemplateString,
+  maskExpressions,
+  templateExpressions,
 } from "@jxsuite/schema/guards";
 import { cemManifest, cemManifestText } from "@jxsuite/schema/cem-manifest";
 import type { CemDefinition } from "@jxsuite/schema/cem-manifest";
@@ -3122,8 +3124,8 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
              `data-jx-props` with JSON.stringify), so a result is serialized exactly as a value
              authored at that prop would be. */
           const resolved = row.value as JsonValue | undefined;
-          // A template that threw is kept; one the row has nothing for passes null.
-          props[pk] = row.absent ? null : (inertValue(resolved) ?? pv);
+          // A template that threw is kept; one that finds nothing passes null.
+          props[pk] = row.absent || resolved === undefined ? null : (inertValue(resolved) ?? pv);
         }
       }
       node.$props = props;
@@ -3154,8 +3156,26 @@ interface RowRead {
   value: JxScope[string];
 }
 
-/** A template that reads the row it is written in: `$map`, `item` or `index`. */
-const ROW_READ = /(?<![\w$.])(?:(?:state\.)?\$map|item|index)(?![\w$])/u;
+/** The names a row template reads its row by: `$map`, `item` or `index`. */
+const ROW_NAMES = [String.raw`\$map`, "item", "index"];
+
+/**
+ * Whether a template reads the row it is written in. Only code counts, so the word in a string does
+ * not, and neither does a callback's own parameter of the same name.
+ */
+function readsRow(str: string): boolean {
+  return templateExpressions(str).some(({ expr }) => {
+    const code = maskExpressions(expr);
+    return ROW_NAMES.some((name) => {
+      const read = new RegExp(`(?<![\\w$.])(?:state\\.)?${name}(?![\\w$])`, "u");
+      const parameter = new RegExp(
+        `(?<![\\w$.])${name}\\s*=>|\\([^()]*(?<![\\w$.])${name}(?![\\w$])[^()]*\\)\\s*=>`,
+        "u",
+      );
+      return read.test(code) && !parameter.test(code);
+    });
+  });
+}
 
 /**
  * Evaluate a template string in the context of a mapped array item. Exposes `item`, `index`,
@@ -3181,7 +3201,7 @@ function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
       ...args: JxScope[string][]
     ) => JxScope[string];
     const value = fn(scope, frame, item, index);
-    return { absent: (value === null || value === undefined) && ROW_READ.test(str), value };
+    return { absent: (value === null || value === undefined) && readsRow(str), value };
   } catch {
     return { absent: false, value: null };
   }

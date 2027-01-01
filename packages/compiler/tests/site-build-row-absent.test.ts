@@ -35,6 +35,8 @@ describe("a row template that finds nothing", () => {
                 "aria-current": "${$map.item.current ? 'page' : null}",
                 "data-note": "${$map.item.missing}",
                 "data-picked": "${state.picked}",
+                "data-word": "${state.flag ? 'item' : null}",
+                "data-found": "${state.pages.find((item) => item.nope) ?? null}",
               },
               style: { color: "${$map.item.current ? 'red' : null}" },
               tagName: "a",
@@ -48,7 +50,13 @@ describe("a row template that finds nothing", () => {
           children: {
             $prototype: "Array",
             items: { $ref: "#/state/pages" },
-            map: { children: ["${$map.item.missing}"], tagName: "li" },
+            map: {
+              children: [
+                "${$map.item.missing}",
+                { $props: { name: "${state.user?.name}" }, tagName: "x-who" },
+              ],
+              tagName: "li",
+            },
           },
           tagName: "ul",
         },
@@ -71,8 +79,10 @@ describe("a row template that finds nothing", () => {
     const html = read("index.html");
     expect(html).toMatch(/<a [^>]*title="Here"[^>]*aria-current="page"[^>]*>1<\/a>/);
     // Only the state binding is left on the row that has no `current` and no label.
-    expect(html).toMatch(/<a class="jx-\d" data-bind :attr\.data-picked="_t\d"><\/a>/);
-    expect(html).toContain("<ul><li></li>");
+    expect(html).toMatch(
+      /<a class="jx-\d" data-bind( :attr\.data-(picked|word|found)="_t\d"){3}><\/a>/,
+    );
+    expect(html).toContain("<ul><li><x-who");
     expect(html).not.toContain("data-note");
   });
 
@@ -82,6 +92,18 @@ describe("a row template that finds nothing", () => {
 
   it("keeps a row template that reads only state bound, so a later value arrives", () => {
     expect(read("app.js")).toContain("() => (state.picked)");
+  });
+
+  it("does not take a string or a callback parameter for a read of the row", () => {
+    const module = read("app.js");
+    expect(module).toContain("() => (state.flag ? 'item' : null)");
+    expect(module).toContain("() => (state.pages.find((item) => item.nope) ?? null)");
+  });
+
+  it("passes null to a row prop that finds no data", () => {
+    const module = read("app.js");
+    expect(module).toContain("_p0: () => (null)");
+    expect(module).not.toContain("state.user");
   });
 
   it("binds a plain attribute to the value, so null removes it", () => {
