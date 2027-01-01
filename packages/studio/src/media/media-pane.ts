@@ -286,6 +286,17 @@ export function renderMediaMode(surface: CanvasSurface, tab: Tab): void {
   });
   panel = { paneId, scope, surface: mounted, tabId: tab.id, wrap: canvasWrap };
   _active.set(paneId, panel);
+  /* Opening a file removes what it was opened from (a library tile, say) and focus falls to the
+     page. The viewer takes it, so the keyboard and a screen reader are on the file that opened;
+     Escape then leaves it in one press, which a button carrying a tooltip would not. */
+  const opened = panel;
+  void mounted.ready.then((root) => {
+    setTimeout(() => {
+      if (activeIn(paneId) === opened && document.activeElement === document.body) {
+        root.focus();
+      }
+    }, 0);
+  });
 
   scope.run(() => {
     effect(() => {
