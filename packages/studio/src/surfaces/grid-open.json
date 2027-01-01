@@ -10,7 +10,7 @@
     "display": "flex",
     "flexDirection": "column",
     "gap": "var(--jx-space-3)",
-    "minWidth": "280px",
+    "minWidth": "0",
     "fontFamily": "var(--jx-font-sans)",
     "fontSize": "var(--jx-text-md)",
     "color": "var(--fg)",
