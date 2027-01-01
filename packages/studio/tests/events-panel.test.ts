@@ -59,6 +59,7 @@ const { CODE_DEBOUNCE, INPUT_DEBOUNCE } = await import("../src/ui/timing");
 const { resetSlotModeMemory } = await import("../src/ui/dynamic-slot");
 const { resetWorkspaceWithTab } = await import("./harness");
 const { EVENT_NAMES, bindLogicPanelHost } = await import("../src/panels/events-panel");
+const { bumpLivePreviews } = await import("../src/services/live-preview-revision");
 
 for (const id of ["layer-popover", "layer-modal", "layer-dialog"]) {
   if (!document.querySelector(`#${id}`)) {
@@ -1501,5 +1502,20 @@ describe("Logic tab — Items addresses the pointer grammar (§6.8)", () => {
     activeTab.value!.session.canvas.scope = { entry: { $children: [1] } };
     await settle();
     expect(itemOptions(c)).toContain("#/state/entry/$children");
+  });
+});
+
+describe("Logic tab — a live formula result", () => {
+  test("repaints the open formula when it lands after the paint that asked", async () => {
+    const c = await logic(makeDoc());
+    expect(binding(c, "oninput")!.textContent).not.toContain("late answer");
+    const selection: JxPath = ["children", 0];
+    const expression = { operator: "=", target: null };
+    (activeTab.value!.session.canvas.livePreviews ??= {})[
+      `event:${JSON.stringify(selection)}:oninput`
+    ] = { error: "late answer", key: JSON.stringify([expression, selection]), values: [] };
+    bumpLivePreviews();
+    await flush(6);
+    expect(binding(c, "oninput")!.textContent).toContain("late answer");
   });
 });

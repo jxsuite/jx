@@ -1969,10 +1969,7 @@ function summary(
       summaryTone: "pending",
     };
   }
-  const holdsNoValue =
-    defCategory(def) === "function" ||
-    (def.$expression != null && isActionExpression(def.$expression));
-  if (!resolved || holdsNoValue) {
+  if (!resolved || holdsNoValue(def)) {
     const hint = defHint(name, def);
     return { summary: hint, summaryTitle: hint, summaryTone: "hint" };
   }
@@ -1981,6 +1978,18 @@ function summary(
     summaryTitle: "What this resolved to on the canvas",
     summaryTone: unwrapSignal(live) === null ? "pending" : "value",
   };
+}
+
+/**
+ * A function, an assignment and a formula with parameters have no value of their own: the first two
+ * are things the page does, and the third is called rather than read.
+ */
+function holdsNoValue(def: SignalDef): boolean {
+  return (
+    defCategory(def) === "function" ||
+    (def.$expression != null &&
+      (isActionExpression(def.$expression) || (def.parameters?.length ?? 0) > 0))
+  );
 }
 
 /** A failed entry's row summary: {@link FAILED_NOTE} in a word. */
@@ -2169,7 +2178,8 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
       const expanded = isDataRowExpanded(name);
       const live = scope[name];
       const set = isPlainStateEntry(defs[name]) ? S.ui?.stateValues[name] : undefined;
-      if (expanded) {
+      const showLive = !holdsNoValue(def);
+      if (expanded && showLive) {
         islands.set(`${name}/tree`, (host) => {
           paintDataTree(host, unwrapSignal(live), name, repaint);
         });
@@ -2189,6 +2199,7 @@ export function signalsView(S: SignalsPanelState, ctx: SignalsPanelCtx): Signals
           : [],
         key: name,
         liveLabel: "Resolved to",
+        showLive,
         name,
         overridden: set !== undefined,
         ...summary(name, def, live, liveScope !== null, {

@@ -42,7 +42,7 @@ Entries are grouped into collapsible sections with counts: **State**, **Computed
 
 The resolved summary reads as `Array(12)` for a list and how many items it holds, `{5}` for an object and how many fields, `string` / `number` / `boolean` for a plain value's type, or `pending` for no value yet. A source the canvas fetches says more than that, in a word or two because the row is narrow: **Loading** while its answer is out, **Failed** when it could not be loaded (hover the summary for the reason), and **Not run** for a source the canvas does not run at all, which runs on the live page. A source whose URL reads another source says what that one says while it is loading or failed, because it cannot ask until the other has answered. See **[Fetched once](#fetched-once)**. Before the canvas has rendered anything there is nothing to report, so the row shows the definition instead: a Request's method and URL, a storage entry's key, the first line of a function.
 
-Functions and expressions that assign never show a value, because they don't hold one. They are things the page _does_. Those rows keep their definition summary.
+Functions, expressions that assign and formulas that take parameters never show a value, because they don't hold one: the first two are things the page _does_, and a formula with parameters has a value only when something calls it. Those rows keep their definition summary.
 
 Click a row to open it; click again to close it. Several rows can be open at once, because comparing two entries means seeing both, and what you left open is remembered per tab.
 

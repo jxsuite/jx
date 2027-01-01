@@ -215,6 +215,120 @@ describe("frontmatter", () => {
   });
 });
 
+describe("frontmatter a document has no key for", () => {
+  const resave = (source: string) => serializeJxMarkdown(transpileJxMarkdown(source), { source });
+
+  test.each([
+    "---\n# only a comment\n---\n\na\n",
+    "---\n- one\n- two\n---\n\na\n",
+    "---\njust a line\n---\n\na\n",
+    "---\n\na\n\n---\n",
+    "---\nchildren: x\ntitle: t\n---\n\na\n",
+    "---\nchildren:\n  - one\n---\n\na\n",
+  ])("%j survives a save", (source) => {
+    expect(resave(source)).toBe(source);
+  });
+
+  test("a list sets no document key", () => {
+    expect(Object.keys(transpileJxMarkdown("---\n- one\n---\n\na\n"))).toEqual(["children"]);
+  });
+
+  test("a block that is no mapping outlives a key added beside it", () => {
+    const source = "---\n\nText one.\n\n---\n\nmore\n";
+    const doc = transpileJxMarkdown(source);
+    doc.title = "T";
+    const saved = serializeJxMarkdown(doc, { source });
+    expect(saved).toBe("---\n#\n# Text one.\n#\ntitle: T\n---\n\nmore\n");
+    // The same tab saving again, with what it last wrote as the source.
+    expect(serializeJxMarkdown(doc, { source: saved })).toBe(saved);
+  });
+
+  test("a body the author emptied does not come back from a children entry", () => {
+    const source = "---\nchildren:\n  - Isaiah\ntitle: t\n---\n\nbody\n";
+    const doc = transpileJxMarkdown(source);
+    doc.children = [];
+    const saved = serializeJxMarkdown(doc, { source });
+    expect(saved).toBe("---\ntitle: t\n---\n");
+  });
+
+  test.each([
+    "---\nchildren: Isaiah and Asher\n---\n",
+    "---\nchildren:\n  - Isaiah\n---\n\n<!-- c -->\n",
+  ])("%j keeps its children entry once", (source) => {
+    const saved = resave(source);
+    expect(saved.match(/Isaiah/g)).toHaveLength(1);
+    expect(resave(saved)).toBe(saved);
+  });
+
+  test("an edited children entry with no body is not written twice", () => {
+    const source = "---\nchildren:\n  - Isaiah\n---\n";
+    const doc = transpileJxMarkdown(source);
+    doc.children = ["Asher"];
+    expect(serializeJxMarkdown(doc, { source })).toBe("Asher\n");
+  });
+
+  test("a commented block outlives the removal of every key added beside it", () => {
+    const original = "---\n- a\n---\n\nbody\n";
+    const doc = transpileJxMarkdown(original);
+    doc.title = "T";
+    const titled = serializeJxMarkdown(doc, { source: original });
+    delete doc.title;
+    expect(serializeJxMarkdown(doc, { source: titled })).toBe("---\n# - a\n---\n\nbody\n");
+  });
+
+  test("a bracketed paragraph is a body, not a link definition", () => {
+    const original = "---\nchildren: Isaiah\n---\n\n[TODO]: call the school\n";
+    expect(resave(original)).toContain("children: Isaiah");
+  });
+
+  test("a children entry beside a body of raw HTML stays", () => {
+    expect(resave("---\nchildren: Isaiah\n---\n\n<div>hi</div>\n")).toContain("children: Isaiah");
+  });
+
+  test("keys the author deleted stay deleted", () => {
+    const source = "---\ntitle: t\n---\n\na\n";
+    const doc = transpileJxMarkdown(source);
+    delete doc.title;
+    expect(serializeJxMarkdown(doc, { source })).toBe("a\n");
+  });
+});
+
+describe("a source whose frontmatter does not parse", () => {
+  test("is not copied into the saved file", () => {
+    const doc = { children: [{ tagName: "p", textContent: "a" }] };
+    expect(serializeJxMarkdown(doc, { source: "---\nb: [\n---\n\na\n" })).toBe("a\n");
+  });
+});
+
+describe("an empty paragraph", () => {
+  const source = "a\n\n<p></p>\n\nb\n";
+
+  test("written as HTML survives a save", () => {
+    expect(serializeJxMarkdown(transpileJxMarkdown(source), { source })).toBe(source);
+  });
+
+  test.each(["<p></p>\n<p></p>", "<p></p><p></p>", "<p></p>\n<!-- c -->"])(
+    "is kept when written as %j",
+    (block) => {
+      const written = `a\n\n${block}\n\nb\n`;
+      const saved = serializeJxMarkdown(transpileJxMarkdown(written), { source: written });
+      expect(saved).toContain("<p></p>");
+      expect(transpileJxMarkdown(saved).children).toEqual(transpileJxMarkdown(written).children);
+    },
+  );
+
+  test("is not taken from a file that only quotes the tag", () => {
+    const quoting = "Use `<p></p>` here.\n";
+    const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
+    expect(serializeJxMarkdown(doc, { source: quoting })).toBe("a\n");
+  });
+
+  test("adds no markup to a file that writes none", () => {
+    const doc = { children: [{ tagName: "p", textContent: "a" }, { tagName: "p" }] };
+    expect(serializeJxMarkdown(doc, { source: "a\n" })).toBe("a\n");
+  });
+});
+
 describe("a colon in prose", () => {
   test.each([
     "note:this",
@@ -335,5 +449,31 @@ describe("an element with an empty text child", () => {
       {},
     );
     expect(saved).toBe("a :span[] b\n");
+  });
+});
+
+describe("a colon before something no element name can start with", () => {
+  test.each(["10:30am[^1]\n\n[^1]: note\n", "![at 10:30am](a.png)\n", "C\\:😀{b}\n"])(
+    "%j reads and saves as text",
+    (source) => {
+      const doc = transpileJxMarkdown(source);
+      const saved = serializeJxMarkdown(doc, { source });
+      expect(transpileJxMarkdown(saved)).toEqual(doc);
+      expect(JSON.stringify(doc)).not.toMatch(/"tagName":"(30am|😀)"/u);
+    },
+  );
+
+  test("keeps the time in an image's alt text", () => {
+    const doc = transpileJxMarkdown("![at 10:30am](a.png)\n");
+    expect(JSON.stringify(doc)).toContain('"alt":"at 10:30am"');
+  });
+});
+
+describe("a doubled colon", () => {
+  test.each(["std::br\n", "a ::br\n", "::1 is local, see ::br\n"])("%j stays text", (source) => {
+    const { children } = transpileJxMarkdown(source);
+    expect(JSON.stringify(children)).not.toContain('"tagName":"br"');
+    const saved = serializeJxMarkdown(transpileJxMarkdown(source), { source });
+    expect(transpileJxMarkdown(saved).children).toEqual(children);
   });
 });

@@ -129,8 +129,8 @@ export async function getPagesProject(
 
 /**
  * Create a GitHub-connected Pages project that builds `bunx jx build` on every push. Requires the
- * Cloudflare Pages GitHub App on the repo — the characteristic failure is surfaced to the caller
- * with an install hint.
+ * Cloudflare Workers and Pages GitHub App on the repo — the characteristic failure is surfaced to
+ * the caller with an install hint.
  */
 export async function createPagesProject(opts: ConnectOptions): Promise<PagesProjectWire> {
   const buildConfig: PagesBuildConfigWire = {

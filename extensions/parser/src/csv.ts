@@ -22,172 +22,108 @@ import type { ContentLoaderEntry } from "./types.ts";
 
 // ─── CSV parser (minimal, spec-compliant) ────────────────────────────────────
 
+/** One field of a CSV source: where its text is, and what it says. */
+interface CsvField {
+  /** Offsets of the field's raw text within the source, delimiting commas excluded. */
+  start: number;
+  end: number;
+  /** Unquoted. Padding outside the quotes is trimmed; what is inside them is as written. */
+  value: string;
+}
+
+/**
+ * Split CSV source into rows of fields. A quote opens a quoted run only where a field starts (after
+ * any padding), so the inch mark in `5" pipe` is text. A blank line is a row of one empty field,
+ * except at the end of the file, where a trailing newline leaves only whitespace behind.
+ */
+function scanRows(csv: string): CsvField[][] {
+  const rows: CsvField[][] = [];
+  let row: CsvField[] = [];
+  let rowStart = 0;
+  let fieldStart = 0;
+  let value = "";
+  /** The quoted part of `value`, which no trim may reach: `[from, to)`. */
+  let from = -1;
+  let to = -1;
+  let inQuotes = false;
+
+  const endField = (end: number) => {
+    const read =
+      from === -1
+        ? value.trim()
+        : value.slice(0, from).trimStart() + value.slice(from, to) + value.slice(to).trimEnd();
+    row.push({ end, start: fieldStart, value: read });
+    value = "";
+    from = -1;
+  };
+
+  for (let i = 0; i < csv.length; i++) {
+    const ch = csv[i]!;
+    if (inQuotes) {
+      if (ch !== '"') {
+        value += ch;
+      } else if (csv[i + 1] === '"') {
+        value += '"';
+        i += 1;
+      } else {
+        inQuotes = false;
+        to = value.length;
+      }
+    } else if (ch === '"' && from === -1 && value.trim() === "") {
+      inQuotes = true;
+      from = value.length;
+    } else if (ch === ",") {
+      endField(i);
+      fieldStart = i + 1;
+    } else if (ch === "\n" || (ch === "\r" && csv[i + 1] === "\n")) {
+      endField(i);
+      rows.push(row);
+      row = [];
+      if (ch === "\r") {
+        i += 1;
+      }
+      rowStart = i + 1;
+      fieldStart = rowStart;
+    } else {
+      value += ch;
+    }
+  }
+  if (csv.slice(rowStart).trim()) {
+    if (inQuotes) {
+      to = value.length;
+    }
+    endField(csv.length);
+    rows.push(row);
+  }
+  return rows;
+}
+
 /**
  * Parse a CSV string into an array of objects using the first row as headers. Handles quoted fields
  * with commas and newlines.
  */
 export function parseCSV(csv: string): Record<string, string>[] {
-  const rows: Record<string, string>[] = [];
-  let current = "";
-  let inQuotes = false;
-  const lines: string[] = [];
-
-  // Split into rows respecting quoted newlines (preserve raw characters)
-  for (let i = 0; i < csv.length; i++) {
-    const ch = csv[i];
-    if (ch === '"') {
-      current += ch;
-      if (inQuotes && csv[i + 1] === '"') {
-        current += csv[i + 1];
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if ((ch === "\n" || (ch === "\r" && csv[i + 1] === "\n")) && !inQuotes) {
-      lines.push(current);
-      current = "";
-      if (ch === "\r") {
-        i += 1;
-      }
-    } else {
-      current += ch;
-    }
-  }
-  if (current.trim()) {
-    lines.push(current);
-  }
-
-  if (lines.length === 0) {
+  const [header, ...body] = scanRows(csv);
+  if (!header) {
     return [];
   }
-
-  const parseRow = (line: string) => {
-    const fields: string[] = [];
-    let field = "";
-    let q = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (q && line[i + 1] === '"') {
-          field += '"';
-          i += 1;
-        } else {
-          q = !q;
-        }
-      } else if (ch === "," && !q) {
-        fields.push(field);
-        field = "";
-      } else {
-        field += ch;
-      }
-    }
-    fields.push(field);
-    return fields;
-  };
-
-  const headers = parseRow(lines[0]!);
-  for (let i = 1; i < lines.length; i++) {
-    const fields = parseRow(lines[i]!);
+  return body.map((fields) => {
     const obj: Record<string, string> = {};
-    for (let j = 0; j < headers.length; j++) {
-      obj[headers[j]!.trim()] = fields[j]?.trim() ?? "";
+    for (const [j, name] of header.entries()) {
+      obj[name.value.trim()] = fields[j]?.value ?? "";
     }
-    rows.push(obj);
-  }
-  return rows;
+    return obj;
+  });
 }
 
 // ─── Cell-level rewriting ────────────────────────────────────────────────────
 
 /**
  * One authored value to replace, wherever a data cell holds exactly it. `from` is the cell value as
- * `parse` produced it: unquoted and trimmed. Kept under its own name for importers of this module.
+ * `parse` produced it: unquoted, and trimmed outside any quotes. Kept under its own name for
+ * importers of this module.
  */
 export type { ValueEdit as CsvEdit } from "@jxsuite/schema/format-registry";
-
-/** One field of a CSV source: where its bytes are, and what {@link parseCSV} made of it. */
-interface CsvField {
-  /** Row index in the source. Row 0 is the header. */
-  row: number;
-  /** Offsets of the field's raw text within the source, delimiting commas excluded. */
-  start: number;
-  end: number;
-  /** The value {@link parseCSV} produces for it — unquoted and trimmed. */
-  value: string;
-}
-
-/**
- * Row spans, splitting on newlines that are not inside quotes.
- *
- * A deliberate mirror of {@link parseCSV}'s first pass, offsets instead of text: the two must agree
- * on where a row ends or a rewrite would splice into the wrong cell. The accumulated text there is
- * exactly `source.slice(start, end)` here, because the only characters that pass are contiguous.
- */
-function scanRows(csv: string): { start: number; end: number }[] {
-  const rows: { start: number; end: number }[] = [];
-  let start = 0;
-  let inQuotes = false;
-  for (let i = 0; i < csv.length; i++) {
-    const ch = csv[i];
-    if (ch === '"') {
-      if (inQuotes && csv[i + 1] === '"') {
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if ((ch === "\n" || (ch === "\r" && csv[i + 1] === "\n")) && !inQuotes) {
-      rows.push({ end: i, start });
-      if (ch === "\r") {
-        i += 1;
-      }
-      start = i + 1;
-    }
-  }
-  // The same test {@link parseCSV} applies to its final accumulated row, which is exactly this
-  // Slice: a trailing newline leaves whitespace behind, and that is not a row.
-  if (csv.slice(start).trim()) {
-    rows.push({ end: csv.length, start });
-  }
-  return rows;
-}
-
-/** Field spans within one row, mirroring {@link parseCSV}'s second pass. */
-function scanRowFields(csv: string, row: number, span: { start: number; end: number }): CsvField[] {
-  const line = csv.slice(span.start, span.end);
-  const fields: CsvField[] = [];
-  let fieldStart = 0;
-  let value = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        value += '"';
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      fields.push({
-        end: span.start + i,
-        row,
-        start: span.start + fieldStart,
-        value: value.trim(),
-      });
-      value = "";
-      fieldStart = i + 1;
-    } else {
-      value += ch;
-    }
-  }
-  fields.push({ end: span.end, row, start: span.start + fieldStart, value: value.trim() });
-  return fields;
-}
-
-/** Every field of a CSV source in document order, with the offsets a splice needs. */
-function scanFields(csv: string): CsvField[] {
-  return scanRows(csv).flatMap((span, row) => scanRowFields(csv, row, span));
-}
 
 /**
  * Write `value` into the space a field's raw text occupied, keeping that field's own conventions.
@@ -238,10 +174,7 @@ export function rewriteCSV(source: string, edits: readonly ValueEdit[]): string 
   }
   let out = "";
   let cursor = 0;
-  for (const field of scanFields(source)) {
-    if (field.row === 0) {
-      continue;
-    }
+  for (const field of scanRows(source).slice(1).flat()) {
     const to = replacements.get(field.value);
     if (to === undefined) {
       continue;
@@ -289,7 +222,7 @@ export function coerceCSVRows(
             data[key] = Number.isNaN(n) ? null : n;
           }
         } else if (def.type === "boolean") {
-          data[key] = data[key] === "true";
+          data[key] = String(data[key] ?? "").trim() === "true";
         } else if (def.type === "array") {
           const raw = String(data[key] ?? "").trim();
           data[key] = parseListLine(raw);

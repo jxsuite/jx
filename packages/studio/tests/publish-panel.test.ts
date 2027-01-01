@@ -440,7 +440,7 @@ describe("openPublishPanel — connect form", () => {
     await flush();
     expect(bodyText()).toContain("GitHub app is not installed");
     expect(part<HTMLAnchorElement>("install-link")?.href).toContain(
-      "cloudflare-pages/installations",
+      "cloudflare-workers-and-pages/installations",
     );
   });
 });
