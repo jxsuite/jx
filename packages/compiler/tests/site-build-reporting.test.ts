@@ -814,7 +814,10 @@ describe("buildSite — a reactive style value the built page cannot carry", () 
       children: [
         {
           children: [{ tagName: "slot" }],
-          style: { ":hover": { color: "${state.h}" }, color: "${state.c}" },
+          style: {
+            "@property --x": { "initial-value": "${state.h}" },
+            color: "${state.c}",
+          },
           tagName: "main",
         },
       ],
@@ -826,17 +829,17 @@ describe("buildSite — a reactive style value the built page cannot carry", () 
     }
     write("components/x-ref.json", {
       state: { face: "serif" },
-      style: { fontFamily: { $ref: "#/state/face" } },
+      style: { "@font-face": { fontFamily: { $ref: "#/state/face" } } },
       tagName: "x-ref",
     });
     const { errors, warnings } = await captured(() => buildSite(DIR));
     expect(errors).toEqual([]);
     const drops = dropWarnings(warnings);
-    const hover = drops.filter((w) => w.includes("color: ${state.h}"));
-    expect(hover).toHaveLength(1);
-    expect(hover[0]).toContain(":hover");
-    expect(hover[0]).toContain("pages/about.json");
-    expect(hover[0]).toContain("pages/index.json");
+    const property = drops.filter((w) => w.includes("initial-value: ${state.h}"));
+    expect(property).toHaveLength(1);
+    expect(property[0]).toContain("@property --x");
+    expect(property[0]).toContain("pages/about.json");
+    expect(property[0]).toContain("pages/index.json");
     expect(drops.some((w) => w.includes("color: ${state.c}"))).toBe(false);
     const component = drops.filter((w) => w.includes("fontFamily: #/state/face"));
     expect(component).toHaveLength(1);
@@ -865,9 +868,26 @@ describe("buildSite — a reactive style value the built page cannot carry", () 
     expect(dropWarnings(warnings)).toEqual([]);
   });
 
+  it("a nested template and a $ref warn nothing", async () => {
+    scaffold(DIR, { name: "Nested" });
+    write("pages/index.json", {
+      children: ["Hi"],
+      state: { c: "red" },
+      style: { ":hover": { color: "${state.c}" }, fontFamily: { $ref: "#/state/c" } },
+      tagName: "main",
+    });
+    const { errors, warnings } = await captured(() => buildSite(DIR));
+    expect(errors).toEqual([]);
+    expect(dropWarnings(warnings)).toEqual([]);
+  });
+
   it("a drop left by an earlier compile in the same process is not reported", async () => {
     scaffold(DIR, { name: "Clean" });
-    compileStyles({ children: [], style: { ":hover": { color: "${state.old}" } }, tagName: "p" });
+    compileStyles({
+      children: [],
+      style: { "@property --x": { "initial-value": "${state.old}" } },
+      tagName: "p",
+    });
     const { warnings } = await captured(() => buildSite(DIR));
     expect(dropWarnings(warnings)).toEqual([]);
   });

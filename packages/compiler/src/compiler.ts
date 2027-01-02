@@ -28,7 +28,11 @@ import {
   assertExpressionRules,
   takeDroppedReactiveStyles,
   carryStyleHandles,
+  buildComponentCSS,
+  escapeStyleText,
+  inlineStyleSources,
 } from "./shared.ts";
+import { resolveShadowMode } from "./shadow.ts";
 
 import { emitElementModule } from "./targets/compile-element.ts";
 import { compileStaticPage } from "./targets/compile-static.ts";
@@ -197,6 +201,14 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
       tagName,
     };
     const styleBlock = compileStyles(raw, raw.$media ?? {}, projectStyle);
+    /* The page's host element carries no style handle, so the reactive declarations of its own
+       style are rules keyed on the tag, as a site's component stylesheet writes them; the module
+       sets the variables they read (spec.md §9.1). */
+    const hostBlock =
+      resolveShadowMode(raw) === null &&
+      inlineStyleSources(raw.style, tagName, { host: "light" }).length > 0
+        ? `<style>\n${escapeStyleText(buildComponentCSS(tagName, raw.style, null, raw.$media ?? {}))}</style>`
+        : "";
 
     const html = `<!DOCTYPE html>
 <html lang="en">
@@ -205,7 +217,7 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
   ${pageImportMap({ litHtmlSrc, reactivitySrc, runtimeImports: opts.runtimeImports })}
-  ${styleBlock}
+  ${styleBlock}${hostBlock}
 </head>
 <body>
   <${tagName}></${tagName}>

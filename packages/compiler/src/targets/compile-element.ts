@@ -20,7 +20,7 @@ import {
   declaresParameters,
   handlerParamNames,
 } from "@jxsuite/schema/function-role";
-import { RESERVED_KEYS, camelToKebab, derivedStateKeys, formStateKeys } from "@jxsuite/runtime";
+import { RESERVED_KEYS, derivedStateKeys, formStateKeys } from "@jxsuite/runtime";
 import {
   ATTR_HELPER,
   DEFAULT_LIT_HTML_SRC,
@@ -72,6 +72,7 @@ import {
   authorClassValue,
   styleChildren,
   styleHandleOf,
+  inlineStyleSources,
   writesMergedClass,
   compileExpression,
   compileOperandSource,
@@ -1206,34 +1207,29 @@ function emitElementModuleText(
   /* The definition's root `attributes`, written on the host (spec.md §16.1) after the props merge
      and before the render, as the interpreter's `applyAttributes(this, def.attributes)` is. */
   lines.push(...hostAttributeLines(doc));
-  if (isNonNullObject(doc.style)) {
-    const dynamicStyles: [string, string][] = [];
-    for (const [prop, value] of Object.entries(doc.style)) {
-      if (
-        prop.startsWith(":") ||
-        prop.startsWith(".") ||
-        prop.startsWith("&") ||
-        prop.startsWith("[") ||
-        prop.startsWith("@")
-      ) {
-        continue;
+  /* The host's reactive values, set as the custom properties the component sheet reads (spec.md
+     §9.1), so the sheet's state blocks and breakpoints keep their say over each declaration. */
+  const hostSources = inlineStyleSources(doc.style, doc.tagName, { host: "light" });
+  if (hostSources.length > 0) {
+    const writes = hostSources.map(({ name, value }) => {
+      const write = (source: string) =>
+        `      this.style.setProperty(${JSON.stringify(name)}, String(${source} ?? ""));`;
+      if (isRef(value)) {
+        return { line: write(refExpression(value.$ref, "this.state")), namesState: false };
       }
-      // Only a template declaration is dynamic; nested blocks and literal values are static CSS.
-      if (isString(value) && value.includes("${")) {
-        dynamicStyles.push([camelToKebab(prop), value]);
-      }
-    }
-    if (dynamicStyles.length > 0) {
-      lines.push("    this.#effects.push(effect(() => {");
-      for (const [cssProp, value] of dynamicStyles) {
-        const expr = value.replaceAll(
-          /\$\{([^}]+)\}/g,
-          (_: string, e: string) => `\${${rewriteState(e, "this.state")}}`,
-        );
-        lines.push(`      this.style['${cssProp}'] = \`${expr}\`;`);
-      }
-      lines.push("    }));");
-    }
+      const template = rewriteState(value, "this.state", { code: false });
+      // A template may hand the scope itself to a helper, as a computed one may.
+      return {
+        line: write(templateValueSource(template)),
+        namesState: holesReadBareState(template),
+      };
+    });
+    lines.push(
+      "    this.#effects.push(effect(() => {",
+      ...(writes.some((write) => write.namesState) ? ["      const state = this.state;"] : []),
+      ...writes.map((write) => write.line),
+      "    }));",
+    );
   }
   /*
    * The slot emulation is a light-DOM construction: capture the host's children, render over them,
@@ -1651,7 +1647,7 @@ ${no}
     }
   }
 
-  const styleStr = emitStyleString(def.style);
+  const styleStr = emitStyleString(def.style, styleHandleOf(def));
   if (styleStr) {
     parts.push(`style="${styleStr}"`);
   }
@@ -1868,7 +1864,7 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
     }
   }
 
-  const styleStr = emitStyleString(mapDef.style);
+  const styleStr = emitStyleString(mapDef.style, styleHandleOf(mapDef));
   if (styleStr) {
     parts.push(`style="${styleStr}"`);
   }
@@ -2260,32 +2256,17 @@ function inlineHandlerBody(def: JxFunctionDef) {
 }
 
 /**
+ * The `style` attribute of a template element: the custom properties its rules read, each set from
+ * its live value (spec.md §9.1). Every declaration is a rule in the component's sheet.
+ *
  * @param {JxStyle | null | undefined} styleDef
- * @returns {string}
+ * @param {string | undefined} key - The element's style handle
+ * @returns {string} "" when the style holds nothing reactive
  */
-function emitStyleString(styleDef: JxStyle | null | undefined) {
-  if (!isNonNullObject(styleDef)) {
-    return "";
-  }
-
-  const parts: string[] = [];
-  for (const [prop, value] of Object.entries(styleDef)) {
-    if (
-      prop.startsWith(":") ||
-      prop.startsWith(".") ||
-      prop.startsWith("&") ||
-      prop.startsWith("[") ||
-      prop.startsWith("@")
-    ) {
-      continue;
-    }
-
-    // Only a template declaration is dynamic; nested blocks and literal values are static CSS.
-    if (isString(value) && value.includes("${")) {
-      const cssProp = camelToKebab(prop);
-      parts.push(`${cssProp}: ${toLitExpr(value)}`);
-    }
-  }
-
-  return parts.join("; ");
+function emitStyleString(styleDef: JxStyle | null | undefined, key: string | undefined) {
+  return inlineStyleSources(styleDef, key)
+    .map(({ name, value }) =>
+      isRef(value) ? `${name}: \${${refToExpr(value.$ref)}}` : `${name}: ${toLitExpr(value)}`,
+    )
+    .join("; ");
 }

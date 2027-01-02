@@ -91,6 +91,7 @@ import {
   authorClassValue,
   styleHandleOf,
   writesMergedClass,
+  inlineStyleSources,
 } from "../shared.ts";
 import {
   hasStructuredBody,
@@ -667,29 +668,20 @@ function buildClientElement(
     }
   }
 
-  // Dynamic style properties
-  if (isNonNullObject(def.style)) {
-    for (const [prop, val] of Object.entries(def.style)) {
-      if (
-        prop.startsWith(":") ||
-        prop.startsWith(".") ||
-        prop.startsWith("&") ||
-        prop.startsWith("[") ||
-        prop.startsWith("@")
-      ) {
-        continue;
-      }
-      if (isNonDeclarationValue(val)) {
-        continue;
-      }
-      if (isTemplateString(val)) {
-        const key = `_s${counter.s}`;
-        counter.s += 1;
-        bindAttrs.push(`:style.${camelToKebab(prop)}="${key}"`);
-        bindings.set(key, `() => \`${val}\``);
-        needsBind = true;
-      }
-    }
+  /* The custom properties the element's rules read their reactive values through, at any depth
+     (spec.md §9.1). ONE binding for all of them: two `:style` attributes on one tag are a duplicate
+     the parser discards. */
+  const sources = inlineStyleSources(def.style, styleHandleOf(def));
+  if (sources.length > 0) {
+    const key = `_s${counter.s}`;
+    counter.s += 1;
+    const pairs = sources.map(({ name, value }) => {
+      const source = isRefObject(value) ? stateRead(value.$ref) : templateValueSource(value);
+      return `[${JSON.stringify(name)}, ${source}]`;
+    });
+    bindAttrs.push(`:style="${key}"`);
+    bindings.set(key, `() => [${pairs.join(", ")}]`);
+    needsBind = true;
   }
 
   // Dynamic attributes
@@ -1092,32 +1084,17 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
     }
   }
 
-  /* Style → inline CSS, for templated declarations only. A literal declaration is a rule on the
+  /* Only custom properties, never a declaration (spec.md §9.1): every declaration is a rule on the
      element's handle in the page sheet (`collectStyles` walks row templates, `$switch` cases and
      mixed children), and an inline copy would outweigh that rule's own `:hover` and `@media`
-     blocks, so none is written. */
-  if (isNonNullObject(def.style)) {
-    const parts: string[] = [];
-    for (const [k, v] of Object.entries(def.style)) {
-      if (
-        k.startsWith(":") ||
-        k.startsWith(".") ||
-        k.startsWith("&") ||
-        k.startsWith("[") ||
-        k.startsWith("@")
-      ) {
-        continue;
-      }
-      if (isNonDeclarationValue(v)) {
-        continue;
-      }
-      if (isTemplateString(String(v))) {
-        parts.push(`${camelToKebab(k)}: ${mapRefsToLit(String(v))}`);
-      }
-    }
-    if (parts.length > 0) {
-      attrs += ` style="${parts.join("; ")}"`;
-    }
+     blocks. The row sets the ones its rules read. */
+  const variables = inlineStyleSources(def.style, styleHandleOf(def)).map(({ name, value }) =>
+    isRefObject(value)
+      ? `${name}: \${${mapRefToClientExpr(value.$ref)}}`
+      : `${name}: ${mapRefsToLit(value)}`,
+  );
+  if (variables.length > 0) {
+    attrs += ` style="${variables.join("; ")}"`;
   }
 
   // Event handlers in map template
@@ -1575,13 +1552,14 @@ function emitClientModule(
     lines.push(
       "        if (parts[0] === 'render') {",
       "          __jxBind(key, (v) => { render(v, el); });",
-      "        } else if (parts[0] === 'style' && parts.length > 1) {",
+      "        } else if (parts[0] === 'style') {",
     );
   } else {
-    lines.push("        if (parts[0] === 'style' && parts.length > 1) {");
+    lines.push("        if (parts[0] === 'style') {");
   }
   lines.push(
-    "          __jxBind(key, (v) => { el.style[parts[1]] = v; });",
+    // The custom properties the element's rules read, each a `[name, value]` pair.
+    "          __jxBind(key, (v) => { for (const [n, x] of v) el.style.setProperty(n, x == null ? '' : String(x)); });",
     "        } else if (parts[0] === 'prop' && parts.length > 1) {",
     "          const name = key;",
     "          const k = parts[1];",
@@ -1638,19 +1616,6 @@ function emitClientModule(
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Whether a style entry is something other than one declaration value: a nested block, a block
- * list, a `$ref`, or a JSON `null`. None of those is emitted as an inline declaration.
- *
- * @param {JxStyle[string] | null} value
- * @returns {boolean}
- */
-function isNonDeclarationValue(
-  value: JxStyle[string] | null,
-): value is Exclude<JxStyle[string], string | number | undefined> | null {
-  return value === null || isNonNullObject(value);
-}
 
 /**
  * Lower a `$ref` to the JS expression that reads it inside a map callback, where a `$map` pointer

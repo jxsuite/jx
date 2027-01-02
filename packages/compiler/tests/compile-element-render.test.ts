@@ -21,6 +21,7 @@ import { Window } from "happy-dom";
 import type { Element, HTMLElement } from "happy-dom";
 import { compileElement } from "../src/targets/compile-element";
 import { buildSite } from "../src/site/site-build";
+import { styleVariable } from "../src/shared";
 
 const TMP = resolve(import.meta.dir, "__test-element-render__");
 
@@ -230,6 +231,49 @@ describe("compiled element — a value-returning handler", () => {
       setTimeout(r, 20);
     });
     expect(el.querySelector("#open")?.textContent).toBe("true");
+  });
+});
+
+describe("compiled element — reactive styles are variables", () => {
+  test("the host and a child hold their values as custom properties and follow state", async () => {
+    const { files } = await compileElement({
+      children: [
+        { onclick: { $ref: "#/state/recolor" }, style: { color: "${state.c}" }, tagName: "button" },
+      ],
+      state: {
+        c: "red",
+        recolor: { $prototype: "Function", body: "state.c = 'blue';" },
+      },
+      style: { ":hover": { height: "${state.c === 'red' ? '1px' : '2px'}" } },
+      tagName: "ls-tinted",
+    });
+    writeFileSync(resolve(TMP, "tinted.js"), files[0]!.content, "utf8");
+    await import(resolve(TMP, "tinted.js"));
+    win.document.body.innerHTML = "<ls-tinted></ls-tinted>";
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+    // SAFETY: happy-dom builds both tags as HTML elements, which is what carries `style`.
+    const el = rendered(win.document.querySelector("ls-tinted"), "ls-tinted") as HTMLElement;
+    // SAFETY: as above.
+    const child = rendered(el.querySelector("button"), "button") as HTMLElement;
+    const hostName = styleVariable("ls-tinted", "${state.c === 'red' ? '1px' : '2px'}");
+    const childName = styleVariable("ls-tinted-0", "${state.c}");
+    expect(el.style.getPropertyValue(hostName)).toBe("1px");
+    expect(child.style.getPropertyValue(childName)).toBe("red");
+
+    child.dispatchEvent(new win.Event("click", { bubbles: true }));
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+
+    expect(el.style.getPropertyValue(hostName)).toBe("2px");
+    expect(child.style.getPropertyValue(childName)).toBe("blue");
+    // No declaration is written inline, on either element.
+    for (const node of [el, child]) {
+      expect(node.style.getPropertyValue("color")).toBe("");
+      expect(node.style.getPropertyValue("height")).toBe("");
+    }
   });
 });
 

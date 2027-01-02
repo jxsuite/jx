@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { escapeTextContent, keepSlotted } from "../src/shared";
+import { escapeTextContent, keepSlotted, styleVariable } from "../src/shared";
 import { compileStaticPage } from "../src/targets/compile-static";
 import type { JsonObject, JxDocument, JxElement } from "@jxsuite/schema/types";
 
@@ -48,7 +48,19 @@ describe("compileStaticPage", () => {
     const { html } = compileStaticPage(doc, baseOpts);
     expect(html).toContain("<code>x ${state.a} y</code>");
     expect(html).toContain('title="${state.a}"');
-    expect(html).toContain("color: ${state.a}");
+    // The style's text is written as it stands too, in the variable the element's rule reads.
+    expect(html).toContain(`style="${styleVariable("jx-0", "${state.a}")}: \${state.a}"`);
+  });
+
+  test("a page element's template reads a variable the element sets", () => {
+    const doc: JxDocument = {
+      children: [{ style: { ":hover": { color: "${state.c}" } }, tagName: "p" }],
+      state: { c: "red" },
+    };
+    const { html } = compileStaticPage(doc, baseOpts);
+    const name = styleVariable("jx-0", "${state.c}");
+    expect(html).toContain(`.jx-0:hover { color: var(${name}) }`);
+    expect(html).toContain(`<p class="jx-0" style="${name}: red"></p>`);
   });
 
   test("generates valid HTML document", () => {
