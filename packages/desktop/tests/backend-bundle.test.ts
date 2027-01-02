@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -138,6 +146,17 @@ describe("the backend bundle is a Node program", () => {
 });
 
 describe("staging and failure", () => {
+  test("the core schemas resolve from the bundle's own directory", async () => {
+    const outdir = mkdtempSync(join(tmpdir(), "jx-backend-schema-"));
+    try {
+      const { entry } = await bundleBackend(outdir, { stageModules: false });
+      const core = createRequire(entry).resolve("@jxsuite/schema/schema.json");
+      expect(core).toBe(join(realpathSync(outdir), "node_modules/@jxsuite/schema/schema.json"));
+    } finally {
+      rmSync(outdir, { force: true, recursive: true });
+    }
+  }, 120_000);
+
   test("a staged package arrives with its dependency closure, as real files", () => {
     const outdir = mkdtempSync(join(tmpdir(), "jx-backend-stage-"));
     try {

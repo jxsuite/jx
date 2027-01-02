@@ -10,18 +10,18 @@
  * `package.nix` all call {@link bundleBackend}, so there is one bundle, not three. Four facts about
  * it are easy to get wrong, so they are written down once, here:
  *
- * - Some modules cannot be inlined and are not needed: the prettier plugins are optional formats the
- *   code service reaches by `import()` and answers "not installed" for when they are absent. They
- *   stay external and unstaged.
- * - Inlined modules that read their own data files do it relative to `import.meta.dirname`, which in
- *   a bundle is the directory of `index.js`. The directories they read are copied beside it at
+ * - Some modules cannot be inlined and are not needed: the prettier plugins are optional formats
+ *   the code service reaches by `import()` and answers "not installed" for when they are absent.
+ *   They stay external and unstaged.
+ * - Inlined modules that read their own data files do it relative to `import.meta.dirname`, which
+ *   in a bundle is the directory of `index.js`. The directories they read are copied beside it at
  *   exactly the names in {@link BACKEND_DATA}. The live preview's browser modules (the runtime a
  *   previewed page imports, and the body eraser) are found the same way, but they are built rather
  *   than copied: {@link stagePreviewBundles} bundles them from source into `@jxsuite/server`'s
  *   `PREVIEW_BUNDLES_DIR`. Without them every page Open in Browser showed was blank, because the
  *   page's script imports the runtime and the bundle had none to serve.
- * - Some packages find files of their own by path at run time, which no bundler can follow: `esbuild`
- *   loads a platform binary from a sibling package, and Arborist resolves its own helpers
+ * - Some packages find files of their own by path at run time, which no bundler can follow:
+ *   `esbuild` loads a platform binary from a sibling package, and Arborist resolves its own helpers
  *   (`node-gyp`'s path, `@npmcli/run-script`). They stay external ({@link BACKEND_NATIVES}) and are
  *   staged as REAL files: a `node_modules` beside the bundle, closed under their installed
  *   dependencies, so the binary that ships is the one this host installed. The release lanes build
@@ -158,6 +158,17 @@ export const BACKEND_DATA: readonly { from: string; to: string }[] = [
   { from: "../starters/registry.json", to: "registry.json" },
   { from: "../starters/sites", to: "sites" },
   { from: "../catalog/catalog.json", to: "catalog.json" },
+  // The core schemas are resolved by name from the bundle's own directory when a project's entry
+  // Schemas are composed (`@jxsuite/compiler/schema-command`). Only the data: the package's code is
+  // Inlined in the bundle, so its dependencies are not staged.
+  ...[
+    "package.json",
+    "schema.json",
+    "project-schema.json",
+    "class-schema.json",
+    "extension-manifest.schema.json",
+    "schemas",
+  ].map((name) => ({ from: `../schema/${name}`, to: `node_modules/@jxsuite/schema/${name}` })),
 ];
 
 /** Packages staged as `node_modules/<name>` beside the bundle, for the by-name resolution above. */

@@ -377,7 +377,7 @@ let failed = 0;
 
 /* The by-name resolution the compiler does from the backend's own directory, on the same runtime,
    resolving what `BACKEND_MODULES` staged. */
-for (const name of ["lit-html", "@vue/reactivity"]) {
+for (const name of ["lit-html", "@vue/reactivity", "@jxsuite/schema/schema.json"]) {
   const from = JSON.stringify(join(resolve(backend, ".."), "index.js"));
   const probe = Bun.spawnSync(
     [
