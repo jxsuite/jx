@@ -9,8 +9,8 @@
  *   `browse/library-pane.ts`) and its saved grid views beneath it (`grid/grid-layout.ts`), and **+
  *   New collection** at the foot. Choosing one shows it in the Content home
  *   (`content.showCollection`); choosing a saved view opens the collection's grid on it.
- * - **One collection's entries**, while an entry of it is the focused document: thumbnail, title and
- *   status (`content/entry-summaries.ts`), under **‹ <Collection>** to go back, with **+ New
+ * - **One collection's entries**, while an entry of it is the focused document: thumbnail, title
+ *   and status (`content/entry-summaries.ts`), under **‹ <Collection>** to go back, with **+ New
  *   <item>** at the foot. Choosing one opens it where it is written (`content/entry-open.ts`).
  *
  * The markup is `surfaces/collections-panel.json`; this module is the flow. It is registered with
@@ -280,16 +280,20 @@ let _standing: StandingPanel | null = null;
 
 /** Mount the surface into `host`, or bring the one already there up to date. */
 function mountInto(host: HTMLElement): void {
+  /* Read before looking at what stands: the first read starts the count scan, whose state change
+     repaints the Navigator and re-enters here before this call ends. Looking first, both calls found
+     nothing standing and each mounted a list, so the sidebar drew every collection twice. */
+  const values = collectionsPanelValues();
   if (_standing && (_standing.host !== host || !_standing.handle.connected())) {
     _standing.handle.dispose();
     _standing = null;
   }
   if (_standing) {
-    _standing.handle.update(collectionsPanelValues());
+    _standing.handle.update(values);
     return;
   }
   _standing = {
-    handle: mountCollectionsPanelSurface(host, collectionsPanelValues(), ACTIONS),
+    handle: mountCollectionsPanelSurface(host, values, ACTIONS),
     host,
   };
 }

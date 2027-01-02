@@ -470,6 +470,25 @@ describe("while an entry is being written", () => {
 });
 
 describe("mounting", () => {
+  test("the first paint, which starts the count scan and is repainted by it, draws one list", async () => {
+    const record = getPanel("collections")!;
+    let standing = false;
+    const draw = () => {
+      record.afterRender!({ deps: NO_DEPS, doc: null, rerender: draw }, host);
+    };
+    const runner = effect(() => {
+      record.track?.(null);
+      if (standing) {
+        draw();
+      }
+    });
+    stopPainting = () => runner.effect.stop();
+    standing = true;
+    draw();
+    await flush(10);
+    expect(host.querySelectorAll('[part="collections"]')).toHaveLength(1);
+  });
+
   test("a second paint into the same box updates the standing document", async () => {
     await paint();
     const first = host.firstElementChild;
