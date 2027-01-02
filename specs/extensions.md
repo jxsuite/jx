@@ -665,7 +665,9 @@ A class provides connections iff it has a top-level `connector` object: a databa
   "provider": "d1",
   "kind": "sqlite",
   "local": "sqlite",
-  "module": "@jxsuite/connector/d1"
+  "module": "@jxsuite/connector/d1",
+  "section": "connections",
+  "entrySchema": { "type": "object" }
 }
 ```
 
@@ -678,7 +680,7 @@ A class provides connections iff it has a top-level `connector` object: a databa
 | `local`       | The provider whose class stands in for this one in the dev and desktop servers. Their data mount, studio data routes and studio schema push resolve this connector to the registered class whose `provider` equals `local`, or to its own class when none is registered. `"sqlite"` stands it in with a local SQLite file (`.jx/data/<connection>.sqlite`, auto-synced on first use). The generated site worker always imports the connector's own `module`.                                                                                           |
 | `module`      | Bare import specifier for the provider's implementation. The generated site worker imports the provider class from it statically (`import { D1 } from "@jxsuite/connector/d1"`) and hands it to mounts via `options.connectors`; required for a deployable build when any section entry, or any state entry a mount serves (§11.2), names this `provider` (Workers cannot import filesystem paths), unless the class carries its own module (spec.md §22.7), which the worker then imports by its `jx-script:` specifier, bundled from the class file. |
 
-A connector names no serving module. The `data` section's owner, `Data.class.json`, is the one data mount (§11: `/_jx/data`, order 20). Hosts hand it the provider classes in `options.connectors`, keyed by `provider`, and it opens each connection through that class's `dialect` capability (§8). A provider therefore joins the data mount by declaring this block and the connector capabilities. A `"storage"` provider is never imported by the generated worker and needs no `module`: the build and the authoring hosts open stores (§8.7), and no mount does. The block is open: a key a provider adds for its own use validates, and no host reads it.
+A connector names no serving module. The `data` section's owner, `Data.class.json`, is the one data mount (§11: `/_jx/data`, order 20). Hosts hand it the provider classes in `options.connectors`, keyed by `provider`, and it opens each connection through that class's `dialect` capability (§8). A provider therefore joins the data mount by declaring this block and the connector capabilities. A database provider also names `section: "connections"` with an `entrySchema` (`{ "type": "object" }` when it adds no keys): once one provider names that section, the composed project schema accepts only the providers that do. A `"storage"` provider is never imported by the generated worker and needs no `module`: the build and the authoring hosts open stores (§8.7), and no mount does. The block is open: a key a provider adds for its own use validates, and no host reads it.
 
 ---
 

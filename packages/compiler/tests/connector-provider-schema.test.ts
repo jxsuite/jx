@@ -21,10 +21,10 @@ function writeFile(relPath: string, content: JsonObject) {
   writeFileSync(abs, JSON.stringify(content, null, 2), "utf8");
 }
 
-async function validateConnections(connections: JsonObject) {
+async function validateConnections(connections: JsonObject, extra = ["./acme"]) {
   writeFile("project.json", {
     connections,
-    extensions: ["@jxsuite/connector", "./acme"],
+    extensions: ["@jxsuite/connector", ...extra],
     name: "Provider Fixture",
   });
   await writeProjectSchemas(TMP);
@@ -69,5 +69,19 @@ describe("a project with a third-party database provider", () => {
   it("refuses a provider no enabled extension has", async () => {
     const result = await validateConnections({ main: { provider: "nosuch" } });
     expect(result.valid).toBe(false);
+  });
+});
+
+describe("a project with only the connector", () => {
+  it("accepts the three built-in connections", async () => {
+    const result = await validateConnections(
+      {
+        cloud: { binding: "DB", provider: "d1" },
+        local: { provider: "sqlite" },
+        pg: { provider: "supabase", urlEnv: "SUPABASE_DB_URL" },
+      },
+      [],
+    );
+    expect(result.issues).toEqual([]);
   });
 });
