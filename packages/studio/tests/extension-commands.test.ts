@@ -25,12 +25,7 @@ import { packageFailureKey } from "../src/services/package-problems";
 import type { CommandContext } from "../src/commands/context";
 import type { ExtensionCatalogEntry } from "../src/types";
 
-const IDS = [
-  "project.enableExtension",
-  "project.disableExtension",
-  "packages.remove",
-  "packages.install",
-] as const;
+const IDS = ["project.enableExtension", "project.disableExtension", "packages.remove"] as const;
 
 const PARSER: ExtensionCatalogEntry = {
   installed: false,
@@ -499,5 +494,13 @@ describe("packages.install", () => {
     expect(installs).toBe(2);
     expect(problems).toEqual([]);
     expect(toasts.map((toast) => toast.message)).toEqual(["Dependencies installed."]);
+  });
+});
+
+describe("packages.install where nothing can install", () => {
+  test("is not offered", () => {
+    const { platform } = installMockPlatform();
+    delete platform.installDependencies;
+    expect(registryWith(true).isEnabled("packages.install")).toBe(false);
   });
 });

@@ -423,7 +423,7 @@ export function extensionCommands(): AnyCommand[] {
       level: "project",
       menus: ["palette"],
       requires: "an open project",
-      enablement: (ctx) => ctx.project.open,
+      enablement: (ctx) => ctx.project.open && Boolean(getPlatform().installDependencies),
       undo: "none",
       run: async () => reinstallDependencies(),
       title: "Reinstall Dependencies",
@@ -432,7 +432,7 @@ export function extensionCommands(): AnyCommand[] {
 }
 
 /**
- * Register the three records.
+ * Register the records.
  *
  * @param {CommandRegistry} registry
  */

@@ -735,6 +735,29 @@ describe("file operations", () => {
     }
   });
 
+  test("a file subscriber that joins an open stream still re-binds after the next restart", () => {
+    const original = eventSourceSlot.EventSource;
+    eventSourceSlot.EventSource = FakeEventSource;
+    try {
+      route("/__studio/activate", () => json({ ok: true }));
+      const p = createDevServerPlatform();
+      const stopConnection = p.subscribeConnection!(() => {});
+      const es = FakeEventSource.last;
+      es?.emit("open", "");
+      p.projectRoot = "site";
+      const stop = p.subscribeFileEvents(() => {});
+      const before = callsTo("/__studio/activate").length;
+      es?.emit("error", "");
+      es?.emit("open", "");
+      expect(callsTo("/__studio/activate").length).toBe(before + 1);
+      stop();
+      stopConnection();
+      p.projectRoot = "";
+    } finally {
+      eventSourceSlot.EventSource = original;
+    }
+  });
+
   test("createDirectory is a no-op that resolves without fetching", async () => {
     const p = createDevServerPlatform();
     await p.createDirectory("anything");

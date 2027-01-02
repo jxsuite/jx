@@ -320,7 +320,7 @@ describe("checks", () => {
       text: "Built with 2 error(s): Error compiling /: no addon",
     });
     expect(notes.at(-1)).toMatchObject({
-      options: { detail: errors.join("\n\n"), key: "publish:build" },
+      options: { detail: errors.join("\n\n"), key: "project.buildSite" },
       severity: "error",
     });
   });

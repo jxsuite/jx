@@ -2,7 +2,7 @@
 import { flush, installMockPlatform } from "./harness";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
-import { ensureDependenciesInstalled } from "../src/packages/ensure-deps";
+import { ensureDependenciesInstalled, installDependencies } from "../src/packages/ensure-deps";
 import { problems, resetNotifications } from "../src/services/notify";
 import { activities, resetActivities } from "../src/panels/activity-panel";
 
@@ -105,6 +105,18 @@ describe("ensureDependenciesInstalled", () => {
     await ensureDependenciesInstalled();
     await flush();
     expect(problems).toEqual([]);
+  });
+
+  test("a second request waits for the install under way", async () => {
+    let installs = 0;
+    installMockPlatform({
+      installDependencies: async () => {
+        installs += 1;
+        return { ok: true };
+      },
+    });
+    await Promise.all([installDependencies("One"), installDependencies("Two")]);
+    expect(installs).toBe(1);
   });
 
   test("skips install entirely in automation mode (never mutates the project)", async () => {

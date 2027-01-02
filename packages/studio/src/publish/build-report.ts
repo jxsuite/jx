@@ -4,7 +4,11 @@
  * Problem carries the rest.
  *
  * @license MIT
+ * @docs studio/publish
  */
+
+/** One key for the build's report, shared by Check build and Build site so either can clear it. */
+export const BUILD_PROBLEM = "project.buildSite";
 
 /** The longest first line a check row shows before it is cut. */
 const HEADLINE_LENGTH = 160;

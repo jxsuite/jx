@@ -123,7 +123,7 @@ export function showProgressModal(opts: ProgressModalOptions): ProgressModalHand
     },
     fail(message: string, key?: string, action?: string) {
       // The error view is not rendered here any more: it is the Problems row, with the log as its
-      // `detail`, and it is still on screen tomorrow. Three of the four call sites hand over a
+      // `detail`, and it is still on screen tomorrow. Callers that hand over a
       // CAPTURED LOG as their message — `result.log ?? "Install failed"` — so a multi-line one
       // Is split the way the old view split it: "<title> failed" as the headline, the whole text
       // As the detail. A Problems list whose first row is 400 lines of `bun` output is not a list.

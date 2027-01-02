@@ -277,10 +277,13 @@ export function setDocumentSavedListener(
   _onDocumentSaved = listener;
 }
 
+/** What a file's failed save is filed under, so the save that works can take it off. */
+const saveProblemKey = (tab: Tab): string => `save:${tab.documentPath ?? tab.id}`;
+
 function reportSaved(tab: Tab) {
   // An earlier save of this file that failed is fixed, so its Problem goes.
-  const saveKey = `save:${tab.documentPath ?? tab.id}`;
-  clearProblems((record) => record.key === saveKey);
+  const keys = new Set([saveProblemKey(tab), `component:${tab.documentPath}`]);
+  clearProblems((record) => record.key !== undefined && keys.has(record.key));
   const doc = tab.doc.document;
   _onDocumentSaved(tab.documentPath, doc, tab);
   const warning =
@@ -476,7 +479,7 @@ export async function saveFile(tab: Tab | null = activeTab.value): Promise<boole
         atTabPath(tab, {
           action: "file.save",
           detail: errorMessage(error),
-          key: `save:${tab.documentPath ?? tab.id}`,
+          key: saveProblemKey(tab),
           source: "Save",
         }),
       );

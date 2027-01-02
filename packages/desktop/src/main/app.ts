@@ -679,10 +679,10 @@ export async function startApp(
         break;
       }
       case "quit": {
-        quitting = true;
         if (noticesShowing > 0) {
           quitAfterNotices = true;
         } else {
+          quitting = true;
           app.quit();
         }
         break;
@@ -729,7 +729,7 @@ export async function startApp(
       backendLost = true;
       notify(
         ready
-          ? "Jx Studio's background process stopped, so Jx Studio has to close. Copy anything you have not saved, choose OK, then open Jx Studio again."
+          ? "Jx Studio's background process stopped, so Jx Studio has to close. If you can, copy anything you have not saved. Then choose OK and open Jx Studio again."
           : "Jx Studio couldn't start its background process, so it has to close. Choose OK, then open Jx Studio again. If this keeps happening, reinstall it.",
       );
     });

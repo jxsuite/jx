@@ -56,7 +56,7 @@ import { getNodeAtPath, nodeLabel, projectState } from "../store";
 import { activeRegistry } from "../commands/active-registry";
 import { runActiveReported, runReported } from "../commands/run-reported";
 import { clearProblems, notify } from "../services/notify";
-import { buildErrorDetail, buildErrorHeadline } from "../publish/build-report";
+import { BUILD_PROBLEM, buildErrorDetail, buildErrorHeadline } from "../publish/build-report";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
 import { openMenu } from "./menu";
@@ -517,7 +517,7 @@ export async function runBuildSite() {
 }
 
 /** One notification key for the build, kept apart so a build report never replaces a preview's. */
-const BUILD_SITE = "project.buildSite";
+const BUILD_SITE = BUILD_PROBLEM;
 
 /** One notification key for the whole flow, so building → built → failed replaces rather than piles. */
 const OPEN_IN_BROWSER = "view.openInBrowser";

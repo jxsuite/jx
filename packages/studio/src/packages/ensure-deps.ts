@@ -11,6 +11,7 @@
  * enables the markdown extension. The caller re-fetches on a true.
  */
 
+import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform } from "../platform";
 import { showProgressModal } from "../ui/progress-modal";
 import { REINSTALL, clearPackageFailure, packageFailureKey } from "../services/package-problems";
@@ -45,6 +46,16 @@ export async function ensureDependenciesInstalled(): Promise<boolean> {
  * @returns {Promise<boolean>} Whether the install succeeded.
  */
 export async function installDependencies(title: string): Promise<boolean> {
+  _installing ??= runInstall(title).finally(() => {
+    _installing = null;
+  });
+  return _installing;
+}
+
+/** The install under way, which a second request waits for instead of starting another. */
+let _installing: Promise<boolean> | null = null;
+
+async function runInstall(title: string): Promise<boolean> {
   const platform = getPlatform();
   if (!platform.installDependencies) {
     return false;
@@ -60,7 +71,7 @@ export async function installDependencies(title: string): Promise<boolean> {
     }
     reason = result.log ?? "";
   } catch (error) {
-    reason = error instanceof Error ? error.message : String(error);
+    reason = errorMessage(error);
   }
   const [first = "", ...rest] = reason.trim().split("\n");
   if (rest.length > 0) {

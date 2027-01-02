@@ -29,6 +29,7 @@
  * @docs studio/projects/settings
  */
 
+import { errorMessage } from "@jxsuite/schema/parse";
 import {
   ALL_PACKAGES,
   JXSUITE_UPDATE,
@@ -142,7 +143,7 @@ async function withBusy(run: PackagesRun, fn: () => Promise<void>, spec?: string
   } catch (error) {
     /* The installer resolves every dependency at once, so its first line can name a package other
        than the one being changed. The headline says which change failed. */
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = errorMessage(error);
     const [first = "", ...rest] = reason.trim().split("\n");
     if (rest.length > 0) {
       progress.log(reason);
@@ -150,6 +151,8 @@ async function withBusy(run: PackagesRun, fn: () => Promise<void>, spec?: string
     progress.fail(
       `${failureHeadline(run, spec)}: ${first}`,
       spec === undefined ? undefined : packageFailureKey(spec),
+      // A failed reinstall keeps its button.
+      spec === REINSTALL ? "packages.install" : undefined,
     );
   } finally {
     _run = null;

@@ -4,6 +4,7 @@
  * file, and why.
  *
  * @license MIT
+ * @docs studio/interface/problems-and-progress
  */
 
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
@@ -38,7 +39,7 @@ async function filesUnder(dir: string): Promise<string[]> {
 
 /** Why the file at `path` does not read, or `null` when it does or is not a document. */
 async function parseFailure(path: string): Promise<string | null> {
-  const isFormat = formatForPath(path) !== undefined;
+  const isFormat = formatForPath(path)?.documentKinds.includes("component") ?? false;
   if (!isFormat && !path.endsWith(".json")) {
     return null;
   }

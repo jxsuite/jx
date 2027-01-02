@@ -89,6 +89,8 @@ describe("a component file that does not read", () => {
     const files = {
       "components/card.json": '{ "tagName": "x-card"',
       "components/nav.json": '{ "tagName": "x-nav" }',
+      // A data file kept beside the components is not one of them.
+      "components/rows.csv": '"',
       // Nobody has written this one yet, so it is not reported.
       "components/new.json": "",
     };

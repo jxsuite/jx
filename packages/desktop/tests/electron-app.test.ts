@@ -529,6 +529,17 @@ describe("the app's life", () => {
     expect(fake.messageBoxes).toEqual([]);
   });
 
+  test("a quit that was called off does not silence a later crash", async () => {
+    const { backend, fake } = await started();
+    backend.emit({ type: "ready" });
+    backend.emit({ message: "That folder has no project.", type: "notice" });
+    backend.emit({ type: "quit" });
+    // The user opens something while the notice is still up, which calls the quit off.
+    fake.emitApp("open-file", { preventDefault: () => {} }, "/p/site/page.json");
+    backend.exit();
+    expect(fake.messageBoxes.at(-1)?.message).toContain("background process stopped");
+  });
+
   test("the backend does not outlive the app", async () => {
     const { backend, fake } = await started();
     fake.emitApp("will-quit");

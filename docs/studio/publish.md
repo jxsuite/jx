@@ -8,6 +8,7 @@ code:
   - packages/studio/src/surfaces/publish-workspace.ts
   - packages/studio/src/surfaces/publish-workspace.json
   - packages/studio/src/publish/publish-changes.ts
+  - packages/studio/src/publish/build-report.ts
   - packages/studio/src/publish/protected-branch.ts
   - packages/studio/src/publish/publish-quick.ts
   - packages/studio/src/surfaces/publish-quick.ts

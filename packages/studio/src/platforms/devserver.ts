@@ -410,9 +410,17 @@ export function createDevServerPlatform() {
    */
   let _reload: EventSource | null = null;
   let _reloadUsers = 0;
+  /** How often the current stream has opened, counted for the stream and not per subscriber. */
+  let _reloadOpens = 0;
 
-  function openReload() {
-    _reload ??= new EventSource("/__reload");
+  function acquireReloadStream() {
+    if (!_reload) {
+      _reload = new EventSource("/__reload");
+      _reloadOpens = 0;
+      _reload.addEventListener("open", () => {
+        _reloadOpens += 1;
+      });
+    }
     const source = _reload;
     _reloadUsers += 1;
     let released = false;
@@ -896,11 +904,9 @@ export function createDevServerPlatform() {
       if (typeof EventSource === "undefined") {
         return () => {};
       }
-      const { release, source: es } = openReload();
-      let opens = 0;
+      const { release, source: es } = acquireReloadStream();
       const onOpen = () => {
-        opens += 1;
-        if (opens > 1) {
+        if (_reloadOpens > 1) {
           reclaimBinding();
         }
       };
@@ -946,7 +952,7 @@ export function createDevServerPlatform() {
       if (typeof EventSource === "undefined") {
         return () => {};
       }
-      const { release, source: es } = openReload();
+      const { release, source: es } = acquireReloadStream();
       let online = true;
       const onError = () => {
         if (online) {
