@@ -197,6 +197,35 @@ describe("image-transform", () => {
       expect(imgOf(doc).style).toEqual({ borderRadius: "8px", width: "100%" });
     });
 
+    test("an image inside a <picture> the author wrote keeps its author's sources", async () => {
+      const doc: any = {
+        children: [
+          { attributes: { media: "(min-width: 600px)", srcset: "/wide.avif" }, tagName: "source" },
+          { attributes: { src: "/images/hero.png" }, tagName: "img" },
+        ],
+        tagName: "picture",
+      };
+
+      await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
+
+      expect(doc.children.map((child: any) => child.tagName)).toEqual(["source", "img"]);
+      expect(doc.children[1].attributes.srcset).toBeUndefined();
+      expect(doc.children[1].attributes.src).toBe("/images/hero.png");
+    });
+
+    test("a slot name stays on the outermost element", async () => {
+      const doc: any = {
+        attributes: { slot: "media", src: "/images/hero.png" },
+        tagName: "img",
+      };
+
+      await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
+
+      expect(doc.tagName).toBe("picture");
+      expect(doc.attributes.slot).toBe("media");
+      expect(imgOf(doc).attributes.slot).toBeUndefined();
+    });
+
     // A rule keyed on the author's class or id describes the image, exactly as its `style` does.
     test("an authored className and id move onto the img, not the picture", async () => {
       const doc: any = {

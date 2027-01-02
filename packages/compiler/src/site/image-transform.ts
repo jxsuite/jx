@@ -432,9 +432,10 @@ async function walkAndTransform(
   node: JxMutableNode | JxDocument,
   pass: ImagePass,
   containerWidth: number | null = null,
+  inPicture = false,
 ) {
   if (node.tagName === "img") {
-    const wrapped = await transformImgNode(node, pass, containerWidth);
+    const wrapped = await transformImgNode(node, pass, containerWidth, inPicture);
     // Wrapping rewrote this node into a `<picture>` whose children this pass just authored.
     // Descending into them would find the `<img>` and wrap it again, forever.
     if (wrapped) {
@@ -455,7 +456,7 @@ async function walkAndTransform(
   // Every descendant is bounded by the narrowest literal max-width or width above it.
   const inner = containerWidthOf(node, containerWidth);
   for (const child of templateChildren(node)) {
-    await walkAndTransform(child, pass, inner);
+    await walkAndTransform(child, pass, inner, inPicture || node.tagName === "picture");
   }
 }
 
@@ -832,6 +833,7 @@ async function transformImgNode(
   node: JxMutableNode | JxDocument,
   pass: ImagePass,
   containerWidth: number | null = null,
+  inPicture = false,
 ): Promise<boolean> {
   const { config } = pass;
   if (!node.attributes) {
@@ -844,8 +846,9 @@ async function transformImgNode(
   const variants = config.optimize
     ? await resolveVariants(
         attrs.src,
-        // An image that already carries a candidate list is its author's, as in the innerHTML half.
-        attrs["data-no-optimize"] !== undefined || attrs.srcset !== undefined,
+        /* An image that already carries a candidate list is its author's, and so is one inside a
+           `<picture>` the author wrote, as in the innerHTML half. */
+        inPicture || attrs["data-no-optimize"] !== undefined || attrs.srcset !== undefined,
         pass,
       )
     : null;
@@ -905,6 +908,9 @@ function wrapInPicture(
   const inheritedSizes = imgAttrs.sizes ?? sizes;
   delete imgAttrs.srcset;
   delete imgAttrs.sizes;
+  // A named slot is read from the outermost element, which is now the picture.
+  const { slot } = imgAttrs;
+  delete imgAttrs.slot;
   const img: JxMutableNode = { attributes: imgAttrs, tagName: "img" };
   if (node.style !== undefined) {
     img.style = node.style;
@@ -933,7 +939,7 @@ function wrapInPicture(
   children.push(img);
 
   node.tagName = "picture";
-  node.attributes = { style: PICTURE_STYLE };
+  node.attributes = slot === undefined ? { style: PICTURE_STYLE } : { slot, style: PICTURE_STYLE };
   node.children = children;
 }
 
