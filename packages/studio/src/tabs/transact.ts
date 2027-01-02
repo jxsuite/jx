@@ -138,6 +138,11 @@ export function setTransactGate(fn: TransactGate | null) {
   _transactGate = fn;
 }
 
+/** Whether a person's edit to this tab would be refused now. The gate says so to the author. */
+export function transactRefused(tab: Tab): boolean {
+  return Boolean(_transactGate?.(tab, "user"));
+}
+
 /**
  * Undo a transaction that threw part-way through, using the pairs it managed to record.
  *

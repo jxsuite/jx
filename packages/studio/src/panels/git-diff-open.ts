@@ -70,9 +70,8 @@ function holdsDataOnly(text: string): boolean {
   } catch {
     return false;
   }
-  return (
-    isJsonObject(value) &&
-    !["tagName", "children", "$elements", "$defs"].some((key) => key in value)
+  return !(
+    isJsonObject(value) && ["tagName", "children", "$elements", "$defs"].some((key) => key in value)
   );
 }
 

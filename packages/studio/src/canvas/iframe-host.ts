@@ -37,6 +37,7 @@ import { clearDragGhost, moveDragGhost } from "../panels/drag-ghost";
 import { applyDropInstruction } from "../panels/dnd";
 import { rectOf } from "../utils/geometry";
 import { notify } from "../services/notify";
+import { transactRefused } from "../tabs/transact";
 import { effect, effectScope } from "../reactivity";
 import { pathsEqual, projectState } from "../store";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
@@ -1330,10 +1331,12 @@ let selectionWatch: { stop: () => void } | null = null;
  * `commitEntryTextField`, which lives with the Entry tab's commit in `content/entry-fields.ts`, a
  * module the canvas host cannot import without a cycle back through the content editors.
  */
-let entryFieldWriter: ((tab: Tab, field: string, value: string) => boolean) | null = null;
+let entryFieldWriter: EntryFieldWriter | null = null;
+
+type EntryFieldWriter = (tab: Tab, field: string, value: string, onRefused?: () => void) => boolean;
 
 /** Register the write an `editCommitField` message runs. */
-export function setEntryFieldWriter(fn: (tab: Tab, field: string, value: string) => boolean): void {
+export function setEntryFieldWriter(fn: EntryFieldWriter): void {
   entryFieldWriter = fn;
 }
 
@@ -3133,7 +3136,8 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // The first keystroke of a burst: the text lands on the idle tick, but the tab has unsaved
       // Work from now, and Save's enablement reads exactly this flag.
       const tab = hostTab(state);
-      if (tab) {
+      // Not when the document takes no writes: nothing typed here will become unsaved work.
+      if (tab && !transactRefused(tab)) {
         tab.doc.dirty = true;
       }
       return;
@@ -3165,7 +3169,14 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
          only on release: the caret has left the field by then. */
       const tab = hostTab(state);
       if (tab) {
-        entryFieldWriter?.(tab, msg.field, msg.value);
+        entryFieldWriter?.(tab, msg.field, msg.value, () => {
+          // The page shows the typed text and the entry does not hold it: draw it again.
+          const paneId = panelHostingCanvas(state.canvasEl)?.surface.paneId;
+          if (paneId) {
+            patchEscalation?.(paneId);
+          }
+          notify.info(REFUSAL_MESSAGES.source, { key: "canvas.binding-kept", source: "Canvas" });
+        });
       }
       return;
     }
@@ -3184,7 +3195,11 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // The caret is typing in (and a rebuild would replace the marker outright) — so an in-place
       // Commit is echo-suppressed exactly as a page block's is. The instance re-renders for real on
       // Release.
-      const applyProp = () => applyInlinePropCommit(hostTab(state), msg.path, msg.prop, msg.value);
+      const applyProp = () =>
+        applyInlinePropCommit(hostTab(state), msg.path, msg.prop, msg.value, () => {
+          reconcileInstance(state, msg.path);
+          notify.info(REFUSAL_MESSAGES.source, { key: "canvas.binding-kept", source: "Canvas" });
+        });
       if (msg.inPlace) {
         withEchoSuppressed(state, [msg.path], applyProp);
         propEchoPending = serializeJxPath(msg.path);

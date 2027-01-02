@@ -15,6 +15,7 @@ const { canRenderComparison, comparisonRefusal, comparisonSideLabels, DISK_COMPA
 describe("canRenderComparison", () => {
   test("a record of fields is compared as text, a document is drawn", () => {
     expect(canRenderComparison("content/authors/a.json", '{ "name": "A", "age": 4 }')).toBe(false);
+    expect(canRenderComparison("content/list.json", '[{ "name": "A" }]')).toBe(false);
     expect(canRenderComparison("pages/index.json", '{ "tagName": "div" }')).toBe(true);
     expect(canRenderComparison("pages/index.json", "not json yet")).toBe(true);
   });

@@ -81,12 +81,17 @@ describe("applyInlineCommit", () => {
   test("says so when the Code view holds the document and the write is refused", () => {
     setTransactGate(() => "source-canonical");
     const refused: string[] = [];
-    applyInlineCommit(tab, ["children", 0], null, "Typed", {
-      onRefused: (_path, reason) => refused.push(reason),
-    });
-    setTransactGate(null);
+    const note: CommitRefused = (_path, reason) => refused.push(reason);
+    try {
+      applyInlineCommit(tab, ["children", 0], null, "Typed", { onRefused: note });
+      expect(
+        applyInlineSplit(tab, ["children", 0], { textContent: "a" }, { textContent: "b" }, note),
+      ).toEqual(["children", 0]);
+    } finally {
+      setTransactGate(null);
+    }
     expect(kids()[0]!.textContent).toBe("Hello");
-    expect(refused).toEqual(["source"]);
+    expect(refused).toEqual(["source", "source"]);
   });
 
   test("is a no-op when the text is unchanged", () => {
