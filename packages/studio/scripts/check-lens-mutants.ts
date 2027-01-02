@@ -1739,8 +1739,8 @@ const MUTANTS: Mutant[] = [
   {
     edits: [
       {
-        find: `"padding": "4px 10px",\n      "borderBottom": "2px solid transparent",`,
-        replace: `"padding": "0",\n      "borderBottom": "2px solid transparent",`,
+        find: `            padding "4px 10px"\n            borderBottom "2px solid transparent"`,
+        replace: `            padding "0"\n            borderBottom "2px solid transparent"`,
       },
     ],
     file: "src/surfaces/tab-strip.jxn",

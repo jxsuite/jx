@@ -2184,7 +2184,7 @@
       "docs": ["studio/logic/data-sources"],
       "open": {
         "project": "examples",
-        "file": "components/fetch-demo.json",
+        "file": "components/fetch-demo.jxn",
         "view": "design"
       },
       "steps": [

@@ -1,0 +1,4 @@
+# The docs generators this site's build runs import the UI kit, whose documents are `.jxn` files that
+# only this plugin reads (spec.md §23.2). Bun reads the bunfig of the folder a command starts in, so
+# the one at the repository's root does not reach a build started here.
+preload = ["../../packages/schema/src/bun-plugin.ts"]
