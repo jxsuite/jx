@@ -172,3 +172,19 @@ describe("ensureDependenciesInstalled", () => {
     expect(problems[0]?.message).toContain("spawn ENOENT");
   });
 });
+
+describe("installDependencies", () => {
+  test("answers no on a host that cannot install", async () => {
+    installMockPlatform();
+    expect(await installDependencies("Installing")).toBe(false);
+    expect(card()).toBeNull();
+  });
+
+  test("says the install failed when the host gives no reason", async () => {
+    installMockPlatform({ installDependencies: async () => ({ ok: false }) });
+    expect(await installDependencies("Installing")).toBe(false);
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not install the dependencies.",
+    ]);
+  });
+});
