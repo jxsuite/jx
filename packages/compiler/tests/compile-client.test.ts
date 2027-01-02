@@ -2569,3 +2569,18 @@ describe("a finished instance drawn into a lit region (compiler.md §4.4)", () =
     expect(code).not.toContain("<x-shade data-jx-static>");
   });
 });
+
+describe("a date made from a field that is not there", () => {
+  test("is not prerendered as the words Invalid Date", () => {
+    const { html } = compileClient(
+      {
+        children: [{ tagName: "time", textContent: "${new Date(state.entry.date)}" }],
+        state: { entry: { default: {} } },
+        tagName: "div",
+      },
+      { title: "T" },
+    );
+    expect(html).toContain("<time");
+    expect(html).not.toContain("Invalid Date<");
+  });
+});

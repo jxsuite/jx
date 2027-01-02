@@ -2139,6 +2139,21 @@ function readsMarkedState(source: string, runtimeOnly: ReadonlySet<string>): boo
   return false;
 }
 
+/** A bound text's value as it is written: a date that could not be read is no value (§8.1). */
+export function blankUnreadableDate<T>(value: T): T | "" {
+  const unreadable =
+    value instanceof Date ? Number.isNaN(value.getTime()) : value === "Invalid Date";
+  return unreadable ? "" : value;
+}
+
+/**
+ * The same for an element's text, which only a template or a `$ref` can have made from a missing
+ * field: words an author typed are written as typed.
+ */
+export function writtenText<T>(source: JxDocumentValue | undefined, value: T): T | "" {
+  return isTemplateString(source) || isRef(source) ? blankUnreadableDate(value) : value;
+}
+
 /**
  * The JavaScript expression a Shape 3 template string compiles to (spec.md §5.3): the expression
  * itself, parenthesized, when the template is ONE expression, so it keeps its own type, and a
@@ -2639,7 +2654,10 @@ export function contentPropertyText(
     }
     /* SAFETY: a content property is a DOM property like any other, written as a literal, a `$ref`
        or a template (spec.md §8.1). */
-    const value = resolvePropertyValue(raw as JxDocumentValue, scope);
+    const value = writtenText(
+      raw as JxDocumentValue,
+      resolvePropertyValue(raw as JxDocumentValue, scope),
+    );
     const text = value === null || value === undefined ? "" : escapeHtml(String(value));
     return key === "innerText" ? text.replaceAll(/\r\n|\r|\n/gu, "<br>") : text;
   }
@@ -4909,7 +4927,7 @@ function renderInner(
         ? node.textContent
         : resolveStaticValue(node.textContent, scope);
     const tag = resolveStaticTagName(node.tagName, scope);
-    return val != null ? escapeTextContent(tag, String(val)) : "";
+    return val != null ? escapeTextContent(tag, String(writtenText(node.textContent, val))) : "";
   }
   if (node.innerHTML) {
     const val = literal ? node.innerHTML : resolveStaticValue(node.innerHTML, scope);
@@ -5066,7 +5084,7 @@ export function renderStaticNode(
     if (isTemplateString(node) && scope) {
       const val = evaluateStaticTemplate(node, scope);
       if (val != null) {
-        return escapeHtml(String(val));
+        return escapeHtml(String(blankUnreadableDate(val)));
       }
       /* Inside a component a text child that resolves to nothing renders nothing, as the module's
          first render does and as `textContent` does: the module owns the binding, and its source

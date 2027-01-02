@@ -545,7 +545,10 @@ function reportUnreadable(sourceId: string, failed: readonly UnreadableEntry[]):
   notify.error(
     `Could not read ${failed.length} ${failed.length === 1 ? "entry" : "entries"} of ${sourceId}.`,
     {
-      detail: failed.map((entry) => `${entry.path} — ${entry.error}`).join("\n"),
+      detail: [
+        ...failed.map((entry) => `${entry.path} — ${entry.error}`),
+        "Open each file, fix it in Code view, then reload. Nothing in the files has changed.",
+      ].join("\n"),
       key: `grid.unreadable:${sourceId}`,
       path: first.path,
       source: "Data",

@@ -84,6 +84,8 @@ import {
   collectFunctionImports,
   emitSrcImports,
   templateValueSource,
+  blankUnreadableDate,
+  writtenText,
   bindRow,
   bindingGuardSource,
   guardRowHoles,
@@ -564,7 +566,7 @@ function buildClientNode(
     // One whole expression keeps its type, so a value that is not there writes nothing.
     bindings.set(key, `() => ${textValueSource(def)}`);
     const value = resolveStaticValue(def, context.scope);
-    const text = value == null ? "" : escapeHtml(String(value));
+    const text = value == null ? "" : escapeHtml(String(blankUnreadableDate(value)));
     return `<!--jx-text:${key}-->${text}<!--/jx-text-->`;
   }
   if (isNumber(def) || isBoolean(def)) {
@@ -612,7 +614,7 @@ function buildClientNode(
  */
 function textValueSource(template: string): string {
   return isSingleExpression(template)
-    ? `String(${templateValueSource(template)} ?? "")`
+    ? `String((${templateValueSource(template)}) ?? "").replace(/^Invalid Date$/, "")`
     : templateValueSource(template);
 }
 
@@ -861,10 +863,12 @@ function buildClientElement(
   const contentText = contentPropertyText(source, tag, nextContext.scope);
   if (source.textContent !== undefined && !needsBind) {
     const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeTextContent(tag, String(value));
+    inner =
+      value == null ? "" : escapeTextContent(tag, String(writtenText(source.textContent, value)));
   } else if (source.textContent !== undefined && needsBind) {
     const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeTextContent(tag, String(value));
+    inner =
+      value == null ? "" : escapeTextContent(tag, String(writtenText(source.textContent, value)));
   } else if (source.innerHTML) {
     // ResolveStaticValue may return null if innerHTML contains `${` from rendered content
     // (e.g., code examples) that isn't an actual template expression. Fall back to raw value.

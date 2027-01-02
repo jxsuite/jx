@@ -20,7 +20,8 @@
  * **No state is resolved and no translation set is known.** The build evaluates a templated `title`
  * or description against the page's state before a layout reads `$page`, and derives
  * `$page.alternates` from every route of the site. This composes one page from one URL, so a
- * templated title reads as written and `$page.alternates` is absent (site-architecture.md §5.5).
+ * templated title reads as written in `$page.title`, and `$page.alternates` is absent
+ * (site-architecture.md §5.5). The browser tab is the exception: the shell binds it after mount.
  *
  * **`imports` are not rebased.** The build rewrites a project-level relative import onto the page's
  * own directory because the output tree has a different shape from the source tree. This serves the
@@ -44,7 +45,12 @@ import { resolveShadowMode } from "@jxsuite/runtime/css";
 import type { ToggleState } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { qualifyScripts, withoutModuleScripts } from "@jxsuite/schema/document-scripts";
-import { isNonNullObject, isString, tagNameCandidates } from "@jxsuite/schema/guards";
+import {
+  isNonNullObject,
+  isString,
+  isTemplateString,
+  tagNameCandidates,
+} from "@jxsuite/schema/guards";
 import {
   localeDirection,
   localeOfRoute,
@@ -75,6 +81,11 @@ export interface ComposedPage {
    * shell hands these to the runtime before it renders.
    */
   formulas?: Record<string, JxStateDefinition>;
+  /**
+   * The page's `title` when it is a template. This composes no state, so the shell writes the tab's
+   * title from it once the runtime has built the page's scope.
+   */
+  titleTemplate?: string;
   /**
    * The project's `defaults.shadow` when it names a mode (spec.md §16.6), so the page's components
    * render into the tree a build would give them. Absent for light DOM, and for a value that is not
@@ -516,7 +527,8 @@ export async function composePage(
   const lang = facts.lang ?? locale ?? config.defaults?.lang ?? "en";
 
   const headContext: HeadMergeContext = { lang };
-  if (facts.title !== undefined) {
+  /* A templated title is read in the browser (`titleTemplate`); until then the tab names the site. */
+  if (facts.title !== undefined && !isTemplateString(facts.title)) {
     headContext.title = facts.title;
   }
   if (config.name !== undefined) {
@@ -549,6 +561,9 @@ export async function composePage(
   }
   if (locale !== null) {
     composed.locale = locale;
+  }
+  if (isTemplateString(facts.title)) {
+    composed.titleTemplate = facts.title;
   }
   const shadow = resolveShadowMode(null, config.defaults);
   if (shadow !== null) {

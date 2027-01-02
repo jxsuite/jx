@@ -192,3 +192,19 @@ describe("problemShell", () => {
     expect(html).toContain("&lt;img");
   });
 });
+
+describe("a templated page title", () => {
+  const templated: ComposedPage = { ...page(), titleTemplate: "${state.post.title} </script>" };
+
+  test("is written to the tab once the page has its state", () => {
+    const html = pageShell(templated, BASIC);
+    expect(html).toContain("bindDocumentTitle");
+    expect(html).toContain("const scope = await Jx(");
+    // The template is data inside the script, so it cannot close it.
+    expect(html).not.toContain("} </script>");
+  });
+
+  test("a plain title adds nothing to the boot script", () => {
+    expect(pageShell(page(), BASIC)).not.toContain("bindDocumentTitle");
+  });
+});

@@ -204,6 +204,15 @@ describe("composePage", () => {
     expect(title?.children).toEqual(["Hello"]);
   });
 
+  test("a templated title is handed to the shell, and the tab shows the site until then", async () => {
+    const page = await compose({
+      "pages/index.json": JSON.stringify({ tagName: "main", title: "${state.post.title}" }),
+    });
+    expect(page.titleTemplate).toBe("${state.post.title}");
+    const title = page.head.find((entry) => entry.tagName === "title");
+    expect(JSON.stringify(title)).not.toContain("${");
+  });
+
   test("a layout's own title never reaches the composed root", async () => {
     const page = await compose({
       "layouts/base.json": JSON.stringify({

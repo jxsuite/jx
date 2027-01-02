@@ -780,6 +780,8 @@ describe("an entry that will not read", () => {
     expect(filed).toHaveLength(1);
     expect(filed[0]!.path).toBe("content/posts/broken.json");
     expect(filed[0]!.detail).toContain("content/posts/broken.json — ");
+    // The message says what to do, and that the files are as they were.
+    expect(filed[0]!.detail).toContain("Open each file, fix it in Code view, then reload.");
     // A reload files the same Problem under the same key rather than a second row.
     await source.refresh?.();
     await source.rows();

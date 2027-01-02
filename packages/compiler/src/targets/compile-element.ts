@@ -2137,6 +2137,10 @@ function toLitTextContent(value: string | null | JxRef) {
   if (isRef(value)) {
     return `\${${refToExpr(value.$ref)}}`;
   }
+  // A date made from a field that is not there writes nothing (compiler.md §8.1).
+  if (isString(value) && isSingleExpression(value) && value.includes("new Date(")) {
+    return `\${String((${toLitExpr(value).slice(2, -1)}) ?? "").replace(/^Invalid Date$/, "")}`;
+  }
   if (isString(value) && value.includes("${")) {
     return toLitExpr(value);
   }

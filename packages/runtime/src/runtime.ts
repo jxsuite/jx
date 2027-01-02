@@ -1602,6 +1602,24 @@ function evaluateValueTemplate(str: string, state: JxScope): JxScopeValue {
 }
 
 /**
+ * Keep the tab's title on a page's templated `title`, for a host that serves a page without
+ * building it (site-architecture.md §5.5). It follows state that arrives after the mount, and
+ * writes nothing while the template cannot be read.
+ */
+export function bindDocumentTitle(template: string, scope: JxScope): void {
+  bindTemplate(
+    template,
+    () => {
+      const title = shownText(evaluateValueTemplate(template, scope));
+      if (title) {
+        document.title = title;
+      }
+    },
+    () => {},
+  );
+}
+
+/**
  * Evaluate a template against a scope, for editor tooling: the value a binding would write.
  *
  * It is the runtime's own reading, so a tool that shows a template's live value cannot disagree
@@ -2632,9 +2650,13 @@ function renderTemplatedChild(
  * A single expression's value as the text its template interpolates to: a template literal's own
  * conversion, so a Symbol still throws where `String()` would print it.
  */
-/** What one whole expression shows as text: nothing when there is no value (compiler.md §8.1). */
+/**
+ * What one whole expression shows as text: nothing when there is no value, and a date that could
+ * not be read is no value (compiler.md §8.1).
+ */
 function shownText(value: JxScopeValue): string {
-  return value === null || value === undefined ? "" : templateText(value);
+  const text = value === null || value === undefined ? "" : templateText(value);
+  return text === "Invalid Date" ? "" : text;
 }
 
 function templateText(value: JxScopeValue): string {
@@ -2893,7 +2915,7 @@ function bindProperty(
         written = false;
         return;
       }
-      write(asAsset(resolved));
+      write(TEXT_PROPERTIES.has(key) ? shownText(resolved) : asAsset(resolved));
     });
     return;
   }
@@ -2907,6 +2929,10 @@ function bindProperty(
       // No value takes the attribute off, as for a `$ref`: `src` would otherwise read "undefined".
       if (value == null && clearProperty(el, key)) {
         written = false;
+        return;
+      }
+      if (TEXT_PROPERTIES.has(key)) {
+        write(shownText(value));
         return;
       }
       /* A number bound to a text property is written as its text: a DOM converts it anyway, and
