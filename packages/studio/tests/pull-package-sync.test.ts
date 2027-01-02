@@ -361,7 +361,7 @@ describe("pullWithPackageSync — post-pull sync", () => {
 
     // `notify` is mocked in this file, so the failure is observed where it is reported rather
     // Than in the store: a one-line install log becomes the Problem's own headline.
-    expect(statusMessages).toContain("lockfile corrupt");
+    expect(statusMessages).toContain("Could not install the dependencies: lockfile corrupt");
   });
 
   test("falls back to reading all package files when the root listing fails", async () => {

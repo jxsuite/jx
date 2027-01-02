@@ -6,8 +6,8 @@
  * - **One definition site.** Every button's label, icon, tooltip, chord and disabled state is read
  *   off a record; there is no second template for the no-project case, so the tests that used to
  *   assert `minimalToolbarTemplate`'s hardcoded `disabled` attributes are gone with it.
- * - **The pill is the address.** `◈ project › document › selection`, each segment opening the palette
- *   pre-scoped — the one place Studio now states which project is open.
+ * - **The pill is the address.** `◈ project › document › selection`, each segment opening the
+ *   palette pre-scoped — the one place Studio now states which project is open.
  * - **`runOpenInBrowser` reports what only the backend can answer**; the resolution itself is
  *   `browser-target.test.ts`.
  */
@@ -25,6 +25,7 @@ import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
 import type { Tab } from "../src/tabs/tab";
+import type { NotifyOptions } from "../src/services/notify";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxElementTagName, JxExpressionDef, ProjectConfig } from "@jxsuite/schema/types";
 import type { TrailingSlash } from "@jxsuite/site/routes";
@@ -37,8 +38,10 @@ import type { PaletteMode } from "../src/commands/defaults";
 const openQuickSearch = mock((_mode?: PaletteMode) => {});
 void mock.module("../src/panels/quick-search.js", () => ({ openQuickSearch }));
 
-const notified = mock((_message: string) => {});
-void mock.module("../src/services/notify.js", () => notifyModule((call) => notified(call.message)));
+const notified = mock((_message: string, _options?: NotifyOptions) => {});
+void mock.module("../src/services/notify.js", () =>
+  notifyModule((call) => notified(call.message, call.options)),
+);
 
 const toolbar = await import("../src/surfaces/commandbar");
 const { openInBrowserBlocked } = await import("../src/preview/browser-target");
@@ -1564,6 +1567,18 @@ describe("runBuildSite", () => {
     });
     await toolbar.runBuildSite();
     expect(notified.mock.calls.at(-1)![0]).toContain("bad ref");
+  });
+
+  test("a long build error is cut to its first line, with the rest on the Problem", async () => {
+    openSiteProject();
+    const error = "Error compiling /: addon not loaded\n- tried gnu\n- tried musl";
+    installMockPlatform({
+      buildSite: async () => ({ errors: [error], files: 0, routes: 0 }),
+    });
+    await toolbar.runBuildSite();
+    const [message, options] = notified.mock.calls.at(-1)!;
+    expect(message).toBe("Built with 1 error(s): Error compiling /: addon not loaded");
+    expect(options).toMatchObject({ detail: error, tier: "problem" });
   });
 
   test("a build that throws is reported", async () => {
