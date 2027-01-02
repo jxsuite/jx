@@ -414,3 +414,22 @@ describe("a dock selector composes the panel's own `when`", () => {
     expect(shell.leftTab).toBe("i18n");
   });
 });
+
+describe("a workspace switch by chord or palette row", () => {
+  test("reports itself done, so the keyboard can be given a home", async () => {
+    let settled = 0;
+    const own = createCommandRegistry({
+      getContext: () => makeContext({ project: { open: true } }),
+    });
+    own.registerAll(
+      shellViewCommands({
+        ...deps,
+        afterWorkspaceSwitch: () => {
+          settled += 1;
+        },
+      }),
+    );
+    await own.run("workspace.focus.publish");
+    expect(settled).toBe(1);
+  });
+});

@@ -677,6 +677,27 @@ describe("command mode", () => {
     expect(items()[0]!.querySelector('[part="chord"]')?.textContent).toBe("⌘.");
   });
 
+  test("with nothing run yet, no row claims to be recent", async () => {
+    await open("commands");
+    expect(document.querySelector('[part="group-heading"]')).toBeNull();
+    expect(overlay()!.textContent).not.toContain("recent");
+  });
+
+  test("a title that already names its category is not prefixed twice", async () => {
+    installRegistry().register({
+      id: "test.share",
+      title: "View: Share",
+      category: "View",
+      level: "application",
+      run: () => {},
+    });
+    await open("commands");
+    await type("Share");
+    const listed = names();
+    expect(listed).toContain("View: Share");
+    expect(listed).not.toContain("View: View: Share");
+  });
+
   test("a command the palette cannot prompt for is not offered", async () => {
     // `selection.set` takes a JxPath — an open value space with no list to show.
     await open("commands");
@@ -1051,5 +1072,27 @@ describe("quick search announces its results", () => {
     await type("zzzzz-no-such-command-zzzzz");
     expect(input().getAttribute("aria-expanded")).toBe("false");
     expect(input().hasAttribute("aria-activedescendant")).toBe(false);
+  });
+});
+
+describe("an argument named with a vowel", () => {
+  test('is asked for with "an"', async () => {
+    installRegistry().register({
+      id: "test.include",
+      title: "Include Things",
+      category: "View",
+      level: "application",
+      args: {
+        type: "object",
+        properties: { include: { type: "boolean" } },
+        required: ["include"],
+      },
+      run: () => {},
+    });
+    await open("commands");
+    await type("Include Things");
+    keydown("Enter");
+    await flush();
+    expect(input().getAttribute("placeholder")).toBe("Choose an include…");
   });
 });

@@ -75,6 +75,7 @@ import {
   shell,
 } from "../shell";
 import { focusRegionOf, REGION_FOR_FOCUS, resolveRegion } from "../ui/regions";
+import { openedDocumentTab } from "../ui/keyboard-home";
 import { getPlatform, hasPlatform } from "../platform";
 import { notify, toasts } from "../services/notify";
 import { panelFocusRoster } from "../panels/navigator-panels";
@@ -532,7 +533,10 @@ const REGION_FOCUSABLE =
  * chords are live.
  */
 export function focusShellRegion(region: FocusRegion): boolean {
-  const host = resolveRegion(REGION_FOR_FOCUS[region]);
+  // "The pane" is the one with the keyboard, which in a split grid need not be the primary.
+  const host =
+    (region === "pane" ? resolveRegion(`pane.${workspace.activePaneId}`) : null) ??
+    resolveRegion(REGION_FOR_FOCUS[region]);
   if (!host) {
     return false;
   }
@@ -551,6 +555,78 @@ export function focusShellRegion(region: FocusRegion): boolean {
   return true;
 }
 
+/** Run `then` once the redraw a command asked for has happened. */
+function afterRedraw(then: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(then));
+}
+
+/** How long a surface that loads what it draws (the media library) is given before a second look. */
+/** Bumped by every command or press that places the keyboard, so a pending settle stands down. */
+let keyboardMoves = 0;
+
+const SLOW_REDRAW_MS = 300;
+
+/**
+ * The focused pane's open document tab first, which is where an opened document leaves the
+ * keyboard.
+ */
+function focusRegionHome(region: FocusRegion): void {
+  const tab = region === "pane" ? openedDocumentTab() : null;
+  tab?.focus();
+  // A workspace with no strip keeps the tab in the page but undrawn, and it takes no focus.
+  if (tab && document.activeElement === tab) {
+    shell.focusRegion = region;
+    shell.lastUsedRegion = region;
+    return;
+  }
+  focusShellRegion(region);
+}
+
+/**
+ * Give the keyboard a home after a command redraws or replaces what was holding it.
+ *
+ * A workspace switch or a panel reveal removes the focused element, and the platform then parks
+ * focus on the page body, where Tab starts again from the top of the window. Focus that survived is
+ * left alone, and the record follows it.
+ *
+ * @param region - Where the keyboard goes when nothing holds it.
+ */
+export function settleKeyboard(region: FocusRegion): void {
+  keyboardMoves += 1;
+  const mine = keyboardMoves;
+  const settle = () => {
+    // A newer command or a press has moved the keyboard since; this one has nothing left to say.
+    if (mine !== keyboardMoves) {
+      return;
+    }
+    const held = document.activeElement;
+    if (!held || held === document.body) {
+      focusRegionHome(region);
+      return;
+    }
+    const at = focusRegionOf(held);
+    if (at) {
+      shell.focusRegion = at;
+    }
+  };
+  afterRedraw(() => {
+    setTimeout(settle, 0);
+    setTimeout(settle, SLOW_REDRAW_MS);
+  });
+}
+
+/** Take the keyboard to the focused pane: the pane commands move it, not just the pane's record. */
+export function focusActivePane(): void {
+  keyboardMoves += 1;
+  const mine = keyboardMoves;
+  afterRedraw(() => {
+    if (mine !== keyboardMoves) {
+      return;
+    }
+    focusRegionHome("pane");
+  });
+}
+
 /**
  * A pointer press gives the keyboard back to the pane, wherever in the shell it lands. F6 and the
  * `panel.focus.*` commands (a chord or a palette row) can park the record on a region other than
@@ -558,6 +634,7 @@ export function focusShellRegion(region: FocusRegion): boolean {
  * does the same for those. A press outside every region is an overlay's and changes nothing.
  */
 function followPointer(event: PointerEvent): void {
+  keyboardMoves += 1;
   if (followUse(event)) {
     shell.focusRegion = "pane";
   }
@@ -629,11 +706,14 @@ function focusPanel(panelId: string): void {
     shell.leftTab === id && isDockOpen("left") && shell.focusRegion === "navigator";
   if (alreadyThere) {
     setDockCollapsed("left", true);
-    focusShellRegion("pane");
+    keyboardMoves += 1;
+    focusRegionHome("pane");
     return;
   }
   setActivityTab(id);
   focusShellRegion("navigator");
+  // The panel draws after this, and can replace what the line above focused.
+  settleKeyboard("navigator");
 }
 
 /**
@@ -651,6 +731,7 @@ function focusInspectorTab(registry: CommandRegistry, tabId: string): void {
     runIfPresent(registry, "view.setRightTab", { tab: tabId });
   }
   focusShellRegion("inspector");
+  settleKeyboard("inspector");
 }
 
 // ─── Project: Open… ───────────────────────────────────────────────────────────
@@ -1099,6 +1180,26 @@ function dispatchKey(registry: CommandRegistry, event: KeyboardEvent): string | 
   return commandId;
 }
 
+/**
+ * App chords the code editor would otherwise keep: its ⌘K starts a two-key chord of its own, and it
+ * binds ⌘⇧A and ⌘⇧, too, cancelling each before the dispatcher hears it.
+ */
+const OVER_CODE_EDITOR = new Set(["palette.open", "assistant.focus", "settings.open"]);
+
+/** Run those from inside a code editor, ahead of the editor. */
+function dispatchOverCodeEditor(registry: CommandRegistry, event: KeyboardEvent): void {
+  if (!(event.target instanceof Element && event.target.closest(".monaco-editor"))) {
+    return;
+  }
+  const match = registry.keymap.resolveEvent(event, ["global"]);
+  if (!match || !OVER_CODE_EDITOR.has(match.commandId) || registry.context().modal.open) {
+    return;
+  }
+  if (dispatchKey(registry, event)) {
+    event.stopPropagation();
+  }
+}
+
 // ─── Pointer and wheel gestures ───────────────────────────────────────────────
 
 /**
@@ -1129,6 +1230,13 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
   document.addEventListener("pointerdown", followPointer, true);
   document.addEventListener("focusin", followUse, true);
   document.addEventListener("input", followUse, true);
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      dispatchOverCodeEditor(registry, e);
+    },
+    true,
+  );
   document.addEventListener("keydown", (e) => {
     dispatchKey(registry, e);
     // Space is not a chord: it arms the stage pan only when nothing else has the key (§4.3).

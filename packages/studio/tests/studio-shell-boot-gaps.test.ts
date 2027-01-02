@@ -112,6 +112,8 @@ void mock.module("../src/surfaces/welcome.ts", () => ({
 }));
 
 void mock.module("../src/editor/shortcuts.ts", () => ({
+  focusActivePane: () => {},
+  settleKeyboard: () => {},
   initShortcuts: mock(() => {}),
   // The grid installs one stage-gesture disposer per cell; without it the boot fails at import.
   installStageGestures: () => () => {},

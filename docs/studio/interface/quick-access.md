@@ -31,6 +31,8 @@ With no project open, the palette lists your recent projects instead. Pick one t
 
 Quick Access matches file names. To find a word inside your pages, use **Search** (**Show Search** in the palette) in the [Navigator](/docs/studio/interface#search).
 
+In the command palette (:kbd[⌘⇧P] or :kbd[Ctrl+Shift+P]), the commands you ran recently come first, under **Recently used**. Until you have run one, the list starts with no heading.
+
 ## Keyboard controls
 
 - :kbd[↓] and :kbd[↑] move through the results, and the list scrolls to keep the highlighted row in view.

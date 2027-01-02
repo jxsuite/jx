@@ -131,7 +131,9 @@ const notified = mock((_message: string) => {});
 void mock.module("../src/services/notify.js", () => notifyModule((call) => notified(call.message)));
 
 const {
+  focusActivePane,
   focusShellRegion,
+  settleKeyboard,
   initShortcuts,
   installStageGestures,
   nextRegion,
@@ -2072,6 +2074,153 @@ describe("focusShellRegion", () => {
     shell.focusRegion = "pane";
     expect(focusShellRegion("dock")).toBe(false);
     expect(shell.focusRegion).toBe("pane");
+  });
+});
+
+describe("a command that redraws what held the keyboard", () => {
+  const redrawn = () => Bun.sleep(350);
+
+  function dropFocus() {
+    const held = document.activeElement;
+    if (held instanceof HTMLElement) {
+      held.blur();
+    }
+  }
+
+  function navigatorButton(): HTMLButtonElement {
+    const button = document.createElement("button");
+    document.querySelector("#left-panel")!.append(button);
+    return button;
+  }
+
+  test("focus left on the page body goes to the region", async () => {
+    const button = navigatorButton();
+    dropFocus();
+    settleKeyboard("navigator");
+    await redrawn();
+    expect(document.activeElement).toBe(button);
+    expect(shell.focusRegion).toBe("navigator");
+    button.remove();
+  });
+
+  test("focus lost to a late redraw is taken back", async () => {
+    const first = navigatorButton();
+    first.focus();
+    settleKeyboard("navigator");
+    await Bun.sleep(20);
+    first.remove();
+    const second = navigatorButton();
+    await redrawn();
+    expect(document.activeElement).toBe(second);
+    second.remove();
+  });
+
+  test("focus that survived stays, and the record follows it", async () => {
+    const button = navigatorButton();
+    button.focus();
+    shell.focusRegion = "inspector";
+    settleKeyboard("pane");
+    await redrawn();
+    expect(document.activeElement).toBe(button);
+    // SAFETY: widens the value narrowed by the assignment above.
+    expect(shell.focusRegion as string).toBe("navigator");
+    button.remove();
+  });
+
+  /** A strip whose selected tab either takes focus or, undrawn, refuses it. */
+  async function strip(draw: boolean) {
+    const host = document.createElement("div");
+    host.dataset.jxRegion = `pane.${workspace.activePaneId}/tabs`;
+    const tab = document.createElement("jx-tab");
+    host.append(tab);
+    document.body.append(host);
+    // The kit element settles its own attributes on upgrade, so the selection is stated after.
+    await flush();
+    tab.setAttribute("aria-selected", "true");
+    tab.tabIndex = 0;
+    if (!draw) {
+      tab.focus = () => {};
+    }
+    return { host, tab };
+  }
+
+  test("the pane is entered at its open document's tab", async () => {
+    const { host, tab } = await strip(true);
+    dropFocus();
+    focusActivePane();
+    await redrawn();
+    expect(document.activeElement).toBe(tab);
+    host.remove();
+  });
+
+  test("a tab that takes no focus does not leave it on the page body", async () => {
+    const { host, tab } = await strip(false);
+    dropFocus();
+    focusActivePane();
+    await redrawn();
+    expect(document.activeElement).not.toBe(tab);
+    expect(document.activeElement).not.toBe(document.body);
+    host.remove();
+  });
+
+  test("a press after the command keeps the keyboard where the press left it", async () => {
+    dropFocus();
+    settleKeyboard("navigator");
+    const button = navigatorButton();
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await redrawn();
+    expect(document.activeElement).not.toBe(button);
+    button.remove();
+  });
+
+  test("the pane commands take the keyboard out of another region", async () => {
+    const button = navigatorButton();
+    button.focus();
+    shell.focusRegion = "navigator";
+    focusActivePane();
+    await redrawn();
+    expect(document.activeElement).not.toBe(button);
+    // SAFETY: widens the value narrowed by the assignment above.
+    expect(shell.focusRegion as string).toBe("pane");
+    button.remove();
+  });
+});
+
+describe("app chords pressed in a code editor", () => {
+  /** A Monaco-shaped host whose own key handler would swallow whatever reached it. */
+  function editor() {
+    const host = document.createElement("div");
+    host.className = "monaco-editor";
+    const field = document.createElement("textarea");
+    host.append(field);
+    const seen: string[] = [];
+    field.addEventListener("keydown", (event) => {
+      seen.push(event.key);
+      event.stopPropagation();
+    });
+    document.body.append(host);
+    field.focus();
+    return { field, host, seen };
+  }
+
+  const chord = (key: string) =>
+    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ctrlKey: true, key });
+
+  test("Ctrl+K opens the Command Center ahead of the editor", () => {
+    const { field, host, seen } = editor();
+    const event = chord("k");
+    field.dispatchEvent(event);
+    expect(openQuickSearch).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+    expect(seen).toEqual([]);
+    host.remove();
+  });
+
+  test("the editor's own chords still reach it", () => {
+    const { field, host, seen } = editor();
+    field.dispatchEvent(chord("d"));
+    expect(seen).toEqual(["d"]);
+    host.remove();
   });
 });
 
