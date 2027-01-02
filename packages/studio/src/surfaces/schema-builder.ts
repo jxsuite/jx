@@ -84,6 +84,8 @@ export interface SchemaBuilderSurfaceHandle {
   /** Resolves with the document's root once it has rendered. */
   ready: Promise<HTMLElement>;
   update: (view: SchemaBuilderView) => void;
+  /** Put focus back on a moved row's arrow, or on the other one where it can go no further. */
+  focusMove: (row: string, step: number) => void;
   dispose: () => void;
 }
 
@@ -147,6 +149,17 @@ export function mountSchemaBuilderSurface(
       handle?.dispose();
       handle = null;
       host.textContent = "";
+    },
+    focusMove(row, step) {
+      // A turn later: the rows have taken their new places and arrows their new disabled state.
+      setTimeout(() => {
+        const arrows = (step < 0 ? ["up", "down"] : ["down", "up"]).map((way) =>
+          host.querySelector<HTMLElement>(
+            `${row} > [part="field-row"] [part="field-${way}"] [part="control"]`,
+          ),
+        );
+        arrows.find((arrow) => arrow && !arrow.hasAttribute("disabled"))?.focus();
+      }, 0);
     },
     host,
     ready,

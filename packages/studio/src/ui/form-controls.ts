@@ -516,12 +516,17 @@ function mountSchemaBuilder(
     },
     moveField(key, step) {
       write((next) => moveKey(next.properties, key, step));
+      surface.focusMove(`[data-field="${CSS.escape(key)}"]`, step);
     },
     moveNested(parent, key, step) {
       write((next) => {
         const members = parentOf(next, parent)?.properties;
         return members ? moveKey(members, key, step) : false;
       });
+      surface.focusMove(
+        `[data-field="${CSS.escape(parent)}"] [data-nested="${CSS.escape(key)}"]`,
+        step,
+      );
     },
     removeField(key) {
       guarded([key], null, () => {
