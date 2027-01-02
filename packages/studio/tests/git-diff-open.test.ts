@@ -23,6 +23,7 @@ describe("canRenderComparison", () => {
   test("a record with a field named children or tagName is still compared as text", () => {
     for (const text of [
       '{ "name": "Lee", "children": [{ "name": "Ada" }] }',
+      '{ "name": "Lee", "children": [] }',
       '{ "name": "Lee", "children": 3 }',
       '{ "name": "Lee", "children": "two" }',
       '{ "name": "Lee", "children": { "eldest": "Ada" } }',

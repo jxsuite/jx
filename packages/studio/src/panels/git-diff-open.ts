@@ -87,7 +87,8 @@ function isElementTree(value: unknown): boolean {
     return true;
   }
   if (Array.isArray(children)) {
-    return children.every((child) => isChildNode(child));
+    // `every` holds for an empty list, which draws nothing.
+    return children.length > 0 && children.every((child) => isChildNode(child));
   }
   // The whole slot may be one mapped list, or a template that resolves to the children.
   if (isString(children)) {
