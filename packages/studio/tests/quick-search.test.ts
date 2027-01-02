@@ -293,6 +293,17 @@ describe("resolvePaletteMode", () => {
 // ─── Pure: fuzzy ranking ──────────────────────────────────────────────────────
 
 describe("fuzzyScore", () => {
+  test("keeps the marks that make another letter in other scripts", () => {
+    expect(fuzzyScore("pages/が.md", "か")).toBeNull();
+  });
+
+  test("ignores accents, in either spelling of the name", () => {
+    for (const name of ["pages/Café.md", "pages/Café.md".normalize("NFD")]) {
+      expect(fuzzyScore(name, "cafe")).not.toBeNull();
+      expect(fuzzyScore(name, "café")).not.toBeNull();
+    }
+  });
+
   test("matches a subsequence over the FULL path, and refuses a non-subsequence", () => {
     expect(fuzzyScore("pages/blog/index.md", "pgblog")).not.toBeNull();
     expect(fuzzyScore("pages/blog/index.md", "zz")).toBeNull();

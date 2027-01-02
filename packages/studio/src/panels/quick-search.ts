@@ -172,6 +172,19 @@ export function resolvePaletteMode(
 const BOUNDARY = new Set(["/", "-", "_", ".", " "]);
 
 /**
+ * Case and Latin accents removed, so `cafe` finds `Café` however its file name was composed. Only
+ * that block of marks goes: in other scripts a mark is a different letter.
+ */
+function foldText(text: string): string {
+  // Recomposed afterwards, so a mark that stays is still part of its letter.
+  return text
+    .normalize("NFD")
+    .replaceAll(/[\u0300-\u036F]/gu, "")
+    .normalize("NFC")
+    .toLowerCase();
+}
+
+/**
  * Score `text` against `query` as a subsequence, or `null` when it is not one.
  *
  * Higher is better. The weights encode what a person means when they type six characters at a file
@@ -186,8 +199,8 @@ export function fuzzyScore(text: string, query: string): number | null {
   if (query === "") {
     return 0;
   }
-  const haystack = text.toLowerCase();
-  const needle = query.toLowerCase();
+  const haystack = foldText(text);
+  const needle = foldText(query);
   const basenameStart = haystack.lastIndexOf("/") + 1;
   let score = 0;
   let cursor = 0;
