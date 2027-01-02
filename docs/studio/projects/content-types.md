@@ -38,7 +38,7 @@ The quickest way is **Add new** (:kbd[⌘N], or :kbd[⌘⌥N] in a browser): cho
 - **Each recipe has** offers the fields most collections start with: **Title**, **Image**, **Rich text** (the entry's body, when your project writes Markdown), **Date**, **Tags**, **Number** and **Link**. Title, Image and Rich text start chosen; click a chip to add or drop it. You can change the fields here afterwards.
 - **Give each recipe its own page** (on by default) also creates the page every entry opens at, `/recipes/:slug`, using the template you pick. It is the same page a blog starter ships: the entry's title, image and body, bound to whichever entry the address names.
 
-**Create collection** adds the `recipes` type to the project file, a `content/recipes/` folder with a first entry, and the page `pages/recipes/[slug].jxn`. The dialog says all of that before you click.
+**Create collection** adds the `recipes` type to the project file, a `content/recipes/` folder with a first entry, and the page `pages/recipes/[slug].jxn`. The dialog says all of that before you click. If no extension that reads content is turned on yet, Studio also turns one on (installing it first), so the page can show its entries.
 
 You can also start a type here, from scratch:
 

@@ -27,6 +27,7 @@ code:
   - packages/studio/src/content/entry-preview.ts
   - packages/studio/src/surfaces/entry-preview.ts
   - packages/studio/src/canvas/live-entry.ts
+  - packages/studio/src/create/add-new-flow.ts
 ---
 
 # The Content workspace

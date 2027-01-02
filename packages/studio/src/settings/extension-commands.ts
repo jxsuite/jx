@@ -38,7 +38,7 @@ import {
   stringProperty,
 } from "../commands/command-args";
 import { beginActivity } from "../panels/activity-panel";
-import { buildRows, enabledSpecifiers } from "./extension-rows";
+import { buildRows, contentReadersOff, enabledSpecifiers } from "./extension-rows";
 import { getPlatform } from "../platform";
 import { loadExtensionCatalog } from "../format/format-host";
 import { notify } from "../services/notify";
@@ -97,14 +97,19 @@ function enableable(): string[] {
  * A collection is only a declaration until something reads it: without that, its pages have no
  * entries and a `ContentEntry` finds nothing. Which package reads it is the catalogue's answer, not
  * a name written here. A backend that offers none is left alone.
+ *
+ * @returns The files the enable wrote, `[]` when there was nothing to turn on.
+ * @throws {Error} When every reader the backend knows is one it cannot run, or the enable fails.
  */
-export async function enableContentExtension(): Promise<void> {
+export async function enableContentExtension(): Promise<string[]> {
   await loadExtensionCatalog();
-  const readers = buildRows().filter((row) => row.sections.includes("content"));
-  const offer = readers.find((row) => row.unavailable === undefined);
-  if (offer && !readers.some((row) => row.enabled)) {
-    await enableExtension(offer.specifier);
+  const off = contentReadersOff();
+  const offer = off.find((row) => row.unavailable === undefined) ?? off[0];
+  if (!offer) {
+    return [];
   }
+  await enableExtension(offer.specifier);
+  return [..._lastEnableWrote];
 }
 
 /**

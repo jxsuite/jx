@@ -390,15 +390,19 @@ async function writeOne(path: string, body: CreationBody, quiet: boolean): Promi
   }
 }
 
-/** A collection nothing reads is still written and edited, so a refusal only warns. */
-async function ensureContentIsRead(): Promise<void> {
+/** What is left to say when a collection is written and nothing can be turned on to read it. */
+const UNREAD = "its pages cannot show entries until a content extension is on";
+
+/**
+ * Turn on what reads collections. A collection nothing reads is still written and edited, so a
+ * refusal is answered, not thrown: the enable has already filed why in Problems.
+ */
+async function ensureContentIsRead(): Promise<{ wrote: string[]; refused: string | null }> {
   try {
-    await enableContentExtension();
+    return { refused: null, wrote: await enableContentExtension() };
   } catch (error) {
-    notify.warn("Pages cannot show this collection's entries until a content extension is on.", {
-      detail: `Turn one on under Site settings › Extensions. ${error instanceof Error ? error.message : String(error)}`,
-      source: SOURCE,
-    });
+    const reason = error instanceof Error ? error.message : String(error);
+    return { refused: `Turn one on under Site settings › Extensions. ${reason}`, wrote: [] };
   }
 }
 
@@ -412,7 +416,6 @@ async function performCollection(creation: Creation): Promise<AddNewResult | nul
   if (!committed.ok) {
     return null;
   }
-  await ensureContentIsRead();
   const wrote: string[] = [projectConfigPath()];
   const missed: string[] = [];
   for (const write of [{ body: creation.content, path: creation.path }, ...creation.extraWrites]) {
@@ -424,8 +427,16 @@ async function performCollection(creation: Creation): Promise<AddNewResult | nul
       missed.push(write.path);
     }
   }
-  if (missed.length === 0) {
+  // After the files: an install can take a while, and must not hold the collection half written.
+  const reading = await ensureContentIsRead();
+  wrote.push(...reading.wrote.filter((path) => !wrote.includes(path)));
+  if (missed.length === 0 && reading.refused === null) {
     notify.success(`Created the ${config.name} collection`);
+  } else if (missed.length === 0) {
+    notify.warn(`Created the ${config.name} collection, but ${UNREAD}.`, {
+      detail: reading.refused ?? "",
+      source: SOURCE,
+    });
   } else {
     notify.warn(
       `Created the ${config.name} collection, but ${missed.join(" and ")} could not be written.`,
@@ -613,8 +624,11 @@ export async function addCollectionPage(name: string, locale?: string): Promise<
   } catch {
     return null;
   }
-  await ensureContentIsRead();
-  announce([path]);
+  const reading = await ensureContentIsRead();
+  if (reading.refused !== null) {
+    notify.warn(`Created the page, but ${UNREAD}.`, { detail: reading.refused, source: SOURCE });
+  }
+  announce([path, ...reading.wrote]);
   return path;
 }
 

@@ -579,6 +579,27 @@ describe("a collection", () => {
     expect(fileJson("project.json").extensions).toEqual(["@jxsuite/parser"]);
   });
 
+  test("installs that extension first when the project lacks it, and reports package.json", async () => {
+    setExtensionCatalog([{ ...CONTENT_READER, installed: false }]);
+    const { done } = await open({ kind: "collection" });
+    await typeName("Recipes");
+    await confirm();
+    const result = await done;
+    expect(result?.wrote).toContain("package.json");
+    expect(fileJson("project.json").extensions).toEqual(["@jxsuite/parser"]);
+  });
+
+  test("an extension that cannot be installed leaves the collection written, and says so", async () => {
+    setup({}, {}, { addPackage: () => Promise.reject(new Error("offline")) });
+    setExtensionCatalog([{ ...CONTENT_READER, installed: false }]);
+    const { done } = await open({ kind: "collection" });
+    await typeName("Recipes");
+    await confirm();
+    const result = await done;
+    expect(result?.wrote).toContain("content/recipes/first-recipe.json");
+    expect(toasts.at(-1)?.message).toContain("cannot show entries");
+  });
+
   test("own page off writes no page", async () => {
     const { done } = await open({ kind: "collection" });
     const box = dialog().querySelector<HTMLInputElement>('[part="own-page"] input')!;
