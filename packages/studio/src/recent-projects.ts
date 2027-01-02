@@ -158,7 +158,7 @@ function loadRecentFiles(): RecentFile[] {
       return [];
     }
     const parsed: unknown = JSON.parse(raw);
-    /* SAFETY: FILES_STORAGE_KEY is written only by trackRecentFile below, as JSON.stringify of a
+    /* SAFETY: FILES_STORAGE_KEY is written only by this module, as JSON.stringify of a
        RecentFile[]; the Array.isArray check discards any other value found under it. */
     return Array.isArray(parsed) ? (parsed as RecentFile[]) : [];
   } catch {

@@ -7,6 +7,8 @@ import {
   MARKDOWN_FORMAT,
 } from "./format-fixture";
 import { closeAllTabs, openTab } from "../src/workspace/workspace";
+import { getRecentFiles, trackRecentFile } from "../src/recent-projects";
+import { requireProjectState } from "../src/store";
 import {
   collectionDirs,
   collectionSourceDirs,
@@ -446,11 +448,15 @@ describe("commit — inserts and deletes", () => {
       id: "content/posts/world.md",
     });
 
+    const root = requireProjectState().projectRoot;
+    trackRecentFile({ name: "hello.md", path: "content/posts/hello.md", root });
+
     const result = await source.commit({
       cells: [],
       deletes: [{ rowKey: "content/posts/hello.md" }, { rowKey: "content/posts/world.md" }],
       inserts: [],
     });
+    expect(getRecentFiles(root)).toEqual([]);
     const hello = result.deletes.find((d) => d.rowKey === "content/posts/hello.md")!;
     const world = result.deletes.find((d) => d.rowKey === "content/posts/world.md")!;
     expect(hello.ok).toBeTrue();

@@ -2308,6 +2308,7 @@ export async function settleRename(from: string, to: string, report: RenameResul
   invalidateUsages();
   // A cut entry that moved or took a new name is no longer where the cut said.
   forgetCut(from);
+  moveRecentFiles(requireProjectState().projectRoot, from, to);
   // A store's folders are not in the tree.
   if (storeFileRef(from) === null) {
     const fromDir = parentDirOf(from);
@@ -2364,6 +2365,7 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
     // A rollback that could not move the entry back left it at `to`: its tabs follow it there.
     if (error instanceof RenameRefusedError && error.refusal.unrestored?.includes(to) === true) {
       rekeyTabs(from, to);
+      moveRecentFiles(requireProjectState().projectRoot, from, to);
     }
     throw error;
   }
@@ -2374,7 +2376,6 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
 
 /** Re-key the open tab of `from`, and of everything inside it when it is a folder, to `to`. */
 function rekeyTabs(from: string, to: string): void {
-  moveRecentFiles(requireProjectState().projectRoot, from, to);
   // A copy of the keys, since a re-key edits the map being walked.
   const openIds = [...workspace.tabs.keys()];
   for (const id of openIds) {
