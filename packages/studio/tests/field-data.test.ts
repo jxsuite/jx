@@ -4,7 +4,8 @@
  */
 
 import { installMockPlatform, mountOverlayLayers, pressDialog, resetStudioState } from "./harness";
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { notify } from "../src/services/notify";
 import { confirmFieldChange, renameFieldKey, respellKey } from "../src/content/field-data";
 import { planRepoint } from "../src/content/referrers";
 import { registerCollabPath, unregisterCollabPath } from "../src/collab/collab-state";
@@ -58,6 +59,8 @@ beforeEach(() => {
   resetStudioState({ projectConfig: CONFIG as ProjectConfig });
   platform = installMockPlatform({}, { ...FILES });
   document.querySelector("#layer-dialog")!.innerHTML = "";
+  // A failed assertion must not leave a path co-edited for the next test.
+  unregisterCollabPath("content/posts/shared.json");
 });
 
 const tick = async () => {
@@ -241,12 +244,16 @@ describe("renaming an entry others point at", () => {
       },
     );
     registerCollabPath("content/posts/shared.json");
+    const errors = spyOn(notify, "error");
     await commitRename("content/authors/ada.json", "content/authors/lovelace.json");
     await tick();
     pressDialog("confirm");
     await tick();
     expect(await read("content/posts/odd.json")).toEqual({ author: "lovelace", editors: 5 });
     expect(await read("content/posts/shared.json")).toEqual({ author: "ada" });
+    expect(errors.mock.calls[0]?.[0]).toBe("Could not update 1 of 2 references.");
+    expect(errors.mock.calls[0]?.[1]?.detail).toContain("shared: Open with collaborators");
+    errors.mockRestore();
     unregisterCollabPath("content/posts/shared.json");
   });
 

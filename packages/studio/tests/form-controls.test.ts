@@ -543,7 +543,9 @@ describe("the order of fields", () => {
     m.handle.update({
       ctx,
       key: "schema",
-      onChange: () => {},
+      onChange: (next) => {
+        m.patches.push(next);
+      },
       schema: { format: "json-schema", type: "object" },
       value: { properties: { b: { properties: {}, type: "object" } }, type: "object" },
     });
