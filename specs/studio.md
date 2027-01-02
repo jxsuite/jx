@@ -576,7 +576,7 @@ The sync bar is a wrapping row (`studio-ui-guidelines.md` §4.6). Refresh and th
 
 Fetching is not a verb the author runs. A project with a remote is fetched when it opens, every 3 minutes while it stays open and the window is visible, and when the author returns to the window (at most once a minute). A background fetch raises no busy state and reports no failure; one that fails quiets the automatic checks for 15 minutes. The status is re-read only when the ahead or behind count moved.
 
-Opening a project with a remote also pulls it, as **What a pull does** below describes, because a session should start from the remote's state. Nobody asked for that pull, so it says what it did: when it brought commits in, a notification names how many and the branch, and says to push when the author has commits of their own.
+Opening a project with a remote also pulls it, as **What a pull does** below describes, because a session should start from the remote's state. Nobody asked for that pull, so it says what it did: when it brought commits in, a notification names the branch, and says to push when the author has commits of their own.
 
 Pulling is one command, `git.pull` (**Pull Updates**), which exists only while the branch is behind its remote. The Command Bar draws it beside **Save**, filled, with the number of commits, and spinning while it runs. The Publish workspace draws a callout with the same button above its content, on Review changes and on the other tabs. A pull that fails is reported as a notification with a Retry, because the Command Bar's button runs it from workspaces that draw no error line.
 

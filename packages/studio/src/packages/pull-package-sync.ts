@@ -341,8 +341,8 @@ async function announceOpenPull(waiting: GitStatusResult | null): Promise<void> 
   if (now.behind > 0) {
     return;
   }
-  const commits = waiting.behind === 1 ? "1 new commit" : `${waiting.behind} new commits`;
-  const brought = `Brought ${commits} from the remote into ${waiting.branch}.`;
+  // No count: the pull fetches again itself, so the status read before it can name too few.
+  const brought = `Brought new commits from the remote into ${waiting.branch}.`;
   // One sentence pair: a toast draws its message and no detail.
   notify.success(now.ahead > 0 ? `${brought} Push to send your own commits up.` : brought, {
     key: "project.sync",

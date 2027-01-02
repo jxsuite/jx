@@ -579,7 +579,7 @@ describe("autoSyncProjectOnOpen", () => {
     expect(statusMessages).toContain("Syncing project…");
   });
 
-  test("says how many commits the open brought into the branch", async () => {
+  test("says the open brought commits into the branch", async () => {
     let pulled = false;
     installMockPlatform(
       {
@@ -592,7 +592,7 @@ describe("autoSyncProjectOnOpen", () => {
     );
     await autoSyncProjectOnOpen();
     expect(statusMessages).toContain(
-      "Brought 2 new commits from the remote into main. Push to send your own commits up.",
+      "Brought new commits from the remote into main. Push to send your own commits up.",
     );
   });
 
