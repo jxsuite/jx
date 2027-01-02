@@ -299,6 +299,19 @@ describe("createGridController", () => {
     expect(controller.buffer.effectiveValue("a", "title")).toBe("Edited");
   });
 
+  test("rowCount counts the rows effectiveRows emits, pending inserts included", async () => {
+    const controller = createGridController(openGridTab(), stubSource());
+    await controller.load();
+    expect(controller.rowCount()).toBe(2);
+
+    controller.buffer.insertRow({ title: "New" });
+    expect(controller.rowCount()).toBe(3);
+    expect(controller.effectiveRows()).toHaveLength(3);
+
+    controller.buffer.undo();
+    expect(controller.rowCount()).toBe(2);
+  });
+
   test("effectiveRows overlays pending edits and appends pending inserts", async () => {
     installMockPlatform();
     const tab = openGridTab();

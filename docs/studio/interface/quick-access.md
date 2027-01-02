@@ -29,6 +29,8 @@ Before you type anything, the palette lists your **recently opened** files, so r
 
 With no project open, the palette lists your recent projects instead. Pick one to reopen it. It never mixes the two: with a project open you only ever see that project's files.
 
+A long list of files or elements shows its best 100 matches and says how many there are in all. Type more of the name to reach the rest.
+
 Quick Access matches file names. To find a word inside your pages, use **Search** (**Show Search** in the palette) in the [Navigator](/docs/studio/interface#search).
 
 In the command palette (:kbd[⌘⇧P] or :kbd[Ctrl+Shift+P]), the commands you ran recently come first, under **Recently used**. Until you have run one, the list starts with no heading.

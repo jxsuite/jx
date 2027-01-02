@@ -798,6 +798,25 @@ export async function createProjectStateHost(
     }
   };
 
+  /**
+   * Whether new bytes at `path` can move collection membership (§8.1). A file no `source` covers
+   * never joins a list, and a listed one leaves only by its type's `where` or `hold`. Resolving the
+   * lists loads every entry, which on a large collection takes far longer than the write itself.
+   */
+  const canMoveEntry = async (path: string, with_: ProjectConfig | undefined): Promise<boolean> => {
+    const listed = entryTypes.get(path);
+    if (listed === undefined) {
+      const covered = await sourceCollections({ config: with_, files: [path], root });
+      return Object.values(covered).some((files) => files.length > 0);
+    }
+    const content: unknown = with_?.content;
+    // SAFETY: written by typesByPath as a JSON array of strings.
+    return (JSON.parse(listed) as string[]).some((type) => {
+      const def = isJsonObject(content) ? content[type] : undefined;
+      return isJsonObject(def) && (def.where !== undefined || def.hold !== undefined);
+    });
+  };
+
   /** Each path's content types, from the loader's lists. */
   const typesByPath = (
     collections: Readonly<Record<string, readonly string[]>>,
@@ -865,9 +884,10 @@ export async function createProjectStateHost(
     const described = await describe(path, bytes);
     const isConfig = isConfigPath(path);
     const nextConfig = isConfig ? readConfig(path, bytes) : config;
-    const collections = graphBuilt
-      ? await collectionsFor([...new Set([...indexedFiles(), path])], nextConfig)
-      : null;
+    const collections =
+      graphBuilt && (isConfig || (await canMoveEntry(path, nextConfig)))
+        ? await collectionsFor([...new Set([...indexedFiles(), path])], nextConfig)
+        : null;
     // ── one synchronous segment from here ──
     const existing = index.get(path);
     let entry: Entry;
@@ -906,12 +926,14 @@ export async function createProjectStateHost(
       config = nextConfig;
       emit({ hash, origin, path, type: "projectConfigChanged" });
     }
-    if (graphBuilt && collections !== null) {
-      if (isConfig) {
-        graph.configure(graphConfig(collections));
-        entryTypes = typesByPath(collections);
-      } else {
-        applyEntryTypes(collections);
+    if (graphBuilt) {
+      if (collections !== null) {
+        if (isConfig) {
+          graph.configure(graphConfig(collections));
+          entryTypes = typesByPath(collections);
+        } else {
+          applyEntryTypes(collections);
+        }
       }
       emitInvalidations(docId, graph.update(docId, path, described.refs), origin);
     }

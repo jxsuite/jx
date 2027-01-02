@@ -22,6 +22,7 @@ import type {
   ProjectWatchSink,
   ProjectWatcherFactory,
 } from "../src/project-state/host.ts";
+import { sourceCollections } from "../src/project-state/host-deps.ts";
 import type { ProjectFormats } from "../src/project-state/host-deps.ts";
 
 type Host = Awaited<ReturnType<typeof createProjectStateHost>>;
@@ -267,6 +268,53 @@ describe("the host's requests", () => {
     });
     expect(outside.ok).toBe(false);
     expect(types(events)).toEqual(["conflict"]);
+  });
+});
+
+describe("collection lists (§8.1)", () => {
+  test("a write reads them again only when it can move a file in or out of one", async () => {
+    const root = await project({
+      "content/drafts/one.json": json({ live: true }),
+      "content/posts/one.json": json({ title: "One" }),
+      "pages/index.json": json({ tagName: "main" }),
+      "project.json": json({
+        content: {
+          drafts: { source: "./content/drafts/", where: { live: true } },
+          posts: { source: "./content/posts/" },
+        },
+        name: "x",
+      }),
+    });
+    let reads = 0;
+    const { host } = await start(root, {
+      collections: (input) => {
+        reads += 1;
+        return sourceCollections(input);
+      },
+      watcher: fakeWatcher().factory,
+    });
+    await host.idle(0);
+    const write = async (path: string, before: string | null, contents: string) => {
+      reads = 0;
+      const result = await host.write({
+        baseHash: before === null ? null : await contentHash(before),
+        contents,
+        path,
+        writeId: path,
+      });
+      expect(result.ok).toBe(true);
+      return reads;
+    };
+    // A page is in no collection, and a listed entry of an unfiltered one stays listed.
+    expect(await write("pages/index.json", json({ tagName: "main" }), "{}\n")).toBe(0);
+    expect(
+      await write("content/posts/one.json", json({ title: "One" }), json({ title: "Two" })),
+    ).toBe(0);
+    // A new entry joins a list, and a filtered type's entry can leave it.
+    expect(await write("content/posts/two.json", null, json({ title: "New" }))).toBe(1);
+    expect(
+      await write("content/drafts/one.json", json({ live: true }), json({ live: false })),
+    ).toBe(1);
   });
 });
 

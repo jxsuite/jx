@@ -677,6 +677,13 @@ function argRows(query: string): ArgRow[] {
   return rankBy(rows, query.trim(), (row) => row.name);
 }
 
+/**
+ * The most file or element rows the list draws. Every row is a live `jx-option`, so a large project
+ * drawing each match stalled every keystroke; the ranking puts the wanted row near the top, and a
+ * longer query reaches the rest.
+ */
+export const MAX_LIST_ROWS = 100;
+
 /** What the list draws: its rows, and whether they are a "recent" listing rather than a search. */
 interface CurrentRows {
   rows: PaletteRow[];
@@ -1053,7 +1060,10 @@ function renderOverlay() {
     return;
   }
   const { mode, query } = current();
-  const { rows, showingRecent } = currentRows();
+  const { rows: ranked, showingRecent } = currentRows();
+  // Commands are a closed set and read as a menu, so only the open-ended lists are cut.
+  const first = ranked[0]?.kind;
+  const rows = first === "file" || first === "node" ? ranked.slice(0, MAX_LIST_ROWS) : ranked;
   const spec = modeSpec(mode);
   _rows = rows;
   state.placeholder = _pending
@@ -1081,12 +1091,15 @@ function renderOverlay() {
   state.emptyHint = emptyHint(mode, query);
   const pinnedCommands =
     query.trim() === "" && rows.some((row) => row.kind === "command" && row.recent);
-  state.showSection = (showingRecent && rows.length > 0) || pinnedCommands;
+  const cut = ranked.length > rows.length;
+  state.showSection = cut || (showingRecent && rows.length > 0) || pinnedCommands;
   state.sectionLabel = _pending
     ? `${_pending.command.title} — ${_pending.name}`
-    : mode === "projects"
-      ? "Recent projects"
-      : mode === "commands"
-        ? "Recently used"
-        : "Recently opened";
+    : cut
+      ? `First ${rows.length} of ${ranked.length}. Type more to narrow.`
+      : mode === "projects"
+        ? "Recent projects"
+        : mode === "commands"
+          ? "Recently used"
+          : "Recently opened";
 }

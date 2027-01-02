@@ -173,7 +173,7 @@ function countLabel(controller: GridController): string {
   // Unsaved new rows are on screen and can be filtered, so they count. A server page is not the table.
   const total = controller.source.capabilities.remotePaging
     ? controller.state.total
-    : controller.effectiveRows().length;
+    : controller.rowCount();
   const rows = `row${total === 1 ? "" : "s"}`;
   return shown !== null && shown < total ? `${shown} of ${total} ${rows}` : `${total} ${rows}`;
 }
