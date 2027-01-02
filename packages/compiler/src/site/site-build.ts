@@ -181,6 +181,7 @@ import {
   buildListRows,
   tagNameToClassName,
   assertExpressionRules,
+  RESERVED_KEYS,
 } from "../shared.ts";
 import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR, isDeclarationAtRule, isKeyframesAtRule } from "@jxsuite/runtime";
@@ -3309,6 +3310,33 @@ function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
   }
 }
 
+/** One expression that only reads a path of names and indexes off `state`, `$site` or `$page`. */
+const BUILD_PATH =
+  /^\$\{\s*((?:state\.([A-Za-z_$][\w$]*)|\$site|\$page)(?:\??\.[A-Za-z_$][\w$]*|\[\d+\])*)\s*\}$/;
+
+/**
+ * Whether a template reads a build-resolved value that is not there: a field an entry leaves out,
+ * or writes with no value (compiler.md §8.1). Nothing is written for it and nothing stays bound.
+ * Anything else that resolves to nothing keeps its template, for the page's module to answer.
+ *
+ * @param {string} template
+ * @param {JxScope} scope
+ * @param {ReadonlySet<string>} buildResolved - See {@link buildResolvedStateKeys}
+ * @returns {boolean}
+ */
+function readsMissingBuildValue(
+  template: string,
+  scope: JxScope,
+  buildResolved: ReadonlySet<string>,
+): boolean {
+  const [, path, key] = BUILD_PATH.exec(template) ?? [];
+  if (path === undefined || (key !== undefined && !buildResolved.has(key))) {
+    return false;
+  }
+  // `true` only when the read succeeded: a throw or a runtime-only entry evaluates to `null`.
+  return evaluateStaticTemplate(`\${(${path}) == null}`, scope) === true;
+}
+
 /**
  * Recursively resolve template strings in a document tree against a scope. Mutates the document in
  * place — evaluates ${...} in innerHTML, textContent, style values, attribute values, and text
@@ -3336,6 +3364,18 @@ function resolveDocTemplates(
       // Re-interpret them as template expressions. After resolution, any `${` in the
       // Result is literal content (e.g., code examples), not an intentional template.
       node.innerHTML = String(resolved).replaceAll("${", "&#36;{");
+    }
+  }
+  /* An element property (`src`, `href`, `textContent`) there is no value for is not written. */
+  for (const [k, v] of Object.entries(node)) {
+    if (
+      (k === "textContent" ? scriptCode(node) === null : !RESERVED_KEYS.has(k)) &&
+      !k.startsWith("$") &&
+      !k.startsWith("on") &&
+      isTemplateString(v) &&
+      readsMissingBuildValue(v, scope, buildResolved)
+    ) {
+      Reflect.deleteProperty(node, k);
     }
   }
   const text = node.textContent;
@@ -3367,7 +3407,9 @@ function resolveDocTemplates(
   }
   if (isNonNullObject(node.attributes)) {
     for (const [k, v] of Object.entries(node.attributes)) {
-      if (isTemplateString(v)) {
+      if (isTemplateString(v) && readsMissingBuildValue(v, scope, buildResolved)) {
+        delete node.attributes[k];
+      } else if (isTemplateString(v)) {
         /* SAFETY: the result replaces the attribute value it was written as, and the compile
            targets write attribute values into markup as their string form. */
         const resolved = evaluateStaticTemplate(v, scope) as JxAttributeValue | null;
@@ -3413,6 +3455,10 @@ function resolveDocTemplates(
     let i = 0;
     while (i < node.children.length) {
       const child = node.children[i]!;
+      if (isTemplateString(child) && readsMissingBuildValue(child, scope, buildResolved)) {
+        node.children.splice(i, 1);
+        continue;
+      }
       if (isTemplateString(child)) {
         const resolved = evaluateStaticTemplate(child, scope);
         if (Array.isArray(resolved)) {
