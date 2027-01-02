@@ -406,3 +406,44 @@ describe("a refused conversion", () => {
     expect(problems).toHaveLength(0);
   });
 });
+
+describe("what the selection reads from the page", () => {
+  test("a plain value becomes a prop, passed into the instance", async () => {
+    tab = resetWorkspaceWithTab({
+      children: [
+        {
+          children: [{ tagName: "h2", textContent: { $ref: "#/state/heading" } }],
+          tagName: "section",
+        },
+      ],
+      state: { heading: "Brunch" },
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    const done = convertToComponent();
+    await flush();
+    nameInput()!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await done;
+    await flush();
+    expect(children()[0]).toMatchObject({
+      $props: { heading: { $ref: "#/state/heading" } },
+      tagName: "site-section",
+    });
+    const written = platformState.files.get("components/site-section.jxn") ?? "";
+    expect(parseJxn(written)).toMatchObject({ state: { heading: "Brunch" } });
+  });
+
+  test("a function read refuses the conversion and says why", async () => {
+    tab = resetWorkspaceWithTab({
+      children: [{ onclick: { $ref: "#/state/add" }, tagName: "button" }],
+      state: { add: { $prototype: "Function", body: "" } },
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    resetNotifications();
+    await convertToComponent();
+    expect(dialog()).toBeNull();
+    expect(toasts.map((toast) => toast.message).join(" ")).toContain("it uses add from the page");
+    expect(children()[0]).toMatchObject({ tagName: "button" });
+  });
+});
