@@ -80,8 +80,12 @@ test("keeps rebuilding after a save that does not read", async () => {
     return false;
   };
   // The watcher reports a rebuild that failed, which is how the test knows the broken save was read.
+  // The save is repeated because a watcher that has only just started can miss the first one.
   const reported = async () => {
     for (let tries = 0; tries < 100; tries += 1) {
+      if (tries % 10 === 0) {
+        writeFileSync(join(project, "project.json"), "{", "utf8");
+      }
       if (error.mock.calls.join(" ").includes("preReload failed")) {
         return true;
       }
@@ -90,7 +94,6 @@ test("keeps rebuilding after a save that does not read", async () => {
     return false;
   };
   try {
-    writeFileSync(join(project, "project.json"), "{", "utf8");
     expect(await reported()).toBe(true);
     writeFileSync(join(project, "project.json"), good, "utf8");
     page("second");
