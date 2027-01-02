@@ -770,7 +770,7 @@ function commitChanges(inPlace: boolean) {
   if (_plainMode) {
     // A prop value is a plain single-line string (a directive attribute) — flatten any newline
     // That survived plaintext editing and skip the rich DOM→Jx serialization entirely.
-    const text = activeEl.textContent.replaceAll("\n", " ");
+    const text = withoutEngineSpaces(activeEl.textContent.replaceAll("\n", " "), _plainOriginal);
     /*
      * A SESSION THAT CHANGED NOTHING MUST WRITE NOTHING.
      *
@@ -1054,6 +1054,22 @@ export function serializeContent(el: HTMLElement): JxContentResult {
  */
 function isDatasetElementNode(node: Node): node is Element & HTMLOrSVGElement {
   return node.nodeType === Node.ELEMENT_NODE && "dataset" in node;
+}
+
+/** A no-break space where a plain space would collapse: beside another space, or at either end. */
+const ENGINE_SPACE = /(?<=^|[ \u00A0])\u00A0|\u00A0(?=[ \u00A0]|$)/g;
+
+/**
+ * `text` with the no-break spaces an engine typed for the author turned back into spaces.
+ *
+ * Firefox and WebKit write U+00A0 for a typed space that would otherwise collapse (one beside
+ * another space, or at either end), even in a `plaintext-only` host; Chromium writes a plain space.
+ * Only those positions are rewritten, so one between two words is kept. A value that already held
+ * one in such a position is left alone, because that one is the author's.
+ */
+function withoutEngineSpaces(text: string, original: string): string {
+  // `search` ignores the global flag's lastIndex, which `test` would carry between calls.
+  return original.search(ENGINE_SPACE) === -1 ? text.replaceAll(ENGINE_SPACE, " ") : text;
 }
 
 /** Browser execCommand output tags, mapped to the tags Jx documents use for the same formatting. */
