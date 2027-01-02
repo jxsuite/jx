@@ -2,9 +2,9 @@
 
 ## Platform Abstraction, Project Loading, and Component Scoping
 
-**Version:** 0.8.21-draft\
+**Version:** 0.8.22-draft\
 **Status:** Partial\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -1176,6 +1176,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.8.22-draft** (2027-01-02) — The packaged backend stages @jxsuite/schema's core schema files so project entry schemas compose.
 - **0.8.21-draft** (2027-01-01) — §4.5: the desktop and dev-server backends give a created project (not an imported one) a first commit and commit the lockfile of its first install, leaving env files out, and skip it inside an existing repository or where git cannot commit.
 - **0.8.20-draft** (2026-12-30) — §3.1 the platform's optional mediaStoreUpkeep member.
 - **0.8.19-draft** (2026-12-30) — §3.1 the platform's optional mediaStoreFiles member.
@@ -1314,4 +1315,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Studio Desktop Architecture Specification v0.8.21-draft_
+_Jx Studio Desktop Architecture Specification v0.8.22-draft_
