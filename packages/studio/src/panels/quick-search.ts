@@ -678,9 +678,9 @@ function argRows(query: string): ArgRow[] {
 }
 
 /**
- * The most file or element rows the list draws. Every row is a live `jx-option`, so a large project
- * drawing each match stalled every keystroke; the ranking puts the wanted row near the top, and a
- * longer query reaches the rest.
+ * The most file rows the list draws. Every row is a live `jx-option`, so a large project drawing
+ * each match stalled every keystroke; the ranking puts the wanted row near the top, and a longer
+ * query reaches the rest.
  */
 export const MAX_LIST_ROWS = 100;
 
@@ -1049,6 +1049,20 @@ function focusInput(): void {
  * every `jx-option`'s `selected` — so the highlight costs one attribute write on the list rather
  * than a per-row comparison, and the row a reader hears is the row the field named.
  */
+/** The heading over the list, whether or not it is shown. */
+function sectionLabel(mode: PaletteMode, cut: { drawn: number; of: number } | null): string {
+  if (_pending) {
+    return `${_pending.command.title} — ${_pending.name}`;
+  }
+  if (cut) {
+    return `First ${cut.drawn} of ${cut.of}. Type more to narrow.`;
+  }
+  if (mode === "projects") {
+    return "Recent projects";
+  }
+  return mode === "commands" ? "Recently used" : "Recently opened";
+}
+
 function renderOverlay() {
   const state = scope();
   if (!_mount) {
@@ -1061,9 +1075,9 @@ function renderOverlay() {
   }
   const { mode, query } = current();
   const { rows: ranked, showingRecent } = currentRows();
-  // Commands are a closed set and read as a menu, so only the open-ended lists are cut.
-  const first = ranked[0]?.kind;
-  const rows = first === "file" || first === "node" ? ranked.slice(0, MAX_LIST_ROWS) : ranked;
+  // Only the file list is cut: a file is ranked on its name and folder, so typing reaches any of
+  // Them, while elements often share a label and a cut would strand the later ones.
+  const rows = mode === "files" ? ranked.slice(0, MAX_LIST_ROWS) : ranked;
   const spec = modeSpec(mode);
   _rows = rows;
   state.placeholder = _pending
@@ -1093,13 +1107,5 @@ function renderOverlay() {
     query.trim() === "" && rows.some((row) => row.kind === "command" && row.recent);
   const cut = ranked.length > rows.length;
   state.showSection = cut || (showingRecent && rows.length > 0) || pinnedCommands;
-  state.sectionLabel = _pending
-    ? `${_pending.command.title} — ${_pending.name}`
-    : cut
-      ? `First ${rows.length} of ${ranked.length}. Type more to narrow.`
-      : mode === "projects"
-        ? "Recent projects"
-        : mode === "commands"
-          ? "Recently used"
-          : "Recently opened";
+  state.sectionLabel = sectionLabel(mode, cut ? { drawn: rows.length, of: ranked.length } : null);
 }

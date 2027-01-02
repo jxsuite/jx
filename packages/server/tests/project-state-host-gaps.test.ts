@@ -272,19 +272,9 @@ describe("the host's requests", () => {
 });
 
 describe("collection lists (§8.1)", () => {
-  test("a write reads them again only when it can move a file in or out of one", async () => {
-    const root = await project({
-      "content/drafts/one.json": json({ live: true }),
-      "content/posts/one.json": json({ title: "One" }),
-      "pages/index.json": json({ tagName: "main" }),
-      "project.json": json({
-        content: {
-          drafts: { source: "./content/drafts/", where: { live: true } },
-          posts: { source: "./content/posts/" },
-        },
-        name: "x",
-      }),
-    });
+  /** A host over `content`, and how many times one write then reads the lists. */
+  async function writer(content: JsonValue, files: Record<string, string>) {
+    const root = await project({ ...files, "project.json": json({ content, name: "x" }) });
     let reads = 0;
     const { host } = await start(root, {
       collections: (input) => {
@@ -294,10 +284,11 @@ describe("collection lists (§8.1)", () => {
       watcher: fakeWatcher().factory,
     });
     await host.idle(0);
-    const write = async (path: string, before: string | null, contents: string) => {
+    return async (path: string, contents: string) => {
       reads = 0;
+      const before = files[path];
       const result = await host.write({
-        baseHash: before === null ? null : await contentHash(before),
+        baseHash: before === undefined ? null : await contentHash(before),
         contents,
         path,
         writeId: path,
@@ -305,16 +296,27 @@ describe("collection lists (§8.1)", () => {
       expect(result.ok).toBe(true);
       return reads;
     };
-    // A page is in no collection, and a listed entry of an unfiltered one stays listed.
-    expect(await write("pages/index.json", json({ tagName: "main" }), "{}\n")).toBe(0);
-    expect(
-      await write("content/posts/one.json", json({ title: "One" }), json({ title: "Two" })),
-    ).toBe(0);
-    // A new entry joins a list, and a filtered type's entry can leave it.
-    expect(await write("content/posts/two.json", null, json({ title: "New" }))).toBe(1);
-    expect(
-      await write("content/drafts/one.json", json({ live: true }), json({ live: false })),
-    ).toBe(1);
+  }
+
+  const post = json({ title: "One" });
+  const page = json({ tagName: "main" });
+  const files = { "content/posts/one.json": post, "pages/index.json": page };
+  const posts = { source: "./content/posts/" };
+
+  test("a save that cannot change a list does not read them again", async () => {
+    const write = await writer({ posts }, files);
+    expect(await write("pages/index.json", "{}\n")).toBe(0);
+    expect(await write("content/posts/one.json", json({ title: "Two" }))).toBe(0);
+    expect(await write("content/posts/two.json", json({ title: "New" }))).toBe(1);
+  });
+
+  test.each([
+    ["a second type filters the same files", { live: { ...posts, where: { live: true } }, posts }],
+    ["a type routes its entries", { posts: { ...posts, route: "/posts/:slug" } }],
+  ])("an entry save reads them again when %s", async (_why, content) => {
+    const write = await writer(content, files);
+    expect(await write("content/posts/one.json", json({ live: true }))).toBe(1);
+    expect(await write("pages/index.json", "{}\n")).toBe(0);
   });
 });
 
