@@ -98,7 +98,7 @@ Saving such a document asks first, before anything is written, and the question 
 
 - **Keep Mine** replaces the copy on disk with your version.
 - **Take Disk Copy** throws your edits away and shows the file as it is on disk. Where the file has been removed, the question says so, and taking the disk copy closes the tab.
-- **Compare** saves nothing and shows the document as a comparison: the copy **On Disk** beside **Your Unsaved Version**, so you can see what differs before you decide. Your edits stay in the document, and saving again asks the same question. Closing the question does the same.
+- **Compare** saves nothing and shows the document as a comparison: the copy **On Disk** beside **Your Unsaved Version**, so you can see what differs before you decide. A file with nothing to draw, such as a collection entry stored as JSON, is compared as text. Your edits stay in the document, and saving again asks the same question. Closing the question does the same.
 
 A save that finds the file changed since you opened it asks the same question. A document you are [co-editing](/docs/studio/publish/collaboration#syncing-is-not-saving) asks it too, about the session's shared edits. The notice in Problems goes away once you save, take the disk copy, close the document, or the file on disk goes back to what you opened.
 
@@ -150,7 +150,7 @@ The two panes are independent in everything a document owns: each keeps its own 
 
 A second pane does not have to hold a document you picked. The **⟲** button on its context bar offers a short list of things it can be _about_ the other pane instead:
 
-- **Code of this document**: the JSON or Markdown, live, while you edit visually.
+- **Code of this document**: the JSON or Markdown, beside the page it draws. In a [co-editing session](/docs/studio/publish/collaboration), which includes the dev server, the Code view holds the document while it is open: type in the code, since text typed on the page is put back.
 - **Diff vs HEAD**: what you have changed, beside the page you changed it in, with its own change stepper and its own choice of Visual or Code.
 - **Layout of this page**: the layout file the page uses, opened at the element you clicked if you came from **Open Layout →**.
 - **Component definition of the selection**: the source of whatever component you select, following you as you select others.

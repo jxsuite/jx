@@ -4,8 +4,8 @@
  * A collection has two storage shapes and exactly one editor, so the question "what record am I
  * editing?" has to be answered once, here, rather than assumed at every read site.
  *
- * - A **markdown** entry (or any file a format class parsed) is a frontmatter block plus a body. Its
- *   fields are `tab.doc.content.frontmatter`; `tab.doc.document` is the prose.
+ * - A **markdown** entry (or any file a format class parsed) is a frontmatter block plus a body.
+ *   Its fields are `tab.doc.content.frontmatter`; `tab.doc.document` is the prose.
  * - A **JSON** entry (site-architecture.md §6.2's native collection shape) has no frontmatter block
  *   to split off. `files/files.ts` parses it straight into `tab.doc.document`, and
  *   `files/file-ops.ts` writes that object back as the whole file. Its fields ARE the document.
@@ -126,17 +126,30 @@ export function mutateEntryField(tab: Tab, field: string, value?: JsonValue): vo
  * `renderForm` emits single-key patches today, but committing per key would put a multi-key patch
  * on the undo stack as several steps — and an author who changed one thing expects one ⌘Z.
  */
-export function commitEntryFields(tab: Tab, patch: Record<string, JsonValue | undefined>): void {
+export function commitEntryFields(tab: Tab, patch: Record<string, JsonValue | undefined>): boolean {
   // A record's edit is the grid buffer's, whose own undo group is the one ⌘Z reverts.
   if (isRecordTab(tab)) {
     commitRecordFields(tab, patch);
-    return;
+    return true;
   }
-  transactDoc(tab, (t) => {
+  return transactDoc(tab, (t) => {
     for (const [field, value] of Object.entries(patch)) {
       mutateEntryField(t, field, value);
     }
   });
+}
+
+/** Commit what was typed on the page, telling `onRefused` when the Code view holds the document. */
+function writeFromPage(
+  tab: Tab,
+  patch: Record<string, JsonValue | undefined>,
+  onRefused?: () => void,
+): boolean {
+  const wrote = commitEntryFields(tab, patch);
+  if (!wrote) {
+    onRefused?.();
+  }
+  return wrote;
 }
 
 /**
@@ -151,7 +164,12 @@ export function commitEntryFields(tab: Tab, patch: Record<string, JsonValue | un
  * so committing typed text would silently retype it; those stay the Entry tab's, which knows their
  * type. An unchanged value writes nothing. Returns whether the field was written.
  */
-export function commitEntryTextField(tab: Tab, field: string, value: string): boolean {
+export function commitEntryTextField(
+  tab: Tab,
+  field: string,
+  value: string,
+  onRefused?: () => void,
+): boolean {
   const fields = entryFields(tab);
   const [name = field, ...steps] = Object.hasOwn(fields, field) ? [field] : field.split(".");
   if (steps.length === 0) {
@@ -159,8 +177,7 @@ export function commitEntryTextField(tab: Tab, field: string, value: string): bo
     if ((current !== undefined && !isString(current)) || current === value) {
       return false;
     }
-    commitEntryFields(tab, { [name]: value });
-    return true;
+    return writeFromPage(tab, { [name]: value }, onRefused);
   }
   // A plain copy: the record is the reactive tab's, and a list in it is a Proxy.
   /* SAFETY: an entry's fields are frontmatter or JSON, so a copy of one is a JSON value. */
@@ -178,8 +195,7 @@ export function commitEntryTextField(tab: Tab, field: string, value: string): bo
     return false;
   }
   holder[last] = value;
-  commitEntryFields(tab, { [name]: next });
-  return true;
+  return writeFromPage(tab, { [name]: next }, onRefused);
 }
 
 /** A list or a group read by key, or null for a single value. */

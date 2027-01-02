@@ -1,5 +1,6 @@
 import "./with-dom.js";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { setTransactGate, mutateUpdateProp, transactDoc } from "../src/tabs/transact";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import {
@@ -41,7 +42,6 @@ import type { Tab, TabUi } from "../src/tabs/tab";
 import { primarySelection } from "../src/tabs/selection";
 import { setPatchConsumer } from "../src/tabs/patch-ops";
 import { refreshRemoteData, remoteSession } from "../src/canvas/remote-data";
-import { mutateUpdateProp, transactDoc } from "../src/tabs/transact";
 import { registerCanvasSurface } from "../src/canvas/surface-registry";
 
 /* The panels of the FOCUSED pane's stage. Panels belong to a pane's surface now, not to the
@@ -2654,6 +2654,45 @@ describe("iframe canvas inline-edit bridge", () => {
     expect(activeTab.value!.doc.document.title).toBe("Spring planting");
   });
 
+  test("while the Code view holds the document, canvas typing is not kept and the author is told", async () => {
+    resetWorkspaceWithTab({
+      children: [{ $props: { title: "Local" }, tagName: "x-card" }],
+      tagName: "div",
+      title: "Draft",
+    });
+    // The artboard is in a pane's stage, which is what names the pane to draw again.
+    const redrawn: string[] = [];
+    setIframePatchEscalation((paneId) => redrawn.push(paneId));
+    canvasPanels.push(stagePanel({ canvas: await mountReady(), mediaName: "base" }));
+    setEntryFieldWriter(commitEntryTextField);
+    const { resetNotifications, toasts } = await import("../src/services/notify");
+    resetNotifications();
+    const told = () => toasts.filter((n) => n.message.startsWith("The Code view holds"));
+    setTransactGate(() => "source-canonical");
+    try {
+      channels[0]!.deliver({ kind: "editInput" });
+      expect(activeTab.value!.doc.dirty).toBeFalsy();
+      channels[0]!.deliver({
+        kind: "editCommitProp",
+        path: ["children", 0],
+        prop: "title",
+        value: "Typed",
+      });
+      expect(told()).toHaveLength(1);
+      resetNotifications();
+      channels[0]!.deliver({ field: "title", kind: "editCommitField", value: "Typed" });
+      expect(told()).toHaveLength(1);
+      expect(redrawn).toEqual([PRIMARY_PANE]);
+      resetNotifications();
+    } finally {
+      setTransactGate(null);
+      canvasPanels.length = 0;
+    }
+    const doc = activeTab.value!.doc.document;
+    expect(elementChildren(doc)[0]!.$props?.title).toBe("Local");
+    expect(doc.title).toBe("Draft");
+  });
+
   test("editPickEntryImage asks the registered picker for the field, in the host's tab", async () => {
     resetWorkspaceWithTab({ children: [], tagName: "div" });
     await mountReady();
@@ -3229,6 +3268,95 @@ describe("iframe canvas inline-edit bridge", () => {
         expect(reconcile!.redrawPaths?.[0]).not.toBe(path);
         expect(reconcile).not.toHaveProperty("echoPaths");
       });
+    });
+
+    test("a refused in-place commit draws the instance from the document at once, and once", async () => {
+      const { resetNotifications, toasts } = await import("../src/services/notify");
+      await withStage((tab) => {
+        resetNotifications();
+        setTransactGate(() => "source-canonical");
+        try {
+          channels[0]!.deliver({ ...commit, inPlace: true, value: "Typed" });
+          // The redraw ends the frame's session, whose release commits the same text again.
+          channels[0]!.deliver({ ...commit, value: "Typed" });
+
+          const patches = postsOfKind(channels[0]!, "patch");
+          expect(patches).toHaveLength(1);
+          const [patch] = patches;
+          expect(patch!.forwardOps).toEqual([
+            {
+              key: "$props",
+              op: "set-key",
+              path: PATH,
+              value: { tags: ["a", "b"], title: "Local" },
+            },
+          ]);
+          expect(patch!.redrawPaths).toEqual([PATH]);
+          // Not an echo, or the frame would skip it and leave the typed text on the page.
+          expect(patch).not.toHaveProperty("echoPaths");
+          expect(toasts.filter((n) => n.message.startsWith("The Code view holds"))).toHaveLength(1);
+          expect(elementChildren(tab.doc.document)[0]!.$props?.title).toBe("Local");
+
+          // Once the frame has answered, a later refusal is drawn again.
+          channels[0]!.deliver({ gen: 99, kind: "patchComplete" });
+          channels[0]!.posts.length = 0;
+          channels[0]!.deliver({ ...commit, inPlace: true, value: "Again" });
+          expect(postsOfKind(channels[0]!, "patch")).toHaveLength(1);
+        } finally {
+          setTransactGate(null);
+          resetNotifications();
+        }
+      });
+    });
+
+    test("a refused commit on a canvas no patch can reach is answered every time", async () => {
+      // With no redraw on its way there is nothing to have answered the next refusal.
+      const { resetNotifications, toasts } = await import("../src/services/notify");
+      resetWorkspaceWithTab({
+        children: [{ $props: { title: "Local" }, tagName: "x-card" }],
+        tagName: "div",
+      });
+      await mountReady();
+      channels[0]!.posts.length = 0;
+      setTransactGate(() => "source-canonical");
+      try {
+        for (const value of ["Typed", "Again"]) {
+          resetNotifications();
+          channels[0]!.deliver({ ...commit, value });
+          expect(toasts.filter((n) => n.message.startsWith("The Code view holds"))).toHaveLength(1);
+        }
+        expect(postsOfKind(channels[0]!, "patch")).toEqual([]);
+      } finally {
+        setTransactGate(null);
+        resetNotifications();
+      }
+    });
+
+    test("a refused commit on a block of literal markup draws the markup again", async () => {
+      resetWorkspaceWithTab({
+        children: [{ innerHTML: "Hi <em>there</em>", tagName: "p" }],
+        tagName: "div",
+      });
+      const surface = surfaceForPane(PRIMARY_PANE);
+      surface.panels.push(stagePanel({ canvas: await mountReady(), ready: true }));
+      channels[0]!.posts.length = 0;
+      setTransactGate(() => "source-canonical");
+      try {
+        channels[0]!.deliver({
+          children: ["Typed"],
+          kind: "editCommit",
+          path: ["children", 0],
+          textContent: null,
+        });
+        const patches = postsOfKind(channels[0]!, "patch");
+        expect(patches).toHaveLength(1);
+        expect(patches[0]!.forwardOps).toEqual([
+          { key: "innerHTML", op: "set-key", path: ["children", 0], value: "Hi <em>there</em>" },
+        ]);
+      } finally {
+        setTransactGate(null);
+        surface.panels.length = 0;
+      }
     });
 
     test("an ordinary $props edit posts a patch that names nothing to redraw", async () => {

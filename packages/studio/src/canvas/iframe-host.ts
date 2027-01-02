@@ -37,6 +37,7 @@ import { clearDragGhost, moveDragGhost } from "../panels/drag-ghost";
 import { applyDropInstruction } from "../panels/dnd";
 import { rectOf } from "../utils/geometry";
 import { notify } from "../services/notify";
+import { transactRefused } from "../tabs/transact";
 import { effect, effectScope } from "../reactivity";
 import { pathsEqual, projectState } from "../store";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
@@ -1338,10 +1339,12 @@ let selectionWatch: { stop: () => void } | null = null;
  * `commitEntryTextField`, which lives with the Entry tab's commit in `content/entry-fields.ts`, a
  * module the canvas host cannot import without a cycle back through the content editors.
  */
-let entryFieldWriter: ((tab: Tab, field: string, value: string) => boolean) | null = null;
+let entryFieldWriter: EntryFieldWriter | null = null;
+
+type EntryFieldWriter = (tab: Tab, field: string, value: string, onRefused?: () => void) => boolean;
 
 /** Register the write an `editCommitField` message runs. */
-export function setEntryFieldWriter(fn: (tab: Tab, field: string, value: string) => boolean): void {
+export function setEntryFieldWriter(fn: EntryFieldWriter): void {
   entryFieldWriter = fn;
 }
 
@@ -1601,6 +1604,9 @@ export function needsReleaseReconcile(
  * patch's `redrawPaths` (§4.1), so it takes the ordinary `replaceSubtree` path and adds no
  * rendering mechanism.
  *
+ * Never posted as an echo: a refused in-place commit calls this with its suppression still armed,
+ * and an echoed `$props` op draws nothing.
+ *
  * @param {HostState} state - The host whose tab owns the document.
  * @param {JxPath} path - The component instance's document path.
  * @returns {void}
@@ -1614,12 +1620,18 @@ function reconcileInstance(state: HostState, path: JxPath): void {
   if (!node) {
     return;
   }
-  withRedraw([path], () =>
-    postPatchToHosts(
-      [{ key: "$props", op: "set-key", path, value: cloneValue(node.$props) }],
-      tab.id,
-    ),
-  );
+  const echo = echoOrigin;
+  echoOrigin = null;
+  try {
+    withRedraw([path], () =>
+      postPatchToHosts(
+        [{ key: "$props", op: "set-key", path, value: cloneValue(node.$props) }],
+        tab.id,
+      ),
+    );
+  } finally {
+    echoOrigin = echo;
+  }
 }
 
 /**
@@ -1661,6 +1673,8 @@ const REFUSAL_MESSAGES: Readonly<Record<RefusalReason, string>> = {
   lost: "That edit would have replaced a binding with its current value, so the text was left as it is. To remove a binding, delete its tag.",
   markup:
     "That text is written as HTML markup the canvas cannot edit in place, so it was left as it is. Edit its innerHTML in the inspector or the Code view.",
+  source:
+    "The Code view holds this document's text, so what you typed on the page was not kept. Type it in the code, or close the Code view.",
 };
 
 /**
@@ -1674,6 +1688,25 @@ function onCommitRefused(state: HostState, path: JxPath, reason: RefusalReason):
   if (redrawBlock(state, path)) {
     notify.info(REFUSAL_MESSAGES[reason], { key: "canvas.binding-kept", source: "Canvas" });
   }
+}
+
+/**
+ * A prop commit from `state`'s canvas was refused, so the instance is drawn again from the document
+ * ({@link reconcileInstance}) and the author is told. The redraw ends the caret's session, which
+ * commits once more and is refused again: {@link refusedRedraw} counts that one as answered.
+ */
+function onPropCommitRefused(state: HostState, path: JxPath): void {
+  const at = serializeJxPath(path);
+  if (!needsRefusalRedraw(refusedRedraw, state, at)) {
+    return;
+  }
+  const before = state.pendingPatches;
+  reconcileInstance(state, path);
+  refusedRedraw =
+    state.pendingPatches > before
+      ? { awaiting: state.pendingPatches, host: state, path: at }
+      : null;
+  notify.info(REFUSAL_MESSAGES.source, { key: "canvas.binding-kept", source: "Canvas" });
 }
 
 /**
@@ -1707,7 +1740,9 @@ function redrawBlock(state: HostState, path: JxPath): boolean {
   try {
     const before = state.pendingPatches;
     // Whichever key holds the block's content: either one redraws a bound block whole.
-    const key = Array.isArray(node.children) ? "children" : "textContent";
+    // Literal markup is content too (§4.5): sending it as text would blank the block.
+    const textKey = "innerHTML" in node ? "innerHTML" : "textContent";
+    const key = Array.isArray(node.children) ? "children" : textKey;
     postPatchToHosts([{ key, op: "set-key", path, value: cloneValue(node[key]) }], tab.id);
     // Held only when THIS canvas was posted to: another pane's answer never arrives here.
     refusedRedraw =
@@ -3150,7 +3185,8 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // The first keystroke of a burst: the text lands on the idle tick, but the tab has unsaved
       // Work from now, and Save's enablement reads exactly this flag.
       const tab = hostTab(state);
-      if (tab) {
+      // Not when the document takes no writes: nothing typed here will become unsaved work.
+      if (tab && !transactRefused(tab)) {
         tab.doc.dirty = true;
       }
       return;
@@ -3182,7 +3218,14 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
          only on release: the caret has left the field by then. */
       const tab = hostTab(state);
       if (tab) {
-        entryFieldWriter?.(tab, msg.field, msg.value);
+        entryFieldWriter?.(tab, msg.field, msg.value, () => {
+          // The page shows the typed text and the entry does not hold it: draw it again.
+          const paneId = panelHostingCanvas(state.canvasEl)?.surface.paneId;
+          if (paneId) {
+            patchEscalation?.(paneId);
+          }
+          notify.info(REFUSAL_MESSAGES.source, { key: "canvas.binding-kept", source: "Canvas" });
+        });
       }
       return;
     }
@@ -3200,11 +3243,18 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // A $props change reaches the instance as a prop write, which rewrites the text of the marker
       // The caret is typing in (and a rebuild would replace the marker outright) — so an in-place
       // Commit is echo-suppressed exactly as a page block's is. The instance re-renders for real on
-      // Release.
-      const applyProp = () => applyInlinePropCommit(hostTab(state), msg.path, msg.prop, msg.value);
+      // Release. A refused commit is the exception: it is drawn again at once, in place or not.
+      // A property, since a local set inside the callback would be read as never changing.
+      const outcome = { refused: false };
+      const applyProp = () =>
+        applyInlinePropCommit(hostTab(state), msg.path, msg.prop, msg.value, () => {
+          outcome.refused = true;
+          onPropCommitRefused(state, msg.path);
+        });
       if (msg.inPlace) {
         withEchoSuppressed(state, [msg.path], applyProp);
-        propEchoPending = serializeJxPath(msg.path);
+        // A refused commit left no suppressed render for the release to make good.
+        propEchoPending = outcome.refused ? null : serializeJxPath(msg.path);
         return;
       }
       const releasedAt = serializeJxPath(msg.path);
@@ -3226,7 +3276,9 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
        * stops a commit → patch → disturb → re-commit loop, and keeps undo clean), so the fix is to
        * re-render without transacting.
        */
-      const reconciles = needsReleaseReconcile(transacted, propEchoPending, releasedAt);
+      // A refused release has already been answered with a redraw.
+      const reconciles =
+        !outcome.refused && needsReleaseReconcile(transacted, propEchoPending, releasedAt);
       if (reconciles) {
         reconcileInstance(state, msg.path);
       }
@@ -3239,7 +3291,7 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
        * click again. The next `editStart` tells us whether that is what happened. (The reconcile
        * was missing from this condition, so a second slot clicked after an idle commit died.)
        */
-      propRebuildAt = transacted || reconciles ? releasedAt : null;
+      propRebuildAt = transacted || outcome.refused || reconciles ? releasedAt : null;
       return;
     }
     case "editMerge": {

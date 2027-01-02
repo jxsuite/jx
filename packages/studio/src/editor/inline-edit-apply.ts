@@ -104,11 +104,32 @@ export type CommitRefused = (path: JxPath, reason: RefusalReason) => void;
  * - `markup`: a block it writes to, or removes, spells its content as a literal `innerHTML` or
  *   `innerText` the canvas cannot be read back for (`utils/plain-markup.ts`), so there is no stored
  *   content to join or cut and the write would have replaced markup nobody edited.
+ * - `source`: the Code view holds the document's text, so the tree takes no writes
+ *   (`collab/collab-session.ts`).
  */
-export type RefusalReason = "lost" | "alone" | "markup";
+export type RefusalReason = "lost" | "alone" | "markup" | "source";
 
 /** Told the path of a block whose commit wrote nothing because it only re-spelled the block. */
 export type CommitRespelled = (path: JxPath) => void;
+
+/**
+ * One canvas write. Refused whole while the Code view holds the document
+ * (`collab/collab-session.ts`), and `onRefused` is told, since the canvas shows what was not
+ * saved.
+ */
+function writeFromCanvas(
+  tab: Tab,
+  path: JxPath,
+  onRefused: CommitRefused | undefined,
+  mutate: (t: Tab) => void,
+  opts?: Parameters<typeof transactDoc>[2],
+): boolean {
+  const wrote = transactDoc(tab, mutate, opts);
+  if (!wrote) {
+    onRefused?.(path, "source");
+  }
+  return wrote;
+}
 
 /** A count of bindings, keyed by where each stands and how it is written. */
 type BindingCounts = Map<string, number>;
@@ -490,8 +511,10 @@ export function applyInlineCommit(
     if (node && JSON.stringify(node.children) === JSON.stringify(children)) {
       return;
     }
-    transactDoc(
+    writeFromCanvas(
       tab,
+      path,
+      opts.onRefused,
       (t) => {
         if (node?.textContent != null) {
           mutateUpdateProperty(t, path, "textContent");
@@ -505,8 +528,10 @@ export function applyInlineCommit(
     if (node && node.textContent === textContent && !node.children) {
       return;
     }
-    transactDoc(
+    writeFromCanvas(
       tab,
+      path,
+      opts.onRefused,
       (t) => {
         if (node?.children) {
           mutateUpdateProperty(t, path, "children");
@@ -539,6 +564,7 @@ export function applyInlinePropCommit(
   path: JxPath,
   prop: string,
   value: string,
+  onRefused?: CommitRefused,
 ): boolean {
   if (!tab) {
     return false;
@@ -551,10 +577,9 @@ export function applyInlinePropCommit(
   if (`${current ?? ""}` === value) {
     return false;
   }
-  transactDoc(tab, (t) => {
+  return writeFromCanvas(tab, path, onRefused, (t) => {
     mutateUpdateInstanceProp(t, path, prop, value);
   });
-  return true;
 }
 
 /**
@@ -612,7 +637,7 @@ export function applyBlockMerge(
   // Nothing joined on: the surviving block keeps its content exactly as it is spelled.
   const rewrite = tail.length > 0;
 
-  transactDoc(tab, (t) => {
+  const wrote = writeFromCanvas(tab, intoPath, onRefused, (t) => {
     // Write the joined content BEFORE removing the source: updating a node never shifts indices,
     // So `fromPath` is still valid when the removal runs.
     if (!rewrite) {
@@ -642,7 +667,7 @@ export function applyBlockMerge(
     }
   });
 
-  return { offset: seam, path: intoPath };
+  return wrote ? { offset: seam, path: intoPath } : null;
 }
 
 /**
@@ -701,7 +726,7 @@ export function applyInlineSplit(
     newNode.textContent = "";
   }
 
-  transactDoc(tab, (t) => {
+  const wrote = writeFromCanvas(tab, path, onRefused, (t) => {
     if (before.textContent != null) {
       mutateUpdateProperty(t, path, "children");
       dropMarkup(t, path, node);
@@ -718,7 +743,7 @@ export function applyInlineSplit(
       t.session.selection = [newPath];
     }
   });
-  return newPath;
+  return wrote ? newPath : path;
 }
 
 /**
@@ -733,6 +758,7 @@ function insertComponentBlock(
   path: JxPath,
   instance: JxMutableNode,
   commitData: JxContentResult | undefined,
+  onRefused?: CommitRefused,
 ): JxPath {
   const { parentPath, index: idx } = blockSlot(path);
   const replace = isEmptyContent(commitData);
@@ -741,7 +767,7 @@ function insertComponentBlock(
   if (!tab) {
     return newPath;
   }
-  transactDoc(tab, (t) => {
+  const placed = writeFromCanvas(tab, path, onRefused, (t) => {
     if (replace) {
       mutateRemoveNode(t, path);
     } else if (commitData?.children) {
@@ -759,7 +785,7 @@ function insertComponentBlock(
       t.session.selection = [newPath];
     }
   });
-  return newPath;
+  return placed ? newPath : path;
 }
 
 /** The blocks a caret opens in, where a sample word would end up beside what the author types. */
@@ -813,13 +839,13 @@ export function applyInlineInsert(
   }
   const instance = cmd.component === true ? componentInstance(cmd.tag) : null;
   if (instance) {
-    return insertComponentBlock(tab, path, instance, commitData);
+    return insertComponentBlock(tab, path, instance, commitData, onRefused);
   }
   if (isEmptyContent(commitData)) {
     if (!tab) {
       return path;
     }
-    transactDoc(tab, (t) => {
+    const swapped = writeFromCanvas(tab, path, onRefused, (t) => {
       mutateUpdateProperty(t, path, "tagName", cmd.tag);
       // What a new element of this tag starts with (a link's address), under what the block had.
       const starts = defaultDef(cmd.tag).attributes;
@@ -836,7 +862,7 @@ export function applyInlineInsert(
         t.session.selection = [caretPath(path, cmd.tag)];
       }
     });
-    return caretPath(path, cmd.tag);
+    return swapped ? caretPath(path, cmd.tag) : path;
   }
 
   const { parentPath, index: idx } = blockSlot(path);
@@ -846,7 +872,7 @@ export function applyInlineInsert(
   }
   const elementDef = slashBlock(cmd.tag);
 
-  transactDoc(tab, (t) => {
+  const inserted = writeFromCanvas(tab, path, onRefused, (t) => {
     if (commitData?.children) {
       mutateUpdateProperty(t, path, "textContent");
       dropMarkup(t, path, getNodeAtPath(t.doc.document, path));
@@ -861,7 +887,7 @@ export function applyInlineInsert(
       t.session.selection = [caretPath(newPath, cmd.tag)];
     }
   });
-  return caretPath(newPath, cmd.tag);
+  return inserted ? caretPath(newPath, cmd.tag) : path;
 }
 
 /**
@@ -942,7 +968,7 @@ export function applyRangeReplace(
   // Remove the deepest/last paths first so an earlier removal cannot shift a later one's index.
   const removals = [...removable, to.path].toSorted(comparePathsDescending);
 
-  transactDoc(tab, (t) => {
+  const wrote = writeFromCanvas(tab, from.path, onRefused, (t) => {
     if (!rewrite) {
       // Only the blocks after it are removed, below.
     } else if (joined.children) {
@@ -972,7 +998,7 @@ export function applyRangeReplace(
     }
   });
 
-  return { offset: from.offset + text.length, path: from.path };
+  return wrote ? { offset: from.offset + text.length, path: from.path } : null;
 }
 
 /**

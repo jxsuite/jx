@@ -7,6 +7,8 @@
  * The Diff lens (`workspace/pane-derive.ts`) asks the same two questions.
  */
 
+import { isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
+import type { JsonValue } from "@jxsuite/schema/types";
 import { formatForPath } from "../format/format-host";
 import { isViewableMedia } from "../media/media-open";
 
@@ -41,7 +43,7 @@ const NON_DOCUMENT_JSON = new Set([
  * in. A file with no format class and no `.json` extension is not undiffable; it is un-renderable,
  * and its comparison belongs in the Code view.
  */
-export function canRenderComparison(path: string): boolean {
+export function canRenderComparison(path: string, text = ""): boolean {
   /* NOT EVERY `.json` IS A DOCUMENT, and the visual half is meaningless for the ones that are not.
      `package.json`, `tsconfig.json` and the generated schema files are all `.json` and none of them
      has a `tagName`; offered a Visual view they draw whatever the runtime makes of an object with
@@ -51,7 +53,60 @@ export function canRenderComparison(path: string): boolean {
   if (NON_DOCUMENT_JSON.has(name) || name.endsWith(".schema.json")) {
     return false;
   }
-  return path.endsWith(".json") || Boolean(formatForPath(path));
+  if (path.endsWith(".json")) {
+    return !holdsDataOnly(text);
+  }
+  return Boolean(formatForPath(path));
+}
+
+/**
+ * Whether this JSON is a record of fields, as a content collection's entry is, rather than an
+ * element tree. The canvas draws nothing for one on either side, so its comparison is its text.
+ * Unreadable or empty text answers no, and the path alone decides.
+ */
+function holdsDataOnly(text: string): boolean {
+  let value: JsonValue;
+  try {
+    // SAFETY: `JSON.parse` with no reviver yields only JSON values, which is all a JsonValue is.
+    value = JSON.parse(text) as JsonValue;
+  } catch {
+    return false;
+  }
+  return !isElementTree(value);
+}
+
+/**
+ * Whether a JSON file's root is that of an element tree. A record may well have a field named
+ * `tagName` or `children`, so each of the two counts only when it holds what a document's does.
+ */
+function isElementTree(value: JsonValue): boolean {
+  if (!isJsonObject(value)) {
+    return false;
+  }
+  const { children, tagName } = value;
+  // A tag is a name, or the `$expression` that chooses one.
+  if (isString(tagName) || isJsonObject(tagName) || "$elements" in value || "$defs" in value) {
+    return true;
+  }
+  if (Array.isArray(children)) {
+    // `every` holds for an empty list, which draws nothing.
+    return children.length > 0 && children.every((child) => isChildNode(child));
+  }
+  // The whole slot may be one mapped list, or a template that resolves to the children.
+  if (isString(children)) {
+    return children.includes("${");
+  }
+  return isJsonObject(children) && children.$prototype === "Array";
+}
+
+/** Text, an element, a `$switch`, a mapped list or a reference: what `children` holds. */
+function isChildNode(child: JsonValue): boolean {
+  if (isString(child) || isNumber(child)) {
+    return true;
+  }
+  return (
+    isJsonObject(child) && ["tagName", "$switch", "$prototype", "$ref"].some((key) => key in child)
+  );
 }
 
 /**

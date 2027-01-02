@@ -3506,6 +3506,21 @@ describe("git-diff · a comparison with no visual half", () => {
     expect(diffViewOf("primary")).toBe("visual");
   });
 
+  test("a document that replaced a record compares as text, with no blank board", async () => {
+    openSyncedTab();
+    setMode("git-diff");
+    ctx.gitDiffState = {
+      currentContent: '{"tagName":"div"}',
+      filePath: "data/card.json",
+      fileStatus: "M",
+      originalContent: '{"name":"Lee"}',
+    };
+    renderCanvas();
+    await flush();
+    expect(createdDiffEditors).toHaveLength(1);
+    expect(canvasPanels.length).toBe(0);
+  });
+
   test("its change map is cleared, so the toolbar offers no dead Visual button", async () => {
     openSyncedTab();
     setMode("git-diff");

@@ -119,9 +119,10 @@ export function diffViewOf(paneId: string): DiffView {
  *
  * The toolbar, the fourth caller, reads the stored {@link diffRenderableOf} rather than asking.
  *
- * **Renderability is an ARGUMENT** — `canRenderComparison(path)` from `panels/git-diff-open.ts` —
- * so this file stays the leaf its header promises. Taking the path would have pulled the opener
- * (and the media pane behind it) into everything that reads a pane's review state.
+ * **Renderability is an ARGUMENT** — `canRenderComparison(path, text)` from
+ * `panels/git-diff-open.ts` — so this file stays the leaf its header promises. Taking the path
+ * would have pulled the opener (and the media pane behind it) into everything that reads a pane's
+ * review state.
  */
 export function diffShowsCode(paneId: string, renderable: boolean): boolean {
   return !renderable || diffViewOf(paneId) === "code";

@@ -7,6 +7,7 @@
  */
 import { resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
+import { resetDiffViews, setDiffRenderable } from "../src/canvas/diff-view";
 
 const {
   FIT_CHOICES,
@@ -79,6 +80,17 @@ describe("what each pane says", () => {
     expect(hidden.state).toBe("hidden");
     expect(hidden.fitOptions).toEqual([]);
     expect(hidden.fitState).toBe("hidden");
+  });
+
+  test("a comparison of JSON that cannot be drawn states no zoom", () => {
+    const tab = resetWorkspaceWithTab();
+    tab.session.ui.canvasMode = "git-diff";
+    setDiffRenderable(PRIMARY_PANE, false);
+    try {
+      expect(zoomProjectionFor(PRIMARY_PANE, null).state).toBe("hidden");
+    } finally {
+      resetDiffViews();
+    }
   });
 
   test("Design states zoom, fit and the pan-zoom command; Edit states the content zoom and no fit", () => {
