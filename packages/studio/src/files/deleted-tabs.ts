@@ -3,6 +3,8 @@
  * unsaved edits are lost with the file: the confirmation says so first, and the tab closes after.
  */
 import { closeTab, workspace } from "../workspace/workspace";
+import { imageEditorDirty } from "../media/image-editor";
+import { tabBufferUnsaved } from "../services/monaco-buffer";
 import type { Tab } from "../tabs/tab";
 
 const slashed = (path: string) => path.replaceAll("\\", "/");
@@ -18,7 +20,9 @@ function tabsUnder(path: string): [string, Tab][] {
 
 /** What a delete of `paths` loses from the open tabs, as a sentence, or `""` for nothing. */
 export function unsavedLostLine(paths: readonly string[]): string {
-  const unsaved = paths.flatMap((path) => tabsUnder(path)).filter(([, tab]) => tab.doc.dirty);
+  const unsaved = paths
+    .flatMap((path) => tabsUnder(path))
+    .filter(([, tab]) => tab.doc.dirty || imageEditorDirty(tab) || tabBufferUnsaved(tab));
   if (unsaved.length === 0) {
     return "";
   }

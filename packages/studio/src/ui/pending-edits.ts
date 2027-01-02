@@ -30,10 +30,12 @@ export function deferEdit(write: () => void, ms: number): DeferredEdit {
 
 /** Write everything still waiting, in the order it was armed. */
 export function flushPendingEdits(): void {
-  // A copy, so a write that arms another leaves the new one to its own pause.
-  /* A snapshot, so a write that arms another leaves the new one to its own pause. */
+  // A snapshot, so a write that arms another leaves the new one to its own pause.
   const due = new Set(waiting);
   for (const run of due) {
-    run();
+    // An earlier write in this pass may have cancelled it.
+    if (waiting.has(run)) {
+      run();
+    }
   }
 }

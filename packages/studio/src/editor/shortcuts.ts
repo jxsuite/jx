@@ -1132,7 +1132,7 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
   document.addEventListener("input", followUse, true);
   document.addEventListener("keydown", (e) => {
     // A chord moves no focus, so a field still waiting out its typing pause is written first.
-    if (e.ctrlKey || e.metaKey) {
+    if ((e.ctrlKey || e.metaKey) && !["Control", "Meta", "Alt", "Shift"].includes(e.key)) {
       flushPendingEdits();
     }
     dispatchKey(registry, e);

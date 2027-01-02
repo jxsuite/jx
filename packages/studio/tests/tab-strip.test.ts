@@ -634,6 +634,30 @@ describe("tab strip interactions", () => {
       expect(workspace.tabs.has("a")).toBe(true);
     });
 
+    test("discarding residue beside a peer leaves the shared copy alone", async () => {
+      const revert = spyOn(collabSession, "revertRoom").mockResolvedValue(true);
+      const tab = open("a");
+      const state = collabState(tab);
+      state.active = true;
+      state.peers = [peerFocusedOn("/project/a.json")];
+      const buffer = {
+        _editingTab: tab,
+        getModel: () => ({}),
+        getValue: () => "state.count += 1;",
+        hasTextFocus: () => false,
+      };
+      bufferWrites(buffer).markTyped();
+      view.functionEditor = asMonacoSurface(buffer);
+      await flush();
+      tabs()[0]!.querySelector<HTMLElement>('[part="close"]')!.click();
+      await flush();
+      topDialog()!.dispatchEvent(new Event("confirm"));
+      await flush(6);
+      expect(workspace.tabs.has("a")).toBe(false);
+      expect(revert).not.toHaveBeenCalled();
+      revert.mockRestore();
+    });
+
     test("a buffer that is merely AHEAD is not unsaved work, and closes without a word", async () => {
       const a = open("a");
       // Format-on-open, over a body `closeFunctionEditor` minified: the buffer differs from the
