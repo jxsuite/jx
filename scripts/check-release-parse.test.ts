@@ -225,18 +225,45 @@ describe("checkPullRequest", () => {
 
   test("unreadable settings fall back to the repository's own, not to every setting", () => {
     expect(REPOSITORY_SQUASH_SETTINGS).toEqual({
-      messageSetting: "COMMIT_MESSAGES",
-      titleSetting: "COMMIT_OR_PR_TITLE",
+      messageSetting: "BLANK",
+      titleSetting: "PR_TITLE",
     });
     const result = checkPullRequest(base);
     expect(result.checked.filter((c) => c.startsWith("squash"))).toEqual([
-      "squash message (COMMIT_OR_PR_TITLE, COMMIT_MESSAGES)",
+      "squash message (PR_TITLE, BLANK)",
     ]);
+  });
+
+  test("with unreadable settings, a one-commit pull request is judged by its title", () => {
+    const result = checkPullRequest({
+      body: "",
+      commits: [commit("fix: a")],
+      number: 3,
+      title: "Fix things",
+    });
+    expect(result.failures.map((f) => f.header)).toEqual(["Fix things (#3)"]);
+  });
+
+  test("with unreadable settings, a commit body the squash leaves out is not judged in it", () => {
+    const result = checkPullRequest({
+      body: "",
+      commits: [
+        commit("fix: a"),
+        commit(
+          "Apply suggestions from code review\n\n`toBe(strip())` printed both",
+          "b".repeat(40),
+        ),
+      ],
+      number: 4,
+      title: "fix: a thing",
+    });
+    expect(result.warnings.map((w) => w.source)).toEqual(["commit bbbbbbbb"]);
+    expect(result.failures).toEqual([]);
   });
 
   test("a description that would not parse as a squash body is not judged (Dependabot #422)", () => {
     // Release notes in a Dependabot description. Under PR_BODY they would be the squash body, but
-    // This repository squashes with COMMIT_MESSAGES, so GitHub never puts them in the message.
+    // This repository squashes with BLANK, so GitHub never puts them in the message.
     const body = "Release notes\n\nittyRouter.get('/hello', () => new Response('hi'))";
     const result = checkPullRequest({
       body,
@@ -377,7 +404,17 @@ describe("the CLI", () => {
   });
 
   test("a failing pull request names the line and both ways out", () => {
-    const report = run({ body: "", commits: PR466, number: 466, title: TITLE }, "base..head");
+    const report = run(
+      {
+        body: "",
+        commits: PR466,
+        messageSetting: "COMMIT_MESSAGES",
+        number: 466,
+        title: TITLE,
+        titleSetting: "COMMIT_OR_PR_TITLE",
+      },
+      "base..head",
+    );
     expect(report.failed).toBe(true);
     const text = report.lines.join("\n");
     expect(text).toContain("squash message (COMMIT_OR_PR_TITLE, COMMIT_MESSAGES)");

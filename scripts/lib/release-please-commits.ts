@@ -145,25 +145,26 @@ export const SQUASH_MESSAGE_SETTINGS: readonly SquashMessageSetting[] = [
 
 /**
  * The squash settings this repository uses, read with push rights (`gh api repos/jxsuite/jx --jq
- * '[.squash_merge_commit_title, .squash_merge_commit_message]'`, 2026-10-21). GitHub returns the
- * two fields only to a token with push or admin rights, so the `contents: read` token of the
- * `checks` job, and Dependabot's read-only one, never see them. Guessing every setting instead
- * blocked real pull requests: under `PR_BODY` the description becomes the squash body, and
- * Dependabot's release-notes text (`ittyRouter.get('/hello', () => new Response(…`, #422) does not
- * parse, although the message GitHub actually composed for it did. Change this together with the
+ * '[.squash_merge_commit_title, .squash_merge_commit_message]'`, 2026-12-31). Under them the pull
+ * request title, with its ` (#<number>)`, is the whole squash message. GitHub returns the two
+ * fields only to a token with push or admin rights, so the `contents: read` token of the `checks`
+ * job, and Dependabot's read-only one, never see them. Guessing every setting instead blocked real
+ * pull requests: under `PR_BODY` the description becomes the squash body, and Dependabot's
+ * release-notes text (`ittyRouter.get('/hello', () => new Response(…`, #422) does not parse,
+ * although the message GitHub actually composed for it did. Change this together with the
  * repository setting.
  */
 export const REPOSITORY_SQUASH_SETTINGS = {
-  messageSetting: "COMMIT_MESSAGES",
-  titleSetting: "COMMIT_OR_PR_TITLE",
+  messageSetting: "BLANK",
+  titleSetting: "PR_TITLE",
 } as const satisfies Pick<SquashInput, "messageSetting" | "titleSetting">;
 
 /**
  * A header shaped like a conventional commit (`type(scope)!: subject`), however malformed inside. A
  * branch commit whose header is not even that ("Apply suggestions from code review") is skipped by
- * release-please without losing anything, since it never carried a release, and in the squash
- * message it becomes a `* …` bullet that parses fine. Only a conventional commit the parser rejects
- * loses a release.
+ * release-please without losing anything, since it never carried a release. The squash message
+ * leaves it out under `BLANK`, and under `COMMIT_MESSAGES` its subject becomes a `* …` bullet that
+ * parses fine. Only a conventional commit the parser rejects loses a release.
  */
 const CONVENTIONAL_HEADER = /^[A-Za-z]+(?:\(.*\))?!?: \S/;
 

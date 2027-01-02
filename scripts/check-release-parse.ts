@@ -12,7 +12,7 @@
  *
  * - Every branch commit (a rebase merge lands each one on `main`). One that is not conventional at
  *   all ("Apply suggestions from code review") is a WARNING: release-please skips it without losing
- *   a release, and the squash message turns it into a bullet that parses fine;
+ *   a release, and the squash message, which is the pull request title alone, leaves it out;
  * - The squash message GitHub will propose, under the repository's squash settings when the token can
  *   read them and under `REPOSITORY_SQUASH_SETTINGS` when it cannot (GitHub hides them from a
  *   read-only token, and Dependabot's is one);
