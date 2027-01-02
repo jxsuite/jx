@@ -69,6 +69,15 @@ describe("buildSiteStyleCSS", () => {
       expect(css).not.toContain("&");
     });
 
+    test("only a tag is a default: a class or a child of the root keeps its place", () => {
+      const css = buildSiteStyleCSS(
+        { "& .card": { color: "red" }, "&  > p": { color: "teal" } },
+        {},
+        id,
+      );
+      expect(css).toBe(":root .card { color: red }\n:root  > p { color: teal }");
+    });
+
     test("a root state inside a breakpoint stays on the root", () => {
       const css = buildSiteStyleCSS(
         { "@--md": { "&[data-theme='light']": { color: "black" } } },

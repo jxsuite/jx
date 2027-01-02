@@ -114,11 +114,12 @@ function describeFirstRule(block: JxStyle, root: JxStyle, body: JxStyle): void {
  * scope to, so the `&` adds nothing but weight: spliced onto `:root` it made `:root a`, which beat
  * the class a page or component styles one element with, and a default could not be overridden. The
  * default is therefore the rest of the selector alone. A key naming a state of the root
- * (`&[data-theme="light"]`) or a child of it (`& > p`) keeps its `&`.
+ * (`&[data-theme="light"]`), a child of it (`& > p`) or anything that is not a tag (`& .card`)
+ * keeps its `&`.
  */
 function elementDefaultSelector(key: string): string | null {
   const members = splitSelectorList(key).map((member) => member.trim());
-  const rest = members.map((member) => /^&\s+([^&>+~][^&]*)$/.exec(member)?.[1]);
+  const rest = members.map((member) => /^&\s+([a-zA-Z][^&]*)$/.exec(member)?.[1]);
   return rest.every((selector) => selector !== undefined) ? rest.join(", ") : null;
 }
 

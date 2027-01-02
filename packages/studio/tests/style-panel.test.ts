@@ -2375,6 +2375,15 @@ describe("unit rows", () => {
     expect(selectedNode().style?.lineHeight).toBe("30");
   });
 
+  test("a ratio typed over an inherited pixel line height stays a ratio", async () => {
+    setupTab({ lineHeight: "24px", "@--md": {} }, { media: true });
+    activeTab.value!.session.ui.activeMedia = "md";
+    const c = await renderPanel();
+    await toggleSection(section(c, "typography"), true);
+    await type(c, "lineHeight", "1.5");
+    expect(nestedRule("@md").lineHeight).toBe("1.5");
+  });
+
   test("an unset row takes the unit of the value it inherits", async () => {
     setupTab({ letterSpacing: "0.2em", "@--md": {} }, { media: true });
     activeTab.value!.session.ui.activeMedia = "md";

@@ -43,7 +43,7 @@ The quickest way is **Add new** (:kbd[⌘N], or :kbd[⌘⌥N] in a browser): cho
 You can also start a type here, from scratch:
 
 1. Click **New content type** at the bottom of the type list.
-2. Type a name ("Blog Posts" becomes `blog-posts`) and click **Create**. A type's name is part of a web address, so accents are dropped ("Straße" becomes `strasse`) and a name needs at least one Latin letter or digit. Studio also refuses a name another type already has, and says so. It creates the type's folder, so the site builds before the type has any entries.
+2. Type a name ("Blog Posts" becomes `blog-posts`) and click **Create**. A type's name is part of a web address, so accents are dropped ("Straße" becomes `strasse`) and a name needs at least one Latin letter or digit. Studio also refuses a name another type already has, and says so. It creates the type's folder, so the site builds before the type has any entries. A field name the type already has is refused the same way, so adding a field never replaces one.
 
 The new type starts with a matching source folder (`content/blog-posts/`) and an empty field schema, and is selected ready to edit.
 

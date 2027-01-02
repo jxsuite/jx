@@ -41,7 +41,7 @@
  */
 
 import { isBoolean, isJsonObject, isString } from "@jxsuite/schema/guards";
-import { sayNameTaken } from "./name-taken";
+import { sayNameTaken } from "../services/name-taken";
 import { projectState } from "../store";
 import { commitProjectConfig } from "../tabs/project-config";
 import { propLabel } from "../utils/labels";
@@ -403,7 +403,7 @@ function actionsFor(container: HTMLElement): DefsActions {
       if (!name || !holder) {
         return;
       }
-      if (holder.properties?.[name]) {
+      if (holder.properties && Object.hasOwn(holder.properties, name)) {
         sayNameTaken(name);
         return;
       }
@@ -432,7 +432,7 @@ function actionsFor(container: HTMLElement): DefsActions {
       if (!name || !def) {
         return;
       }
-      if (def.properties?.[name]) {
+      if (def.properties && Object.hasOwn(def.properties, name)) {
         sayNameTaken(name);
         return;
       }
@@ -456,7 +456,7 @@ function actionsFor(container: HTMLElement): DefsActions {
       if (!config.$defs) {
         config.$defs = {};
       }
-      if (config.$defs[name]) {
+      if (Object.hasOwn(config.$defs, name)) {
         sayNameTaken(name);
         return;
       }
@@ -540,10 +540,12 @@ function actionsFor(container: HTMLElement): DefsActions {
       say(container, nameId(key), value);
       const def = selectedDef(ui);
       const name = value.trim();
-      if (!def?.properties || !name || name === key || def.properties[name]) {
-        if (name !== key && def?.properties?.[name]) {
-          sayNameTaken(name);
-        }
+      if (!def?.properties || !name || name === key) {
+        refuse();
+        return;
+      }
+      if (Object.hasOwn(def.properties, name)) {
+        sayNameTaken(name);
         refuse();
         return;
       }
@@ -557,10 +559,12 @@ function actionsFor(container: HTMLElement): DefsActions {
       say(container, nameId(nestedId(parent, key)), value);
       const holder = parentOf(parent);
       const name = value.trim();
-      if (!holder?.properties || !name || name === key || holder.properties[name]) {
-        if (name !== key && holder?.properties?.[name]) {
-          sayNameTaken(name);
-        }
+      if (!holder?.properties || !name || name === key) {
+        refuse();
+        return;
+      }
+      if (Object.hasOwn(holder.properties, name)) {
+        sayNameTaken(name);
         refuse();
         return;
       }

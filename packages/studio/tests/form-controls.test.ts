@@ -7,14 +7,15 @@
  * - It is registered as a MOUNT, not as a template. `builder.mount(host, args)` is called once and
  *   every later paint of the form reaches it through `handle.update(args)` — which is what the
  *   engine does, and what {@link mountBuilder} imitates for a host of its own.
- * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a detached
- *   host gets `<jx-textfield>` tags with nothing inside them and every assertion about a control
- *   reads `null` — a failure that looks like a missing element rather than a missing connection.
+ * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a
+ *   detached host gets `<jx-textfield>` tags with nothing inside them and every assertion about a
+ *   control reads `null` — a failure that looks like a missing element rather than a missing
+ *   connection.
  * - Everything is addressed by `part` and by the field's `data-field` key. There is no
  *   `.schema-field-card` or `sp-picker` to find, and a card is never addressed by its position.
- * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit hears
- *   its own input's event and lets it bubble on, so writing the host's `value` property would be
- *   moving the control without telling it.
+ * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit
+ *   hears its own input's event and lets it bubble on, so writing the host's `value` property would
+ *   be moving the control without telling it.
  *
  * The secret control is a document too (`src/surfaces/secret-field.json`), so the same four apply
  * to the second half of this file — with one addition it is the whole reason that control exists: a
@@ -33,6 +34,7 @@ import {
 } from "../src/ui/form-controls";
 import { mountSchemaForm, resetSchemaForms } from "../src/ui/schema-form";
 import { isJsonObject } from "@jxsuite/schema/guards";
+import { resetNotifications, toasts } from "../src/services/notify";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type {
   SchemaFormContext,
@@ -391,6 +393,55 @@ describe("adding a field", () => {
       required: [],
       type: "object",
     });
+  });
+});
+
+describe("a field name already taken", () => {
+  const initial = () => ({
+    properties: {
+      meta: { properties: { year: { type: "number" } }, type: "object" },
+      title: { type: "string" },
+    },
+    required: [],
+    type: "object",
+  });
+  const taken = (name: string) => `“${name}” already exists. Choose another name.`;
+
+  test("adding one keeps the field that has it, and says so", async () => {
+    resetNotifications();
+    const m = await mountBuilder(initial());
+    pointer(part(m.host, "add-open"), "click");
+    await m.settle();
+    setAndFire(part(m.host, "add-name"), "title", "input");
+    setAndFire(part(m.host, "add-type"), "number");
+    await m.settle();
+    pointer(part(m.host, "add-confirm"), "click");
+    await m.settle();
+
+    expect(m.patches).toEqual([]);
+    expect(toasts.map((toast) => toast.message)).toEqual([taken("title")]);
+    expect(shows(part(m.host, "add-name"))).toBe("title");
+  });
+
+  test("a child of an object is kept the same way", async () => {
+    resetNotifications();
+    const m = await mountBuilder(initial());
+    setAndFire(cardPart(m, "meta", "nested-add-name"), "year", "input");
+    key(control(cardPart(m, "meta", "nested-add-name")), "Enter");
+    await m.settle();
+
+    expect(m.patches).toEqual([]);
+    expect(toasts.map((toast) => toast.message)).toEqual([taken("year")]);
+  });
+
+  test("a rename onto it says why", async () => {
+    resetNotifications();
+    const m = await mountBuilder(initial());
+    setAndFire(fieldPart(m, "meta", "field-name"), "title");
+    await m.settle();
+
+    expect(m.patches).toEqual([]);
+    expect(toasts.map((toast) => toast.message)).toEqual([taken("title")]);
   });
 });
 

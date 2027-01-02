@@ -44,7 +44,7 @@ import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/sc
 import { errorMessage } from "@jxsuite/schema/parse";
 import { slugifyAscii } from "@jxsuite/schema/slug";
 import { getPlatform } from "../platform";
-import { sayNameTaken } from "./name-taken";
+import { sayNameTaken } from "../services/name-taken";
 import { commitProjectConfig } from "../tabs/project-config";
 import { projectState } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
@@ -697,7 +697,7 @@ function actionsFor(record: SectionMount): ContributedActions {
       if (!slug || !target) {
         return;
       }
-      if (target[slug]) {
+      if (Object.hasOwn(target, slug)) {
         sayNameTaken(slug);
         return;
       }
@@ -715,9 +715,11 @@ function actionsFor(record: SectionMount): ContributedActions {
       const folderKey = settings.entry?.folder;
       const folder = folderKey ? entry[folderKey] : undefined;
       if (isString(folder)) {
-        void ensureEntryFolder(folder);
+        // The folder first: the commit that follows can start a build that reads it.
+        void ensureEntryFolder(folder).then(() => done(`/${sectionKey}`));
+      } else {
+        done(`/${sectionKey}`);
       }
-      done(`/${sectionKey}`);
     },
     editNew(value) {
       newEntryNames.set(keyOf(), value);
@@ -748,7 +750,7 @@ function actionsFor(record: SectionMount): ContributedActions {
         refuse();
         return;
       }
-      if (target[slug]) {
+      if (Object.hasOwn(target, slug)) {
         sayNameTaken(slug);
         refuse();
         return;

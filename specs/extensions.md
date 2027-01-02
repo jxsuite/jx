@@ -496,7 +496,7 @@ Behavior attaches through capabilities on the same class: `projectData` loads th
 
 ### 9.1 `$studio.settings`
 
-> **Status: Partial.** `label`, `intro`, `order`, `group`, both layouts, `entry.ui`, `entry.noun`, `entry.newEntry`, the `schema-builder` and `secret` controls and `#/$context/` enum pointers ship (`packages/studio/src/settings/extension-sections.ts`, `packages/studio/src/settings/contributed-section.ts`, `packages/studio/src/ui/form-controls.ts`). `icon` is carried but not drawn (`section-registry.ts` reserves it), no `renderer` escape hatch exists, and the built-in controls differ from the list: `"binding"` was replaced by the value-source ladder and a `"reference"` control ships unlisted.
+> **Status: Partial.** `label`, `intro`, `order`, `group`, both layouts, `entry.ui`, `entry.noun`, `entry.folder`, `entry.newEntry`, the `schema-builder` and `secret` controls and `#/$context/` enum pointers ship (`packages/studio/src/settings/extension-sections.ts`, `packages/studio/src/settings/contributed-section.ts`, `packages/studio/src/ui/form-controls.ts`). `icon` is carried but not drawn (`section-registry.ts` reserves it), no `renderer` escape hatch exists, and the built-in controls differ from the list: `"binding"` was replaced by the value-source ladder and a `"reference"` control ships unlisted.
 
 The `project` class's `$studio` block may declare a settings section, rendered generically by the studio:
 

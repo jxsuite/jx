@@ -454,6 +454,21 @@ describe("a name already taken", () => {
     expect(said()).toEqual([taken("year")]);
   });
 
+  test("a field may be named like a built-in of every object", async () => {
+    resetNotifications();
+    const { container } = await withDefs(postDefs());
+    await selectDef(container, "Post");
+    pointer(part(container, "add-open"), "click");
+    await settle();
+    setAndFire(part(container, "add-name"), "constructor", "input");
+    pointer(part(container, "add-confirm"), "click");
+    await settle();
+
+    const def = objectAt(defs(), "Post");
+    expect(at(def, "properties", "constructor")).toEqual({ type: "string" });
+    expect(said()).toEqual([]);
+  });
+
   test("a rename onto one says why", async () => {
     resetNotifications();
     const { container } = await withDefs(postDefs());

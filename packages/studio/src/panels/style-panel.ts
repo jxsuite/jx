@@ -1222,12 +1222,15 @@ function fieldRow(
       const isKeyword = !match && value !== "" && keywords.includes(value);
       const unitless = entry.$unitless === true;
       const bareUnit = unitless ? "" : (units[0] ?? "");
-      // An unset field shows what it inherits, so its unit is the one the reader is looking at.
-      const shown = value === "" ? UNIT_RE.exec(placeholder) : match;
+      // An unset field shows what it inherits, so its unit is the one the reader is looking at. A
+      // Unitless property takes none: "1.5" typed over an inherited "24px" is a ratio.
+      const inherited = unitless ? null : UNIT_RE.exec(placeholder);
+      const shown = value === "" ? inherited : match;
       const currentUnit = isKeyword ? bareUnit : (shown?.[2] ?? bareUnit);
       row.widget = "group";
       row.value = unitDisplayValue(value, match, isKeyword);
-      row.placeholder = unitPlaceholder(placeholder);
+      // With no unit carried over, an inherited one is said in the placeholder instead.
+      row.placeholder = unitless ? placeholder : unitPlaceholder(placeholder);
       row.hasChoices = units.length > 0 || keywords.length > 0;
       row.choicesLabel = currentUnit || (unitless ? NO_UNIT : (units[0] ?? ""));
       row.choicesHint = `Unit for ${row.label.toLowerCase()}`;
