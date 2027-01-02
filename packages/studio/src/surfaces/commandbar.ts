@@ -199,6 +199,8 @@ interface CommandBarScope {
   menuVisible: boolean;
   menuOpen: boolean;
   workspacesVisible: boolean;
+  /** Whether the workspace tabs draw their words, or the bar is too narrow for them. */
+  workspaceWords: "on" | "off";
   workspaces: WorkspaceTabProjection[];
   /** The selected workspace tab's value: `shell.workspace`. */
   workspace: string;
@@ -290,6 +292,8 @@ const FIT_HYSTERESIS = 8;
 /** The `gap` of `[part="primary"]` in the document, which each button's width carries. */
 const CLUSTER_GAP = 2;
 
+/** The workspace tabs' width with their words, as last drawn with them; what a return has to find. */
+let _tabsWidth = 0;
 /** The full projection of `commandbar/primary`, before the fit takes some of it out of the bar. */
 let _projected: PrimaryProjection[] = [];
 /** How many units of {@link _projected} the bar keeps, and whether it draws them as icons alone. */
@@ -812,6 +816,31 @@ function fit(): void {
     (center ? rectOf(center).width : 0) -
     PILL_FLOOR -
     Math.max(0, root.scrollWidth - root.clientWidth);
+  const tabs = root.querySelector<HTMLElement>('[part="workspaces"]');
+  if (scope.workspaceWords === "off") {
+    // The words came off last, so they return first: before any command does.
+    // With no tabs drawn there is nothing to keep short, and the commands must not wait on them.
+    if (!tabs || room >= _tabsWidth - rectOf(tabs).width + FIT_HYSTERESIS) {
+      scope.workspaceWords = "on";
+      scheduleFit();
+      return;
+    }
+    // A command drawn since (a document opened) still has to be fitted into what is left.
+    if (room >= 0) {
+      return;
+    }
+  }
+  /* The last step: no command is left to give up and the bar still holds more than it can. */
+  if (
+    tabs &&
+    scope.workspaceWords === "on" &&
+    _fit.kept === 0 &&
+    root.scrollWidth > root.clientWidth
+  ) {
+    _tabsWidth = rectOf(tabs).width;
+    scope.workspaceWords = "off";
+    return;
+  }
   /* A width the bar has not drawn yet is estimated from the other form: an icon alone by its
      labelled box (so the words leave before anything is measured as fitting), the words by the
      icon's box (so they are tried, measured and, if they do not fit, taken back once). */
@@ -1033,6 +1062,7 @@ function state(): CommandBarScope {
     workspace: "",
     workspaces: [],
     workspacesVisible: false,
+    workspaceWords: "on",
   });
   return _state;
 }
@@ -1113,6 +1143,10 @@ export function mount(rootEl: HTMLElement, _ctx: ToolbarCtx = {}): void {
       void shell.docks.right.collapsed;
       void shell.frameHidden.left;
       void shell.frameHidden.right;
+      void shell.windowWidth;
+      void shell.dockPriority;
+      void shell.docks.left.size;
+      void shell.docks.right.size;
       void shell.docks.bottom.collapsed;
       void shell.git.status;
       void shell.git.pulling;

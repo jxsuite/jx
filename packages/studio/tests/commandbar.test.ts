@@ -623,6 +623,7 @@ describe("the Command Bar document hides words only for a command drawn icon-onl
   test("every rule that hides a text or label part is scoped to data-fit=icon", () => {
     for (const [selector, rule] of Object.entries(commandbarDoc.style)) {
       if (
+        !selector.includes('[part="workspace"]') && // The tabs' own last step, below
         /\[part="(?:text|label)"\]/.test(selector) &&
         JSON.stringify(rule).includes('"display":"none"')
       ) {
@@ -870,6 +871,57 @@ describe("a crowded bar", () => {
       expect(fits()).toEqual(["icon", "icon", "icon", "icon"]);
       await settle(observers, 338);
       expect(fits()).toEqual(["label", "label", "label", "label"]);
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("once the cluster is empty the workspace tabs give up their words, and take them back", async () => {
+    const observers = installResizeObserver();
+    try {
+      site();
+      await mountBar();
+      const group = () => root.querySelector<HTMLElement>('[part="workspaces-group"]')!;
+      const tabs = () => root.querySelector<HTMLElement>('[part="workspaces"]')!;
+      const draw = async (room: number) => {
+        stubRect(tabs(), { width: group().dataset.words === "off" ? 150 : 400 });
+        await settle(observers, room);
+      };
+      await draw(-50);
+      await draw(-50);
+      expect(barIds()).toEqual([]);
+      await draw(-50);
+      expect(group().dataset.words).toBe("off");
+      // The words cost 250px: one short of that and the hysteresis, they stay away.
+      await draw(257);
+      expect(group().dataset.words).toBe("off");
+      expect(barIds()).toEqual([]);
+      await draw(258);
+      expect(group().dataset.words).toBe("on");
+    } finally {
+      observers.restore();
+    }
+  });
+
+  test("a command that appears after the tab words left is still fitted", async () => {
+    const observers = installResizeObserver();
+    try {
+      stageProject();
+      ctx = makeContext({ project: { open: true, isSite: true } });
+      await crowd(observers, -50);
+      const words = () =>
+        root.querySelector<HTMLElement>('[part="workspaces-group"]')!.dataset.words;
+      expect(words()).toBe("off");
+      ctx = makeContext({
+        document: { open: true, canRedo: true, canUndo: true, dirty: true },
+        project: { open: true, isSite: true },
+      });
+      openTestTab("pages/index.json");
+      toolbar.render();
+      await frame();
+      await settle(observers, -50);
+      expect(barIds()).toEqual([]);
+      expect(words()).toBe("off");
     } finally {
       observers.restore();
     }

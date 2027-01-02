@@ -91,6 +91,10 @@
       "color": "var(--jx-fg)",
       "background": "var(--jx-hover-bg)"
     },
+    "& [part=\"workspaces-group\"][data-words=\"off\"] [part=\"workspace\"] > [part=\"label\"]": {
+      "$description": "The last step of a crowded bar (studio-ui-guidelines.md §12.2): each tab keeps its icon, its accessible name and its tooltip.",
+      "display": "none"
+    },
     "& [part=\"workspace-badge\"]": {
       "$description": "The count of unpublished changes on the Publish tab. Decorative: the tab's tooltip says what it counts, and the badge is not drawn at zero.",
       "minWidth": "16px",
@@ -108,6 +112,7 @@
       "gap": "var(--jx-space-2)",
       "flex": "0 1 520px",
       "minWidth": "0",
+      "overflow": "hidden",
       "padding": "0 var(--jx-space-3)",
       "height": "var(--jx-control-h)",
       "boxSizing": "border-box",
@@ -453,7 +458,8 @@
           "tagName": "div",
           "attributes": {
             "part": "workspaces-group",
-            "role": "none"
+            "role": "none",
+            "data-words": "${state.workspaceWords}"
           },
           "children": [
             {
