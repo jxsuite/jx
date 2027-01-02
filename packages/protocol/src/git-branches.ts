@@ -1,6 +1,7 @@
 /**
- * Which branches **Switch** offers, and what switching to one does — shared by every backend that
- * runs git itself, so the desktop and the dev server say the same thing.
+ * Which branches **Switch** offers, what switching to one does, and the remote a first push goes to
+ * when no setting names one — shared by every backend that runs git itself, so the desktop and the
+ * dev server say the same thing.
  *
  * @docs studio/publish/source-control
  */
@@ -18,6 +19,15 @@ const lines = (out: string) =>
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+
+/**
+ * The only remote, whatever its name, as git itself picks it; `origin` when there are none or
+ * several.
+ */
+export async function defaultRemote(run: GitRunner): Promise<string> {
+  const [only, ...others] = lines(await run(["remote"]));
+  return only !== undefined && others.length === 0 ? only : "origin";
+}
 
 async function localBranches(run: GitRunner): Promise<string[]> {
   // `lstrip=2`, not `short`, which says `heads/x` when a tag is also called `x`.

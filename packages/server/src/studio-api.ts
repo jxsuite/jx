@@ -25,7 +25,7 @@ import {
   resolveFromProject,
 } from "@jxsuite/compiler/format-host";
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
-import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
+import { defaultRemote, listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch, PullConflictError } from "@jxsuite/protocol/git-pull";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
 import { PROJECT_RENAME_PATH, PROJECT_ROOT_PARAM } from "@jxsuite/protocol/project-state-frames";
@@ -1991,7 +1991,7 @@ export async function handleStudioApi(
           // SAFETY: `setUpstream` is the only member read, and only for truthiness.
           body = (await req.json()) as PushBody;
         } catch {}
-        // The remote git would push `branch` to, read in git's own order, else `origin`.
+        // The remote git would push `branch` to, read in git's own order, else the default one.
         const pushDestination = async (branch: string) => {
           const keys = [
             `branch.${branch}.pushRemote`,
@@ -2007,13 +2007,15 @@ export async function handleStudioApi(
               return name;
             }
           }
-          return "origin";
+          return defaultRemote(runGit);
         };
-        // To `origin` when asked to set the upstream, else to where git would push.
+        // To the default remote when asked to set the upstream, else to where git would push.
         const pushUpstream = async () => {
           const current = await runGit(["branch", "--show-current"]);
           const branch = current.trim();
-          const remote = body.setUpstream ? "origin" : await pushDestination(branch);
+          const remote = body.setUpstream
+            ? await defaultRemote(runGit)
+            : await pushDestination(branch);
           await runGit(["push", "-u", remote, branch || "HEAD"]);
         };
         if (body.setUpstream) {

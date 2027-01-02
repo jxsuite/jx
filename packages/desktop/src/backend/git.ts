@@ -1,6 +1,6 @@
 import { errorMessage } from "@jxsuite/schema/parse";
 import { spawn } from "node:child_process";
-import { listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
+import { defaultRemote, listBranches, switchBranch } from "@jxsuite/protocol/git-branches";
 import { pullBranch } from "@jxsuite/protocol/git-pull";
 import { restoreFromHead } from "@jxsuite/server/git-restore";
 import { projectCommitArgs, projectRelativePath, readGitPrefix } from "@jxsuite/protocol/git-scope";
@@ -340,7 +340,7 @@ export function createGitOps(
     }
   }
 
-  /** The remote git would push `branch` to, read in git's own order, else `origin`. */
+  /** The remote git would push `branch` to, read in git's own order, else the default one. */
   async function pushDestination(branch: string): Promise<string> {
     const keys = [`branch.${branch}.pushRemote`, "remote.pushDefault", `branch.${branch}.remote`];
     for (const key of keys) {
@@ -352,21 +352,23 @@ export function createGitOps(
         return name;
       }
     }
-    return "origin";
+    return defaultRemote((args) => git(...args));
   }
 
-  /** Push with tracking, to `remote` or to where git would push the branch. */
-  async function pushUpstream(remote?: string): Promise<void> {
+  /** Push with tracking: to the default remote when asked to, else to where git would push. */
+  async function pushUpstream(toDefault = false): Promise<void> {
     const current = await repoGit("branch", "--show-current");
     const branch = current.trim();
-    const target = remote ?? (await pushDestination(branch));
+    const target = toDefault
+      ? await defaultRemote((args) => git(...args))
+      : await pushDestination(branch);
     await requireHttpsRemote(target);
     await repoGit("push", "-u", target, branch || "HEAD");
   }
 
   async function gitPush(params?: { setUpstream?: boolean }): Promise<void> {
     if (params?.setUpstream) {
-      await pushUpstream("origin");
+      await pushUpstream(true);
       return;
     }
     if (httpsOnly) {

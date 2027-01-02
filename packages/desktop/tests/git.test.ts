@@ -501,6 +501,26 @@ exit $code
     const upstream = sh(["rev-parse", "--abbrev-ref", "studio/german@{upstream}"]);
     expect(upstream.stdout.toString().trim()).toBe("fork/studio/german");
   });
+
+  test("goes to the only remote, whatever its name, when no setting names one", async () => {
+    sh(["config", "--unset", "remote.pushDefault"]);
+    expect(sh(["remote"]).stdout.toString().trim()).toBe("fork");
+    sh(["checkout", "-b", "studio/sole"]);
+    setProjectRoot(work);
+    await gitPush();
+    setProjectRoot(FIXTURES);
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/sole@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("fork/studio/sole");
+  });
+
+  test("a push asked to set the upstream goes to the only remote too", async () => {
+    sh(["checkout", "-b", "studio/published"]);
+    setProjectRoot(work);
+    await gitPush({ setUpstream: true });
+    setProjectRoot(FIXTURES);
+    const upstream = sh(["rev-parse", "--abbrev-ref", "studio/published@{upstream}"]);
+    expect(upstream.stdout.toString().trim()).toBe("fork/studio/published");
+  });
 });
 
 describe("gitUnstage before the first commit", () => {

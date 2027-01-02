@@ -93,6 +93,20 @@ describe("git in the sandboxed build keeps HTTPS remotes only", () => {
     run("config", "--unset", "remote.pushDefault");
   });
 
+  test("a push is refused when the only remote is SSH and not called origin", async () => {
+    const sole = mkdtempSync(join(tmpdir(), "jx-git-sandbox-sole-"));
+    try {
+      for (const args of [["init"], ["remote", "add", "fork", "git@github.com:a/b.git"]]) {
+        expect(Bun.spawnSync(["git", ...args], { cwd: sole }).exitCode).toBe(0);
+      }
+      const ops = createGitOps({ projectRoot: sole }, { httpsOnly: true });
+      await expect(ops.gitPush()).rejects.toThrow(/HTTPS only/);
+      await expect(ops.gitPush({ setUpstream: true })).rejects.toThrow(/HTTPS only/);
+    } finally {
+      rmSync(sole, { force: true, recursive: true });
+    }
+  });
+
   test("the ordinary build adds an SSH remote", async () => {
     const ops = createGitOps(session(), { httpsOnly: false });
     await ops.gitAddRemote({ name: "ssh2", url: "git@github.com:a/c.git" });

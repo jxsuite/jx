@@ -788,6 +788,29 @@ exit $code
       "fork/studio/german",
     );
   });
+
+  test("goes to the only remote, whatever its name, when no setting names one", async () => {
+    run("config --unset remote.pushDefault");
+    expect(run("remote").trim()).toBe("fork");
+    run("checkout -b studio/sole");
+    const url = "http://localhost/__studio/git/push";
+    const request = new Request(url, { body: "{}", method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/sole@{upstream}").trim()).toBe("fork/studio/sole");
+  });
+
+  test("a push asked to set the upstream goes to the only remote too", async () => {
+    run("checkout -b studio/published");
+    const url = "http://localhost/__studio/git/push";
+    const body = JSON.stringify({ setUpstream: true });
+    const request = new Request(url, { body, method: "POST" });
+    const res = (await handleStudioApi(request, new URL(url), work))!;
+    expect(res.status).toBe(200);
+    expect(run("rev-parse --abbrev-ref studio/published@{upstream}").trim()).toBe(
+      "fork/studio/published",
+    );
+  });
 });
 
 // ── A rename from elsewhere in the repository into the project ──────────────
