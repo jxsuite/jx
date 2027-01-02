@@ -65,13 +65,16 @@ void mock.module("../src/canvas/canvas-live-render.js", () => ({
   resolveCanvasDocument: () => Promise.resolve(null),
 }));
 
-/** How many times every frame was released. */
-let realmsReleased = 0;
+/** The flushes and frame releases, in the order they happened. */
+const realmSteps: string[] = [];
 
 void mock.module("../src/canvas/iframe-host.js", () => ({
   resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
-  flushCanvasEdits: () => Promise.resolve(),
+  flushCanvasEdits: () => {
+    realmSteps.push("flush");
+    return Promise.resolve();
+  },
   commitActiveEditSession: () => {},
   /* Stubbed although this file never calls them: a PARTIAL mock of a module the graph reaches is a
      load error rather than a missing stub at call time. */
@@ -87,7 +90,7 @@ void mock.module("../src/canvas/iframe-host.js", () => ({
   postStyleUpdateToStylebookHosts: () => 0,
   postSiteStyleToLiveHosts: () => 0,
   releaseAllCanvasHosts: () => {
-    realmsReleased += 1;
+    realmSteps.push("release");
   },
   releaseCanvasHosts: () => 0,
   requestCanvasEval: () => Promise.resolve(null),
@@ -269,10 +272,10 @@ afterEach(() => {
 });
 
 describe("replaceCanvasRealms", () => {
-  test("releases every frame before drawing the panes again", async () => {
-    realmsReleased = 0;
+  test("commits pending text before it releases the frames", async () => {
+    realmSteps.length = 0;
     await replaceCanvasRealms();
-    expect(realmsReleased).toBe(1);
+    expect(realmSteps).toEqual(["flush", "release"]);
   });
 });
 

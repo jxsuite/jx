@@ -9,6 +9,7 @@ import {
   componentPathOf,
   computeRelativePath,
   loadComponentRegistry,
+  goneComponentPath,
   onComponentsRemoved,
   noteComponentSaved,
 } from "../src/files/components";
@@ -350,6 +351,19 @@ describe("loadComponentRegistry", () => {
     found = [entry("one-card")];
     await loadComponentRegistry();
     expect(removals).toBe(1);
+    onComponentsRemoved(null);
+  });
+
+  test("a saved definition that changes its tag counts as the old one going", async () => {
+    let removals = 0;
+    installMockPlatform({ discoverComponents: async () => [entry("old-name")] });
+    await loadComponentRegistry();
+    onComponentsRemoved(() => {
+      removals += 1;
+    });
+    noteComponentSaved("components/old-name.json", { tagName: "new-name" });
+    expect(removals).toBe(1);
+    expect(goneComponentPath("old-name")).toBe("components/old-name.json");
     onComponentsRemoved(null);
   });
 

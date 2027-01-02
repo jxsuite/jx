@@ -1089,6 +1089,35 @@ describe("a component whose file cannot be defined", () => {
     document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.remove();
   });
 
+  test("names the dependency that is gone, not the file that imports it", async () => {
+    globalThis.fetch = Object.assign(
+      async (input: RequestInfo | URL) =>
+        String(input).includes("b-card")
+          ? Response.json({ $elements: [{ $ref: "a-card.json" }], tagName: "b-card" })
+          : new Response("", { status: 404 }),
+      { preconnect: realFetch.preconnect },
+    );
+    await registerElements(
+      { $elements: [{ $ref: "components/b-card.json" }] },
+      "http://localhost:3000/dep/a.json",
+    );
+    const css = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.textContent ?? "";
+    expect(css).toContain('content:"Component could not load: b-card (missing a-card)"');
+  });
+
+  test("labels a tag that is the tail of one already labelled", async () => {
+    globalThis.fetch = Object.assign(async () => new Response("", { status: 404 }), {
+      preconnect: realFetch.preconnect,
+    });
+    await registerElements(
+      { $elements: [{ $ref: "xa-tail.json" }, { $ref: "a-tail.json#a-tail" }] },
+      "http://localhost:3000/tail/a.json",
+    );
+    const css = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.textContent ?? "";
+    expect(css).toContain('content:"Missing component: a-tail"');
+    expect(css).toContain('content:"Missing component: xa-tail"');
+  });
+
   test("is labelled on the canvas by its file's name, once", async () => {
     globalThis.fetch = Object.assign(() => Promise.reject(new Error("gone")), {
       preconnect: realFetch.preconnect,
@@ -1099,7 +1128,7 @@ describe("a component whose file cannot be defined", () => {
     await registerElements(doc, "http://localhost:3000/pages/a.json");
     await registerElements(doc, "http://localhost:3000/pages/a.json");
     const css = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.textContent ?? "";
-    expect(css.split('content:"Missing component: gone-card"')).toHaveLength(2);
+    expect(css.split('content:"Component could not load: gone-card"')).toHaveLength(2);
     expect(css).toContain("gone-card:not(:defined)::before");
     expect(css).not.toContain("Bad");
   });

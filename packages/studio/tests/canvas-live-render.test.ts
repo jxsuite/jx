@@ -431,6 +431,22 @@ describe("resolveCanvasDocument", () => {
     expect(refs).toEqual(["../components/gone-card.jxn"]);
   });
 
+  test("still hands the frame an undeclared component that has since been deleted", async () => {
+    let found = [
+      { path: "components/x-card-gone.json", source: "jx" as const, tagName: "x-card-gone" },
+    ];
+    installMockPlatform({ discoverComponents: async () => found });
+    await loadComponentRegistry();
+    found = [];
+    await loadComponentRegistry();
+    const result = await resolve(
+      { children: [{ tagName: "x-card-gone" }], tagName: "div" },
+      { documentPath: "layouts/base.json" },
+    );
+    const refs = (result.renderDoc.$elements ?? []).map((e) => (isString(e) ? undefined : e.$ref));
+    expect(refs).toEqual(["../components/x-card-gone.json#x-card-gone"]);
+  });
+
   test("auto-discovers project components in a layout opened directly (no content mode)", async () => {
     installMockPlatform({
       discoverComponents: async () => [

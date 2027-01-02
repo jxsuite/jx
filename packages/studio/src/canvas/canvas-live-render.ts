@@ -19,7 +19,7 @@ import {
 } from "../site-context";
 import { documentBase } from "./canvas-origin";
 import { scriptCollector } from "./canvas-scripts";
-import { componentRegistry, computeRelativePath } from "../files/components";
+import { componentRegistry, computeRelativePath, goneComponentPath } from "../files/components";
 import { collectUsedTags } from "@jxsuite/schema/component-meta";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { singleOriginI18n } from "@jxsuite/schema/locale";
@@ -753,7 +753,7 @@ export async function resolveCanvasDocument(
      element definitions, each a JxElement or a string; getEffectiveElements only dedups them by the
      string itself or by `$ref`. */
   const effectiveElements = [...((renderDoc.$elements ?? []) as (JxElement | string)[])];
-  if ((S.mode === "content" || layoutWrapped || isLayoutDoc) && componentRegistry.length > 0) {
+  if (S.mode === "content" || layoutWrapped || isLayoutDoc) {
     const existingRefs = new Set(
       // A null entry in a document's `$elements` names nothing, so it contributes no ref.
       effectiveElements.map((e: JxElement | string) => (isNonNullObject(e) ? e.$ref : e)),
@@ -789,6 +789,16 @@ export async function resolveCanvasDocument(
             effectiveElements.push({ $ref: ref });
             existingRefs.add(ref);
           }
+        }
+      }
+      const gone = comp ? undefined : goneComponentPath(tag);
+      if (gone !== undefined) {
+        // Handed to the frame to fail on, so that it labels the instances; the tag names them.
+        const file = computeRelativePath(S.documentPath ?? null, gone);
+        const ref = `${file}#${tag}`;
+        if (!existingRefs.has(file) && !existingRefs.has(ref)) {
+          effectiveElements.push({ $ref: ref });
+          existingRefs.add(ref);
         }
       }
       if (comp && comp.source !== "npm" && comp.path) {

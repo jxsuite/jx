@@ -300,6 +300,11 @@ export function invalidateSiteIndex(paths?: readonly string[], structural = true
     ((structural || !live) && paths.some((path) => mayDefineComponent(path)))
   ) {
     _registryStale = true;
+    /* Scanned now, panel open or not: the canvas redraws when a component has gone, and a host with
+       no live subscription has nothing else that would notice. */
+    if (structural && paths !== undefined) {
+      void rescanIfDefinitionGone(paths);
+    }
   }
   if (_standing) {
     repaint();
@@ -346,6 +351,22 @@ export function mayDefineComponent(path: string): boolean {
 
 let _registryStale = false;
 let _registryLoading = false;
+
+/** Scan again when a file that defined a component is no longer there. */
+async function rescanIfDefinitionGone(paths: readonly string[]): Promise<void> {
+  const defined = new Set(componentRegistry.map((entry) => entry.path));
+  for (const path of paths) {
+    if (defined.has(path)) {
+      const there = await getPlatform()
+        .readFile(path)
+        .then(Boolean, () => false);
+      if (!there) {
+        ensureRegistry();
+        return;
+      }
+    }
+  }
+}
 
 /** Make sure the registry has been read (or re-read after an invalidation) once. */
 function ensureRegistry(): void {
