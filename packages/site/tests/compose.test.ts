@@ -774,6 +774,41 @@ describe("component auto-discovery", () => {
     ]);
   });
 
+  test("a component named by a tag expression, markup, state or a case in its own file is registered", async () => {
+    const page = await compose({
+      "components/x-chosen.json": JSON.stringify({ tagName: "x-chosen" }),
+      "components/x-filed.json": JSON.stringify({ tagName: "x-filed" }),
+      "components/x-marked.json": JSON.stringify({ tagName: "x-marked" }),
+      "components/x-stored.json": JSON.stringify({ tagName: "x-stored" }),
+      "pages/index.json": JSON.stringify({
+        children: [
+          {
+            tagName: {
+              $expression: {
+                initial: "div",
+                operator: "?:",
+                target: { $ref: "#/state/on" },
+                value: "x-chosen",
+              },
+            },
+          },
+          { innerHTML: "<x-marked></x-marked>", tagName: "div" },
+          { $switch: "a", cases: { a: { $ref: "../views/a.json" } }, tagName: "div" },
+        ],
+        state: { body: [{ tagName: "x-stored" }], on: true },
+        tagName: "main",
+      }),
+      "views/a.json": JSON.stringify({ children: [{ tagName: "x-filed" }], tagName: "div" }),
+    });
+
+    expect(refsOf(page).toSorted()).toEqual([
+      "./components/x-chosen.json",
+      "./components/x-filed.json",
+      "./components/x-marked.json",
+      "./components/x-stored.json",
+    ]);
+  });
+
   /*
    * The build gets this free by scanning HTML it has already rendered, and the canvas does not do it
    * at all. Here the definition has to be opened, so a component bringing a component is the case
