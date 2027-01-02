@@ -95,7 +95,7 @@ A project with no remote yet shows **Local only (no remote)** here, with a **Cre
 
 ## Branches
 
-**Publish › Branches** lists your branches, including any that exist only on the remote; switching to one of those makes a local branch that follows it. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **Create Branch…** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Branches let you try a redesign on the side and only merge it when it's ready.
+**Publish › Branches** lists your branches, including any that exist only on the remote; switching to one of those makes a local branch that follows it. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **Create Branch…** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Spaces in the name become hyphens. Branches let you try a redesign on the side and only merge it when it's ready.
 
 :::doc-note
 In Jx Cloud each branch opens in a session of its own, so switching reloads Studio on that branch. The button there reads **Switch and reload**, and Studio asks before it does.

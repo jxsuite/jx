@@ -732,6 +732,15 @@ describe("branches", () => {
     ]);
   });
 
+  test("spaces in a branch name become hyphens, because git refuses them", async () => {
+    promptAnswer = " new  hero design ";
+    await sc.createBranch();
+    expect(calls.find(([name]) => name === "gitCreateBranch")).toEqual([
+      "gitCreateBranch",
+      "new-hero-design",
+    ]);
+  });
+
   test("with no branch read yet, the prompt says where it branches from in words", async () => {
     await sc.createBranch();
     expect(prompts[0]?.opts.message).toBe("Branching from the current branch.");

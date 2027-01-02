@@ -976,6 +976,14 @@ describe("a publish the remote conflicts with", () => {
     expect(shell.git.commitMessage).toBe("");
   });
 
+  test("…and spaces typed into that branch's name become hyphens", async () => {
+    hosted(["a.json"]);
+    shell.git.commitMessage = "Update";
+    promptAnswer = " new photos ";
+    await pc.publishChanges("live");
+    expect(branched).toEqual([{ branch: "new-photos", message: "Update" }]);
+  });
+
   test("…and a file saved while the pull request opens is included when it shows again", async () => {
     const file = { path: "a.json", staged: false, status: "M" };
     let files = [{ ...file, staged: true }];
