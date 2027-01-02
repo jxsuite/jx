@@ -2023,6 +2023,15 @@ describe("CANVAS_OVERLAY_CSS — the canvas UA substitute", () => {
     expect(layer).toContain("display: none");
   });
 
+  test("a de-linked anchor keeps the link look, inside the layer an author style beats", () => {
+    const css = overlaySheet();
+    const layer = css.slice(
+      css.indexOf("@layer jx-canvas-ua"),
+      css.indexOf("[data-jx-popover][data-jx-popover-open]"),
+    );
+    expect(layer).toMatch(/a\[data-jx-href\] \{\s*color: LinkText;\s*text-decoration: underline;/);
+  });
+
   test("an open panel is pinned out of its parent's flex alignment", () => {
     // Measured, not reasoned: every drawer in the fleet sits in its header's flex row, and
     // `align-items: center` centred a 904px panel on a 64px header — half of it above the artboard
