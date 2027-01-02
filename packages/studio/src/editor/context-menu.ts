@@ -504,7 +504,7 @@ export function elementCommands(deps: ElementCommandDeps): AnyCommand[] {
           !instanceHoldsNothing(target.node)
         );
       },
-      requires: "a container element that is not a repeater",
+      requires: "a container that can show content and is not a repeater",
       run: async () => {
         const target = deps.target();
         const nodes = await readFromClipboard();
