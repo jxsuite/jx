@@ -605,6 +605,26 @@ describe("autoSyncProjectOnOpen", () => {
     expect(statusMessages.some((m) => m.startsWith("Brought"))).toBe(false);
   });
 
+  test("says nothing when the status cannot be read after the pull", async () => {
+    let pulled = false;
+    installMockPlatform(
+      {
+        gitPull: async () => {
+          pulled = true;
+        },
+        gitStatus: async () => {
+          if (pulled) {
+            throw new Error("gone");
+          }
+          return gitStatusOf({ behind: 2 });
+        },
+      },
+      { "package.json": PKG_HEAD },
+    );
+    await autoSyncProjectOnOpen();
+    expect(statusMessages).toEqual(["Syncing project…"]);
+  });
+
   test("says nothing about commits when there were none to bring", async () => {
     installMockPlatform({ gitStatus: async () => gitStatusOf() }, { "package.json": PKG_HEAD });
     await autoSyncProjectOnOpen();
