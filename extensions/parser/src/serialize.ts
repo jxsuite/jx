@@ -898,7 +898,7 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
       written = ":";
     } else if (
       name !== undefined &&
-      // At the end of the run, whatever follows would be read with the name.
+      // At the end of the run, whatever follows is read with the name (`_`: see `carriesName`).
       (name.length === rest.length ? !followed : rest[name.length] !== ":") &&
       PLAIN_WORD.test(word) &&
       !/www\./i.test(word) &&
@@ -922,14 +922,43 @@ function splitProseColons(value: string, followed: boolean): MdastNode[] {
   return out.filter((node) => node.value !== "");
 }
 
-/** Writes bare the colons of plain words, and those no name can follow. */
-function holdProseColons(node: MdastNode) {
+/** Whether `node` is an emphasis or strong emphasis this document writes with `_`. */
+function isUnderscored(node: MdastNode, markers: MarkdownMarkers): boolean {
+  return (node.type === "emphasis" || node.type === "strong") && markers[node.type] === "_";
+}
+
+/**
+ * Whether a directive name that has run over a closing `_` could go on into `next`, the node
+ * written after the mark. A name holds `_` and `-` but ends in neither, so `_Note:this_` closes its
+ * emphasis while `_Note:this_-foo` opens `:this_-foo`. With nothing after the mark, the answer is
+ * the enclosing mark's (`continued`).
+ */
+function carriesName(
+  next: MdastNode | undefined,
+  markers: MarkdownMarkers,
+  continued: boolean,
+): boolean {
+  if (!next) {
+    return continued;
+  }
+  if (next.type === "text") {
+    // One UTF-16 unit, as the parser reads it: half an emoji is not a symbol, so a name takes it.
+    return !/^(?![-_])[\s\p{P}\p{S}]/u.test((next.value ?? "").charAt(0));
+  }
+  return isUnderscored(next, markers);
+}
+
+/**
+ * Writes bare the colons of plain words, and those no name can follow. `continued` says that `node`
+ * closes with a `_` a directive name could run over and go on from, so its last text is followed.
+ */
+function holdProseColons(node: MdastNode, markers: MarkdownMarkers, continued = false) {
   if (!node.children) {
     return;
   }
   node.children = node.children.flatMap((child, index, all) => {
     if (child.type === "text") {
-      return splitProseColons(child.value ?? "", index < all.length - 1);
+      return splitProseColons(child.value ?? "", index < all.length - 1 || continued);
     }
     // An address that is its own text is written `<…>`, which splitting its colons would undo.
     const [only, ...rest] = child.children ?? [];
@@ -939,7 +968,11 @@ function holdProseColons(node: MdastNode) {
       only?.type === "text" &&
       (child.url === only.value || child.url === `mailto:${only.value}`);
     if (!autolink) {
-      holdProseColons(child);
+      holdProseColons(
+        child,
+        markers,
+        isUnderscored(child, markers) && carriesName(all[index + 1], markers, continued),
+      );
     }
     return [child];
   });
@@ -2767,7 +2800,7 @@ function writeBody(
     });
   // Never squeeze blank lines here: inside a fence or a block scalar they are the author's text.
   holdAddresses(mdast);
-  holdProseColons(mdast);
+  holdProseColons(mdast, markers);
   return releaseHeld(processor.stringify(mdast));
 }
 
