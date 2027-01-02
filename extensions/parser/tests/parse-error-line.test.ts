@@ -12,3 +12,11 @@ describe("Markdown.parse on broken front matter", () => {
     expect(() => Markdown.parse("---\ntitle: Hello\n---\nBody\n")).not.toThrow();
   });
 });
+
+describe("Markdown.parse on an error no line can be found for", () => {
+  test("passes the parser's own message on", () => {
+    const source = "---\ntitle: *nowhere\n---\nBody\n";
+    expect(() => Markdown.parse(source)).toThrow(/alias/i);
+    expect(() => Markdown.parse(source)).not.toThrow(/^line /);
+  });
+});
