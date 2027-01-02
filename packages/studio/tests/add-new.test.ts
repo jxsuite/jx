@@ -41,7 +41,16 @@ const { createCommandRegistry } = await import("../src/commands/registry");
 const { emptyContext } = await import("../src/commands/context");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
 const { problems, resetNotifications, toasts } = await import("../src/services/notify");
-const { setFormats } = await import("../src/format/format-host");
+const { setExtensionCatalog, setFormats } = await import("../src/format/format-host");
+
+/** The catalogue a real backend offers: the package that reads the `content` section. */
+const CONTENT_READER = {
+  installed: true,
+  name: "@jxsuite/parser",
+  sections: [{ key: "content" }],
+  source: "first-party" as const,
+  title: "Content & Markdown",
+};
 
 // ─── Environment ──────────────────────────────────────────────────────────────
 
@@ -81,6 +90,7 @@ function setup(
   initLayers();
   resetNotifications();
   setFormats([]);
+  setExtensionCatalog([]);
   resetStudioState({
     projectConfig: { defaults: { layout: "./layouts/base.json" }, name: "Demo", ...config },
     projectRoot: "/project",
@@ -558,6 +568,36 @@ describe("a collection", () => {
        scan walks that list, so the first collection re-reads it rather than listing as empty. */
     await settle(() => (store.projectState?.projectDirs ?? []).includes("content"));
     expect(store.projectState?.projectDirs).toEqual(expect.arrayContaining(["content", "pages"]));
+  });
+
+  test("turns on the extension that reads content, so its pages have entries", async () => {
+    setExtensionCatalog([CONTENT_READER]);
+    const { done } = await open({ kind: "collection" });
+    await typeName("Recipes");
+    await confirm();
+    await done;
+    expect(fileJson("project.json").extensions).toEqual(["@jxsuite/parser"]);
+  });
+
+  test("installs that extension first when the project lacks it, and reports package.json", async () => {
+    setExtensionCatalog([{ ...CONTENT_READER, installed: false }]);
+    const { done } = await open({ kind: "collection" });
+    await typeName("Recipes");
+    await confirm();
+    const result = await done;
+    expect(result?.wrote).toContain("package.json");
+    expect(fileJson("project.json").extensions).toEqual(["@jxsuite/parser"]);
+  });
+
+  test("an extension that cannot be installed leaves the collection written, and says so", async () => {
+    setup({}, {}, { addPackage: () => Promise.reject(new Error("offline")) });
+    setExtensionCatalog([{ ...CONTENT_READER, installed: false }]);
+    const { done } = await open({ kind: "collection" });
+    await typeName("Recipes");
+    await confirm();
+    const result = await done;
+    expect(result?.wrote).toContain("content/recipes/first-recipe.json");
+    expect(toasts.at(-1)?.message).toContain("cannot show entries");
   });
 
   test("own page off writes no page", async () => {
@@ -1045,6 +1085,20 @@ describe("a page for a collection that has none", () => {
       "h1",
       "img",
     ]);
+  });
+
+  test("turns on the extension that reads content, beside what is already on", async () => {
+    setup({}, { content: RECIPES, extensions: ["@acme/other"] });
+    setExtensionCatalog([CONTENT_READER]);
+    await flow.addCollectionPage("recipes");
+    expect(fileJson("project.json").extensions).toEqual(["@acme/other", "@jxsuite/parser"]);
+  });
+
+  test("keeps the page when that extension cannot be installed, and says so", async () => {
+    setup({}, { content: RECIPES }, { addPackage: () => Promise.reject(new Error("offline")) });
+    setExtensionCatalog([{ ...CONTENT_READER, installed: false }]);
+    expect(await flow.addCollectionPage("recipes")).toBe("pages/recipes/[slug].jxn");
+    expect(toasts.at(-1)?.message).toContain("cannot show entries");
   });
 
   test("binds the heading and picture to the fields the collection has", async () => {

@@ -9,7 +9,7 @@
  */
 
 import { basename, dirname, extname, relative, resolve } from "node:path";
-import { stat, writeFile } from "node:fs/promises";
+import { readdir, stat, writeFile } from "node:fs/promises";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isUnder } from "./paths.ts";
@@ -142,7 +142,17 @@ export interface PlanRenameOptions {
   documents: Iterable<string> | AsyncIterable<string>;
   /** Read and parse one candidate. */
   load: (abs: string) => Promise<LoadedDoc>;
+  /** For a renamed directory, the files in it, relative to it. */
+  folderFiles?: readonly string[];
 }
+
+/**
+ * A name the browser will register: a lower-case letter first, a hyphen, and no upper case, space
+ * or ASCII punctuation beyond `-`, `.` and `_` (HTML's "valid custom element name"). A tag
+ * rewritten to anything else defines no element, so every page using the component would draw
+ * nothing.
+ */
+const TAG_NAME = /^(?=.*-)[a-z][-.0-9_a-z\u{B7}\u{C0}-\u{EFFFF}]*$/u;
 
 /**
  * The planning half of a rename: for every candidate document, the rewritten references and, for a
@@ -166,7 +176,7 @@ export async function planRename(opts: PlanRenameOptions): Promise<RenamePlan> {
     newTag !== oldTag &&
     newTag !== deriveTag(absFrom)
   ) {
-    if (newTag.includes("-")) {
+    if (TAG_NAME.test(newTag)) {
       plan.tagRename = { from: oldTag, to: newTag };
     } else {
       plan.tagSkipped = `Tag "${oldTag}" left unchanged: "${newTag}" is not a valid custom-element name`;
@@ -193,6 +203,7 @@ export async function planRename(opts: PlanRenameOptions): Promise<RenamePlan> {
         mounts: opts.mounts,
         newAbs: absTo,
         oldAbs: absFrom,
+        folderFiles: opts.folderFiles ?? [],
         root,
       });
       const tagCount = tagRename ? rewriteTagName(doc, tagRename.from, tagRename.to).count : 0;
@@ -267,10 +278,13 @@ async function rewriteReferences(opts: ApplyRenameOptions): Promise<RenameReport
     }
   }
 
+  const moved = isDir ? await readdir(absTo, { recursive: true }) : [];
+  const folderFiles = moved.map((file) => fwd(file));
   const plan = await planRename({
     absFrom,
     absTo,
     documents: documents(),
+    folderFiles,
     load: (fp) => loadDoc(fp, opts.registry),
     mounts,
     phase: "after",

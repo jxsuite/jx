@@ -11,6 +11,14 @@ div part=chrome {
             $description "The pane's top band: the bar plus the standing statements that must be readable before the first keystroke. One element so the adapter can MEASURE what the stage has to clear — a banner's height is its wrapped text, which only layout knows."
             minWidth "0"
             pointerEvents auto
+            containerType inline-size
+            containerName pane-band
+        }
+        "@container pane-band (max-width: 620px)" {
+            $description "A narrow pane: Download and Upload give up their words first, and keep their names."
+            "& [part=\"download\"] > [part=\"control\"] [part=\"label\"], & [part=\"upload\"] > [part=\"control\"] [part=\"label\"]" {
+                display none
+            }
         }
         "& [part=\"bar\"]" {
             display flex
@@ -31,7 +39,14 @@ div part=chrome {
             gap "var(--jx-space-2)"
         }
         "& [part=\"back\"]" flexShrink="0"
-        "& [part=\"axis\"]" display=flex alignItems=center gap="var(--jx-space-2)" minWidth="0"
+        "& [part=\"axis\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            minWidth "0"
+            overflow clip
+            overflowClipMargin "3px"
+        }
         "& [part=\"axis-label\"]" {
             $description "The label is the point: five unlabelled controls on a 28px band is what this replaces, and the name is what stops the band re-accreting into an anonymous strip of chips."
             fontSize "var(--jx-text-sm)"
@@ -390,7 +405,12 @@ div part=chrome {
                                     shown {
                                         div part=file role=none {
                                             jx-action-button part=download {
-                                                $props size=sm icon=download-simple
+                                                $props {
+                                                    label Download
+                                                    hint "Save this file to your computer"
+                                                    size sm
+                                                    icon download-simple
+                                                }
                                                 (fn)onclick {
                                                     - {
                                                         operator call
@@ -401,7 +421,12 @@ div part=chrome {
                                                 span Download
                                             }
                                             jx-action-button part=upload {
-                                                $props size=sm icon=upload-simple
+                                                $props {
+                                                    label Upload
+                                                    hint "Replace this file with one from your computer"
+                                                    size sm
+                                                    icon upload-simple
+                                                }
                                                 (fn)onclick {
                                                     - {
                                                         operator call

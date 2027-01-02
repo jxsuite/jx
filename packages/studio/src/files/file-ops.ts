@@ -27,10 +27,11 @@ import { IMAGE_MODE, imageEditorDirty, saveImage } from "../media/image-editor";
 import { canvasModeOfTab } from "../canvas/canvas-surface";
 import { loadMediaUsages } from "./media-usage";
 import { liveSiteWarning } from "./store-files";
+import { unsavedLostLine } from "./deleted-tabs";
 import { showConfirmDialog } from "../ui/layers";
 import { locateDocument } from "../services/code-services";
 import { errorMessage } from "@jxsuite/schema/parse";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { isString } from "@jxsuite/schema/guards";
 import { validateComponentSlots } from "../services/component-slots";
@@ -277,7 +278,13 @@ export function setDocumentSavedListener(
   _onDocumentSaved = listener;
 }
 
+/** What a file's failed save is filed under, so the save that works can take it off. */
+const saveProblemKey = (tab: Tab): string => `save:${tab.documentPath ?? tab.id}`;
+
 function reportSaved(tab: Tab) {
+  // An earlier save of this file that failed is fixed, so its Problem goes.
+  const keys = new Set([saveProblemKey(tab), `component:${tab.documentPath}`]);
+  clearProblems((record) => record.key !== undefined && keys.has(record.key));
   const doc = tab.doc.document;
   _onDocumentSaved(tab.documentPath, doc, tab);
   const warning =
@@ -396,6 +403,15 @@ export async function saveFile(tab: Tab | null = activeTab.value): Promise<boole
     );
     return false;
   }
+  /* Text that still does not parse is only in the Code view's buffer. Writing the tab would put the
+     old bytes back and call that a save. */
+  if (tab.doc.unread !== null) {
+    notify.warn(
+      `${tab.documentPath ?? tab.id} still has an error, so it was not saved. Fix it in Code view.`,
+      atTabPath(tab, { key: saveProblemKey(tab), source: "Save", tier: "problem" }),
+    );
+    return false;
+  }
   // Grid tabs batch-save through their controller (per-source commit semantics, not a doc write).
   const grid = getGridController(tab);
   if (grid) {
@@ -473,7 +489,7 @@ export async function saveFile(tab: Tab | null = activeTab.value): Promise<boole
         atTabPath(tab, {
           action: "file.save",
           detail: errorMessage(error),
-          key: `save:${tab.documentPath ?? tab.id}`,
+          key: saveProblemKey(tab),
           source: "Save",
         }),
       );
@@ -607,8 +623,30 @@ export async function uploadFile(tab: Tab): Promise<void> {
  * @param verb - Which way the references go. A rename repairs them; a delete breaks them.
  */
 async function usageLine(path: string, verb: UsageVerb): Promise<string> {
-  const state = isMediaFile(path) ? await loadMediaUsages(path) : await loadUsages({ path });
-  return usageWarning(state, verb) ?? "";
+  if (isMediaFile(path)) {
+    return usageWarning(await loadMediaUsages(path), verb) ?? "";
+  }
+  const state = await loadUsages({ path });
+  // A reference field holds an entry's id, which the file query above cannot see.
+  // Lazily, for the same reason `files.ts` is: the collection reader imports this module.
+  const { entryReferrers } = await import("../content/referrers");
+  const referrers = await entryReferrers(path);
+  if (referrers.length === 0) {
+    return usageWarning(state, verb) ?? "";
+  }
+  const noFiles = state.status === "ready" && state.result.files.length === 0;
+  return sentences(noFiles ? "" : (usageWarning(state, verb) ?? ""), referrerLine(referrers, verb));
+}
+
+/** What happens to the entries that name this one by id. */
+function referrerLine(ids: string[], verb: UsageVerb): string {
+  const shown = ids.slice(0, 5).join(", ") + (ids.length > 5 ? ", …" : "");
+  const who = ids.length === 1 ? "1 entry names" : `${ids.length} entries name`;
+  const then =
+    verb === "delete"
+      ? "The reference will point at nothing."
+      : "You can update this once the entry is renamed.";
+  return `${who} it in a reference field (${shown}). ${then}`;
 }
 
 /** The sentences there are, as one paragraph. */
@@ -627,6 +665,7 @@ export async function confirmFileDelete(file: { name: string; path: string }): P
   const question = sentences(
     `Delete ${file.name}? This cannot be undone.`,
     liveSiteWarning(file.path, "delete"),
+    unsavedLostLine([file.path]),
   );
   // `showDialog`'s generic widens to unknown through the confirm wrapper; the dialog only ever
   // Resolves true/false, and Boolean() is the narrowing that says so without a cast.

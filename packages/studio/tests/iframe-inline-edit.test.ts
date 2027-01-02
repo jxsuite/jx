@@ -1583,6 +1583,26 @@ describe("entry-field inline editing", () => {
     stop();
   });
 
+  test("a flush writes a field's typing before it answers, so a save or an undo includes it", () => {
+    const { channel, posts, deliver } = fakeChannel();
+    const { container, h1 } = fieldContainer();
+    const stop = boot(channel, container);
+    clickInto(h1);
+    // Nothing typed: the caret stays where it is.
+    deliver({ kind: "flushEdits", reqId: 1 });
+    expect(isEditing()).toBe(true);
+    h1.textContent = "Spring planting, again";
+    deliver({ kind: "flushEdits", reqId: 2 });
+    const kinds = posts.map((m) => m.kind);
+    expect(posts).toContainEqual({
+      field: "title",
+      kind: "editCommitField",
+      value: "Spring planting, again",
+    });
+    expect(kinds.indexOf("editCommitField")).toBeLessThan(kinds.lastIndexOf("flushComplete"));
+    stop();
+  });
+
   test("a component prop drawn from a field posts the field's part, never the template's words", () => {
     const { channel, posts } = fakeChannel();
     const { container, h3, host, shadowDoc } = propBoundContainer();

@@ -253,7 +253,8 @@ export const ASSET_KEYS = ["src", "poster"] as const;
 /**
  * One step in a host's resolution order for a site-absolute URL.
  *
- * - `"mounts"` — an extension asset mount publishes a directory at a URL prefix (extensions.md §8.5).
+ * - `"mounts"` — an extension asset mount publishes a directory at a URL prefix (extensions.md
+ *   §8.5).
  * - `"root"` — the URL path is a project-relative path as written.
  * - `"public"` — the URL path is relative to {@link PUBLIC_DIR}.
  */
@@ -452,11 +453,11 @@ export function projectPathsForSiteUrl(
  *
  * The two shapes an author writes resolve differently and neither goes through a site URL:
  *
- * - A content-relative `./images/hero.png` resolves against the document's own directory, which IS a
- *   project path already — `content/posts/images/hero.png`. The mount detour that the built site
+ * - A content-relative `./images/hero.png` resolves against the document's own directory, which IS
+ *   a project path already — `content/posts/images/hero.png`. The mount detour that the built site
  *   performs is not needed to name the file, only to publish it.
- * - A root-relative `/hero.jpg` is a site URL, so it resolves through {@link projectPathsForSiteUrl}
- *   and takes the host's first lane.
+ * - A root-relative `/hero.jpg` is a site URL, so it resolves through
+ *   {@link projectPathsForSiteUrl} and takes the host's first lane.
  *
  * Everything else — an absolute URL, a `data:` URI, a `${…}` template, a bare fragment — names no
  * project file and returns null, which callers read as "leave it exactly as written".
@@ -656,6 +657,15 @@ export function withBase(base: string, url: string): string {
 }
 
 /**
+ * A file or route name as URL path text: the three characters a URL would read as syntax are
+ * written as their escapes. A page in `pages/a#b.md` is published at `/a%23b`, not at `/a`.
+ * Everything else (a space, an accented letter) the URL parser escapes by itself.
+ */
+export function escapePathSyntax(path: string): string {
+  return path.replaceAll("%", "%25").replaceAll("#", "%23").replaceAll("?", "%3F");
+}
+
+/**
  * An absolute URL for a site route, keeping the base's path.
  *
  * `new URL("/about", "https://x.dev/m/site/")` is `https://x.dev/about` — RFC 3986 §5.2 replaces
@@ -673,5 +683,5 @@ export function siteAbsoluteUrl(route: string, siteUrl: string): string {
   if (!base.pathname.endsWith("/")) {
     base.pathname += "/";
   }
-  return new URL(route.replace(/^\/+/, ""), base).href;
+  return new URL(escapePathSyntax(route.replace(/^\/+/, "")), base).href;
 }

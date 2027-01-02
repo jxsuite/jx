@@ -421,10 +421,12 @@ describe("the corpus", () => {
       const target = valueAt(base, path);
       const children = isJsonObject(target) ? target.children : null;
       const count = Array.isArray(children) ? children.length : 0;
-      const ops: JxDocOp[] = [
-        { key: "title", op: "set-key", path, value: `v${checked}` },
-        { index: next(count + 1), node: { tagName: "em" }, op: "insert-child", parentPath: path },
-      ];
+      const ops: JxDocOp[] = [{ key: "title", op: "set-key", path, value: `v${checked}` }];
+      // A mapped list's children are a template, which refuses an insert by design.
+      if (children === undefined || Array.isArray(children)) {
+        const index = next(count + 1);
+        ops.push({ index, node: { tagName: "em" }, op: "insert-child", parentPath: path });
+      }
       if (count > 0) {
         ops.push({ index: next(count), op: "remove-child", parentPath: path });
       }

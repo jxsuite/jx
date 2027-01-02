@@ -374,6 +374,18 @@ div part=site {
                                                             }
                                                         }
                                                     }
+                                                    (fn)oncontextmenu {
+                                                        - preventDefault=#true
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/componentMenu"
+                                                            value {
+                                                                - (ref)"$map/item/tagName"
+                                                                - (ref)"event#/clientX"
+                                                                - (ref)"event#/clientY"
+                                                            }
+                                                        }
+                                                    }
                                                     div $description=#"The preview ISLAND: empty here, filled by the flow with the component rendered live from the Library's preview cache as the card scrolls into view (specs/studio-ui-guidelines.md §9.4). It is `inert`, not merely `aria-hidden`: a component's own links and buttons stay focusable under `aria-hidden`, and Chrome then counts their text into the card's name ("Contact Us Today Eer cta", "◀ ▶ Eer reviews"). Inert takes the render out of the accessibility tree, the tab order and the pointer at once, so the card is named by its label alone."# part=card-preview inert=""
                                                     span part=card-label "${$map.item.label}"
                                                 }

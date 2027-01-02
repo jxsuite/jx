@@ -461,6 +461,7 @@ describe("the bootstrap's saveDocument hook", () => {
       handOverCanvasStage: mock(() => {}),
       initCanvasRender: mock(() => {}),
       redefineElementOnCanvases: mock(() => 0),
+      replaceCanvasRealms: mock(() => Promise.resolve()),
       registerSelectionSetCommand: mock(() => {}),
       renderCanvas: mock(() => {}),
       renderOverlays: mock(() => {}),
@@ -495,6 +496,8 @@ describe("the bootstrap's saveDocument hook", () => {
        assignable to it, which is the point under test. */
     const captured: HookCapture = { hooks: null };
     void mock.module("../src/editor/shortcuts.ts", () => ({
+      focusActivePane: () => {},
+      settleKeyboard: () => {},
       initShortcuts: mock(() => {}),
       installStageGestures: () => () => {},
       registerStudioCommands: (_registry: CommandRegistry, given: StudioCommandHooks) => {

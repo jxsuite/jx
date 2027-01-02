@@ -19,7 +19,7 @@ import {
 } from "../site-context";
 import { documentBase } from "./canvas-origin";
 import { scriptCollector } from "./canvas-scripts";
-import { componentRegistry, computeRelativePath } from "../files/components";
+import { componentRegistry, computeRelativePath, goneComponentPath } from "../files/components";
 import { collectUsedTags } from "@jxsuite/schema/component-meta";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { singleOriginI18n } from "@jxsuite/schema/locale";
@@ -753,7 +753,7 @@ export async function resolveCanvasDocument(
      element definitions, each a JxElement or a string; getEffectiveElements only dedups them by the
      string itself or by `$ref`. */
   const effectiveElements = [...((renderDoc.$elements ?? []) as (JxElement | string)[])];
-  if ((S.mode === "content" || layoutWrapped || isLayoutDoc) && componentRegistry.length > 0) {
+  if (S.mode === "content" || layoutWrapped || isLayoutDoc) {
     const existingRefs = new Set(
       // A null entry in a document's `$elements` names nothing, so it contributes no ref.
       effectiveElements.map((e: JxElement | string) => (isNonNullObject(e) ? e.$ref : e)),
@@ -775,8 +775,32 @@ export async function resolveCanvasDocument(
         reachable.add(used);
       }
     }
+    /* A Markdown page imports its components in frontmatter. One whose file is gone has no registry
+       entry, so its declared import is handed to the frame, which fails to load it and says so. */
+    const declared: unknown = tab?.doc.content.frontmatter.$elements;
     for (const tag of reachable) {
       const comp = byTag.get(tag);
+      if (!comp && Array.isArray(declared)) {
+        /* SAFETY: `Array.isArray` held; each entry is still checked below before it is read. */
+        for (const entry of declared as unknown[]) {
+          const ref = isNonNullObject(entry) && "$ref" in entry ? String(entry.$ref) : "";
+          const file = ref.slice(ref.lastIndexOf("/") + 1);
+          if (file.slice(0, file.lastIndexOf(".")) === tag && !existingRefs.has(ref)) {
+            effectiveElements.push({ $ref: ref });
+            existingRefs.add(ref);
+          }
+        }
+      }
+      const gone = comp ? undefined : goneComponentPath(tag);
+      if (gone !== undefined) {
+        // Handed to the frame to fail on, so that it labels the instances; the tag names them.
+        const file = computeRelativePath(S.documentPath ?? null, gone);
+        const ref = `${file}#${tag}`;
+        if (!existingRefs.has(file) && !existingRefs.has(ref)) {
+          effectiveElements.push({ $ref: ref });
+          existingRefs.add(ref);
+        }
+      }
       if (comp && comp.source !== "npm" && comp.path) {
         const relPath = computeRelativePath(S.documentPath ?? null, comp.path);
         if (!existingRefs.has(relPath)) {

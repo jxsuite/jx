@@ -6,6 +6,7 @@ code:
   - packages/studio/src/settings/contributed-section.ts
   - packages/studio/src/settings/schema-field-ui.ts
   - packages/studio/src/content/entry-model.ts
+  - packages/studio/src/content/referrers.ts
   - packages/studio/src/content/entry-editor.ts
   - packages/studio/src/surfaces/entry-editor.ts
   - packages/studio/src/content/entry-open.ts
@@ -14,6 +15,7 @@ code:
   - packages/studio/src/content/writing-banner.ts
   - packages/studio/src/surfaces/writing-banner.ts
   - packages/studio/src/content/entry-fields.ts
+  - packages/studio/src/content/field-data.ts
   - packages/studio/src/content/record-entry.ts
   - packages/studio/src/ui/schema-form.ts
   - packages/studio/src/content/entry-commands.ts
@@ -38,7 +40,7 @@ The quickest way is **Add new** (:kbd[⌘N], or :kbd[⌘⌥N] in a browser): cho
 - **Each recipe has** offers the fields most collections start with: **Title**, **Image**, **Rich text** (the entry's body, when your project writes Markdown), **Date**, **Tags**, **Number** and **Link**. Title, Image and Rich text start chosen; click a chip to add or drop it. You can change the fields here afterwards.
 - **Give each recipe its own page** (on by default) also creates the page every entry opens at, `/recipes/:slug`, using the template you pick. It is the same page a blog starter ships: the entry's title, image and body, bound to whichever entry the address names.
 
-**Create collection** adds the `recipes` type to the project file, a `content/recipes/` folder with a first entry, and the page `pages/recipes/[slug].jxn`. The dialog says all of that before you click.
+**Create collection** adds the `recipes` type to the project file, a `content/recipes/` folder with a first entry, and the page `pages/recipes/[slug].jxn`. The dialog says all of that before you click. If no extension that reads content is turned on yet, Studio also turns one on (installing it first), so the page can show its entries.
 
 You can also start a type here, from scratch:
 
@@ -56,12 +58,25 @@ The new type starts with a matching source folder (`content/blog-posts/`) and an
 
 The fields you add here become the form every entry fills in. Each field row has:
 
-- A **name**: click it to rename.
+- A **name**: click it to rename. See [Rename, delete and reorder fields](#rename-delete-and-reorder-fields) for what happens to entries.
 - A **type**: string (text), number, boolean (yes/no), array (a list), object (a group of sub-fields), or reference.
 - A **format** for string and array fields (**image**, **date**, or **color**), which upgrades the field's editor: image fields get the [media picker](/docs/studio/projects/media), date fields a date, and so on.
 - A **Req** toggle marking the field as required.
 
-An **object** field opens a nested area where you add sub-fields the same way. A **reference** field gets a **Target** picker naming another content type, which is how a post points at its author. The trash icon deletes a field.
+An **object** field opens a nested area where you add sub-fields the same way. A **reference** field gets a **Target** picker naming another content type, which is how a post points at its author. A new reference field points at the first content type until you choose another. The trash icon deletes a field.
+
+## Rename, delete and reorder fields
+
+The **up** and **down** arrows on a field's row move it, by mouse or keyboard. The entry form draws fields in that order, after the title field.
+
+An entry keeps each value under the field's name, so Studio checks your entries before a rename or a delete:
+
+- **Renaming** a field that entries hold a value for asks first, and says how many. **Rename and move values** rewrites those files to the new name. **Rename only** leaves them, and their values stop showing. An entry open with unsaved changes or being edited with others, or one that already has a value under the new name, is left alone and named in the message.
+- **Deleting** such a field asks first. The values stay in the files.
+- An entry file that cannot be read is not counted, and Studio says which.
+- A collection kept in one file, such as a CSV, is not rewritten: rename its column there too.
+
+Pages and templates that show a field by its old name are not changed.
 
 :::doc-tip
 No field name is special. To give a collection a draft workflow, name a field and write a [hold rule](#holding-entries-back) for it.
@@ -107,6 +122,8 @@ Both are the same form: your schema, drawn as one control per field, the title f
 - **A list is one row per item.** A list of text, numbers or choices (`categories`, `tags`) is a row for each item, with **Add** below and a remove button beside each; a list of pictures (a gallery) gives every row the media picker. Clearing an item's text keeps its row until you remove it. A CSV collection's list column works the same way, and its cell in the grid shows the change.
 - **A reference field is a picker**, listing the entries of the collection it targets, so pointing a post at its author is a choice from a list, not an id you have to remember.
 - **A required field the file does not have** is marked "Required — this entry does not have one." A required field that is present but empty is not an error: you have not done anything wrong by not having typed it yet.
+- **A value that is not right says why** under its field: a link needs a full web address, an email field an email address, and an object typed as JSON has to be valid JSON. Text that is not valid JSON stays in the field, marked as not saved, until you fix it.
+- **Deleting or renaming an entry that others point at warns you first**, naming the entries whose reference fields hold its id. After a rename, Studio offers to **Update references**, which rewrites those fields. A record in a one-file collection, or an entry open with unsaved changes, is left for you and named. Nothing is offered while another entry in that collection, such as a translation, still has the old name.
 - **Edits are ordinary document edits.** :kbd[⌘S] saves, :kbd[⌘Z] takes one back, and a collaborator sees the change as they would any other.
 - **Saving changes only what you edited.** Every frontmatter field you did not touch is written back exactly as it was in the file: its quotes (`"717-669-8739"`), a value wrapped over several lines, a `|` block, comments. The body keeps its own emphasis and list markers (`_emphasis_` stays `_emphasis_`), so a one-word edit is a one-line change in your version history.
 

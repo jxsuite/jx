@@ -14,6 +14,23 @@ import type { Dirent } from "node:fs";
 import { glob, opendir } from "node:fs/promises";
 import { join, relative } from "node:path";
 
+/** Folders a project's file search passes over: installed packages and build output. */
+const UNSEARCHED = ["node_modules", "dist"];
+
+/**
+ * A filter for a search's matches under `pattern`, answering whether one lies in a folder a search
+ * passes over. A pattern that names such a folder, as a whole segment, still reaches into it.
+ */
+export function unsearched(pattern: string): (match: string) => boolean {
+  const named = new Set(pattern.split("/"));
+  const skipped = new Set(UNSEARCHED.filter((name) => !named.has(name)));
+  return (match) =>
+    match
+      .split(/[/\\]/u)
+      .slice(0, -1)
+      .some((segment) => skipped.has(segment));
+}
+
 /** Bun's scan neither yields nor descends through a symbolic link, file or directory. */
 function isLink(entry: Dirent): boolean {
   return entry.isSymbolicLink();

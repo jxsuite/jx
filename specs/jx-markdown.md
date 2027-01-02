@@ -1,8 +1,8 @@
 # Jx Markdown Specification
 
-**Version:** 0.2.4\
+**Version:** 0.2.6\
 **Status:** Implemented\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -512,6 +512,8 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.2.6** (2027-01-02) — §10: a save puts the comments of an edited block back beside the words they stood between.
+- **0.2.5** (2027-01-02) — §10: a save keeps the source text of a top-level block that was not edited, with its inner comments, stray closing tags and math.
 - **0.2.4** (2027-01-01) — §4.3: a text directive's name starts with an ASCII letter; a colon before anything else is text.
 - **0.2.3** (2027-01-01) — §12.8: frontmatter that names no document key (a comment, a list, a line of text, a shadowed children entry) is kept on save and sets nothing.
 - **0.2.2** (2027-01-01) — §12.8: a save keeps the empty paragraphs of a file that writes <p></p> itself.

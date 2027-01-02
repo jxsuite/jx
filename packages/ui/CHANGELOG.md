@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.26.0](https://github.com/jxsuite/jx/compare/ui-v0.25.0...ui-v0.26.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125))
+
+### Features
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125)) ([ad77148](https://github.com/jxsuite/jx/commit/ad77148b6ab6ba3183e595666519028a33fa69ab))
+
+
+### Bug Fixes
+
+* **studio:** fix what the editing docs walk found ([#1201](https://github.com/jxsuite/jx/issues/1201)) ([e94f5d7](https://github.com/jxsuite/jx/commit/e94f5d7f59e2066d36f6d4b00fa9ed4183a2f99e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 11.0.0
+    * @jxsuite/schema bumped to 10.0.0
+
 ## [0.25.0](https://github.com/jxsuite/jx/compare/ui-v0.24.0...ui-v0.25.0) (2027-01-01)
 
 

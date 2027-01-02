@@ -104,22 +104,29 @@ function rewrittenUrls(value: string, changes: ReadonlyMap<string, string>): str
  * string equal to a rewritten reference becomes its replacement, as does each `url(...)` inside a
  * string and each key of a nested map (the configuration's `copy` names its files in its keys), and
  * each `tagName` equal to the renamed tag becomes the new tag. Prose keys are left alone, as the
- * host's walker leaves them.
+ * host's walker leaves them. A changed link is a URL that other fields may spell too, so it is
+ * replaced only where a link is held: under an `href` key, or the default of a prop named one.
  */
 function rewritten(
   value: JsonValue,
   changes: ReadonlyMap<string, string>,
   tag: BufferRewrite["tag"],
   key: string | null = null,
+  links: ReadonlySet<string> = new Set(),
+  inLink = false,
 ): JsonValue | undefined {
+  const isLink = inLink || (key !== null && /href$/iu.test(key));
   if (isString(value)) {
     if (key === "tagName" && tag !== undefined && value === tag.from) {
       return tag.to;
     }
+    if (!isLink && links.has(value)) {
+      return undefined;
+    }
     return changes.get(value) ?? rewrittenUrls(value, changes);
   }
   if (Array.isArray(value)) {
-    const next = value.map((item) => rewritten(item, changes, tag));
+    const next = value.map((item) => rewritten(item, changes, tag, null, links, isLink));
     return next.some((item) => item !== undefined)
       ? next.map((item, at) => item ?? value[at]!)
       : undefined;
@@ -128,7 +135,9 @@ function rewritten(
     let changed = false;
     const out: Record<string, JsonValue> = {};
     for (const [member, item] of Object.entries(value)) {
-      const next = PROSE_KEYS.has(member) ? undefined : rewritten(item, changes, tag, member);
+      const next = PROSE_KEYS.has(member)
+        ? undefined
+        : rewritten(item, changes, tag, member, links, isLink && member === "default");
       const name = changes.get(member) ?? member;
       changed ||= next !== undefined || name !== member;
       out[name] = next ?? item;
@@ -152,13 +161,14 @@ function nodeEdits(
   changes: ReadonlyMap<string, string>,
   tag: BufferRewrite["tag"],
   out: NodeEdit[],
+  links: ReadonlySet<string>,
 ): NodeEdit[] {
   const { children } = node;
   const nodes = Array.isArray(children);
   if (nodes) {
     for (const [at, child] of children.entries()) {
       if (!isString(child)) {
-        nodeEdits(child, [...path, "children", at], changes, tag, out);
+        nodeEdits(child, [...path, "children", at], changes, tag, out, links);
       }
     }
   }
@@ -167,7 +177,9 @@ function nodeEdits(
       continue;
     }
     // SAFETY: a document node's members are JSON (an event binding is a JSON object too).
-    const next = PROSE_KEYS.has(key) ? undefined : rewritten(value as JsonValue, changes, tag, key);
+    const next = PROSE_KEYS.has(key)
+      ? undefined
+      : rewritten(value as JsonValue, changes, tag, key, links);
     if (next !== undefined) {
       out.push({ key, path, value: next });
     }
@@ -182,12 +194,17 @@ function nodeEdits(
  */
 export function applyBufferRewrite(tab: Tab, rewrite: BufferRewrite): boolean {
   const changes = new Map(rewrite.changes.map((change) => [change.from, change.to]));
-  const edits = nodeEdits(tab.doc.document, [], changes, rewrite.tag, []);
+  const links = new Set(
+    rewrite.changes.filter((change) => change.link).map((change) => change.from),
+  );
+  const edits = nodeEdits(tab.doc.document, [], changes, rewrite.tag, [], links);
   const fields: [string, JsonValue][] = [];
   for (const [field, value] of Object.entries(tab.doc.content.frontmatter)) {
     // SAFETY: frontmatter values are JSON, read here to find the strings the rename changed.
     const next =
-      value === undefined ? undefined : rewritten(value as JsonValue, changes, rewrite.tag, field);
+      value === undefined
+        ? undefined
+        : rewritten(value as JsonValue, changes, rewrite.tag, field, links);
     if (next !== undefined) {
       fields.push([field, next]);
     }

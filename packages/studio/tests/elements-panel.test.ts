@@ -670,7 +670,7 @@ describe("Insert panel — components", () => {
     expect(host.querySelector('[data-component-tag="my-card"]')).not.toBeNull();
   });
 
-  test("clicking a component card inserts an instance carrying its prop defaults", async () => {
+  test("clicking a component card inserts an instance that sets no prop", async () => {
     await seedRegistry([npmModuleComp]);
     resetWorkspaceWithTab({
       $elements: ["@acme/widgets/dist/fancy-button.js"],
@@ -680,7 +680,7 @@ describe("Insert panel — components", () => {
     await renderElements();
     hostElement('[data-component-tag="fancy-button"]').click();
     const children = childrenOf(activeTab.value?.doc.document);
-    expect(children).toEqual([{ $props: { label: "go" }, tagName: "fancy-button" }]);
+    expect(children).toEqual([{ tagName: "fancy-button" }]);
   });
 
   test("a component card is a named button that Enter and Space insert", async () => {
@@ -697,12 +697,27 @@ describe("Insert panel — components", () => {
     expect(childrenOf(activeTab.value?.doc.document).length).toBe(2);
   });
 
-  test("component props with no default become empty strings", async () => {
+  test("a click with a slotless component selected lands after it, not inside it", async () => {
     await seedRegistry([projectComp]);
+    resetWorkspaceWithTab({ children: [{ tagName: "my-card" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
     await renderElements();
-    hostElement('[data-component-tag="my-card"]').click();
-    const children = childrenOf(activeTab.value?.doc.document);
-    expect(children[0]).toEqual({ $props: { title: "" }, tagName: "my-card" });
+    hostElement('[data-block-tag="h1"]').click();
+    expect(childrenOf(activeTab.value?.doc.document)).toEqual([
+      { tagName: "my-card" },
+      { tagName: "h1", textContent: "New h1" },
+    ]);
+  });
+
+  test("a click with a slotted component selected fills its slot", async () => {
+    await seedRegistry([{ ...projectComp, slots: [{ name: "" }] }]);
+    resetWorkspaceWithTab({ children: [{ children: [], tagName: "my-card" }], tagName: "div" });
+    activeTab.value!.session.selection = [["children", 0]];
+    await renderElements();
+    hostElement('[data-block-tag="h1"]').click();
+    expect(childrenOf(activeTab.value?.doc.document)).toEqual([
+      { children: [{ tagName: "h1", textContent: "New h1" }], tagName: "my-card" },
+    ]);
   });
 
   test("a click imports the component, exactly as a drop of the same card does (§5.7)", async () => {

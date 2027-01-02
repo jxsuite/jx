@@ -115,7 +115,6 @@ describe("the canvas + inserts an instance and imports it", () => {
     handleSlashMenuKey("ArrowUp");
     handleSlashMenuKey("Enter");
     expect(childAt(tab, 1)).toEqual({
-      $props: { heading: "Hi" },
       tagName: "site-card",
     });
     expect(tab.doc.document.$elements).toEqual([{ $ref: "../components/site-card.json" }]);
@@ -132,9 +131,7 @@ describe("a slash pick from a block inserts an instance and imports it", () => {
     );
     const next = applyInlineInsert(tab, ["children", 0], SITE_CARD_OFFER, { textContent: "" });
     expect(next).toEqual(["children", 0]);
-    expect(tab.doc.document.children).toEqual([
-      { $props: { heading: "Hi" }, tagName: "site-card" },
-    ]);
+    expect(tab.doc.document.children).toEqual([{ tagName: "site-card" }]);
     expect(tab.doc.document.$elements).toEqual([{ $ref: "../components/site-card.json" }]);
   });
 
@@ -147,7 +144,7 @@ describe("a slash pick from a block inserts an instance and imports it", () => {
     expect(next).toEqual(["children", 1]);
     expect(tab.doc.document.children).toEqual([
       { tagName: "p", textContent: "Kept" },
-      { $props: { heading: "Hi" }, tagName: "site-card" },
+      { tagName: "site-card" },
     ]);
   });
 

@@ -5,7 +5,7 @@
  */
 import { enableContentExtension, flush, installMockPlatform, resetStudioState } from "./harness";
 import { hintOf } from "./kit-readers";
-import { refreshFormats } from "../src/format/format-host";
+import { refreshFormats, setExtensionCatalog, setExtensions } from "../src/format/format-host";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { CommandArgValues } from "../src/commands/command-args";
 import type { JsonValue, JxPathsDef } from "@jxsuite/schema/types";
@@ -173,6 +173,28 @@ describe("what the bar says", () => {
       note: "No post to preview yet",
       status: "note",
     });
+  });
+
+  test("with no extension reading content on, says which to turn on", async () => {
+    project([]);
+    // Nothing is on, so the backend resolves no extension.
+    setExtensions([]);
+    setExtensionCatalog([
+      {
+        installed: true,
+        name: "@jxsuite/parser",
+        sections: [{ key: "content" }],
+        source: "first-party",
+        title: "Content & Markdown",
+      },
+    ]);
+    const tab = pageTab();
+    entryPreviewView("primary", tab);
+    await flush(6);
+    expect(entryPreviewView("primary", tab).note).toBe(
+      "Turn on Content & Markdown under Site settings › Extensions to preview a post",
+    );
+    setExtensionCatalog([]);
   });
 
   test("a page that is not a collection's says there is nothing to preview", () => {

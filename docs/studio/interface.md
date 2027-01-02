@@ -95,7 +95,7 @@ It works on more than pages. With a component or a layout open, it runs that fil
 
 It is always there while a project is open: in the bar, or at the top of the Studio menu when the window is too narrow for its button. When it can't open the file you're on it's greyed out and its tooltip says why: a data file is not a page, a component or a layout, a `[slug]` route needs a value picked in the pane context bar's **resolving with** popover first, a project that doesn't build a site has nothing to serve, and some hosts can't serve a preview at all. Pressing :kbd[⇧⌘O] then does nothing, and the command palette shows the same reason under the greyed row.
 
-**Build Site** is the other half, and it answers a different question: not "what does this page look like?" but "does my site build?" It's in the Studio menu and the Command Center. It runs the real compiler (bundling, image variants, the sitemap and the rest) and reports what it produced. That's the one to reach for before you publish; Open in Browser is the one for everything else. It builds what you would publish, so [held entries](/docs/framework/site/content-collections#holding-entries-back) are left out, and **Open in Browser** still shows them. It does not clear the output folder first, so a page an earlier build wrote stays until the next `jx build`.
+**Build Site** is the other half, and it answers a different question: not "what does this page look like?" but "does my site build?" It's in the Studio menu and the Command Center. It runs the real compiler (bundling, image variants, the sitemap and the rest) and reports what it produced. When the build has errors, they are listed under Problems. That's the one to reach for before you publish; Open in Browser is the one for everything else. It builds what you would publish, so [held entries](/docs/framework/site/content-collections#holding-entries-back) are left out, and **Open in Browser** still shows them. It does not clear the output folder first, so a page an earlier build wrote stays until the next `jx build`.
 
 ## Workspaces
 
@@ -277,6 +277,8 @@ Every tab renders under a header naming the tab and what it is pointed at: the s
 :::doc-note
 Studio remembers your docks: their widths and which ones are collapsed carry over to your next session, whichever project you open. Each workspace still chooses which docks it shows.
 :::
+
+In a narrow window, or when you zoom a long way in, there may not be room for both side docks and the canvas. Studio then shows one of them: the one you last opened or resized, starting with the Navigator. Press the other dock's toggle to swap them. Nothing is forgotten, so both come back when the window is wide enough.
 
 ## Bottom dock
 

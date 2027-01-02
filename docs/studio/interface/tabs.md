@@ -75,6 +75,8 @@ Jx Studio does **not** auto-save. Edits live in the open document until you save
 
 Closing a document with unsaved changes asks first, and the question has three answers: **Save** writes the file and then closes, **Close Without Saving** throws the edits away, and **Cancel** leaves the tab where it was. A save that fails leaves the tab open and still unsaved, with the reason in [Problems](/docs/studio/interface/problems-and-progress). The close never outruns the write. :kbd[⌘W] and the tab's **×** ask the same question. Studio skips it only when a collaborator still has the document open, because the shared session keeps the edits. A collaborator who has left the document, or is only looking at another file, does not count.
 
+**So does a field you are still typing in.** Saving, undoing, closing and any other keyboard shortcut first write what a field is holding, so you do not have to leave it before you press :kbd[⌘S].
+
 **Text still in a code editor counts.** Closing settles whatever you have typed in a [Code view or a function body](/docs/studio/logic/code) before it decides whether to ask, so a document whose only unsaved change is the word you were halfway through still gets the question.
 
 Undo and redo are per document as well: each keeps its own history, so :kbd[⌘Z] in one never unwinds work in another. A document you have not changed that changes on disk (edited by another program, rewritten by the assistant, or updated by a rename that moved its links) reloads in its tab, and its history starts again from what the file now says.
@@ -89,13 +91,13 @@ Saving writes the file in place, in your project folder, as plain Markdown, JSON
 
 Another program, a script or a git checkout can change a file you have open. In the desktop app, on the dev server and in Jx Cloud, Studio notices, and a change made while Studio was disconnected (the machine slept, or the server restarted) arrives as soon as it reconnects:
 
-- A document with no unsaved changes shows the new version.
+- A document with no unsaved changes shows the new version. If the file is gone, its tab closes and Studio says why.
 - A document with unsaved changes keeps them, and [Problems](/docs/studio/interface/problems-and-progress) says the file changed on disk.
 
 Saving such a document asks first, before anything is written, and the question has three answers:
 
 - **Keep Mine** replaces the copy on disk with your version.
-- **Take Disk Copy** throws your edits away and shows the file as it is on disk.
+- **Take Disk Copy** throws your edits away and shows the file as it is on disk. Where the file has been removed, the question says so, and taking the disk copy closes the tab.
 - **Compare** saves nothing and shows the document as a comparison: the copy **On Disk** beside **Your Unsaved Version**, so you can see what differs before you decide. Your edits stay in the document, and saving again asks the same question. Closing the question does the same.
 
 A save that finds the file changed since you opened it asks the same question. A document you are [co-editing](/docs/studio/publish/collaboration#syncing-is-not-saving) asks it too, about the session's shared edits. The notice in Problems goes away once you save, take the disk copy, close the document, or the file on disk goes back to what you opened.

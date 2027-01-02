@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import {
   invalidateLayoutCache,
   invalidateLayoutCacheFor,
+  isLayoutFile,
   resolveLayoutDoc,
 } from "../src/site-context";
 
@@ -81,5 +82,14 @@ describe("invalidateLayoutCacheFor", () => {
     await cacheThenEdit("layouts/base.json", state.files);
     expect(invalidateLayoutCacheFor(["pages/index.json", "public/logo.png"])).toBe(false);
     expect(await resolveLayoutDoc("layouts/base.json")).toEqual({ tagName: "div" });
+  });
+});
+
+describe("isLayoutFile", () => {
+  test("names files under layouts/, however the path is spelled", () => {
+    expect(isLayoutFile("layouts/frame.json")).toBe(true);
+    expect(isLayoutFile("./layouts/partials/bare.json")).toBe(true);
+    expect(isLayoutFile("pages/layouts/about.json")).toBe(false);
+    expect(isLayoutFile("components/card.json")).toBe(false);
   });
 });

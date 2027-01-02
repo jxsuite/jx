@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.0.0](https://github.com/jxsuite/jx/compare/schema-v9.4.0...schema-v10.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125))
+
+### Features
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125)) ([ad77148](https://github.com/jxsuite/jx/commit/ad77148b6ab6ba3183e595666519028a33fa69ab))
+
 ## [9.4.0](https://github.com/jxsuite/jx/compare/schema-v9.3.0...schema-v9.4.0) (2027-01-01)
 
 

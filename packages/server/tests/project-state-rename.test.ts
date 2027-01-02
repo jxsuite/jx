@@ -475,6 +475,31 @@ describe("dirty referrers (§9.2)", () => {
     ]);
   });
 
+  test("rewrite-buffer marks a page link in a dirty referrer as a link", async () => {
+    const root = await project({
+      "pages/about.json": json({ tagName: "main" }),
+      "pages/menu.json": json({ attributes: { href: "/about" }, tagName: "a" }),
+      "project.json": json({ name: "Fixture" }),
+    });
+    const { host } = await start(root);
+    const result = applied(
+      await host.rename(
+        operation({
+          dirtyReferrers: [{ bufferRev: 2, path: "pages/menu.json" }],
+          from: "pages/about.json",
+          to: "pages/story.json",
+        }),
+      ),
+    );
+    expect(result.buffers).toEqual([
+      {
+        bufferRev: 2,
+        changes: [{ from: "/about", link: true, to: "/story" }],
+        path: "pages/menu.json",
+      },
+    ]);
+  });
+
   test("rewrite-buffer leaves a dirty document's client rewrite to the client", async () => {
     const root = await project();
     const { host } = await start(root);

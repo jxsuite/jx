@@ -8,6 +8,7 @@ code:
   - packages/studio/src/surfaces/publish-workspace.ts
   - packages/studio/src/surfaces/publish-workspace.jxn
   - packages/studio/src/publish/publish-changes.ts
+  - packages/studio/src/publish/build-report.ts
   - packages/studio/src/publish/protected-branch.ts
   - packages/studio/src/publish/publish-quick.ts
   - packages/studio/src/surfaces/publish-quick.ts
@@ -76,7 +77,7 @@ Publishing first saves any file you are co-editing with someone else. If one of 
 Review changes lists two checks above the destination, and quick publish folds them into one line:
 
 - **The next deploy step**, from the checklist below, with the button that fixes it.
-- **Does the site build**, where your host can build it. **Check build** runs a build of the changes as they stand and reports the page count or the first error. Save any file afterwards and the check shows as not run again, rather than as passed.
+- **Does the site build**, where your host can build it. **Check build** runs a build of the changes as they stand and reports the page count or the first line of the first error. Every error in full is listed under Problems. Save any file afterwards and the check shows as not run again, rather than as passed.
 
 Each check starts with an icon for its state: a tick when it passed, a warning when there is something to do, a question mark when it has not been checked yet, and a cross when it failed. A screen reader reads the state out in words. The steps of the deploy checklist are marked the same way. **Create GitHub Repository** needs a commit to push, so on a project without one it says so in Problems and creates nothing.
 

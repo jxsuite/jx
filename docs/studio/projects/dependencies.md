@@ -42,6 +42,8 @@ Installs are strict, and an install that fails changes nothing:
 
 When an update renames something your project refers to, such as a content class from one of Jx's own packages, Studio updates those references for you and says how many files it changed. They show in Source Control like any other edit. If a file can't be updated, Studio names it. From a terminal, [`jx migrate`](/docs/framework/build/cli#jx-migrate) does the same.
 
+When the install at project open (or after a pull) fails, a Problem gives the reason and has a **Reinstall Dependencies** button. Fix what it names, then use that button, or press :kbd[⌘K] and type `>Reinstall Dependencies`.
+
 In the cloud editor nothing is installed, because a cloud project has no `node_modules`. Adding, removing or updating a package still updates `package.json` and `package-lock.json` together, so the lockfile you commit is always in step, and your build installs from it. Opening the Dependencies section starts the cloud's package service in the background, so your first change does not wait for it to start. A project created from a starter already has a `package-lock.json`, so that first change resolves only the package you changed rather than every dependency. A cloud project that has only a `bun.lock` gets its `package-lock.json` in the background, when you open it, instead of during your first package change; the change shows in Source Control like any other edit, ready to commit.
 
 ## Two contexts

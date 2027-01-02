@@ -158,14 +158,18 @@ interface ConflictChoices {
   take: () => Promise<void>;
   /** The bytes a save would write, for Compare. */
   output: () => Promise<string>;
+  /** Whether the file is gone, so there is no copy on disk for the question to offer. */
+  removed?: boolean;
 }
 
 /** Ask the author how a conflicted buffer is resolved, and do what they chose (§6.1). */
 async function askConflict(tab: Tab, path: string, choices: ConflictChoices): Promise<boolean> {
   const name = nameOf(path);
   const answer = await showConfirmDialog(
-    `${name} Changed on Disk`,
-    `${name} was changed on disk after you started editing it. Keep your version to replace the copy on disk, take the disk copy to discard your edits, or compare the two first. Comparing saves nothing.`,
+    choices.removed ? `${name} Was Removed` : `${name} Changed on Disk`,
+    choices.removed
+      ? `${name} is no longer on disk. Keep Mine writes it again, Take Disk Copy discards your edits and closes the tab, and Compare shows your version beside an empty file. Comparing saves nothing.`
+      : `${name} was changed on disk after you started editing it. Keep your version to replace the copy on disk, take the disk copy to discard your edits, or compare the two first. Comparing saves nothing.`,
     { cancelLabel: "Compare", confirmLabel: "Keep Mine", secondaryLabel: "Take Disk Copy" },
   );
   if (answer === true) {
@@ -184,9 +188,19 @@ function resolveConflict(tab: Tab, path: string, output: string): Promise<boolea
   return askConflict(tab, path, {
     keep: () => writeAgainst(tab, path, output, tab.doc.buffer.diskHash),
     output: () => Promise.resolve(output),
+    // A `null` disk hash is a file that is gone.
+    // Only a tab's own buffer says so: a co-edited tab's `diskHash` does not follow the disk.
+    removed: tab.doc.buffer.diskHash === null,
     take: async () => {
       // Lazily: `files.ts` reaches this module through `file-ops.ts`, and a static edge closes a cycle.
       const { reloadFileInTab } = await import("./files");
+      const { closeTabOfRemovedFile, fileIsGone } = await import("./deleted-tabs");
+      // A file that is gone has no copy to take: the edits are discarded with its tab.
+      // The null hash answers for a dot file too, which no listing carries.
+      if (tab.doc.buffer.diskHash === null || (await fileIsGone(path))) {
+        closeTabOfRemovedFile(tab, path, { discard: true });
+        return;
+      }
       await reloadFileInTab(path);
     },
   });
@@ -513,6 +527,27 @@ async function deleteBase(
   return { files };
 }
 
+/** The paths a rename or a delete in flight is taking away. */
+const leaving = new Set<string>();
+
+/** Whether `path`, or a folder holding it, is being renamed or deleted by this window right now. */
+export function isLeaving(path: string): boolean {
+  return [...leaving].some((from) => path === from || path.startsWith(`${from}/`));
+}
+
+/**
+ * Run `act`, which takes `path` away, with {@link isLeaving} saying so. A collaboration room ends
+ * with its file and rejoining re-reads it, which is not a file that went missing.
+ */
+export async function whileLeaving<T>(path: string, act: () => Promise<T>): Promise<T> {
+  leaving.add(path);
+  try {
+    return await act();
+  } finally {
+    leaving.delete(path);
+  }
+}
+
 /**
  * Delete `path` and everything beneath it, naming what is there as the host last reported it (§5),
  * or as read now for a file the host listed without a hash, or as {@link plainWriteRoute} deletes it
@@ -520,6 +555,10 @@ async function deleteBase(
  * deleting nothing, when the path changed since: the caller's error says so.
  */
 export async function deletePath(path: string): Promise<void> {
+  await whileLeaving(path, () => removePath(path));
+}
+
+async function removePath(path: string): Promise<void> {
   const platform = getPlatform();
   if (!(await servedFor(platform, "deleteProjectState"))) {
     await platform.deleteFile(path);

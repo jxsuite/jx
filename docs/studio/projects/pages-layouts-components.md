@@ -67,6 +67,8 @@ The file name is the name in lower case. Accents are dropped, `&` becomes `and`,
 | Component | **Start from** **Blank**, the **Current selection** on the canvas, or a **Copy of…** an existing component                                                          | `components/<tag>.jxn`, where the tag is the name in lower case with a hyphen (`Hero` becomes `site-hero`)                                                                                                       |
 | Media     | Drop files on the dialog, or **Browse files**                                                                                                                       | The files, in `public/media/`                                                                                                                                                                                    |
 
+A template opened on its own marks each empty slot with **Slot: content goes here**, so you can build the header above it and the footer below it. Pages fill the slot with their own content. A component's slots are marked the same way.
+
 In a [multilingual project](/docs/framework/site/i18n), Page has a **Language** picker that starts on the language you are [working in](/docs/studio/interface/languages#work-in-one-language), or the site's default language when you are working in all of them. Choosing another one moves the file into that language's folder, and the line above the buttons shows the new path and URL before you create anything. Until you pick a template yourself, the page starts in its language's own template when your project has one named for the language (`layouts/fr-ca.jxn` for a French page), and in your default template otherwise.
 
 A new page, template or component opens in a tab, ready to edit, and a new component is in the Site panel's **Components** and the [Insert palette](/docs/studio/design/elements) straight away. An upload opens the [Media workspace](/docs/studio/projects/media#the-media-workspace) with the first file selected. Collections and entries are covered in **[Content types](/docs/studio/projects/content-types)**.
@@ -74,7 +76,7 @@ A new page, template or component opens in a tab, ready to edit, and a new compo
 ![The Content workspace showing the Pages collection as cards with live previews, with the Collections panel on the left](https://jxsuite.com/content/docs/images/mode-manage.png)
 
 :::doc-note
-Studio writes each new file into `pages/`, `layouts/`, or `components/` in your project folder. They are plain files you can rename or delete from the right-click menu of the Files panel. For a page, the right-click menu of the Content workspace can also duplicate it.
+Studio writes each new file into `pages/`, `layouts/`, or `components/` in your project folder. They are plain files you can rename or delete from the right-click menu of the Files panel. A component can also be opened, renamed or deleted from the right-click menu of its card under **Components** in the Site panel. Renaming updates every page that uses it, and deleting first tells you how many do. A component's tag follows its file name, so keep it lower case with a hyphen, such as `hero-card`; Studio warns you when it had to keep the old tag. After a component is deleted, open pages that use it redraw and mark each place with **Missing component** and its tag. For a page, the right-click menu of the Content workspace can also duplicate it.
 :::
 
 ## Where is it used?
@@ -93,6 +95,8 @@ Every delete, rename and convert confirmation carries that same count, so you ca
 
 - **Deleting** a file tells you how many references stop resolving, and that the files holding them stay exactly where they are. Only the references break.
 - **Renaming** a file tells you how many references will be **updated automatically**. Studio rewrites them across the project, in pages, layouts, components, the project file, and the front matter of content entries. For a component it renames the element tag to match the new filename too.
+- **Links to a page** count too. Renaming or moving a page, or a folder of pages, rewrites the links that go to its address, such as the ones in your navigation and footer, including a component's link fields. Links to your home page's `/` are left as they are. A visitor's saved bookmark still points at the old address, so add a **[redirect](/docs/studio/publish/redirects)** for a page that has been live.
+- **Unsaved changes** go with the file. If the file you are deleting is open with changes you have not saved, the confirmation says so, and deleting closes the tab.
 
 Renaming a **folder** counts too. If a content collection's `source` points at the folder you are moving, the project file follows it, and so does a file named by the project file's `copy` map, which lists the extra files a build copies into the output. The copy map's destinations are paths inside the built site, so those are left alone: moving a file in your project does not move where the build puts it.
 

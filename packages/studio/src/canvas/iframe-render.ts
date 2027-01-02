@@ -99,6 +99,48 @@ export interface RenderHandle {
   ctx: IframeRenderCtx;
 }
 
+/** Id of the sheet that labels a component the document names and this realm could not define. */
+export const MISSING_COMPONENT_STYLE_ID = "jx-canvas-missing-components";
+
+/** The file name of a reference, without its extension: how Studio names a component. */
+function tagOfRef(ref: string): string {
+  const [file = "", tag] = ref.split("#");
+  return tag ?? file.slice(file.lastIndexOf("/") + 1).replace(/\.[^.]*$/, "");
+}
+
+/**
+ * Label every instance of a component that could not be defined. Such an element draws only its
+ * slotted content, so without this a deleted component leaves no trace on the page. The failure may
+ * be a dependency's: a component that imports a deleted one is named too, with the file that is
+ * gone. `:not(:defined)` drops the label by itself if the definition arrives later.
+ */
+function labelMissingComponent(ref: string, reason: string): void {
+  const tag = tagOfRef(ref);
+  if (!/^[a-z][.0-9_a-z]*-[-.0-9_a-z]*$/.test(tag) || customElements.get(tag)) {
+    return;
+  }
+  const failed = /failed to fetch (\S+) \(404\)/.exec(reason)?.[1];
+  const missing = failed === undefined ? "" : tagOfRef(failed);
+  let message = `Component could not load: ${tag}`;
+  const [file = ""] = ref.split("#");
+  if (missing === tagOfRef(file)) {
+    message = `Missing component: ${tag}`;
+  } else if (/^[-.0-9_a-z]+$/.test(missing)) {
+    message = `Component could not load: ${tag} (missing ${missing})`;
+  }
+  let style = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`);
+  if (!style) {
+    style = document.createElement("style");
+    style.id = MISSING_COMPONENT_STYLE_ID;
+    document.head.append(style);
+  }
+  const selector = `${tag.replaceAll(".", String.raw`\.`)}:not(:defined)`;
+  if (`\n${style.textContent}`.includes(`\n${selector}{`)) {
+    return;
+  }
+  style.textContent += `${selector}{display:block}\n${selector}::before{content:"${message}";display:block;margin:4px 0;padding:8px 12px;border:1px dashed currentColor;font:13px/1.4 system-ui,sans-serif}\n`;
+}
+
 /**
  * Register the document's `$elements` (components) in this iframe realm so the runtime can render
  * them.
@@ -135,6 +177,9 @@ export async function registerElements(doc: JxDocument, docBase: string): Promis
         ]);
       } catch (error) {
         console.warn("iframe canvas: failed to register element", JSON.stringify(entry), error);
+        if (isNonNullObject(entry) && "$ref" in entry) {
+          labelMissingComponent(String(entry.$ref), String(error));
+        }
       }
     }),
   );
@@ -149,6 +194,12 @@ export const EDIT_PLACEHOLDER_STYLE_ID = "jx-canvas-edit-css";
  */
 export const MISSING_IMAGE_SELECTOR =
   'img:not([src]):not([srcset]):not(picture > img),img[src=""]:not([srcset]):not(picture > img)';
+
+/**
+ * A `<slot>` with nothing in it, as the author's own document draws it: a template or component
+ * open on its own. Without a mark it has no size, so a new template is a blank canvas.
+ */
+export const EMPTY_SLOT_SELECTOR = "slot[data-jx-path]:empty";
 
 /**
  * The design/edit-mode canvas CSS, ported from the parent editor stylesheet (index.html) with
@@ -199,6 +250,22 @@ ${MISSING_IMAGE_SELECTOR} {
   color: transparent;
   font-size: 0;
   overflow: hidden;
+}
+${EMPTY_SLOT_SELECTOR} {
+  display: block;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px dashed color-mix(in srgb, #808080 45%, transparent);
+  border-radius: 4px;
+}
+${EMPTY_SLOT_SELECTOR}::after {
+  content: "Slot: content goes here";
+  color: color-mix(in srgb, #808080 70%, transparent);
+  font: italic 13px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+${EMPTY_SLOT_SELECTOR}[name]::after {
+  content: "Slot " attr(name) ": content goes here";
 }
 .empty-text-placeholder:is(:empty, :has(> br:only-child)):not([data-jx-active-block]):not([contenteditable])::after {
   content: "Click here to add text...";
@@ -485,7 +552,8 @@ export function syncEditModeCss(doc: Document, mode: CanvasMode): void {
 export const CANVAS_OVERLAY_STYLE_ID = "jx-canvas-overlay-css";
 
 /**
- * The rules that stand in for the UA behaviour a de-linked overlay has just lost.
+ * The UA rules the canvas corrects so it matches the built page: mostly stand-ins for what a
+ * de-linked overlay or anchor has just lost, plus the wrapping an editing host would add.
  *
  * **This sheet's predicate IS the predicate of `setCanvasDelinkPopovers` /
  * `setCanvasDelinkCommands` — every mode — and that is the invariant to keep.** An attribute
@@ -523,6 +591,21 @@ export const CANVAS_OVERLAY_CSS = `
   }
   dialog[data-jx-dialog-open] {
     display: block;
+  }
+  /* A de-linked anchor is no longer :any-link, so it loses the browser's own link look. Without
+     this a link that a document never colours reads as plain text here and as a blue underlined
+     link on the built page. */
+  a[data-jx-href] {
+    color: LinkText;
+    text-decoration: underline;
+  }
+  /* The browser gives every editing host its own wrapping (break-word, and a break at a
+     non-breaking space), and everything inside inherits it. The built page has no editing host, so a
+     long word that overflows there must overflow here too. */
+  [contenteditable]:not([contenteditable="false"]) {
+    overflow-wrap: inherit;
+    line-break: inherit;
+    -webkit-nbsp-mode: normal;
   }
 }
 /* SHOWN IN PLACE, and the position declaration is what makes that true.
@@ -607,7 +690,9 @@ export function syncCanvasOverlayCss(doc: Document): void {
   const style = doc.createElement("style");
   style.id = CANVAS_OVERLAY_STYLE_ID;
   style.textContent = CANVAS_OVERLAY_CSS;
-  doc.head.append(style);
+  /* FIRST in the head, so `jx-canvas-ua` is declared before any layer a page's own CSS names. The
+     earlier a layer is declared the weaker it is, and these rules stand in for the browser's. */
+  doc.head.prepend(style);
 }
 
 /** Id of the injected git-diff change-mark stylesheet. */

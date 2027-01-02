@@ -53,6 +53,9 @@ export interface NestedFieldView {
   /** Only `string` and `array` carry a format, so only they draw the picker. */
   hasFormat: boolean;
   required: boolean;
+  /** Whether it is already first, or last, where fields can be moved. */
+  upDisabled?: boolean;
+  downDisabled?: boolean;
 }
 
 /** One field of the selected shape. */
@@ -78,6 +81,8 @@ export interface DefsFieldView {
   /** The nested add row's unsubmitted name, kept so an outside redraw does not take it away. */
   draftName: string;
   draftType: string;
+  upDisabled?: boolean;
+  downDisabled?: boolean;
 }
 
 /** Everything the document draws, as one value. */

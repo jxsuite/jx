@@ -188,7 +188,7 @@ $element .title="À propos du musée — Atrium" .description="Atrium est le mus
                                             fontSize "0.64rem"
                                             letterSpacing "var(--label-tracking)"
                                             textTransform "var(--label-case)"
-                                            opacity "0.7"
+                                            opacity "0.9"
                                         }
                                     }
                                     span "${item.label}" {

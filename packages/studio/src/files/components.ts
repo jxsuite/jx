@@ -103,6 +103,49 @@ let _generation = 0;
 /** The newest scan, which a superseded one waits on so its caller still sees a loaded registry. */
 let _newest: Promise<void> = Promise.resolve();
 
+/** Told when a rescan of the same project no longer finds a component tag it held. */
+let _onRemoved: (() => void) | null = null;
+let _scannedRoot: string | undefined;
+
+export function onComponentsRemoved(listener: (() => void) | null): void {
+  _onRemoved = listener;
+}
+
+/** The file each tag lost since the project opened was last defined in. */
+const _gone = new Map<string, string>();
+
+/** The tags of `before`, and where they were, as the registry holds them now. */
+function projectPaths(): Map<string, string> {
+  return new Map(
+    componentRegistry.flatMap((entry) =>
+      isProjectEntry(entry) ? [[entry.tagName, entry.path] as const] : [],
+    ),
+  );
+}
+
+/** Where a component that has since gone was defined, if this session saw it go. */
+export function goneComponentPath(tag: string): string | undefined {
+  return _gone.get(tag);
+}
+
+/** Tell the listener when any of `before` is no longer defined. */
+function noteRemovals(before: ReadonlyMap<string, string>): void {
+  const now = new Set(componentRegistry.map((entry) => entry.tagName));
+  let removed = false;
+  for (const tag of now) {
+    _gone.delete(tag);
+  }
+  for (const [tag, path] of before) {
+    if (!now.has(tag)) {
+      _gone.set(tag, path);
+      removed = true;
+    }
+  }
+  if (removed) {
+    _onRemoved?.();
+  }
+}
+
 /**
  * Scan the project's components into the registry.
  *
@@ -115,8 +158,9 @@ export function loadComponentRegistry(): Promise<void> {
   const generation = _generation;
   const scan = (async () => {
     let found: ComponentEntry[] | null = null;
+    const root = projectState?.projectRoot || undefined;
     try {
-      found = await getPlatform().discoverComponents(projectState?.projectRoot || undefined);
+      found = await getPlatform().discoverComponents(root);
     } catch {
       found = null;
     }
@@ -125,7 +169,14 @@ export function loadComponentRegistry(): Promise<void> {
       return;
     }
     if (found) {
+      // Another project's tags are not removals.
+      if (root !== _scannedRoot) {
+        _gone.clear();
+      }
+      const before = root === _scannedRoot ? projectPaths() : new Map<string, string>();
+      _scannedRoot = root;
       componentRegistry = found;
+      noteRemovals(before);
       entryKeys.clear();
       scannedUnkeyed.clear();
       unkeyedHeld.clear();
@@ -142,6 +193,14 @@ export function loadComponentRegistry(): Promise<void> {
       }
     }
     _componentRegistryLoaded = true;
+    if (found) {
+      // The scan leaves out what it cannot parse, so say which files those were.
+      const { reportUnreadComponents } = await import("./component-problems");
+      const paths = new Set(found.flatMap((entry) => (entry.path ? [entry.path] : [])));
+      await reportUnreadComponents(paths, () => generation === _generation).catch((error) => {
+        console.warn("Could not check the component files:", error);
+      });
+    }
   })();
   _newest = scan;
   return scan;
@@ -169,6 +228,15 @@ export function componentPathOf(tag: string): string | undefined {
  * @returns {boolean} Whether the registry changed, so a caller knows to repaint what reads it.
  */
 export function noteComponentSaved(path: string | null, doc: JxMutableNode): boolean {
+  const before = projectPaths();
+  const changed = applyComponentSaved(path, doc);
+  if (changed) {
+    noteRemovals(before);
+  }
+  return changed;
+}
+
+function applyComponentSaved(path: string | null, doc: JxMutableNode): boolean {
   if (!path) {
     return false;
   }
@@ -213,6 +281,7 @@ export function noteComponentSaved(path: string | null, doc: JxMutableNode): boo
  * Only meaningful while the store follows the host; a caller without a live subscription re-scans.
  */
 export async function refreshStaleComponents(): Promise<boolean> {
+  const before = projectPaths();
   let changed = false;
   /** The definitions whose bytes changed, at the paths they hold now. */
   const stale: string[] = [];
@@ -273,6 +342,7 @@ export async function refreshStaleComponents(): Promise<boolean> {
     }
   }
   const rederived = await Promise.all(stale.map((path) => rederive(path)));
+  noteRemovals(before);
   return changed || rederived.includes(true);
 }
 
@@ -289,19 +359,17 @@ async function rederive(path: string): Promise<boolean> {
 }
 
 /**
- * Build a fresh instance definition for a component: $props from prop defaults, plus the
- * component's slot fallback children cloned in as starting content so editors can edit from the
- * defaults. Children destined for a named slot carry a `slot` attribute (required for runtime
- * distribution); fallback for the default slot is inserted as-is. When the component has no slot
- * fallback, no `children` key is emitted so slotless instances stay atomic in the layers tree.
+ * Build a fresh instance definition for a component: no `$props`, so every prop follows the
+ * component's default, plus the component's slot fallback children cloned in as starting content so
+ * editors can edit from the defaults. Children destined for a named slot carry a `slot` attribute
+ * (required for runtime distribution); fallback for the default slot is inserted as-is. When the
+ * component has no slot fallback, no `children` key is emitted so slotless instances stay atomic in
+ * the layers tree.
  *
  * @param {ComponentEntry} comp
  * @returns {JxMutableNode}
  */
 export function buildComponentInstance(comp: ComponentEntry): JxMutableNode {
-  const $props = Object.fromEntries(
-    (comp.props ?? []).map((p) => [p.name, p.default !== undefined ? p.default : ""]),
-  );
   const children: (JxMutableNode | string)[] = [];
   for (const slot of comp.slots ?? []) {
     for (const child of structuredClone(slot.fallback ?? [])) {
@@ -317,7 +385,9 @@ export function buildComponentInstance(comp: ComponentEntry): JxMutableNode {
       }
     }
   }
-  const instance: JxMutableNode = { $props, tagName: comp.tagName };
+  /* No `$props`: a prop the author has not set reads the component's own default, so editing that
+     default later reaches every page. A copy here would pin today's value. */
+  const instance: JxMutableNode = { tagName: comp.tagName };
   if (children.length > 0) {
     instance.children = children;
   }
@@ -387,4 +457,18 @@ export function computeRelativePath(
   const ups = fromParts.length - common;
   const remaining = toParts.slice(common);
   return (ups > 0 ? "../".repeat(ups) : "./") + remaining.join("/");
+}
+
+/**
+ * Why renaming the component at `path` to `fileName` would give it another component's tag, or
+ * `""`. A rename takes the tag from the file name, and one tag cannot name two components.
+ */
+export function componentTagClash(path: string, fileName: string): string {
+  const own = componentRegistry.find((entry) => entry.path === path);
+  const tag = fileName.trim().replace(/(\.class)?\.[^.]+$/u, "");
+  if (!own || tag === own.tagName) {
+    return "";
+  }
+  const taken = componentRegistry.some((entry) => entry !== own && entry.tagName === tag);
+  return taken ? `<${tag}> is already another component.` : "";
 }

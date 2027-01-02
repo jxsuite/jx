@@ -139,6 +139,10 @@ Click **Reload** first. If the message comes back, quit and reopen Jx Studio, th
 Versions 5.0.0 through 5.1.3 didn't catch this, and every desktop build in that range started without its connection. The window opened normally, but the New Project gallery offered only **Start from scratch**, **Browse…** opened a picker whose choice never reached **Location**, and **Create Project** failed with "Failed to fetch". Those symptoms together are this problem, and your projects are unaffected. Those versions also can't apply an update, so the notice to restart never appears: download the current release from the [install page](/docs/start/install) and install it over the old one.
 :::
 
+## If the app has to close
+
+If the background process stops while you are working, a message says so before the app closes. Copy anything you have not saved, choose **OK**, then open Jx Studio again. If the process cannot start at all, the message says that instead. When it keeps happening, reinstall from the [install page](/docs/start/install).
+
 ## Next
 
 - Get it installed: **[Install Jx Studio](/docs/start/install)**

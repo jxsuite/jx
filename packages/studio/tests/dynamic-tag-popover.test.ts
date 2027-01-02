@@ -95,6 +95,7 @@ void mock.module("../src/canvas/iframe-host.js", () => ({
   postRedefineElementToLiveHosts: () => 0,
   postSiteStyleToLiveHosts: () => 0,
   postStyleUpdateToStylebookHosts: () => {},
+  releaseAllCanvasHosts: () => {},
   releaseCanvasHosts: () => 0,
   requestCanvasEval: () => Promise.resolve(null),
   requestTemplateEval: (tabId: string | null, request: Omit<EvalAsk, "tabId">) => {

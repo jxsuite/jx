@@ -160,6 +160,7 @@ describe("image-transform", () => {
       expect(img.attributes.sizes).toBeUndefined();
       expect(img.attributes.width).toBe("1200");
       expect(img.attributes.height).toBe("800");
+      expect(img.attributes["data-jx-sized"]).toBe("");
       expect(img.attributes.loading).toBe("lazy");
       expect(img.attributes.decoding).toBe("async");
       expect(result.imageRefs.size).toBe(1);
@@ -195,6 +196,35 @@ describe("image-transform", () => {
       expect(doc.tagName).toBe("picture");
       expect(doc.style).toBeUndefined();
       expect(imgOf(doc).style).toEqual({ borderRadius: "8px", width: "100%" });
+    });
+
+    test("an image inside a <picture> the author wrote keeps its author's sources", async () => {
+      const doc: any = {
+        children: [
+          { attributes: { media: "(min-width: 600px)", srcset: "/wide.avif" }, tagName: "source" },
+          { attributes: { src: "/images/hero.png" }, tagName: "img" },
+        ],
+        tagName: "picture",
+      };
+
+      await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
+
+      expect(doc.children.map((child: any) => child.tagName)).toEqual(["source", "img"]);
+      expect(doc.children[1].attributes.srcset).toBeUndefined();
+      expect(doc.children[1].attributes.src).toBe("/images/hero.png");
+    });
+
+    test("a slot name stays on the outermost element", async () => {
+      const doc: any = {
+        attributes: { slot: "media", src: "/images/hero.png" },
+        tagName: "img",
+      };
+
+      await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
+
+      expect(doc.tagName).toBe("picture");
+      expect(doc.attributes.slot).toBe("media");
+      expect(imgOf(doc).attributes.slot).toBeUndefined();
     });
 
     // A rule keyed on the author's class or id describes the image, exactly as its `style` does.
@@ -251,6 +281,7 @@ describe("image-transform", () => {
 
       expect(imgOf(doc).attributes.width).toBe("400");
       expect(imgOf(doc).attributes.height).toBe("300");
+      expect(imgOf(doc).attributes["data-jx-sized"]).toBeUndefined();
     });
 
     test("does not add lazy loading when loading is eager", async () => {
@@ -542,12 +573,12 @@ describe("image-transform", () => {
 
       await transformImageNodes(doc, defaultConfig, TMP, cache);
 
-      expect(doc.innerHTML).toContain("<picture>");
+      expect(doc.innerHTML).toContain('<picture style="display: contents">');
       expect(doc.innerHTML).toContain('<source type="image/avif"');
       expect(doc.innerHTML).toContain('<source type="image/webp"');
       expect(doc.innerHTML).toContain('loading="lazy"');
       expect(doc.innerHTML).toContain('decoding="async"');
-      expect(doc.innerHTML).toContain('width="1200" height="800"');
+      expect(doc.innerHTML).toContain('width="1200" height="800" data-jx-sized');
       // The <img> fallback carries no candidate list, exactly as in the node path.
       expect(/<img[^>]*srcset=/.test(doc.innerHTML)).toBe(false);
     });
@@ -957,7 +988,7 @@ describe("image-transform", () => {
         'srcset="/cdn-cgi/image/width=640,quality=75,fit=scale-down,format=auto/images/hero.png?v=abcd1234',
       );
       expect(doc.innerHTML).toContain('src="/images/hero.png"');
-      expect(doc.innerHTML).toContain('width="1200" height="800"');
+      expect(doc.innerHTML).toContain('width="1200" height="800" data-jx-sized');
       expect(doc.innerHTML).toContain('loading="lazy"');
       expect(processImage).not.toHaveBeenCalled();
     });
@@ -1488,7 +1519,7 @@ describe("image-transform — images a module renders later", () => {
     const doc: any = { innerHTML: html, tagName: "div" };
     await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
     // The first keeps its own sources and gains only the loading attributes; the second is wrapped.
-    expect(doc.innerHTML.split("<picture>").length - 1).toBe(2);
+    expect(doc.innerHTML.split("<picture").length - 1).toBe(2);
     expect(doc.innerHTML).toContain(
       '<source type="image/avif" srcset="/a.avif 640w"><img src="/images/hero.png" decoding="async" loading="lazy"></picture>',
     );

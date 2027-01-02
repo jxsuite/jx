@@ -12,14 +12,18 @@ div part=rail {
             margin "var(--jx-space-3) var(--jx-space-4)"
         }
         "& jx-action-button" width="100%"
-        "& jx-action-button > [part=\"control\"]" borderLeft="2px solid transparent" opacity="0.75" {
-            :hover opacity="1"
-        }
+        "& jx-action-button > [part=\"control\"]" borderLeft="2px solid transparent"
         "& jx-action-button[data-selected] > [part=\"control\"]" {
             borderLeftColor "var(--jx-accent)"
             background transparent
             color "var(--jx-fg)"
-            opacity "1"
+        }
+        "& [part=\"tip\"][data-anchored]" {
+            $description "Beside the rail: below, as the kit places a tip by default, it covers the next button and takes its clicks."
+            positionArea "inline-end span-block-end"
+            positionTryFallbacks flip-block
+            marginBlockStart "0"
+            marginInlineStart "6px"
         }
     }
     nav part=groups aria-label="Navigator panels" {

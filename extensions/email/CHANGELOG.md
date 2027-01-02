@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.4](https://github.com/jxsuite/jx/compare/email-v1.0.3...email-v1.0.4) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.0.0
+  * devDependencies
+    * @jxsuite/compiler bumped to 13.0.0
+
 ## [1.0.3](https://github.com/jxsuite/jx/compare/email-v1.0.2...email-v1.0.3) (2027-01-01)
 
 

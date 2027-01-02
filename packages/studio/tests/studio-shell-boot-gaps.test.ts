@@ -112,6 +112,8 @@ void mock.module("../src/surfaces/welcome.ts", () => ({
 }));
 
 void mock.module("../src/editor/shortcuts.ts", () => ({
+  focusActivePane: () => {},
+  settleKeyboard: () => {},
   initShortcuts: mock(() => {}),
   // The grid installs one stage-gesture disposer per cell; without it the boot fails at import.
   installStageGestures: () => () => {},
@@ -166,6 +168,7 @@ void mock.module("../src/canvas/canvas-render.ts", () => ({
   handOverCanvasStage: mock(() => {}),
   initCanvasRender: mock(() => {}),
   redefineElementOnCanvases: mock(() => 0),
+  replaceCanvasRealms: mock(() => Promise.resolve()),
   registerSelectionSetCommand: mock(() => {}),
   renderCanvas: mock(() => {}),
   renderOverlays: mock(() => {}),

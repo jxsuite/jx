@@ -1,5 +1,28 @@
 # Changelog
 
+## [11.4.1](https://github.com/jxsuite/jx/compare/desktop-v11.4.0...desktop-v11.4.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **desktop:** ship the core schemas beside the packaged backend ([#1223](https://github.com/jxsuite/jx/issues/1223)) ([81ff8f7](https://github.com/jxsuite/jx/commit/81ff8f78811122cf63d10ce91e4171399ea07f89))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 13.0.0
+    * @jxsuite/create bumped to 2.2.1
+    * @jxsuite/protocol bumped to 8.3.2
+    * @jxsuite/schema bumped to 10.0.0
+    * @jxsuite/server bumped to 10.4.1
+    * @jxsuite/starters bumped to 7.0.0
+    * @jxsuite/studio bumped to 16.0.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.4.1
+    * @jxsuite/ui bumped to 0.26.0
+
 ## [11.4.0](https://github.com/jxsuite/jx/compare/desktop-v11.3.0...desktop-v11.4.0) (2027-01-01)
 
 

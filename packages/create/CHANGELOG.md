@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.2.1](https://github.com/jxsuite/jx/compare/create-v2.2.0...create-v2.2.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **starters:** repair first-run breakage in starters and blank templates ([#1222](https://github.com/jxsuite/jx/issues/1222)) ([de69b7a](https://github.com/jxsuite/jx/commit/de69b7a60382736c4578ba83a3c91796921c8d68))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.0.0
+    * @jxsuite/starters bumped to 7.0.0
+
 ## [2.2.0](https://github.com/jxsuite/jx/compare/create-v2.1.2...create-v2.2.0) (2027-01-01)
 
 

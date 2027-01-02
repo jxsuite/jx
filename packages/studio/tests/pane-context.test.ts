@@ -1520,6 +1520,16 @@ describe("download and upload", () => {
     expect(hasBtn("Show code, diff or layout beside")).toBe(false);
   });
 
+  test("keep their names where a narrow pane drops their words", async () => {
+    const tab = openTestTab();
+    tab.capabilities.modes = ["grid", "source"];
+    await mountBar(ctxInMode("source"));
+    for (const name of ["download", "upload"]) {
+      const inner = part(name)!.querySelector('[part="control"]')!;
+      expect(inner.getAttribute("aria-label")!.toLowerCase()).toBe(name);
+    }
+  });
+
   test("are absent when the tab is not a file", async () => {
     const tab = openTestTab();
     tab.documentPath = null;

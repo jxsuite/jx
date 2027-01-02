@@ -54,7 +54,14 @@ import type { JsonValue } from "../types";
 import type { EntryFields } from "./entry-fields";
 import { hasHold, holdMeaning, holdOf, holdStatus, holdSwitch } from "./hold-state";
 import { collectionOfPath, missingRequired, recordCollectionOfPath } from "./entry-model";
-import { ENTRY_MODE, isRecordTab, recordColumns, recordPlace, showRecord } from "./record-entry";
+import {
+  ENTRY_MODE,
+  isRecordTab,
+  recordColumns,
+  recordOf,
+  recordPlace,
+  showRecord,
+} from "./record-entry";
 import { requestGridReveal } from "../grid/grid-reveal";
 import { titleFieldOf } from "./entry-title";
 import type { EntryCollection } from "./entry-model";
@@ -190,6 +197,7 @@ export function fieldLabels(
 export function formContext(tab: Tab): SchemaFormContext {
   return {
     fieldKeyPrefix: `entry:${tab.id}`,
+    recordKey: `${tab.documentPath}:${recordOf(tab) ?? ""}`,
     resolvePointer: (pointer, scope) =>
       resolveContextPointer(pointer, {
         projectConfig: projectState?.projectConfig ?? {},

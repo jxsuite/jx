@@ -51,13 +51,15 @@ import {
   assignStyleHandles,
   carryStyleHandles,
   styleHandleOf,
+  styleVariable,
+  inlineStyleSources,
   tagNameToClassName,
   titleToTagName,
 } from "../src/shared";
 import type { SlottedChild } from "../src/shared";
 import { BUILT_IN_PROTOTYPES } from "@jxsuite/schema/defs";
 import { isPureTypeDef as guardsIsPureTypeDef } from "@jxsuite/schema/guards";
-import type { JsonObject, JxElement, JxMutableNode } from "@jxsuite/schema/types";
+import type { JsonObject, JxElement, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 
 // ─── Detection ──────────────────────────────────────────────────────────────
@@ -781,9 +783,32 @@ describe("buildComponentCSS", () => {
     expect(grouped).toContain("my-comp:is(.a, .b) { color: blue }");
   });
 
-  test("skips template strings", () => {
+  test("reads a template through a variable, and resolves nothing into the sheet", () => {
     const css = buildComponentCSS("my-comp", { color: "${state.color}" });
-    expect(css).toBe("my-comp { display: block }\n");
+    expect(css).toBe(
+      `my-comp { display: block; color: var(${styleVariable("my-comp", "${state.color}")}) }\n`,
+    );
+  });
+
+  test("the host reads its values through variables named for its tag, in either mode", () => {
+    const style: JxStyle = { color: "${state.c}", ":host(.wide)": { color: "${state.w}" } };
+    const name = styleVariable("x-card", "${state.c}");
+    const wide = styleVariable("x-card", "${state.w}");
+    const light = buildComponentCSS("x-card", style);
+    expect(light).toContain(`x-card { display: block; color: var(${name}) }`);
+    expect(light).toContain(`x-card.wide { color: var(${wide}) }`);
+    const shadow = buildComponentCSS("x-card", style, null, {}, "open");
+    expect(shadow).toContain(`:host { display: block; color: var(${name}) }`);
+    expect(shadow).toContain(`:host(.wide) { color: var(${wide}) }`);
+  });
+
+  test("a host descendant block's custom property keeps the indirection", () => {
+    const style: JxStyle = { "& .inner": { "--k": "${state.v}" } };
+    const name = styleVariable("x-card", "${state.v}");
+    expect(buildComponentCSS("x-card", style)).toContain(`x-card .inner { --k: var(${name}) }`);
+    expect(inlineStyleSources(style, "x-card", { host: "light" })).toEqual([
+      { name, value: "${state.v}" },
+    ]);
   });
 
   test("a definition with no style carries only the display default", () => {
@@ -1054,22 +1079,21 @@ describe("buildAttrs", () => {
         null,
       ),
     ).toBe(' id="i" class="c" title="t" alt="a" src="/s.png"');
-    expect(
-      buildAttrs(
-        {
-          attributes: { "data-x": "1" },
-          dir: "rtl",
-          hidden: true,
-          lang: "en",
-          role: "note",
-          style: { color: "${state.c}" },
-          tabIndex: 0,
-          title: "t",
-        },
-        buildInitialScope({ c: "red" }),
-      ),
-    ).toBe(
-      ' hidden tabindex="0" title="t" lang="en" dir="rtl" role="note" style="color: red" data-x="1"',
+    const node: JxElement = {
+      attributes: { "data-x": "1" },
+      dir: "rtl",
+      hidden: true,
+      lang: "en",
+      role: "note",
+      style: { color: "${state.c}" },
+      tabIndex: 0,
+      tagName: "div",
+      title: "t",
+    };
+    assignStyleHandles(node, { n: 0 }, "jx");
+    expect(buildAttrs(node, buildInitialScope({ c: "red" }))).toBe(
+      ` class="jx-0" hidden tabindex="0" title="t" lang="en" dir="rtl" role="note" ` +
+        `style="${styleVariable("jx-0", "${state.c}")}: red" data-x="1"`,
     );
   });
 
@@ -2096,11 +2120,105 @@ describe("compileStyles — declaration-body at-rules", () => {
   });
 });
 
+describe("a reactive style value is read through a custom property (spec.md §9.1)", () => {
+  /** The sheet's rules, and the style of the one element the page holds. */
+  const built = (style: JxStyle, media: Record<string, string> = {}) =>
+    compileStyles({ children: [], style, tagName: "p" }, media);
+
+  test("a base template is a var() read of a variable named for the handle and the source", () => {
+    const name = styleVariable("jx-0", "${state.c}");
+    expect(built({ color: "${state.c}" })).toContain(`.jx-0 { color: var(${name}) }`);
+  });
+
+  test("a nested block's template and a $ref are read the same way", () => {
+    const hover = styleVariable("jx-0", "${state.h}");
+    const face = styleVariable("jx-0", { $ref: "#/state/face" });
+    const css = built({
+      ":hover": { color: "${state.h}" },
+      fontFamily: { $ref: "#/state/face" },
+    });
+    expect(css).toContain(`.jx-0:hover { color: var(${hover}) }`);
+    expect(css).toContain(`.jx-0 { font-family: var(${face}) }`);
+  });
+
+  test("one source used twice reads one variable, and both scheme-query copies read it", () => {
+    const name = styleVariable("jx-0", "${state.c}");
+    const style: JxStyle = { "@--dark": { color: "${state.c}" }, color: "${state.c}" };
+    const css = built(style, { "--dark": "(prefers-color-scheme: dark)" });
+    expect(css.match(new RegExp(`var\\(${name}\\)`, "g"))).toHaveLength(3);
+    expect(inlineStyleSources(style, "jx-0")).toEqual([{ name, value: "${state.c}" }]);
+  });
+
+  test("a reactive custom property on the element keeps its name and adds no declaration", () => {
+    const css = built({ "--rowFace": "${state.f}", color: "red" });
+    expect(css).toContain(".jx-0 { color: red }");
+    expect(css).not.toContain("--rowFace");
+    expect(inlineStyleSources({ "--rowFace": "${state.f}" }, "jx-0")).toEqual([
+      { name: "--rowFace", value: "${state.f}" },
+    ]);
+  });
+
+  test("in a descendant rule a custom property keeps the indirection", () => {
+    const name = styleVariable("jx-0", "${state.v}");
+    expect(built({ "& .x": { "--k": "${state.v}" } })).toContain(`.jx-0 .x { --k: var(${name}) }`);
+  });
+
+  test("a declaration-body at-rule's value is dropped and recorded", () => {
+    takeDroppedReactiveStyles();
+    const css = built({ "@property --x": { "initial-value": "${state.v}" } });
+    expect(css).not.toContain("state.v");
+    expect(css).not.toContain("--jx-s");
+    expect(takeDroppedReactiveStyles()).toHaveLength(1);
+  });
+
+  test("a repeater row's template reads variables named for its one handle", () => {
+    const repeater = (): JsonObject => ({
+      $prototype: "Array",
+      items: { $ref: "#/state/rows" },
+      map: { style: { color: "${item.c}" }, tagName: "li" },
+    });
+    const name = styleVariable("jx-0", "${item.c}");
+    // The whole-children form and the member-among-siblings form number the row alike.
+    for (const children of [repeater(), [repeater()]]) {
+      /* SAFETY: JSON in the shape a document holds a repeater in, whole or as a member. */
+      const doc = { children, tagName: "ul" } as JxElement;
+      expect(compileStyles(doc)).toContain(`.jx-0 { color: var(${name}) }`);
+    }
+  });
+
+  describe("styleVariable", () => {
+    test("depends on the key and the source only", () => {
+      expect(styleVariable("jx-0", "${a}")).toBe(styleVariable("jx-0", "${a}"));
+      const names = new Set(["jx-0", "jx-1", "x-card"].map((key) => styleVariable(key, "${a}")));
+      expect(names.size).toBe(3);
+    });
+
+    test("is a valid custom property name", () => {
+      expect(styleVariable("jx-0", { $ref: "#/state/a" })).toMatch(/^--jx-s[0-9a-z]+$/);
+    });
+  });
+
+  describe("inlineStyleSources", () => {
+    test("is the same with or without a sheet's $media", () => {
+      const style: JxStyle = { "@--md": { color: "${state.c}" } };
+      const name = styleVariable("jx-0", "${state.c}");
+      expect(inlineStyleSources(style, "jx-0")).toEqual([{ name, value: "${state.c}" }]);
+      expect(built(style, { "--md": "(max-width: 768px)" })).toContain(`var(${name})`);
+    });
+
+    test("is empty without a style or a key", () => {
+      expect(inlineStyleSources(null, "jx-0")).toEqual([]);
+      expect(inlineStyleSources({ color: "${state.c}" }, null)).toEqual([]);
+      expect(inlineStyleSources({ color: "red" }, "jx-0")).toEqual([]);
+    });
+  });
+});
+
 describe("a static build says what it drops", () => {
-  /* A reactive style declaration reaches a built page only where something keeps it current: a
-     `${…}` template in an element's own base style (resolved at build time, or bound by the
-     compiled element). Everything else a static emitter meets is recorded, and returns `null`
-     exactly as the absent hook did, so no emitted byte moves (spec.md §9.3). */
+  /* A reactive style value is carried wherever an element can hold it (spec.md §9.1). One in a
+     declaration-body at-rule, which belongs to the whole document, and any in the project's style
+     block are dropped, and each is recorded (spec.md §9.3). */
+  const property = (value: string): JxStyle => ({ "@property --x": { "initial-value": value } });
   const dropped = (
     doc: Parameters<typeof compileStyles>[0],
     project: Parameters<typeof compileStyles>[2] = null,
@@ -2115,10 +2233,25 @@ describe("a static build says what it drops", () => {
     expect(entries).toEqual([]);
   });
 
-  test("a template in a nested block is recorded with its path", () => {
+  test("a template in a nested block and a $ref are carried, so nothing is recorded", () => {
     const { built, entries } = dropped({
       children: [],
-      style: { ":hover": { color: "${state.c}" }, padding: "4px" },
+      style: {
+        ":hover": { color: "${state.c}" },
+        color: { $ref: "#/state/fg" },
+        padding: "4px",
+      },
+      tagName: "p",
+    });
+    expect(built).toContain("padding: 4px");
+    expect(built).not.toContain("state.c");
+    expect(entries).toEqual([]);
+  });
+
+  test("a declaration at-rule's value is recorded with its path", () => {
+    const { built, entries } = dropped({
+      children: [],
+      style: { ...property("${state.c}"), padding: "4px" },
       tagName: "p",
     });
     expect(built).toContain("padding: 4px");
@@ -2126,63 +2259,15 @@ describe("a static build says what it drops", () => {
     expect(entries).toEqual([
       {
         origin: "element",
-        path: [":hover"],
-        property: "color",
+        path: ["@property --x"],
+        property: "initial-value",
         selector: ".jx-0",
         source: "${state.c}",
       },
     ]);
   });
 
-  test("a $ref is recorded even in the base style", () => {
-    const { entries } = dropped({
-      children: [],
-      style: { color: { $ref: "#/state/fg" } },
-      tagName: "p",
-    });
-    expect(entries).toEqual([
-      { origin: "element", path: [], property: "color", selector: ".jx-0", source: "#/state/fg" },
-    ]);
-  });
-
-  test("a scheme-query block is recorded once", () => {
-    const takeOne = () => {
-      takeDroppedReactiveStyles();
-      compileStyles(
-        { children: [], style: { "@--dark": { color: "${state.c}" } }, tagName: "p" },
-        { "--dark": "(prefers-color-scheme: dark)" },
-      );
-      return takeDroppedReactiveStyles();
-    };
-    const entries = takeOne();
-    expect(entries).toHaveLength(1);
-    expect(entries[0]!.path).toEqual(["@--dark"]);
-  });
-
-  test("a component host's base template is carried; its selector block and a $ref are recorded", () => {
-    takeDroppedReactiveStyles();
-    const css = buildComponentCSS("x-card", {
-      ":host(.wide)": { color: "${state.w}" },
-      color: "${state.tint}",
-      fontFamily: { $ref: "#/state/face" },
-      padding: "4px",
-    });
-    expect(css).toContain("padding: 4px");
-    expect(css).not.toContain("state.");
-    expect(
-      takeDroppedReactiveStyles().map(({ path, property, selector, source }) => ({
-        path,
-        property,
-        selector,
-        source,
-      })),
-    ).toEqual([
-      { path: [], property: "fontFamily", selector: "x-card", source: "#/state/face" },
-      { path: [":host(.wide)"], property: "color", selector: "x-card", source: "${state.w}" },
-    ]);
-  });
-
-  test("slotted content records a base template", () => {
+  test("content slotted into a component is carried like any element's", () => {
     takeDroppedReactiveStyles();
     const rules: string[] = [];
     collectStyles(
@@ -2192,30 +2277,14 @@ describe("a static build says what it drops", () => {
       "",
       { n: 0 },
       "jxs",
-      { origin: "slot" },
     );
-    const entries = takeDroppedReactiveStyles();
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ origin: "slot", path: [], source: "${state.c}" });
-  });
-
-  test("the class-stamping pass records nothing", () => {
-    takeDroppedReactiveStyles();
-    collectStyles(
-      { children: [], style: { color: { $ref: "#/state/c" } }, tagName: "p" },
-      [],
-      {},
-      "",
-      { n: 0 },
-      "jx",
-      { origin: null },
-    );
+    expect(rules).toEqual([`.jxs-0 { color: var(${styleVariable("jxs-0", "${state.c}")}) }`]);
     expect(takeDroppedReactiveStyles()).toEqual([]);
   });
 
   test("compiling the same document twice records each declaration once", () => {
     takeDroppedReactiveStyles();
-    const doc = { children: [], style: { ":hover": { color: "${state.c}" } }, tagName: "p" };
+    const doc = { children: [], style: property("${state.c}"), tagName: "p" };
     compileStyles(doc);
     compileStyles(doc);
     expect(takeDroppedReactiveStyles()).toHaveLength(1);
@@ -2223,7 +2292,7 @@ describe("a static build says what it drops", () => {
 
   test("draining clears, so one build does not inherit another's", () => {
     takeDroppedReactiveStyles();
-    buildComponentCSS("x-a", { ":hover": { color: "${state.c}" } });
+    buildComponentCSS("x-a", property("${state.c}"));
     const first = takeDroppedReactiveStyles();
     const second = takeDroppedReactiveStyles();
     expect(first).toHaveLength(1);
@@ -2245,15 +2314,15 @@ describe("createDroppedStyleReport", () => {
   test("one message per declaration, naming every file it was noted under", () => {
     takeDroppedReactiveStyles();
     const report = createDroppedStyleReport();
-    record({ "@--md": { "& .nav": { color: "${state.h}" } } });
+    record({ "@property --x": { "initial-value": "${state.h}" } });
     report.note("pages/a.json");
-    record({ "@--md": { "& .nav": { color: "${state.h}" } } });
+    record({ "@property --x": { "initial-value": "${state.h}" } });
     report.note("pages/b.json");
     const [message, ...rest] = report.messages();
     expect(rest).toEqual([]);
-    expect(message).toContain("`color: ${state.h}`");
+    expect(message).toContain("`initial-value: ${state.h}`");
     expect(message).toContain("on `x-r`");
-    expect(message).toContain("under `@--md` › `& .nav`");
+    expect(message).toContain("under `@property --x`");
     expect(message).toContain("(pages/a.json, pages/b.json)");
   });
 
@@ -2284,10 +2353,7 @@ describe("createDroppedStyleReport", () => {
   test("each origin carries its own remedy", () => {
     const base = { path: [], property: "color", selector: ".s", source: "${a}" } as const;
     expect(droppedReactiveStyleMessage({ ...base, origin: "element" }, ["f"])).toContain(
-      "give this one a static value or move it there",
-    );
-    expect(droppedReactiveStyleMessage({ ...base, origin: "slot" }, ["f"])).toContain(
-      "could not be resolved then",
+      "it has no element to carry a value that changes. Give it a static value.",
     );
     expect(droppedReactiveStyleMessage({ ...base, origin: "project" }, ["f"])).toContain(
       "`jx validate` refuses this one",
@@ -2718,8 +2784,10 @@ describe("markLiteral (spec.md §8.4)", () => {
       tagName: "p",
       textContent: "a ${state.x}",
     };
+    assignStyleHandles(node, { n: 0 }, "jx");
     expect(renderStaticNode(node, { x: "v" })).toBe(
-      '<p style="color: ${state.x}" title="${state.x}">a ${state.x}</p>',
+      `<p class="jx-0" style="${styleVariable("jx-0", "${state.x}")}: \${state.x}" ` +
+        'title="${state.x}">a ${state.x}</p>',
     );
     const inner: JxElement = { $literal: true, innerHTML: "<i>${state.x}</i>", tagName: "p" };
     expect(renderStaticNode(inner, { x: "v" })).toBe("<p><i>${state.x}</i></p>");

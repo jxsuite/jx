@@ -34,8 +34,8 @@
    sites and getting it wrong at one of them. A name survives an insertion; a number does not. */
 #app {
   display: grid;
-  grid-template-rows: 36px minmax(0, 1fr) var(--dock-h-bottom) 24px;
-  grid-template-columns: [rail] 56px [nav] var(--panel-w-left) [pane] 1fr [insp] var(--panel-w-right);
+  grid-template-rows: 36px minmax(min(160px, 40%), 1fr) minmax(0, var(--dock-h-bottom)) 24px;
+  grid-template-columns: [rail] 56px [nav] minmax(0, var(--panel-w-left)) [pane] minmax(min(240px, 45%), 1fr) [insp] minmax(0, var(--panel-w-right));
   height: 100%;
 }
 #toolbar {
@@ -227,7 +227,7 @@
    the active workspace's preset: the rail is Design's, and every other workspace gives its 56px to
    the pane. The column is zero rather than removed so every named line below keeps its place. */
 #app[data-rail-hidden] {
-  grid-template-columns: [rail] 0px [nav] var(--panel-w-left) [pane] 1fr [insp] var(--panel-w-right);
+  grid-template-columns: [rail] 0px [nav] minmax(0, var(--panel-w-left)) [pane] minmax(min(240px, 45%), 1fr) [insp] minmax(0, var(--panel-w-right));
 }
 #app[data-rail-hidden] #activity-bar {
   display: none;

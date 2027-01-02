@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { unguarded } from "./unguarded";
 import { compileClient } from "../src/targets/compile-client";
-import { cookieHelperSource } from "../src/shared";
+import { cookieHelperSource, styleVariable } from "../src/shared";
 import type {
   JsonObject,
   JsonValue,
@@ -252,26 +252,134 @@ describe("compileClient", () => {
     expect(js).toContain("state.count++");
   });
 
-  test("handles dynamic style properties", () => {
+  test("a reactive declaration binds its variable, and the static one is a rule", () => {
+    const style = { color: "${state.color}", fontSize: "1rem" };
     const doc = {
-      children: [
-        {
-          style: { color: "${state.color}", fontSize: "1rem" },
-          tagName: "span",
-          textContent: "Hello",
-        },
-      ],
+      children: [{ style, tagName: "span", textContent: "Hello" }],
       state: { color: "red" },
       tagName: "div",
     };
 
-    const result = compileClient(doc, { title: "Test" });
+    const { files, html } = compileClient(doc, { title: "Test" });
 
-    // Static style should be inline
-    expect(result.html).toContain("font-size: 1rem");
-    // Dynamic style should be a binding
-    expect(result.html).toContain(":style.color=");
-    expect(result.html).toContain("data-bind");
+    const name = styleVariable("jx-0", "${state.color}");
+    expect(html).toContain(`.jx-0 { color: var(${name}); font-size: 1rem }`);
+    // The prerender sets the value, and the binding keeps setting it.
+    expect(html).toContain(`style="${name}: red"`);
+    expect(html).toContain(':style="_s0"');
+    expect(files[0]!.content).toContain(`_s0: () => [["${name}", (state.color)]]`);
+  });
+
+  test("two reactive values on one element share one :style binding", () => {
+    const { files, html } = compileClient(
+      {
+        children: [
+          {
+            style: { color: "${state.a}", ":hover": { color: "${state.b}" } },
+            tagName: "span",
+          },
+        ],
+        state: { a: "red", b: "blue" },
+        tagName: "div",
+      },
+      {},
+    );
+    expect(html.match(/:style=/g)).toHaveLength(1);
+    expect(files[0]!.content).toContain(
+      `[["${styleVariable("jx-0", "${state.a}")}", (state.a)], ` +
+        `["${styleVariable("jx-0", "${state.b}")}", (state.b)]]`,
+    );
+    expect(html).toContain(`.jx-0:hover { color: var(${styleVariable("jx-0", "${state.b}")}) }`);
+  });
+
+  test("a custom property keeps its case", () => {
+    const { files, html } = compileClient(
+      {
+        children: [{ style: { "--rowFace": "${state.face}" }, tagName: "span" }],
+        state: { face: "serif" },
+        tagName: "div",
+      },
+      {},
+    );
+    expect(files[0]!.content).toContain('[["--rowFace", (state.face)]]');
+    expect(html).toContain('style="--rowFace: serif"');
+    // It is the author's own property, set under its own name: no rule declares it.
+    expect(html).not.toContain("--jx-s");
+  });
+
+  test("a $ref style value binds through state", () => {
+    const { files } = compileClient(
+      {
+        children: [
+          {
+            style: {
+              color: { $ref: "#/state/theme/ink" },
+              fontFamily: { $ref: "#/state/face" },
+            },
+            tagName: "span",
+          },
+        ],
+        state: { face: "serif", theme: { default: { ink: "red" } } },
+        tagName: "div",
+      },
+      {},
+    );
+    const js = files[0]!.content;
+    expect(js).toContain(
+      `["${styleVariable("jx-0", { $ref: "#/state/theme/ink" })}", state.theme?.ink]`,
+    );
+    expect(js).toContain(`["${styleVariable("jx-0", { $ref: "#/state/face" })}", state.face]`);
+  });
+
+  test("a nested block's template binds, with no declaration inline", () => {
+    const { files, html } = compileClient(
+      {
+        children: [{ style: { ":hover": { color: "${state.c}" } }, tagName: "span" }],
+        state: { c: "red" },
+        tagName: "div",
+      },
+      {},
+    );
+    const name = styleVariable("jx-0", "${state.c}");
+    expect(html).toContain(`.jx-0:hover { color: var(${name}) }`);
+    expect(html).toContain(`style="${name}: red"`);
+    expect(files[0]!.content).toContain(`[["${name}", (state.c)]]`);
+  });
+
+  test("a $switch case writes no declaration inline", () => {
+    const { html } = compileClient(
+      {
+        children: [
+          {
+            $switch: { $ref: "#/state/tab" },
+            cases: { a: { style: { color: "${state.c}" }, tagName: "em", textContent: "A" } },
+            tagName: "div",
+          },
+        ],
+        state: { c: "red", tab: "a" },
+        tagName: "div",
+      },
+      {},
+    );
+    for (const [, declarations] of html.matchAll(/style="([^"]*)"/g)) {
+      expect(declarations).toStartWith("--jx-s");
+    }
+  });
+
+  test("hydration sets a style binding with setProperty", () => {
+    const { files } = compileClient(
+      {
+        children: [{ style: { color: "${state.c}" }, tagName: "span" }],
+        state: { c: "red" },
+        tagName: "div",
+      },
+      {},
+    );
+    const js = files[0]!.content;
+    expect(js).toContain(
+      "for (const [n, x] of v) el.style.setProperty(n, x == null ? '' : String(x));",
+    );
+    expect(js).not.toContain("el.style[parts[1]]");
   });
 
   test("skips schema-only type defs", () => {
@@ -975,11 +1083,33 @@ describe("compileClient — mapped array advanced features", () => {
     };
     const { html, files } = compileClient(doc, { title: "Test" });
     const js = files[0]!.content;
-    expect(js).toContain("color:");
-    expect(js).toContain("item.color");
-    // The literal declaration beside it is a rule in the page sheet.
+    // The row sets the variable its rule reads, and writes no declaration of its own.
+    const name = styleVariable("jx-0", "${$map.item.color}");
+    expect(unguarded(js)).toContain(`style="${name}: \${item.color}"`);
     expect(js).not.toContain("font-size: 14px");
-    expect(html).toContain(".jx-0 { font-size: 14px }");
+    expect(html).toContain(`.jx-0 { color: var(${name}); font-size: 14px }`);
+  });
+
+  test("a $ref style value in a row template reads the row", () => {
+    const { files } = compileClient(
+      {
+        children: [
+          {
+            children: {
+              $prototype: "Array",
+              items: { $ref: "#/state/items" },
+              map: { style: { color: { $ref: "$map/item/ink" } }, tagName: "span" },
+            },
+            tagName: "div",
+          },
+        ],
+        state: { items: [] },
+        tagName: "div",
+      },
+      {},
+    );
+    const name = styleVariable("jx-0", { $ref: "$map/item/ink" });
+    expect(unguarded(files[0]!.content)).toContain(`style="${name}: \${item?.ink}"`);
   });
 
   test("event handler with $ref in map template", () => {
@@ -2017,10 +2147,11 @@ describe("compileClient — style handles (spec.md §9.2)", () => {
       }),
       {},
     );
-    expect(html).toContain(".jx-0 { color: red }");
+    const name = styleVariable("jx-0", "${$map.item.w}");
+    expect(html).toContain(`.jx-0 { color: red; width: var(${name}) }`);
     expect(html).toContain(".jx-0:hover { color: blue }");
     const js = files[0]!.content;
-    expect(unguarded(js)).toContain('<li class="jx-0" style="width: ${item.w}">');
+    expect(unguarded(js)).toContain(`<li class="jx-0" style="${name}: \${item.w}">`);
     expect(js).not.toContain("color: red");
   });
 
@@ -2338,5 +2469,89 @@ describe("compileClient — a page-level instance's $props (spec.md §13.3)", ()
     };
     const { files } = compileClient(doc, { title: "Test" });
     expect(files[0]!.content).toContain("fetch(");
+  });
+});
+
+describe("compileClient: a lit template writes one style attribute", () => {
+  test("a row and an element under it keep the author's style beside their variables", () => {
+    const { files } = compileClient(
+      {
+        children: {
+          $prototype: "Array",
+          items: { $ref: "#/state/rows" },
+          map: {
+            attributes: { style: "margin-top: 2px" },
+            children: [
+              {
+                attributes: { style: "margin-left: ${$map.item}" },
+                style: { color: "${$map.item}" },
+                tagName: "b",
+              },
+            ],
+            style: { color: "${$map.item}" },
+            tagName: "li",
+          },
+        },
+        state: { rows: ["red"] },
+        tagName: "ul",
+      },
+      { title: "T" },
+    );
+    const { content } = files[0]!;
+    expect(content.match(/ style="/g)).toHaveLength(2);
+    expect(content.match(/ style="--jx-s[^"]*; margin-(top|left): /g)).toHaveLength(2);
+  });
+
+  test("a bound author style shares the attribute with the variables", () => {
+    const row = (style: string | { $ref: string }) => ({
+      attributes: { style },
+      style: { color: "${$map.item}" },
+      tagName: "li",
+    });
+    for (const bound of [{ $ref: "$map/item" }, "${$map.item}"]) {
+      const { files } = compileClient(
+        {
+          children: {
+            $prototype: "Array",
+            items: { $ref: "#/state/rows" },
+            map: row(bound),
+          },
+          state: { rows: ["red"] },
+          tagName: "ul",
+        },
+        { title: "T" },
+      );
+      // One attribute, and the author's part is not routed through the helper that can remove it.
+      const { content } = files[0]!;
+      expect(content.match(/ style="/g)).toHaveLength(1);
+      expect(content).toMatch(/ style="--jx-s[^\n]*\}; \$\{__jxRow\(/);
+      expect(content).not.toContain("__jxAttrText('style'");
+    }
+  });
+});
+
+describe("a finished instance drawn into a lit region (compiler.md §4.4)", () => {
+  test("keeps its static stamp, except a shadow one, whose module has to draw it", () => {
+    const { files } = compileClient({
+      children: [
+        { $static: true, innerHTML: "<b>Apple</b>", tagName: "x-card" },
+        {
+          $static: true,
+          innerHTML: '<template shadowrootmode="open"><b>Pear</b></template>',
+          tagName: "x-shade",
+        },
+        {
+          $prototype: "Array",
+          items: { $ref: "#/state/rows" },
+          map: { tagName: "p", textContent: "row" },
+        },
+      ],
+      state: { rows: [1] },
+      tagName: "div",
+    });
+    const code = files.map((file) => file.content).join("\n");
+
+    expect(code).toContain("<x-card data-jx-static>");
+    expect(code).not.toContain("<x-shade data-jx-static>");
   });
 });

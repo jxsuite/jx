@@ -391,6 +391,8 @@ export interface ComponentMeta {
   path: string | null;
   props?: { name: string; type?: string; default?: JsonValue; [k: string]: JsonValue }[];
   slots?: ComponentSlotMeta[];
+  /** The default slot sits in a `$switch` case or repeater template (`componentMetaFrom`). */
+  branchSlot?: true;
   hasElements?: boolean;
   /** The custom-element tags the component's own tree renders (`componentMetaFrom`'s `uses`). */
   uses?: string[];

@@ -280,16 +280,20 @@ let _standing: StandingPanel | null = null;
 
 /** Mount the surface into `host`, or bring the one already there up to date. */
 function mountInto(host: HTMLElement): void {
+  /* READ BEFORE LOOKING AT WHAT IS STANDING. Building the values can repaint the Navigator before
+     it returns, which calls this again; checking first would let both calls see an empty slot, and
+     the host would be left drawing two lists, one of which nothing ever updates. */
+  const values = collectionsPanelValues();
   if (_standing && (_standing.host !== host || !_standing.handle.connected())) {
     _standing.handle.dispose();
     _standing = null;
   }
   if (_standing) {
-    _standing.handle.update(collectionsPanelValues());
+    _standing.handle.update(values);
     return;
   }
   _standing = {
-    handle: mountCollectionsPanelSurface(host, collectionsPanelValues(), ACTIONS),
+    handle: mountCollectionsPanelSurface(host, values, ACTIONS),
     host,
   };
 }

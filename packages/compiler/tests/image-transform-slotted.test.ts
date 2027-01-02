@@ -32,7 +32,7 @@ function builtPage(root: string, page = "index.html"): string {
 
 /** Every `<picture>` in a built page, in document order. */
 function picturesOf(html: string): string[] {
-  return html.match(/<picture>[\s\S]*?<\/picture>/g) ?? [];
+  return html.match(/<picture[^>]*>[\s\S]*?<\/picture>/g) ?? [];
 }
 
 describe("buildSite — images inside a page-level component instance", () => {
@@ -193,10 +193,13 @@ describe("buildSite — the styles of an image inside a component instance", () 
     rmSync(TMP, { force: true, recursive: true });
   });
 
-  it("builds every image into a <picture> that carries no attribute of its own", () => {
+  it("builds every image into a <picture> that draws no box and carries nothing else", () => {
+    const sources = html.match(/<source\b[^>]*>/g) ?? [];
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.filter((tag) => !/ hidden[ >=]/.test(tag))).toEqual([]);
     expect(errors).toEqual([]);
     const tags = [...(html.match(/<picture\b[^>]*>/g) ?? [])];
-    expect(tags).toEqual(Array.from({ length: 5 }, () => "<picture>"));
+    expect(tags).toEqual(Array.from({ length: 5 }, () => `<picture style="display: contents">`));
   });
 
   it.each(["control", "slotted", "nested"])(

@@ -5,9 +5,12 @@ import { join } from "node:path";
 import {
   buildComponentInstance,
   componentRegistry,
+  componentTagClash,
   componentPathOf,
   computeRelativePath,
   loadComponentRegistry,
+  goneComponentPath,
+  onComponentsRemoved,
   noteComponentSaved,
 } from "../src/files/components";
 import { installMockPlatform } from "./harness";
@@ -33,19 +36,16 @@ function elementChildren(instance: JxMutableNode): JxMutableNode[] {
 describe("buildComponentInstance", () => {
   test("no props, no slots — bare instance without children key", () => {
     const instance = buildComponentInstance({ tagName: "my-card" });
-    expect(instance).toEqual({ $props: {}, tagName: "my-card" });
+    expect(instance).toEqual({ tagName: "my-card" });
     expect("children" in instance).toBe(false);
   });
 
-  test("prop defaults fill $props", () => {
+  test("a new instance sets no prop, so it follows the component's defaults", () => {
     const instance = buildComponentInstance({
-      props: [
-        { default: "Hello", name: "title" },
-        { name: "subtitle" }, // No default → empty string
-      ],
+      props: [{ default: "Hello", name: "title" }, { name: "subtitle" }],
       tagName: "my-card",
     });
-    expect(instance.$props).toEqual({ subtitle: "", title: "Hello" });
+    expect(instance).toEqual({ tagName: "my-card" });
   });
 
   test("slots without fallback inject no children", () => {
@@ -239,6 +239,17 @@ describe("noteComponentSaved", () => {
     expect(componentPathOf("mas-missing")).toBeUndefined();
   });
 
+  test("a rename may not take another component's tag", async () => {
+    await seed();
+    noteComponentSaved("components/mas-hero.json", { state: {}, tagName: "mas-hero" });
+    const clash = componentTagClash("components/mas-hero.json", "mas-service-card.jxn");
+    expect(clash).toBe("<mas-service-card> is already another component.");
+    expect(componentTagClash("components/mas-hero.json", "mas-banner.json")).toBe("");
+    // Its own tag, and a file that is no component, are never a clash.
+    expect(componentTagClash("components/mas-hero.json", "mas-hero.jxn")).toBe("");
+    expect(componentTagClash("pages/index.json", "mas-service-card.json")).toBe("");
+  });
+
   test("a component saved for the first time joins the registry", async () => {
     await seed();
     expect(noteComponentSaved("components/mas-hero.json", { state: {}, tagName: "mas-hero" })).toBe(
@@ -322,6 +333,38 @@ describe("loadComponentRegistry", () => {
     await Promise.all([older, newer]);
     expect(olderDone).toBe(true);
     expect(componentRegistry.map((comp) => comp.tagName)).toEqual(["fresh-card"]);
+  });
+
+  test("says when a rescan no longer finds a component, and not otherwise", async () => {
+    let removals = 0;
+    onComponentsRemoved(() => {
+      removals += 1;
+    });
+    let found = [entry("one-card"), entry("two-card")];
+    installMockPlatform({ discoverComponents: async () => found });
+    await loadComponentRegistry();
+    removals = 0;
+    await loadComponentRegistry();
+    found = [...found, entry("three-card")];
+    await loadComponentRegistry();
+    expect(removals).toBe(0);
+    found = [entry("one-card")];
+    await loadComponentRegistry();
+    expect(removals).toBe(1);
+    onComponentsRemoved(null);
+  });
+
+  test("a saved definition that changes its tag counts as the old one going", async () => {
+    let removals = 0;
+    installMockPlatform({ discoverComponents: async () => [entry("old-name")] });
+    await loadComponentRegistry();
+    onComponentsRemoved(() => {
+      removals += 1;
+    });
+    noteComponentSaved("components/old-name.json", { tagName: "new-name" });
+    expect(removals).toBe(1);
+    expect(goneComponentPath("old-name")).toBe("components/old-name.json");
+    onComponentsRemoved(null);
   });
 
   test("a failed scan leaves the registry as it was", async () => {

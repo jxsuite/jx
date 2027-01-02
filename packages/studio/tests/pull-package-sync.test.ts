@@ -361,7 +361,7 @@ describe("pullWithPackageSync — post-pull sync", () => {
 
     // `notify` is mocked in this file, so the failure is observed where it is reported rather
     // Than in the store: a one-line install log becomes the Problem's own headline.
-    expect(statusMessages).toContain("lockfile corrupt");
+    expect(statusMessages).toContain("Could not install the dependencies: lockfile corrupt");
   });
 
   test("falls back to reading all package files when the root listing fails", async () => {
@@ -577,6 +577,58 @@ describe("autoSyncProjectOnOpen", () => {
     await autoSyncProjectOnOpen();
     expect(callNames(state)).toContain("gitPull");
     expect(statusMessages).toContain("Syncing project…");
+  });
+
+  test("says the open brought commits into the branch", async () => {
+    let pulled = false;
+    installMockPlatform(
+      {
+        gitPull: async () => {
+          pulled = true;
+        },
+        gitStatus: async () => gitStatusOf(pulled ? { ahead: 2 } : { ahead: 1, behind: 2 }),
+      },
+      { "package.json": PKG_HEAD },
+    );
+    await autoSyncProjectOnOpen();
+    expect(statusMessages).toContain(
+      "Brought new commits from the remote into main. Push to send your own commits up.",
+    );
+  });
+
+  test("says nothing when the pull left the branch behind", async () => {
+    installMockPlatform(
+      { gitStatus: async () => gitStatusOf({ behind: 2 }) },
+      { "package.json": PKG_HEAD },
+    );
+    await autoSyncProjectOnOpen();
+    expect(statusMessages.some((m) => m.startsWith("Brought"))).toBe(false);
+  });
+
+  test("says nothing when the status cannot be read after the pull", async () => {
+    let pulled = false;
+    installMockPlatform(
+      {
+        gitPull: async () => {
+          pulled = true;
+        },
+        gitStatus: async () => {
+          if (pulled) {
+            throw new Error("gone");
+          }
+          return gitStatusOf({ behind: 2 });
+        },
+      },
+      { "package.json": PKG_HEAD },
+    );
+    await autoSyncProjectOnOpen();
+    expect(statusMessages).toEqual(["Syncing project…"]);
+  });
+
+  test("says nothing about commits when there were none to bring", async () => {
+    installMockPlatform({ gitStatus: async () => gitStatusOf() }, { "package.json": PKG_HEAD });
+    await autoSyncProjectOnOpen();
+    expect(statusMessages.some((m) => m.startsWith("Brought"))).toBe(false);
   });
 
   test("swallows pull failures and reports them as a status message", async () => {

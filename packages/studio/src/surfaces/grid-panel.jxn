@@ -21,7 +21,7 @@ div part=grid {
             background "var(--bg-panel)"
             flexShrink "0"
         }
-        "& [part=\"filter\"]" width="200px" flex="0 0 auto"
+        "& [part=\"filter\"]" flex="0 1 200px" minWidth="80px"
         "& [part=\"spacer\"]" flex="1"
         "& [part=\"note\"]" {
             $description "A fact about the grid that the rows themselves cannot show — the grouping in force, or that saving will rewrite frontmatter. `cursor: help` because the whole of it is in the tooltip."
@@ -37,6 +37,7 @@ div part=grid {
         "& [part=\"count\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)" whiteSpace=nowrap
         "& [part=\"views\"]" {
             $description "The applied view's name, which an author may have made long. It ellipses rather than pushing the count off the end, and the `hint` carries the whole of it."
+            flexShrink "0"
             maxWidth "160px"
             overflow hidden
             textOverflow ellipsis

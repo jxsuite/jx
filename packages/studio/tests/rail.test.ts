@@ -9,6 +9,7 @@
 import { flush, mountOverlayLayers, resetWorkspaceWithTab } from "./harness";
 import { hintOf } from "./kit-readers";
 import { nothing } from "lit-html";
+import railDoc from "../src/surfaces/rail.jxn?document";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { GitStatusResult } from "../src/types";
 
@@ -489,5 +490,20 @@ describe("mount", () => {
     shell.git.status = gitStatusWith(2);
     await flush();
     expect(bar().querySelector('[part="badge"]')).toBeNull();
+  });
+});
+
+describe("the rail document", () => {
+  /* SAFETY: every top-level entry of the rail document's style is a rule block of plain values. */
+  const style = railDoc.style as Record<string, Record<string, string>>;
+
+  test("a button's tooltip opens beside the rail, never over the next button", () => {
+    expect(style['& [part="tip"][data-anchored]']?.["positionArea"]).toBe(
+      "inline-end span-block-end",
+    );
+  });
+
+  test("no rail button is faded, so its words keep their contrast", () => {
+    expect(JSON.stringify(style)).not.toContain('"opacity"');
   });
 });

@@ -828,6 +828,31 @@ describe("jx-select", () => {
     expect(el.value).toBe("b");
   });
 
+  test("a picked row replaced under the same value is copied into the closed control again", () => {
+    const sel = document.createElement("select");
+    const mirror = document.createElement("selectedcontent");
+    mirror.textContent = "Loading…";
+    const option = document.createElement("option");
+    option.value = "ada";
+    option.textContent = "Ada Lovelace";
+    sel.append(option);
+    sel.prepend(mirror);
+    const picks: number[] = [];
+    Object.defineProperty(sel, "selectedIndex", {
+      get: () => 0,
+      set: (index: number) => {
+        picks.push(index);
+      },
+    });
+    syncSelect({ unlisted: [], value: "ada" }, sel);
+    // Taken off the row and put back, which is what makes the engine copy it again.
+    expect(picks).toEqual([-1]);
+    expect(sel.value).toBe("ada");
+    mirror.textContent = "Ada Lovelace";
+    syncSelect({ unlisted: [], value: "ada" }, sel);
+    expect(picks).toEqual([-1]);
+  });
+
   test("the sidecar writes selectedness only onto a value the list holds", async () => {
     const el = await select({ label: "Font" }, { options: FACES });
     const sel = control(el);

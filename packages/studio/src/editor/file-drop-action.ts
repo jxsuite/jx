@@ -18,6 +18,7 @@
  * @docs studio/projects/media
  */
 
+import { redirectDrop } from "./slotless";
 import { componentRegistry } from "../files/components";
 import { uploadAssets } from "../files/media-upload";
 import { loadMediaRecord, peekMediaRecord } from "../files/media-record";
@@ -139,7 +140,7 @@ export function elementForAsset(asset: UploadedAsset): JxMutableNode {
 export function nthDropPath(preview: DropPreview, n: number): JxPath {
   const path: JxPath = [...preview.targetPath];
   const tail = path.at(-1);
-  if (n === 0 || !isNumber(tail)) {
+  if (n === 0 || preview.instruction === "make-child" || !isNumber(tail)) {
     return path;
   }
   path[path.length - 1] = tail + n;
@@ -182,10 +183,22 @@ export async function applyFileDrop(
   await Promise.all(
     assets.filter((asset) => asset.kind === "image").map((asset) => loadMediaRecord(asset.path)),
   );
+  /* Resolved once, so several files redirected beside a component keep their order. */
+  const landing =
+    preview && redirectDrop(tab.doc.document, preview.instruction, preview.targetPath);
+  const dest =
+    preview && landing
+      ? {
+          ...preview,
+          /* SAFETY: redirectDrop returns its input or "reorder-below". */
+          instruction: landing.type as DropPreview["instruction"],
+          targetPath: landing.path,
+        }
+      : null;
   for (const [i, asset] of assets.entries()) {
     const srcData = { fragment: elementForAsset(asset), type: "block" };
-    if (preview) {
-      applyDropInstruction(tab, { type: preview.instruction }, srcData, nthDropPath(preview, i));
+    if (dest) {
+      applyDropInstruction(tab, { type: dest.instruction }, srcData, nthDropPath(dest, i));
     } else {
       applyDropInstruction(tab, { type: "make-child" }, srcData, []);
     }

@@ -383,6 +383,22 @@ describe("renderDependenciesEditor", () => {
     },
   );
 
+  test("a failed add names the package that was being added, and keeps the installer's log", async () => {
+    resetNotifications();
+    const log = "ETARGET: No matching version for other@^9\nat resolve";
+    const c = await setup({
+      listPackages: async () => [],
+      addPackage: async () => {
+        throw new Error(log);
+      },
+    });
+    await addByName(c, "hono");
+    expect(problems[0]?.message).toBe(
+      "Could not add hono: ETARGET: No matching version for other@^9",
+    );
+    expect(problems[0]?.detail).toBe(log);
+  });
+
   test("repeated failed reinstalls are one Problem, which one that works takes off", async () => {
     resetNotifications();
     let ok = false;

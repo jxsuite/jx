@@ -25,7 +25,7 @@ fs-schedule {
         }
         div {
             style display=flex flexWrap=wrap gap="0.5rem"
-            button All {
+            button aria-pressed="${state.filter === 'all'}" All {
                 (on)onclick {
                     $expression operator="=" target=(ref)"#/state/filter" value=all
                 }
@@ -45,7 +45,7 @@ fs-schedule {
                     boxShadow "${state.filter === 'all' ? '0 8px 20px -8px rgba(255,46,99,0.55)' : 'none'}"
                 }
             }
-            button Yoga {
+            button aria-pressed="${state.filter === 'yoga'}" Yoga {
                 (on)onclick {
                     $expression operator="=" target=(ref)"#/state/filter" value=yoga
                 }
@@ -65,7 +65,7 @@ fs-schedule {
                     boxShadow "${state.filter === 'yoga' ? '0 8px 20px -8px rgba(255,46,99,0.55)' : 'none'}"
                 }
             }
-            button Pilates {
+            button aria-pressed="${state.filter === 'pilates'}" Pilates {
                 (on)onclick {
                     $expression operator="=" target=(ref)"#/state/filter" value=pilates
                 }
@@ -85,7 +85,7 @@ fs-schedule {
                     boxShadow "${state.filter === 'pilates' ? '0 8px 20px -8px rgba(255,46,99,0.55)' : 'none'}"
                 }
             }
-            button "Strength & HIIT" {
+            button aria-pressed="${state.filter === 'strength'}" "Strength & HIIT" {
                 (on)onclick {
                     $expression operator="=" target=(ref)"#/state/filter" value=strength
                 }
@@ -214,7 +214,7 @@ fs-schedule {
                         }
                         span "12:00"
                         span PM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "HIIT Circuit" {
@@ -255,7 +255,7 @@ fs-schedule {
                         }
                         span "6:00"
                         span PM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "Vinyasa Flow" {
@@ -311,7 +311,7 @@ fs-schedule {
                         }
                         span "7:00"
                         span AM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "Power Yoga" {
@@ -352,7 +352,7 @@ fs-schedule {
                         }
                         span "9:00"
                         span AM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "Pilates Core" {
@@ -408,7 +408,7 @@ fs-schedule {
                         }
                         span "12:00"
                         span PM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "HIIT Circuit" {
@@ -449,7 +449,7 @@ fs-schedule {
                         }
                         span "6:00"
                         span PM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "Vinyasa Flow" {
@@ -505,7 +505,7 @@ fs-schedule {
                         }
                         span "7:00"
                         span AM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "Power Yoga" {
@@ -546,7 +546,7 @@ fs-schedule {
                         }
                         span "9:00"
                         span AM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "Pilates Core" {
@@ -602,7 +602,7 @@ fs-schedule {
                         }
                         span "6:30"
                         span PM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div Restorative {
@@ -658,7 +658,7 @@ fs-schedule {
                         }
                         span "10:00"
                         span AM {
-                            style fontSize="0.62rem" marginLeft="0.15rem" opacity="0.8"
+                            style fontSize="0.62rem" marginLeft="0.15rem"
                         }
                     }
                     div "Strength & Tone" {

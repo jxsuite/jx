@@ -29,6 +29,7 @@
  * @docs studio/projects/settings
  */
 
+import { errorMessage } from "@jxsuite/schema/parse";
 import {
   ALL_PACKAGES,
   JXSUITE_UPDATE,
@@ -105,6 +106,27 @@ async function load() {
   render();
 }
 
+/** What a failed run is called on the Problems list. */
+function failureHeadline(run: PackagesRun, spec?: string): string {
+  switch (run.control) {
+    case "add": {
+      return `Could not add ${spec}`;
+    }
+    case "remove": {
+      return `Could not remove ${run.name}`;
+    }
+    case "update": {
+      return `Could not update ${run.name}`;
+    }
+    case "update-all": {
+      return "Could not update the packages";
+    }
+    default: {
+      return "Could not reinstall the dependencies";
+    }
+  }
+}
+
 /** Run one verb behind the progress modal. `spec` is what a failure of it is filed under. */
 async function withBusy(run: PackagesRun, fn: () => Promise<void>, spec?: string) {
   if (_run) {
@@ -120,9 +142,18 @@ async function withBusy(run: PackagesRun, fn: () => Promise<void>, spec?: string
     await fn();
     progress.done();
   } catch (error) {
+    /* The installer resolves every dependency at once, so its first line can name a package other
+       than the one being changed. The headline says which change failed. */
+    const reason = errorMessage(error);
+    const [first = "", ...rest] = reason.trim().split("\n");
+    if (rest.length > 0) {
+      progress.log(reason);
+    }
     progress.fail(
-      error instanceof Error ? error.message : String(error),
+      `${failureHeadline(run, spec)}: ${first}`,
       spec === undefined ? undefined : packageFailureKey(spec),
+      // A failed reinstall keeps its button.
+      spec === REINSTALL ? "packages.install" : undefined,
     );
   } finally {
     _run = null;

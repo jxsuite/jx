@@ -29,6 +29,7 @@
  * @docs studio/publish
  */
 
+import { BUILD_PROBLEM, buildErrorDetail, buildErrorHeadline } from "./build-report";
 import { environmentGaps } from "../settings/environment-section";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isString } from "@jxsuite/schema/guards";
@@ -36,7 +37,7 @@ import { flushAllCollab } from "../collab/collab-session";
 import { getPlatform, hasPlatform } from "../platform";
 import { remoteConflictsOf } from "../platform-errors";
 import { showPromptDialog } from "../ui/layers";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
 import { shell } from "../shell";
 import { projectState } from "../store";
 import { currentDeploy, nextDeployStep } from "./deploy-checklist";
@@ -46,6 +47,7 @@ import {
   offerBranchForRefusedPush,
   reportRefusedPush,
   reviewBranchName,
+  typedBranchName,
 } from "./protected-branch";
 import { runDeploy } from "./publish-commands";
 import {
@@ -317,6 +319,8 @@ export function canCheckBuild(): boolean {
   return hasPlatform() && getPlatform().buildSite !== undefined;
 }
 
+/** The one Problem a failed build check files, replaced by the next and cleared by a pass. */
+
 /**
  * Build the site and record what it said, for the change set as it stands.
  *
@@ -339,8 +343,14 @@ export async function runBuildCheck(): Promise<void> {
     const result = await build();
     if (result.errors.length > 0) {
       shell.publish.build.state = "failed";
-      shell.publish.build.text = `Built with ${result.errors.length} error(s): ${result.errors[0]}`;
+      shell.publish.build.text = buildErrorHeadline(result.errors);
+      notify.error(shell.publish.build.text, {
+        detail: buildErrorDetail(result.errors),
+        key: BUILD_PROBLEM,
+        source: "Build",
+      });
     } else {
+      clearProblems((record) => record.key === BUILD_PROBLEM);
       shell.publish.build.state = "passed";
       shell.publish.build.text =
         result.mode === "live"
@@ -350,6 +360,7 @@ export async function runBuildCheck(): Promise<void> {
   } catch (error) {
     shell.publish.build.state = "failed";
     shell.publish.build.text = `The site could not be built: ${errorMessage(error)}`;
+    notify.error(shell.publish.build.text, { key: BUILD_PROBLEM, source: "Build" });
   }
 }
 
@@ -631,7 +642,7 @@ export async function publishAsBranch(
   return withGitVerb(async () => {
     let committed = false;
     try {
-      const result = await commitBranch({ branch: name, message });
+      const result = await commitBranch({ branch: typedBranchName(name), message });
       committed = true;
       await noteCommitted(taken);
       const open = plat.createPullRequest;

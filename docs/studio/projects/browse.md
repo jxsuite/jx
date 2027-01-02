@@ -27,6 +27,7 @@ code:
   - packages/studio/src/content/entry-preview.ts
   - packages/studio/src/surfaces/entry-preview.ts
   - packages/studio/src/canvas/live-entry.ts
+  - packages/studio/src/create/add-new-flow.ts
 ---
 
 # The Content workspace
@@ -40,7 +41,7 @@ The Content workspace is where you browse and write what your site says: its pag
 The panel on the left lists **Pages** first, then every collection your project declares, in the order the project file declares them, each with how many entries it holds. A collection is named in words, so `project_tag` reads **Project tag**, and one of its items is a "project tag" (a collection named for the whole, such as `menu` or `gallery`, holds a "menu item" or a "gallery item"). Click one to show it.
 
 - A collection's **saved grid views** are listed under it. Click one to open the collection's grid with that view applied. You save a view with **View**, in this workspace's toolbar or in the grid; see [Saved views](/docs/studio/editing/grid#saved-views).
-- **+ New collection** at the foot opens **Add new** on **Collection**: a name, the fields each entry has, and whether each entry gets a page of its own. See [Content types](/docs/studio/projects/content-types).
+- **+ New collection** at the foot opens **Add new** on **Collection**: a name, the fields each entry has, and whether each entry gets a page of its own. If the project has not turned on an extension that reads content, Studio turns one on for you, so the new pages can show their entries. See [Content types](/docs/studio/projects/content-types).
 
 While you are writing an entry, the panel lists that collection's entries instead, each with its thumbnail (the entry's first image field), its title, its status and, in a [multilingual project](/docs/framework/site/i18n), the language it is written in. While you work in one [working language](/docs/studio/interface/languages#work-in-one-language), the list keeps to that language, and so does every count in the panel. An entry's title is its `title` field, or its `name`, `label` or `heading` when the collection has no `title`, and its file name only when it has none of these. **‹ Posts** at the top takes you back to the collection, and **+ New post** at the foot adds another entry to it.
 
@@ -125,7 +126,7 @@ The header, the footer and everything else the template draws are shown, dimmed 
 
 **Edit a field where the page shows it.** Wherever the template draws one of the entry's fields, you can change it there:
 
-- **Text**, such as the title, is outlined when you point at it. Click it and type, and when you click away what you typed is saved to that field, exactly as if you had typed it in the **Entry** tab. One :kbd[⌘Z] takes it back.
+- **Text**, such as the title, is outlined when you point at it. Click it and type, and when you click away what you typed is saved to that field, exactly as if you had typed it in the **Entry** tab. Saving with :kbd[⌘S] while you are still typing writes it too, and :kbd[⌘Z] while you type takes back your typing. After that, one :kbd[⌘Z] takes the whole change back.
 - **Part of a sentence.** In "Available in 6×8 to 14×40.", only the sizes are yours to type. The words around them belong to the template.
 - **Text inside a component**, such as a section heading, works the same way. Type in the field's part of it: if you type over the template's own words, nothing is saved.
 - **A row of a list** the entry holds, such as one of a product's specifications, is edited in its row. Add and remove rows in the **Entry** tab.

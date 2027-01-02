@@ -740,11 +740,34 @@ describe("event guards and deferred refresh", () => {
     expect(table.replaceDataCalls).toHaveLength(1);
   });
 
+  test("the rows a filter leaves on screen are counted", async () => {
+    const { controller, table } = await setupView();
+    table.emit("dataFiltered", [], [{}]);
+    expect(controller.state.shown).toBe(1);
+  });
+
   test("cellEdited for an unknown field is ignored", async () => {
     const { controller, table } = await setupView();
     const row = fakeRow({ [ROW_KEY_FIELD]: "a", ghost: "x" });
     table.emit("cellEdited", fakeCell(row, "ghost", table));
     expect(controller.buffer.isDirty()).toBeFalse();
+  });
+
+  test("the burst group outlives the microtasks a real key press runs between listeners", async () => {
+    const { controller, host, table } = await setupView();
+    host.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Delete" }));
+    await Promise.resolve(); // What the browser does before the engine's own keydown listener.
+    for (const [key, title] of [
+      ["a", "One"],
+      ["b", "Two"],
+    ] as const) {
+      const row = fakeRow({ [ROW_KEY_FIELD]: key, title });
+      row.data.title = "";
+      table.emit("cellEdited", fakeCell(row, "title", table));
+    }
+    await flush();
+    controller.buffer.undo();
+    expect(controller.buffer.dirtyCount()).toBe(0);
   });
 
   test("overlapping burst triggers share one open group; Delete keydown opens one", async () => {

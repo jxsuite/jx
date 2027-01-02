@@ -34,6 +34,8 @@ import { runActiveReported } from "../commands/run-reported";
 import { effect, effectScope } from "../reactivity";
 import type { EffectScope } from "../reactivity";
 import { INPUT_DEBOUNCE } from "../ui/timing";
+import { deferEdit } from "../ui/pending-edits";
+import type { DeferredEdit } from "../ui/pending-edits";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { layerHost } from "../ui/layers";
 import { openSeoSurface } from "../surfaces/seo";
@@ -273,20 +275,20 @@ function writeField(
 }
 
 /** One timer per field key, so editing Description then Title does not cancel the first write. */
-const _pending = new Map<string, ReturnType<typeof setTimeout>>();
+const _pending = new Map<string, DeferredEdit>();
 
 /** Forget every pending keystroke — the modal closed, or a commit already landed. */
 function cancelPending(key?: string): void {
   if (key === undefined) {
     for (const timer of _pending.values()) {
-      clearTimeout(timer);
+      timer.cancel();
     }
     _pending.clear();
     return;
   }
   const timer = _pending.get(key);
   if (timer !== undefined) {
-    clearTimeout(timer);
+    timer.cancel();
     _pending.delete(key);
   }
 }
@@ -520,7 +522,7 @@ export function openSeoModal(tab: Tab): void {
         cancelPending(key);
         _pending.set(
           key,
-          setTimeout(() => {
+          deferEdit(() => {
             _pending.delete(key);
             commitField(key, value);
           }, INPUT_DEBOUNCE),

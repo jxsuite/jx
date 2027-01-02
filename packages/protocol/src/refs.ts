@@ -30,7 +30,13 @@
 import { CSS_URL_PATTERN } from "./project-state.ts";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
-import { looksLikeFileRef, refReadings, rewriteRef, URL_REF_TYPES } from "./ref-paths.ts";
+import {
+  looksLikeFileRef,
+  refReadings,
+  rewritePageLink,
+  rewriteRef,
+  URL_REF_TYPES,
+} from "./ref-paths.ts";
 import type { RemapCtx } from "./ref-paths.ts";
 
 /** A single reference rewrite, for the rename report. */
@@ -78,6 +84,22 @@ export type RefVisitor = (
  * non-reference hits under no other key.
  */
 const PROSE_KEYS = new Set(["textContent", "innerHTML"]);
+
+/** A component prop that carries a link, by its name: `ctaHref`, `props.cta2Href`. */
+const LINK_KEY_RE = /href$/iu;
+
+/** Offer a link prop, or the default a prop declares for one, when it is a site-rooted address. */
+function visitLinkProp(node: JsonObject, key: string, visit: RefVisitor): boolean {
+  const value = node[key];
+  const container = isJsonObject(value) ? value : node;
+  const at = isJsonObject(value) ? "default" : key;
+  const link = container[at];
+  if (!isString(link) || !link.startsWith("/")) {
+    return false;
+  }
+  visitScalar(container, at, "href", visit, false);
+  return true;
+}
 
 /** Offer a scalar string reference under `key` to the visitor, writing back any replacement. */
 function visitScalar(
@@ -217,9 +239,15 @@ export function walkDocRefs(node: JsonValue | undefined, visit: RefVisitor): voi
         visitScalar(node, key, key, visit, false);
         break;
       }
-      case "src":
-      case "href": {
+      case "src": {
         visitScalar(node, key, "attr", visit, false);
+        break;
+      }
+      case "href": {
+        // A component's own `href` prop declares its default in an object.
+        if (!visitLinkProp(node, key, visit)) {
+          visitScalar(node, key, "href", visit, false);
+        }
         break;
       }
       case "imports": {
@@ -294,6 +322,9 @@ export function walkDocRefs(node: JsonValue | undefined, visit: RefVisitor): voi
        * file in question.
        */
       default: {
+        if (LINK_KEY_RE.test(key) && visitLinkProp(node, key, visit)) {
+          break;
+        }
         if (isString(value)) {
           if (!PROSE_KEYS.has(key) && looksLikeFileRef(value)) {
             visitScalar(node, key, "path", visit, false);
@@ -323,7 +354,11 @@ export function rewriteDocRefs(doc: JsonValue, ctx: RemapCtx): RewriteResult {
   walkDocRefs(doc, (value, refType, rootRelativeBare) => {
     const urlRef = URL_REF_TYPES.has(refType);
     for (const reading of refReadings(value, urlRef)) {
-      const out = rewriteRef(reading, ctx, rootRelativeBare, urlRef);
+      let out = rewriteRef(reading, ctx, rootRelativeBare, urlRef);
+      if (out === null && refType === "href") {
+        const link = rewritePageLink(reading.core, ctx);
+        out = link === null ? null : link + reading.suffix;
+      }
       if (out !== null) {
         changes.push({ from: value, refType, to: out });
         return out;

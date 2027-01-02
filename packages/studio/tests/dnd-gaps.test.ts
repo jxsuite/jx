@@ -636,7 +636,7 @@ describe("registerComponentsDnD", () => {
     expect(draggables).toHaveLength(2);
   });
 
-  test("registers known components with live previews and prop defaults", async () => {
+  test("registers known components with live previews, and drags an instance that sets no prop", async () => {
     componentsDom(["my-card", "ghost-comp"]);
     componentRegistry.push({
       props: [{ name: "title", default: "Hello" }, { name: "count" }],
@@ -659,7 +659,6 @@ describe("registerComponentsDnD", () => {
     const data = draggables[0]!.getInitialData();
     expect(data.type).toBe("block");
     expect(data.fragment).toEqual({
-      $props: { count: "", title: "Hello" },
       tagName: "my-card",
     });
     // Fragment is cloned per call
@@ -732,9 +731,7 @@ describe("registerComponentsDnD", () => {
     expect(previewRenders).toBe(3);
     expect(shown()).toBe("replaced");
     answerText = "preview";
-    // No props array → empty $props
     expect(draggables.at(-1)!.getInitialData().fragment).toEqual({
-      $props: {},
       tagName: "my-card",
     });
   });

@@ -54,6 +54,8 @@ import type { ReadonlyJsonObject } from "@jxsuite/schema/project-schemas";
 import type { JsonObject, JsonValue, JxDocumentValue } from "@jxsuite/schema/types";
 import { createSchemaFormSurface } from "../surfaces/schema-form";
 import { CODE_DEBOUNCE, INPUT_DEBOUNCE } from "./timing";
+import { deferEdit } from "./pending-edits";
+import type { DeferredEdit } from "./pending-edits";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle } from "../surfaces/menu";
 import { cloneValue } from "../tabs/doc-op-apply";
@@ -127,12 +129,19 @@ export interface SchemaFormContext {
   signals?: string[] | undefined;
   /** Unique prefix for the dynamic slot's per-field, per-rung value memory. */
   fieldKeyPrefix?: string | undefined;
+  /** Which record the values are: one mounted form is drawn for one record after another. */
+  recordKey?: string | undefined;
   /**
    * Commit hook for the "secret" control: stores the VALUE in the platform's secret store (never
    * project.json) and returns the derived env-var NAME, which the control persists to the field
    * instead of the value.
    */
   commitSecret?: ((key: string, value: string) => string | Promise<string>) | undefined;
+  /**
+   * Asked before a field of the schema being built is renamed or removed (`to` is then `null`).
+   * Answering `false` leaves the schema as it is. Given only where the schema has entries.
+   */
+  confirmFieldChange?: ((path: string[], to: string | null) => Promise<boolean>) | undefined;
 }
 
 /** Arguments passed to a registered form control. */
@@ -372,6 +381,9 @@ function asText(value: JsonValue | undefined): string {
 
 // ─── Field validation (§16.1, inline tier) ───────────────────────────────────
 
+/** A link within the site: `/about`, `#contact`, `?page=2`, `../team`. */
+const SITE_LINK = /^(?:[/#?]|\.\.?\/)\S*$/;
+
 /**
  * Why this value is not acceptable for this property schema, or `""` when it is.
  *
@@ -402,6 +414,14 @@ export function validateFieldValue(
   }
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
     return `Choose one of: ${schema.enum.map(String).join(", ")}.`;
+  }
+  if (isString(value) && !value.includes("${")) {
+    if (schema.format === "uri" && !URL.canParse(value) && !SITE_LINK.test(value)) {
+      return "Enter a full web address, such as https://example.com, or a path that starts with /.";
+    }
+    if (schema.format === "email" && !/^[^\s@]+@[^\s@]+$/.test(value)) {
+      return "Enter an email address, such as name@example.com.";
+    }
   }
   if (schema.type === "number" || schema.type === "integer") {
     const n = isNumber(value) ? value : Number(value);
@@ -554,23 +574,67 @@ function createController(): FormController {
   let opts: RenderFormOptions = { onChange: () => {} };
   let ctx: SchemaFormContext = NULL_FORM_CONTEXT;
   const plans = new Map<string, FieldPlan>();
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const timers = new Map<string, DeferredEdit>();
   const controlHosts = new Map<string, HTMLElement>();
   /** Standing mounted controls, by host id, with the element each was mounted into. */
   const mountedControls = new Map<string, { host: HTMLElement; handle: SchemaFormControlHandle }>();
   /** The rung picker, while one is up. One at a time, and it goes down with the form. */
   let sourceMenu: MenuHandle | null = null;
+  /**
+   * Text a JSON field was left holding that does not parse, with the value it was typed over. It
+   * stays on screen with a reason until it parses or the value under it changes.
+   */
+  const unparsed = new Map<string, { text: string; over: string }>();
+
+  /** Which record's field this is: one form is drawn for one entry after another. */
+  const draftKey = (prop: string): string =>
+    `${ctx.recordKey ?? ""}|${ctx.fieldKeyPrefix ?? ""}.${prop}`;
+  const heldText = (prop: string): string =>
+    value[prop] === undefined ? "" : JSON.stringify(value[prop]);
+
+  /** A list cell's value as stored, to tell whether it has changed under a draft. */
+  const heldCell = (field: string, row: string, cell: string): string => {
+    const plan = plans.get(field);
+    const held = plan ? cellRows(plan)[Number(row)]?.[cell] : undefined;
+    return held === undefined ? "" : JSON.stringify(held);
+  };
+
+  const derive = (): SchemaFormFieldView[] => {
+    plans.clear();
+    const fields = deriveFields(schema, value, opts, ctx, plans);
+    for (const row of fields) {
+      const draft = unparsed.get(draftKey(row.key));
+      if (draft && draft.over === heldText(row.key)) {
+        row.value = draft.text;
+        row.error = "Not saved: this is not valid JSON.";
+        row.invalid = true;
+      }
+      // A cell of a list row that holds an object or a list is typed as JSON, the same way.
+      for (const [index, item] of row.rows.entries()) {
+        for (const cell of item.cells) {
+          const held = unparsed.get(draftKey(cell.id));
+          cell.invalid = held?.over === heldCell(row.key, cell.row, cell.key);
+          if (held && cell.invalid) {
+            cell.value = held.text;
+            row.error = `Not saved: “${cell.label}” in row ${index + 1} is not valid JSON.`;
+            row.invalid = true;
+          }
+        }
+      }
+    }
+    return fields;
+  };
 
   const later = (key: string, ms: number, run: () => void): void => {
-    clearTimeout(timers.get(key));
+    timers.get(key)?.cancel();
     if (ms <= 0) {
       run();
       return;
     }
-    timers.set(key, setTimeout(run, ms));
+    timers.set(key, deferEdit(run, ms));
   };
   const now = (key: string, run: () => void): void => {
-    clearTimeout(timers.get(key));
+    timers.get(key)?.cancel();
     timers.delete(key);
     run();
   };
@@ -579,7 +643,7 @@ function createController(): FormController {
   const dropCellTimers = (field: string): void => {
     for (const [key, timer] of timers) {
       if (key.startsWith(`${field}/`)) {
-        clearTimeout(timer);
+        timer.cancel();
         timers.delete(key);
       }
     }
@@ -590,7 +654,7 @@ function createController(): FormController {
   };
 
   /** Turn a committed string into the document value this plan says it is. */
-  const write = (plan: FieldPlan, raw: string): void => {
+  const write = (plan: FieldPlan, raw: string, settled = false): void => {
     if (plan.commit === "none") {
       // The value is not a string this module writes: a control or a row editor owns it.
       return;
@@ -615,12 +679,29 @@ function createController(): FormController {
         return;
       }
       case "json": {
+        // A box emptied on the way to typing something else is not yet a removal.
+        if (!settled && raw.trim() === "") {
+          return;
+        }
+        let next: JsonValue | undefined;
         try {
           // SAFETY: `JSON.parse` with no reviver yields only JSON values, which is all a JsonValue is.
-          patch(plan.prop, JSON.parse(raw) as JsonValue);
+          next = raw.trim() ? (JSON.parse(raw) as JsonValue) : undefined;
         } catch {
-          /* A half-typed object is not a refusal: the last parsable text is what the document
-             keeps, and the field goes on showing what is actually in it. */
+          /* A half-typed object is not a refusal: the document keeps the last parsable value. Text
+             the author has left the field with is said to be unsaved rather than dropped. */
+          if (settled) {
+            unparsed.set(draftKey(plan.prop), { over: heldText(plan.prop), text: raw });
+            surface.update({ fields: derive() });
+            paintControls();
+          }
+          return;
+        }
+        const redraw = unparsed.delete(draftKey(plan.prop));
+        patch(plan.prop, next);
+        if (redraw) {
+          surface.update({ fields: derive() });
+          paintControls();
         }
         return;
       }
@@ -665,6 +746,16 @@ function createController(): FormController {
     return copies;
   };
 
+  /** Put the keyboard in a row that was just added, once the document has drawn it. */
+  const focusRow = (field: string, index: number): void => {
+    setTimeout(() => {
+      const rows = surface.host.querySelectorAll(
+        `[part="field"][data-prop="${field}"] [part="row"]`,
+      );
+      rows[index]?.querySelector<HTMLElement>("input, textarea, select")?.focus();
+    }, 0);
+  };
+
   const actions = {
     addRow: (field: string) => {
       const plan = plans.get(field);
@@ -680,13 +771,15 @@ function createController(): FormController {
         }
       }
       dropCellTimers(field);
+      const added = cellRows(plan).length;
       patchRows(plan, [...cellRows(plan), seed]);
       opts.rerender?.();
+      focusRow(field, added);
     },
     commit: (key: string, raw: string, badInput?: boolean) => {
       const plan = plans.get(key);
       if (plan && !refusedNumber(badInput)) {
-        now(key, () => write(plan, raw));
+        now(key, () => write(plan, raw, true));
       }
     },
     commitChecked: (key: string, checked: boolean) => {
@@ -705,7 +798,10 @@ function createController(): FormController {
       if (refusedNumber(badInput)) {
         return;
       }
-      now(`${field}/${row}/${cell}`, () => writeCell(field, row, cell, raw));
+      now(`${field}/${row}/${cell}`, () => {
+        writeCell(field, row, cell, raw);
+        holdBadCell(field, row, cell, raw);
+      });
     },
     editCellText: (field: string, row: string, cell: string, raw: string) => {
       later(`${field}/${row}/${cell}`, INPUT_DEBOUNCE, () => writeCell(field, row, cell, raw));
@@ -728,6 +824,13 @@ function createController(): FormController {
         return;
       }
       dropCellTimers(field);
+      // Rows are named by position, so a held draft would move to the row that takes this one's.
+      const cells = draftKey(`${field}/`);
+      for (const key of unparsed.keys()) {
+        if (key.startsWith(cells)) {
+          unparsed.delete(key);
+        }
+      }
       const idx = Number(row);
       patchRows(
         plan,
@@ -736,6 +839,25 @@ function createController(): FormController {
       opts.rerender?.();
     },
   };
+
+  /** Keep text a JSON cell was left holding that does not parse, and say so; drop it once it does. */
+  function holdBadCell(field: string, row: string, cell: string, raw: string): void {
+    const type = plans.get(field)?.itemProps?.[cell]?.type;
+    if (type !== "object" && type !== "array") {
+      return;
+    }
+    const key = draftKey(`${field}/${row}/${cell}`);
+    try {
+      JSON.parse(raw.trim() || "null");
+      if (!unparsed.delete(key)) {
+        return;
+      }
+    } catch {
+      unparsed.set(key, { over: heldCell(field, row, cell), text: raw });
+    }
+    surface.update({ fields: derive() });
+    paintControls();
+  }
 
   function writeCell(field: string, row: string, cell: string, next: JsonValue | undefined): void {
     const plan = plans.get(field);
@@ -959,7 +1081,7 @@ function createController(): FormController {
   return {
     dispose() {
       for (const timer of timers.values()) {
-        clearTimeout(timer);
+        timer.cancel();
       }
       timers.clear();
       sourceMenu?.close();
@@ -978,8 +1100,7 @@ function createController(): FormController {
       value = nextValue;
       opts = nextOpts;
       ctx = nextOpts.context ?? NULL_FORM_CONTEXT;
-      plans.clear();
-      surface.update({ fields: deriveFields(schema, value, opts, ctx, plans) });
+      surface.update({ fields: derive() });
       paintControls();
     },
   };
@@ -1321,12 +1442,12 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
 /**
  * The native input a string format is typed in. `date` is the one that changes what can be typed: a
  * date picker, and a value that is always `YYYY-MM-DD`, the `full-date` JSON Schema's `date` names.
- * `email` and `uri` only change the keyboard a phone shows, and the value stays the text typed.
+ * `email` only changes the keyboard a phone shows. A `uri` stays a text input: a native `url` input
+ * draws a link within the site (`/about`) as invalid, which the form accepts.
  */
 const TEXT_INPUT_TYPES: ReadonlyMap<string, string> = new Map([
   ["date", "date"],
   ["email", "email"],
-  ["uri", "url"],
 ]);
 
 /** The property chips above a JSON-Schema field: what shape is in there right now. */

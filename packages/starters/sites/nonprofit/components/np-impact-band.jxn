@@ -57,7 +57,7 @@ np-impact-band {
                     letterSpacing "0.16em"
                     fontSize "0.75rem"
                     fontWeight "800"
-                    color "var(--color-gold)"
+                    color "#f0b44e"
                     margin "0 0 1.1rem"
                 }
             }
@@ -72,7 +72,7 @@ np-impact-band {
                 }
                 span "${state.heading} "
                 span "${state.headingAccent}" {
-                    style fontStyle=italic fontWeight="500" color="var(--color-gold)"
+                    style fontStyle=italic fontWeight="500" color="#f0b44e"
                 }
             }
         }

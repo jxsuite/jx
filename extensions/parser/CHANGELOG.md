@@ -1,5 +1,23 @@
 # Changelog
 
+## [7.0.1](https://github.com/jxsuite/jx/compare/parser-v7.0.0...parser-v7.0.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **parser:** keep the comments of a Markdown block that was edited ([#1227](https://github.com/jxsuite/jx/issues/1227)) ([4ce95ce](https://github.com/jxsuite/jx/commit/4ce95cef88ab5f8ef464afa20d9b545754cbf64a))
+* **parser:** keep the text of a block nobody edited when Markdown is saved ([#1213](https://github.com/jxsuite/jx/issues/1213)) ([783cf33](https://github.com/jxsuite/jx/commit/783cf33df00a0937a74d0056b5c9fea331875617))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/markup bumped to 2.0.5
+    * @jxsuite/schema bumped to 10.0.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 11.0.0
+
 ## [7.0.0](https://github.com/jxsuite/jx/compare/parser-v6.1.0...parser-v7.0.0) (2027-01-01)
 
 

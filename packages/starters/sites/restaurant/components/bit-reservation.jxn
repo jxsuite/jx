@@ -23,8 +23,8 @@ bit-reservation {
             backgroundColor "var(--color-bg-paper)"
             color "var(--color-text-primary)"
         }
-        "& input:focus" outline=none borderColor="var(--color-primary)"
-        "& textarea:focus" outline=none borderColor="var(--color-primary)"
+        "& input:focus" borderColor="var(--color-primary)"
+        "& textarea:focus" borderColor="var(--color-primary)"
     }
     h3 "${state.heading}" {
         style {

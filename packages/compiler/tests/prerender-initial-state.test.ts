@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildSite } from "../src/site/site-build";
+import { styleVariable } from "../src/shared";
 import type { JsonValue } from "@jxsuite/schema/types";
 
 function writeJSON(root: string, path: string, obj: JsonValue) {
@@ -435,7 +436,8 @@ describe("buildSite — what a live component renders, and what a page gives it"
       "<live-parent data-jx-prerendered>" +
         '<static-chip data-jx-props="{&quot;label&quot;:&quot;INSIDE&quot;,&quot;n&quot;:1}" ' +
         "data-jx-prerendered><span>[INSIDE]</span></static-chip>" +
-        '<button class="live-parent-0" style="order: 1" data-n="1">+1</button></live-parent>',
+        `<button class="live-parent-0" style="${styleVariable("live-parent-0", "${state.n}")}: 1" ` +
+        'data-n="1">+1</button></live-parent>',
     );
   });
 

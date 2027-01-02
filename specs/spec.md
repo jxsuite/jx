@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.11.10-draft\
+**Version:** 0.11.12-draft\
 **Status:** Partial\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -924,7 +924,7 @@ Deliberately not judged: colour and contrast, target size, focus order and readi
 
 ### 9.1 Style Objects
 
-> **Status: Partial.** The runtime conforms (§9.6). The static compiler does not: a `${…}` base declaration it can resolve against a build-time scope, and a component definition's resolved host style, are written into an inline `style` attribute (`inlineStyleDeclarations` and the `hostStyle` argument of `buildAttrs` in `packages/compiler/src/shared.ts`), so in prerendered HTML a `:hover` or `@media` block cannot override those declarations.
+> **Status: Implemented.** The runtime delivers every declaration as a rule (§9.6). A build does too: `pushStyleRules` in `packages/compiler/src/shared.ts` reads each reactive value in an element's rules through a custom property (`styleVariable`), and every emitter that writes the element sets it: `buildAttrs` for prerendered HTML, the `:style` binding in `compile-client.ts`, and the host effect and templates in `compile-element.ts`.
 
 The `style` property accepts an object with camelCase CSS property names:
 
@@ -940,11 +940,13 @@ The `style` property accepts an object with camelCase CSS property names:
 }
 ```
 
-Every declaration in that object becomes a **CSS rule**, not an inline style attribute — see §9.6 for the runtime and §9.3 for the compiler. That is what makes the nested blocks of §9.2 work: an inline declaration beats any non-`!important` rule, so a base property written inline could never be overridden by the `:hover` or `@media` block beside it. A custom property (`--name`) is a declaration like any other and keeps its exact spelling, because custom property names are case-sensitive.
+Every declaration in that object becomes a **CSS rule**, not an inline style attribute — see §9.6 for the runtime, and below and §9.3 for a build. That is what makes the nested blocks of §9.2 work: an inline declaration beats any non-`!important` rule, so a base property written inline could never be overridden by the `:hover` or `@media` block beside it. A custom property (`--name`) is a declaration like any other and keeps its exact spelling, because custom property names are case-sensitive.
 
 **A declaration value may be reactive**: a `"${…}"` template, or a `{ "$ref": … }`. Both mean the same thing — a value the runtime resolves against the live scope and keeps current — and both are how a component renders in a value it cannot know until it runs, such as a row drawn in the typeface it names. The mechanism is §9.6.
 
 A **reactive value on a custom property, in a rule targeting the element itself**, is written inline under the author's own name and contributes no declaration to the rule. That is deliberate and it is what makes a repeater affordable: the indirection §9.6 describes puts a per-element variable name INTO the rule text, and rules are interned by their text, so a hundred rows each carrying their own value would be a hundred rules. Writing the author's own name inline leaves the rule text identical across rows, so they share one. The declaration that READS the variable — `font-family: var(--row-face, inherit)` — belongs to the element that owns the layout, and interns once. A rule targeting a DESCENDANT keeps the indirection, because a `var()` resolves from the nearest ancestor that set it and a shared descendant rule would otherwise read the wrong element's value.
+
+**A build carries a reactive value the same way.** It writes the declaration into the stylesheet as `property: var(--jx-s<hash>)`, the hash taken over the element's style handle (§9.2) and the value's source, and whatever writes the element sets that custom property inline: the prerendered HTML with the value resolved against the build-time scope, and a compiled page's binding or a component module's template with the live value. A reactive custom property in a rule targeting the element itself is set under the author's own name, as above, except on a component's host: there the rule reads it as `--x: var(--jx-s<hash>, inherit)`, because an inline `--x` would outrank the rule an instance writes for the same property, and the instance's own value has to win. The `inherit` keeps a host whose value resolves to nothing taking the value from around it. A component compiled outside a site build carries the same sheet: in the page that `compileElementPage` writes, or linked from the shadow root. The name depends only on the handle and the source, so every instance of a component definition and every row of a compiled repeater share the definition's one rule and each sets its own value on itself; a row the build expands from data it already has gets that row's values in a rule of its own. A page-level component instance declares its values in the page's rule for that instance rather than inline; in both places the instance's own style is a rule on its own handle, so it wins over the definition's where the two collide (§9.6). A value the build cannot resolve sets nothing, so on a page without script the declaration reads an unset property. A reactive value in a declaration-body at-rule (§9.2) belongs to no element, so a build drops it and says so (§9.3).
 
 **A number the host MEASURED is such a value**, and that is worth stating because its absence has twice been read as an exception. A floating panel's placement in viewport pixels reaches the scope as data like any other number — the measurement is the host's and belongs to the moment it was taken, but what the document does with it is an ordinary binding — so the declaration that positions the panel reads it there, and a document never has to assemble a `style` ATTRIBUTE to carry one. Two Studio surfaces did, on the belief that this paragraph did not cover them; `packages/studio/src/surfaces/block-action-bar.jxn` and `formula-palette.json` now bind the declaration, and each says so in its own `$description`.
 
@@ -1051,7 +1053,7 @@ A keyframes block nested inside `@media` or `@supports` keeps that wrapper. Insi
 
 The compiler extracts all static `style` definitions into a single `<style>` block in the document `<head>`.
 
-**A reactive declaration reaches a built page only where something keeps it current.** One in an element's own base style is written onto the element: the build resolves it where a build-time scope exists, and otherwise the compiled element binds it (§9.1). Any other resolves against a live scope that no static stylesheet has, so a static emitter drops it. That covers a value inside a nested selector or at-rule block, one in content passed to a component's slot that the build cannot resolve, and any in the project's `style` block. The drop used to be silent, so a document was right in the editor and simply unstyled in the built page. `jx build` and the compiler's single-document CLI report each dropped declaration once, by property, source, selector and the style-object keys that lead to it, with the pages and components it was built into, or `project.json`. A drop is a warning, never a build failure. A value in a `@keyframes` stop is not reported, because §9.2 drops it in every tier. A project's own `style` block cannot carry a reactive value at all: it becomes the site stylesheet at build time, with no scope to resolve against, so the project schema does not admit one where the document schema does. It refuses a string containing `${` and an object carrying `$ref`, so `jx validate` and Studio report one before a build does.
+**A reactive declaration reaches a built page only where something keeps it current.** One in a rule scoped to an element, at any depth and as a template or a `$ref`, is read through a custom property the element carries (§9.1): the build sets it where a build-time scope exists, and otherwise the compiled element binds it. Any other has no element to carry it, so a static emitter drops it. That covers a value in a declaration-body at-rule, and any in the project's `style` block. The drop used to be silent, so a document was right in the editor and simply unstyled in the built page. `jx build` and the compiler's single-document CLI report each dropped declaration once, by property, source, selector and the style-object keys that lead to it, with the pages and components it was built into, or `project.json`. A drop is a warning, never a build failure. A value in a `@keyframes` stop is not reported, because §9.2 drops it in every tier. A project's own `style` block cannot carry a reactive value at all: it becomes the site stylesheet at build time, with no scope to resolve against, so the project schema does not admit one where the document schema does. It refuses a string containing `${` and an object carrying `$ref`, so `jx validate` and Studio report one before a build does.
 
 ### 9.4 Named Media Breakpoints (`$media`)
 
@@ -1975,9 +1977,9 @@ One boundary separates the two sides. The interpreter asks rule 1 only within a 
 
 ### 16.10 Adopting a Prerendered Instance
 
-> **Status: Pending.** A prerendered instance is replaced when its element upgrades, in every tier; nothing adopts the nodes the build wrote. The compiled element clears its children and renders its own tree (`emitElementModule` in `packages/compiler/src/targets/compile-element.ts`), and the interpreter treats every existing child as slot content and clears the host (`packages/runtime/src/runtime.ts`).
+> **Status: Pending.** A prerendered instance is replaced when its element upgrades, in every tier; nothing adopts the nodes the build wrote. The one instance that is kept is a finished `data-jx-static` one, which has nothing to draw again ([compiler.md](./compiler.md) §4.4). The compiled element clears its children and renders its own tree (`emitElementModule` in `packages/compiler/src/targets/compile-element.ts`), and the interpreter treats every existing child as slot content and clears the host (`packages/runtime/src/runtime.ts`).
 
-A built page carries each live component instance as markup: the definition rendered with that instance's props, its repeaters' initial rows and the initial value of state a handler writes ([compiler.md](./compiler.md) §8.1). When the element's module loads, the element **replaces** that markup: it clears its children, or its shadow root, and renders its own tree, in one synchronous pass, so the browser does not paint between the two. The build keeps the two renders the same markup, which makes the prerender a first paint that does not move.
+A built page carries each live component instance as markup: the definition rendered with that instance's props, its repeaters' initial rows and the initial value of state a handler writes ([compiler.md](./compiler.md) §8.1). When the element's module loads, the element **replaces** that markup: it clears its children, or its shadow root, and renders its own tree, in one synchronous pass, so the browser does not paint between the two (a finished static instance is the exception, [compiler.md](./compiler.md) §4.4). The build keeps the two renders the same markup, which makes the prerender a first paint that does not move.
 
 It is not the same nodes. Whatever was done to a prerendered node before the upgrade is lost with it: focus, a value typed into a field, an inner scroll offset, a `<details>` the visitor toggled, media playback, a running transition, and an observer another script attached. A light-DOM instance recovers the children it was given from its brackets, not from the host's children (§8.5), so those nodes do survive.
 
@@ -3324,6 +3326,8 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.11.12-draft** (2027-01-02) — §11.2b: IndexedDB entries may share a database, each with its own store; a connection gives way to an upgrade and opens again when next used, and getStore takes the transaction's options.
+- **0.11.11-draft** (2027-01-02) — §11.2: built pages and components resolve every built-in data prototype the interpreter does; a component reads storage and cookies before it takes its props, so a supplied prop wins and is stored; and storage or cookies the browser refuses leave an entry at its default.
 - **0.11.10-draft** (2027-01-01) — §6.1: the interpreter writes an element property or instance prop from one whole expression with the expression’s own type.
 - **0.11.9-draft** (2027-01-01) — A Jx Notation writer refuses a document it cannot read back.
 - **0.11.8-draft** (2027-01-01) — §19.9: under trace, an unpicked target makes the steps that need it perform nothing, on every aggregate item, and a step left with no value reports none.
@@ -3526,4 +3530,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.11.10-draft — subject to revision_
+_Jx Specification v0.11.12-draft — subject to revision_

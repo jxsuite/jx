@@ -159,6 +159,10 @@ export function createEditBuffer(opts: EditBufferOptions): EditBuffer {
 
   /** Write a pending value without recording history (shared by user edits and undo/redo). */
   const writeCell = (rowKey: string, field: string, value: GridCellValue) => {
+    // The mark said what was wrong with the old value.
+    if (value !== null) {
+      clearCellError(rowKey, field);
+    }
     const insertCells = state.inserts.get(rowKey);
     if (insertCells) {
       if (value === null) {

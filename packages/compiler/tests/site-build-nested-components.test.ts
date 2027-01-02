@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildSite } from "../src/site/site-build";
+import { styleVariable } from "../src/shared";
 import type { JsonValue } from "@jxsuite/schema/types";
 
 /** @param {string} root - @param {string} path @param {JsonValue} obj */
@@ -90,7 +91,7 @@ describe("buildSite — a component instance inside another component's children
 
   it("expands the slotted instance, as before", () => {
     expect(bodyOf(TMP)).toContain(
-      "<div><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip></div>",
+      "<div><!--jx-slot 1 --><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip><!--/jx-slot 1--></div>",
     );
   });
 
@@ -104,9 +105,9 @@ describe("buildSite — a component instance inside another component's children
     expect(bodyOf(TMP)).toBe(
       "<div>" +
         "<inner-chip data-jx-static><span>[PAGE-LEVEL]</span></inner-chip>" +
-        "<outer-box data-jx-static><h2>Outer</h2>" +
+        '<outer-box data-jx-slots="1" data-jx-static><h2>Outer</h2>' +
         "<inner-chip data-jx-static><span>[NESTED]</span></inner-chip>" +
-        "<div><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip></div>" +
+        "<div><!--jx-slot 1 --><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip><!--/jx-slot 1--></div>" +
         "</outer-box></div>",
     );
   });
@@ -171,6 +172,7 @@ describe("buildSite — two levels of nesting and a per-instance host style", ()
         { $props: { name: "page", size: "32px" }, tagName: "lcb-icon" },
         { $props: { title: "Outer" }, tagName: "lcb-card" },
         { tagName: "lcb-icon" },
+        { style: { height: "40px" }, tagName: "lcb-icon" },
       ],
       tagName: "div",
       title: "library",
@@ -192,13 +194,27 @@ describe("buildSite — two levels of nesting and a per-instance host style", ()
     );
   });
 
-  it("writes the nested icon's host style on the element, resolved against its own props", () => {
+  /** The custom properties the icon's sheet reads its two reactive declarations through. */
+  const height = styleVariable("lcb-icon", "${state.size}");
+  const mask = styleVariable("lcb-icon", "${'var(--icon-' + state.name + ')'}");
+
+  it("sets the nested icon's variables on the element, resolved against its own props", () => {
     // The mask and the size are the two declarations that were missing entirely when nested — an
     // Invisible icon. `mask-image` reads the prop the BUTTON passed, which the CARD chose.
     expect(bodyOf(TMP)).toContain(
-      '<lcb-icon class="lcb-button-0" style="height: 24px; mask-image: var(--icon-phone)" ' +
+      `<lcb-icon class="lcb-button-0" style="${height}: 24px; ${mask}: var(--icon-phone)" ` +
         "data-jx-static></lcb-icon>",
     );
+    const css = readFileSync(resolve(TMP, "dist/components/lcb-icon.css"), "utf8");
+    expect(css).toContain(`height: var(${height}); mask-image: var(${mask})`);
+  });
+
+  it("writes no declaration inline on any element", () => {
+    const inline = [...bodyOf(TMP).matchAll(/style="([^"]*)"/g)].flatMap(([, value]) =>
+      value!.split("; ").map((declaration) => declaration.split(":")[0]!),
+    );
+    expect(inline.length).toBeGreaterThan(0);
+    expect(inline.filter((name) => !name.startsWith("--"))).toEqual([]);
   });
 
   it("keeps the nested instance's own class handle, so its stylesheet rule still reaches it", () => {
@@ -209,22 +225,64 @@ describe("buildSite — two levels of nesting and a per-instance host style", ()
   it("gives the page-level icon the same values, through the page's own style pass", () => {
     const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
     expect(html).toContain('<lcb-icon class="jx-0" data-jx-static></lcb-icon>');
-    expect(html).toContain(".jx-0 { height: 32px; mask-image: var(--icon-page) }");
+    expect(html).toContain(`.jx-0 { ${height}: 32px; ${mask}: var(--icon-page) }`);
   });
 
   it("resolves a page-level instance's host style from the defaults when it passes no props", () => {
-    /* A template declaration is dropped from the component stylesheet, so this is the only route
-       by which the default mask and size reach a static page. The resolution was guarded on
-       `$props`, and an instance taking the definition's defaults had no size and no mask at page
-       level while the same instance one level down had both. */
+    /* The component sheet reads the property either way, so this is the only route by which the
+       default mask and size reach a static page. The resolution was guarded on `$props`, and an
+       instance taking the definition's defaults had no size and no mask at page level while the
+       same instance one level down had both. */
     const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
     expect(html).toContain('<lcb-icon class="jx-1" data-jx-static></lcb-icon>');
-    expect(html).toContain(".jx-1 { height: 16px; mask-image: var(--icon-arrow) }");
+    expect(html).toContain(`.jx-1 { ${height}: 16px; ${mask}: var(--icon-arrow) }`);
+  });
+
+  it("an instance's own height wins over the definition's reactive one", () => {
+    const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
+    // The instance's rule is a class on its handle; the definition's is a type selector.
+    expect(html).toContain(`.jx-2 { ${height}: 16px; ${mask}: var(--icon-arrow); height: 40px }`);
+    expect(html).toContain(`height: var(${height})`);
   });
 
   it("ships no JavaScript for a static library", () => {
     const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
     expect(html).not.toContain("<script");
+  });
+});
+
+// ── A host value that holds template syntax ──────────────────────────────────
+
+describe("buildSite — a resolved host value that holds `${`", () => {
+  const TMP = resolve(import.meta.dir, "__test-site-host-value-data__");
+  let errors: string[] = [];
+
+  beforeAll(async () => {
+    rmSync(TMP, { force: true, recursive: true });
+    writeJSON(TMP, "project.json", { build: { outDir: "./dist" }, name: "data" });
+    writeJSON(TMP, "components/tag-note.json", {
+      state: { parts: ["$", "{1 + 1}"] },
+      style: { "--note": "${state.parts.join('')}" },
+      tagName: "tag-note",
+    });
+    writeJSON(TMP, "pages/index.json", {
+      $layout: false,
+      children: [{ tagName: "tag-note" }],
+      tagName: "div",
+    });
+    ({ errors } = await buildSite(TMP, { verbose: false }));
+  });
+
+  afterAll(() => {
+    rmSync(TMP, { force: true, recursive: true });
+  });
+
+  it("is data, and the page's style pass does not evaluate it", () => {
+    expect(errors).toEqual([]);
+    const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
+    const note = styleVariable("tag-note", "${state.parts.join('')}");
+    expect(html).toContain(`.jx-0 { ${note}: $\u200B{1 + 1} }`);
+    expect(html).not.toContain(`${note}: 2`);
   });
 });
 
@@ -264,8 +322,9 @@ describe("buildSite — two page-level instances sharing a class", () => {
     // The author's class was the handle, so both icons rendered the second mask (spec.md §9.2).
     expect(html).toContain('<lcb-icon class="icon jx-0" data-jx-static></lcb-icon>');
     expect(html).toContain('<lcb-icon class="icon jx-1" data-jx-static></lcb-icon>');
-    expect(html).toContain(".jx-0 { mask-image: var(--icon-phone) }");
-    expect(html).toContain(".jx-1 { mask-image: var(--icon-mail) }");
+    const mask = styleVariable("lcb-icon", "${'var(--icon-' + state.name + ')'}");
+    expect(html).toContain(`.jx-0 { ${mask}: var(--icon-phone) }`);
+    expect(html).toContain(`.jx-1 { ${mask}: var(--icon-mail) }`);
     expect(html).not.toContain(".icon {");
   });
 });

@@ -14,12 +14,11 @@ import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import { getPlatform } from "../platform";
 import { showConfirmDialog } from "../ui/layers";
-import { showProgressModal } from "../ui/progress-modal";
+import { installDependencies } from "./ensure-deps";
 import { notify } from "../services/notify";
 import { clearSyncProblemIfLevel, syncProblemKey } from "../publish/sync-problem";
 import { projectState } from "../store";
 import { JXSUITE_PREFIX, applyJxsuiteUpdate, checkJxsuiteUpdate } from "./jxsuite-update";
-import { noteMigration } from "./migration-note";
 import type { GitStatusResult } from "../types";
 
 /* `package-lock.json` too: a project installed with npm commits that lockfile, and the cloud host
@@ -211,24 +210,7 @@ async function syncPackagesAfterPull(): Promise<void> {
     await applyJxsuiteUpdate(outdated);
     return;
   }
-  if (!platform.installDependencies) {
-    return;
-  }
-  const progress = showProgressModal({
-    status: "Installing dependencies…",
-    title: "Syncing dependencies",
-  });
-  try {
-    const result = await platform.installDependencies();
-    if (result.ok) {
-      progress.done();
-      noteMigration(result);
-    } else {
-      progress.fail(result.log ?? "Install failed");
-    }
-  } catch (error) {
-    progress.fail(errorMessage(error));
-  }
+  await installDependencies("Syncing dependencies");
 }
 
 /**
@@ -304,9 +286,10 @@ async function snapshotPackageFiles(): Promise<(string | null)[]> {
 
 /**
  * Pull with automatic recovery from conflicts caused by Studio's own package updates. Throws only
- * when the pull genuinely fails for reasons recovery can't (or shouldn't) fix.
+ * when the pull genuinely fails for reasons recovery can't (or shouldn't) fix. Answers with the
+ * status read after its fetch, which says what there was to pull, or null when that read failed.
  */
-export async function pullWithPackageSync(): Promise<void> {
+export async function pullWithPackageSync(): Promise<GitStatusResult | null> {
   const platform = getPlatform();
   const before = await snapshotPackageFiles();
 
@@ -323,7 +306,7 @@ export async function pullWithPackageSync(): Promise<void> {
     const plan = await planPackageDiscard(status);
     if (!planIsEmpty(plan) && plan.automated) {
       await discardPullAndSync(plan);
-      return;
+      return status;
     }
   }
 
@@ -331,12 +314,40 @@ export async function pullWithPackageSync(): Promise<void> {
     await platform.gitPull();
   } catch (error) {
     await recoverAfterFailedPull(error);
-    return;
+    return status;
   }
   const after = await snapshotPackageFiles();
   if (before.some((content, i) => content !== after[i])) {
     await syncPackagesAfterPull();
   }
+  return status;
+}
+
+/**
+ * Say what a pull nobody asked for brought in: it changed the branch's files and, where the branch
+ * had commits of its own, its history. Nothing is said when the pull left the branch behind, or
+ * brought nothing.
+ */
+async function announceOpenPull(waiting: GitStatusResult | null): Promise<void> {
+  if (!waiting || waiting.behind === 0) {
+    return;
+  }
+  let now: GitStatusResult;
+  try {
+    now = await getPlatform().gitStatus();
+  } catch {
+    return;
+  }
+  if (now.behind > 0) {
+    return;
+  }
+  // No count: the pull fetches again itself, so the status read before it can name too few.
+  const brought = `Brought new commits from the remote into ${waiting.branch}.`;
+  // One sentence pair: a toast draws its message and no detail.
+  notify.success(now.ahead > 0 ? `${brought} Push to send your own commits up.` : brought, {
+    key: "project.sync",
+    source: "Source Control",
+  });
 }
 
 /**
@@ -365,7 +376,8 @@ export async function autoSyncProjectOnOpen(): Promise<void> {
   }
   notify.info("Syncing project…", { key: "project.sync", source: "Source Control" });
   try {
-    await pullWithPackageSync();
+    const waiting = await pullWithPackageSync();
+    await announceOpenPull(waiting);
     await clearSyncProblemIfLevel(key);
   } catch (error) {
     // A skipped sync leaves the project behind its remote, which is a state to FIX rather than

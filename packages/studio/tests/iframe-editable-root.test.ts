@@ -521,6 +521,15 @@ describe("the beforeinput chokepoint", () => {
     expect(beforeInput(p, "historyUndo")).toBe(true);
   });
 
+  test("an entry field holding typing keeps the engine's own undo and redo", () => {
+    const { container } = mount(TWO_BLOCKS);
+    const p = nth(container, "p");
+    caretInto(p, 3);
+    p.dataset.jxFieldTyped = "";
+    expect(beforeInput(p, "historyUndo")).toBe(false);
+    expect(beforeInput(p, "historyRedo")).toBe(false);
+  });
+
   test("input with no resolvable position is refused", () => {
     const { container } = mount(`${TWO_BLOCKS}<div>chrome</div>`);
     const chrome = nth(container, "div");

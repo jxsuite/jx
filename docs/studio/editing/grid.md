@@ -28,10 +28,10 @@ Grid turns tabular content into a spreadsheet on the canvas: rows and columns, r
 A grid's tab has no page settings, so the Inspector's Page tab stays empty there. A page's title and description are edited on the page, or as columns in the Pages grid.
 
 - **A CSV file**: open it from **Files** (or Quick Access); spreadsheet files open straight into Grid.
-- **A content collection**: right-click the collection's folder in **Files** and choose **Edit Collection in Grid**.
+- **A content collection**: open it in the **[Content workspace](/docs/studio/projects/browse)** and click **Edit in grid**, or right-click the collection's folder in **Files** and choose **Edit Collection in Grid**.
 - **All pages**: right-click the `pages` folder and choose **Edit Pages in Grid**.
 - **The redirect table**: press :kbd[⌘K] and type `>Edit Redirects`. Your site's redirect rules are a table, so they open as one; everything on this page applies to them. The rules themselves are described in **[Project settings](/docs/studio/projects/settings)**.
-- **From Project settings**: the **Open Data Grid** button in the data sections opens a picker that lists pages, every collection, and connected database tables in one place.
+- **From Project settings**: the **Open Data Grid** button in the data sections opens a picker that lists pages, every collection kept as a folder of entries, and connected database tables in one place. A collection stored in one CSV file opens from **Edit in grid** on its Content home.
 
 ## Edit cells
 
@@ -50,7 +50,7 @@ Edited cells are highlighted, and nothing touches your files yet. Everything wai
 - :kbd[Delete] or :kbd[Backspace] clears the selected cells, as one undoable step.
 - **Fill Down** copies the range's first row into every row below it (:kbd[⌘D] / :kbd[Ctrl+D]).
 - **Replace** opens find & replace across all text cells; **Replace All** buffers the whole replacement as one undoable change; save to apply it.
-- **Filter rows** searches across every column, including ones you've hidden, because the rows still carry those values.
+- **Filter rows** searches across every column, including ones you've hidden, because the rows still carry those values. While any filter is holding rows back, the count in the toolbar reads like "2 of 40 rows".
 - In a file or collection grid, column headers have their own filter boxes (except on/off columns), and clicking a header's sort arrow re-sorts what's on screen. Those are quick looks, not part of the arrangement Studio remembers.
 - Drag column headers, or use the move buttons in **View** › **Columns**, to reorder them and drag their edges to resize. Those do stick, along with everything in the next section.
 
@@ -92,7 +92,7 @@ The same four verbs are in the Command Bar (:kbd[⌘K]) whenever a grid or the C
 
 ## Save, in one batch
 
-Nothing writes until you click **Save**, and the button counts your pending changes (:kbd[⌘S] / :kbd[Ctrl+S] does the same). On save, Studio checks required cells, confirms any deletions, writes everything, and reports what saved. If a change can't be written, that cell stays pending with the reason attached; fix it and save again. The changes count on the **Publish** workspace tab updates as soon as the save lands, the same as saving a page.
+Nothing writes until you click **Save**, and the button counts your pending changes (:kbd[⌘S] / :kbd[Ctrl+S] does the same). On save, Studio checks required cells (an empty one is outlined, in new rows too, and the message names the columns), confirms any deletions, writes everything, and reports what saved. If a change can't be written, that cell stays pending with the reason attached; fix it and save again. The changes count on the **Publish** workspace tab updates as soon as the save lands, the same as saving a page.
 
 While a save runs, the grid you're saving is read-only and its edit buttons are disabled; the rest of Studio stays usable. A save that takes more than a moment shows in the **Activity** tab of the Bottom dock, and if it fails, the reason is a Problem you can open.
 

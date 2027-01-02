@@ -210,7 +210,12 @@ export async function runRenameCascade(
   // ── The candidates: what moves, what the graph says refers to it, the configuration ──
   const moved = entries.filter((entry) => within(entry.path, from));
   const movedFiles = moved.filter((entry) => !entry.isDir).map((entry) => entry.path);
-  const referrers = host.referrersOf(movedFiles);
+  /* The graph's edges are file references. A link to a page names its address, so when a page moves
+     every document is read. */
+  const movesPages = movedFiles.some(
+    (path) => within(path, "pages") && /\.(?:md|jxn|json)$/u.test(path),
+  );
+  const referrers = movesPages ? null : host.referrersOf(movedFiles);
   const candidates = new Set<string>();
   for (const entry of entries) {
     const named =
@@ -256,6 +261,7 @@ export async function runRenameCascade(
     absFrom: abs(from),
     absTo: abs(to),
     documents: [...candidates].toSorted().map((path) => abs(path)),
+    folderFiles: top.isDir ? movedFiles.map((path) => path.slice(from.length + 1)) : [],
     load,
     mounts: formats?.mounts ?? [],
     phase: "before",
@@ -291,7 +297,11 @@ export async function runRenameCascade(
       }
       const rewrite: BufferRewrite = {
         bufferRev,
-        changes: planned.changes.map((change) => ({ from: change.from, to: change.to })),
+        changes: planned.changes.map((change) =>
+          change.refType === "href"
+            ? { from: change.from, link: true, to: change.to }
+            : { from: change.from, to: change.to },
+        ),
         path,
       };
       if (planned.tagCount > 0 && plan.tagRename !== null) {

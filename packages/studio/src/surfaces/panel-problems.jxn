@@ -148,7 +148,7 @@ div part=panel {
             maxWidth "34ch"
             lineHeight "1.5"
         }
-        "& [part=\"empty-detail\"]" fontSize="var(--jx-text-sm)" opacity="0.8"
+        "& [part=\"empty-detail\"]" fontSize="var(--jx-text-sm)"
         "@(forced-colors: active)" {
             "& [part=\"row\"]" {
                 $description "The severity bar, redrawn. In forced colours every author colour is replaced by one from the user's palette, so the four left-edge colours collapse into one and the row loses the marker `styles/forced-colors.css` restored for `.problem-row` while this surface was lit."

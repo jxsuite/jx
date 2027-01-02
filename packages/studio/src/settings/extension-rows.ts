@@ -122,3 +122,12 @@ export function buildRows(packages: PackageInfo[] | null = null): ExtensionRow[]
 
   return rows;
 }
+
+/**
+ * The catalogued extensions that read the `content` section and are all off, or an empty list when
+ * one is on, and when the catalogue names none (nothing can be said then).
+ */
+export function contentReadersOff(): ExtensionRow[] {
+  const readers = buildRows().filter((row) => row.sections.includes("content"));
+  return readers.some((row) => row.enabled) ? [] : readers;
+}

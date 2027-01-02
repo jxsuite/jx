@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/protocol",
-  "version": "8.3.1",
+  "version": "8.3.2",
   "description": "The Studio Backend Protocol — wire types and the canonical route table every Jx Studio backend implements",
   "license": "MIT",
   "repository": {
@@ -37,6 +37,7 @@
     "test:coverage": "bun test --isolate --coverage"
   },
   "dependencies": {
-    "@jxsuite/schema": "workspace:^"
+    "@jxsuite/schema": "workspace:^",
+    "@jxsuite/site": "workspace:^"
   }
 }

@@ -2194,6 +2194,17 @@ export function releaseCanvasHosts(root: HTMLElement): number {
    nothing, which `tests/reachability.test.ts` refuses on principle — and the honest measure was
    already there: {@link releaseCanvasHosts} RETURNS how many it released. */
 
+/**
+ * Release every live host, so the next render of each pane loads a fresh frame. A custom element
+ * registry cannot forget a tag, so a frame that defined a component since deleted keeps drawing
+ * it.
+ */
+export function releaseAllCanvasHosts(): void {
+  for (const host of new Set(liveHosts)) {
+    releaseHost(host);
+  }
+}
+
 function ensureHost(canvasEl: HTMLElement): HostState {
   // Read the platform's canvasUrl when one is registered; otherwise fall back to the default. The
   // Dev server leaves it unset, and some tests mount without a platform registered.

@@ -147,6 +147,8 @@ export async function bootStudio(opts: {
   }));
 
   void mock.module("../src/editor/shortcuts.ts", () => ({
+    focusActivePane: () => {},
+    settleKeyboard: () => {},
     // The registry is the first argument now; the STAGE-context reader is the second — it takes a
     // Surface, because a wheel belongs to the stage the pointer is over rather than to the pane
     // The keyboard is in.
@@ -201,6 +203,7 @@ export async function bootStudio(opts: {
       captured.canvasRenderCtx = ctx;
     },
     redefineElementOnCanvases: mock(() => 0),
+    replaceCanvasRealms: mock(() => Promise.resolve()),
     registerSelectionSetCommand: mock(() => {}),
     renderCanvas: mock(() => {}),
     renderOverlays: mock(() => {}),

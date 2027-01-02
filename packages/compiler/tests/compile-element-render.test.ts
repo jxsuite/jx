@@ -19,8 +19,9 @@ import { isBoolean, isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxDocument } from "@jxsuite/schema/types";
 import { Window } from "happy-dom";
 import type { Element, HTMLElement } from "happy-dom";
-import { compileElement } from "../src/targets/compile-element";
+import { compileElement, compileElementPage } from "../src/targets/compile-element";
 import { buildSite } from "../src/site/site-build";
+import { styleVariable } from "../src/shared";
 
 const TMP = resolve(import.meta.dir, "__test-element-render__");
 
@@ -230,6 +231,180 @@ describe("compiled element — a value-returning handler", () => {
       setTimeout(r, 20);
     });
     expect(el.querySelector("#open")?.textContent).toBe("true");
+  });
+});
+
+describe("compiled element — reactive styles are variables", () => {
+  test("the host and a child hold their values as custom properties and follow state", async () => {
+    const { files } = await compileElement({
+      children: [
+        { onclick: { $ref: "#/state/recolor" }, style: { color: "${state.c}" }, tagName: "button" },
+      ],
+      state: {
+        c: "red",
+        recolor: { $prototype: "Function", body: "state.c = 'blue';" },
+      },
+      style: { ":hover": { height: "${state.c === 'red' ? '1px' : '2px'}" } },
+      tagName: "ls-tinted",
+    });
+    writeFileSync(resolve(TMP, "tinted.js"), files[0]!.content, "utf8");
+    await import(resolve(TMP, "tinted.js"));
+    win.document.body.innerHTML = "<ls-tinted></ls-tinted>";
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+    // SAFETY: happy-dom builds both tags as HTML elements, which is what carries `style`.
+    const el = rendered(win.document.querySelector("ls-tinted"), "ls-tinted") as HTMLElement;
+    // SAFETY: as above.
+    const child = rendered(el.querySelector("button"), "button") as HTMLElement;
+    const hostName = styleVariable("ls-tinted", "${state.c === 'red' ? '1px' : '2px'}");
+    const childName = styleVariable("ls-tinted-0", "${state.c}");
+    expect(el.style.getPropertyValue(hostName)).toBe("1px");
+    expect(child.style.getPropertyValue(childName)).toBe("red");
+
+    child.dispatchEvent(new win.Event("click", { bubbles: true }));
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+
+    expect(el.style.getPropertyValue(hostName)).toBe("2px");
+    expect(child.style.getPropertyValue(childName)).toBe("blue");
+    // No declaration is written inline, on either element.
+    for (const node of [el, child]) {
+      expect(node.style.getPropertyValue("color")).toBe("");
+      expect(node.style.getPropertyValue("height")).toBe("");
+    }
+  });
+});
+
+/** Compile one definition, load its module into the page and mount `markup`. */
+async function mountDefinition(name: string, doc: JxDocument, markup: string) {
+  const { files } = await compileElement(doc);
+  writeFileSync(resolve(TMP, `${name}.js`), files.at(-1)!.content, "utf8");
+  await import(resolve(TMP, `${name}.js`));
+  win.document.body.innerHTML = markup;
+  await new Promise((r) => {
+    setTimeout(r, 20);
+  });
+  return files;
+}
+
+describe("compiled element: one style attribute", () => {
+  test("an element and a row keep both the author's style and their variables", async () => {
+    await mountDefinition(
+      "merged",
+      {
+        children: [
+          {
+            attributes: { style: "margin-left: ${state.m}" },
+            style: { color: "${state.c}" },
+            tagName: "b",
+          },
+          {
+            children: {
+              $prototype: "Array",
+              items: { $ref: "#/state/rows" },
+              map: {
+                attributes: { style: "margin-top: 2px" },
+                style: { color: "${$map.item}" },
+                tagName: "i",
+              },
+            },
+            tagName: "p",
+          },
+          {
+            attributes: { style: { $ref: "#/state/bound" } },
+            style: { color: "${state.c}" },
+            tagName: "u",
+          },
+          { attributes: { style: "${state.bound}" }, style: { color: "${state.c}" }, tagName: "s" },
+        ],
+        state: { bound: "padding-left: 3px", c: "red", m: "4px", rows: ["blue"] },
+        tagName: "ls-merged",
+      },
+      "<ls-merged></ls-merged>",
+    );
+    const el = rendered(win.document.querySelector("ls-merged"), "ls-merged");
+    // SAFETY: happy-dom builds both tags as HTML elements, which is what carries `style`.
+    const own = rendered(el.querySelector("b"), "b") as HTMLElement;
+    // SAFETY: as above.
+    const row = rendered(el.querySelector("i"), "i") as HTMLElement;
+    expect(own.style.getPropertyValue("margin-left")).toBe("4px");
+    expect(own.style.getPropertyValue(styleVariable("ls-merged-0", "${state.c}"))).toBe("red");
+    expect(row.style.getPropertyValue("margin-top")).toBe("2px");
+    expect(row.getAttribute("style")).toContain(": blue");
+    for (const tag of ["u", "s"]) {
+      const style = rendered(el.querySelector(tag), tag).getAttribute("style");
+      expect(style).toMatch(/^--jx-s\w+: red; padding-left: 3px$/);
+    }
+  });
+});
+
+describe("compiled element: an instance's own custom property", () => {
+  test("falls back to the inherited value when the definition's resolves to nothing", async () => {
+    const files = await mountDefinition(
+      "inherits",
+      { state: { accent: null }, style: { "--accent": "${state.accent}" }, tagName: "ls-inherits" },
+      "",
+    );
+    expect(files[0]!.sheet()).toMatch(/--accent: var\(--jx-s[0-9a-z]+, inherit\)/);
+  });
+
+  test("outranks the definition's reactive one after the module runs", async () => {
+    const files = await mountDefinition(
+      "sized",
+      { state: { size: "16px" }, style: { "--x": "${state.size}" }, tagName: "ls-sized" },
+      "",
+    );
+    win.document.head.innerHTML = `<style>${files[0]!.sheet()}.mine { --x: 3px }</style>`;
+    win.document.body.innerHTML = '<ls-sized class="mine"></ls-sized><ls-sized></ls-sized>';
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+    const [mine, plain] = win.document.querySelectorAll("ls-sized");
+    expect(win.getComputedStyle(mine!).getPropertyValue("--x")).toBe("3px");
+    expect(win.getComputedStyle(plain!).getPropertyValue("--x")).toBe("16px");
+    win.document.head.innerHTML = "";
+  });
+});
+
+describe("compileElementPage: the page carries the sheets", () => {
+  const styled = (tagName: string): JxDocument => ({
+    children: [{ style: { color: "${state.c}" }, tagName: "b" }],
+    state: { c: "red", w: "7px" },
+    style: { width: "${state.w}" },
+    tagName,
+  });
+
+  test("the reactive declarations of a host and its child take effect", async () => {
+    const { files, html } = await compileElementPage(styled("ls-paged"));
+    writeFileSync(resolve(TMP, "paged.js"), files.at(-1)!.content, "utf8");
+    await import(resolve(TMP, "paged.js"));
+    win.document.head.innerHTML = html.slice(html.indexOf("<style>"), html.indexOf("</head>"));
+    win.document.body.innerHTML = "<ls-paged></ls-paged>";
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+    const el = rendered(win.document.querySelector("ls-paged"), "ls-paged");
+    const child = rendered(el.querySelector("b"), "b");
+    expect(win.getComputedStyle(el).getPropertyValue("width")).toBe("7px");
+    expect(win.getComputedStyle(child).getPropertyValue("color")).toBe("red");
+    win.document.head.innerHTML = "";
+  });
+
+  test("a shadow root links a sheet holding them", async () => {
+    const { files } = await compileElementPage({ ...styled("ls-shaded"), $shadow: "open" });
+    writeFileSync(resolve(TMP, "shaded.js"), files.at(-1)!.content, "utf8");
+    await import(resolve(TMP, "shaded.js"));
+    win.document.body.innerHTML = "<ls-shaded></ls-shaded>";
+    await new Promise((r) => {
+      setTimeout(r, 20);
+    });
+    const el = rendered(win.document.querySelector("ls-shaded"), "ls-shaded");
+    const link = rendered(el.shadowRoot!.querySelector("link"), "link");
+    const sheet = decodeURIComponent(link.getAttribute("href")!.slice("data:text/css,".length));
+    expect(sheet).toContain(`width: var(${styleVariable("ls-shaded", "${state.w}")})`);
+    expect(sheet).toContain(`color: var(${styleVariable("ls-shaded-0", "${state.c}")})`);
   });
 });
 
@@ -1380,5 +1555,82 @@ describe("compiled element: Request fetch", () => {
 
     expect(seen[0]!.signal.aborted).toBe(true);
     expect(el.state.d).toBeNull();
+  });
+});
+
+describe("compiled element — an instance the build finished (compiler.md §4.4)", () => {
+  // A fully static definition loads its module where another instance of it is drawn client-side.
+  const load = async (tag: string, slot: boolean, shadow = false) => {
+    const { files } = await compileElement({
+      ...(shadow && { $shadow: "open" as const }),
+      // Named after a prop, so the attribute the build wrote must not read as a supplied one.
+      attributes: { name: "${state.name}" },
+      children: [
+        { tagName: "b", textContent: "${state.name}" },
+        { tagName: "i", textContent: "${state.price}" },
+        ...(slot ? [{ tagName: "slot" }] : []),
+      ],
+      state: { name: "none", price: 0 },
+      tagName: tag,
+    });
+    writeFileSync(resolve(TMP, `${tag}.js`), files[0]!.content, "utf8");
+    await import(resolve(TMP, `${tag}.js`));
+  };
+  const finished = (tag: string) => {
+    win.document.body.innerHTML = `<div><${tag} name="Apple" data-jx-static><b>Apple</b><i>3</i></${tag}></div>`;
+    // SAFETY: happy-dom builds the tag as an HTML element, and the module bridges `price` onto it.
+    return rendered(win.document.querySelector(tag), tag) as HTMLElement & { price: number };
+  };
+
+  test("keeps its markup and attributes on upgrade and on re-insertion", async () => {
+    await load("ls-kept", false);
+    const el = finished("ls-kept");
+    expect(el.textContent).toBe("Apple3");
+    expect(el.getAttribute("name")).toBe("Apple");
+
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    expect(el.textContent).toBe("Apple3");
+  });
+
+  test("draws from state once a property is written", async () => {
+    await load("ls-written", false);
+    const el = finished("ls-written");
+    el.price = 9;
+
+    expect(el.querySelector("i")?.textContent).toBe("9");
+    expect(el.querySelectorAll("b")).toHaveLength(1);
+    expect(Object.hasOwn(el.dataset, "jxStatic")).toBe(false);
+  });
+
+  test("draws a slotted instance again with the children it was given", async () => {
+    await load("ls-slotted", true);
+    win.document.body.innerHTML =
+      '<ls-slotted data-jx-static data-jx-slots="1"><b>Apple</b><i>3</i><!--jx-slot 1 --><em>given</em><!--/jx-slot 1--></ls-slotted>';
+    // SAFETY: happy-dom builds the tag as an HTML element, and the module bridges `price` onto it.
+    const el = rendered(win.document.querySelector("ls-slotted"), "ls-slotted") as HTMLElement & {
+      price: number;
+    };
+    el.price = 9;
+
+    expect(el.querySelector("i")?.textContent).toBe("9");
+    expect(el.querySelectorAll("em")).toHaveLength(1);
+  });
+
+  test("a shadow definition with a slot draws a property write", async () => {
+    await load("ls-shadowed", true, true);
+    const el = finished("ls-shadowed");
+    el.price = 9;
+
+    expect(el.shadowRoot?.querySelector("i")?.textContent).toBe("9");
+  });
+
+  test("an instance that arrives without the stamp draws its defaults", async () => {
+    await load("ls-bare", false);
+    win.document.body.innerHTML = "<ls-bare></ls-bare>";
+    const el = rendered(win.document.querySelector("ls-bare"), "ls-bare");
+
+    expect(el.querySelector("b")?.textContent).toBe("none");
   });
 });

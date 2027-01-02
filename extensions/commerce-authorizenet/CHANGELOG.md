@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.3](https://github.com/jxsuite/jx/compare/commerce-authorizenet-v1.1.2...commerce-authorizenet-v1.1.3) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/commerce bumped to 1.1.3
+    * @jxsuite/schema bumped to 10.0.0
+  * devDependencies
+    * @jxsuite/compiler bumped to 13.0.0
+
 ## [1.1.2](https://github.com/jxsuite/jx/compare/commerce-authorizenet-v1.1.1...commerce-authorizenet-v1.1.2) (2027-01-01)
 
 

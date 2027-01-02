@@ -332,6 +332,7 @@ div part=form {
                                                                 label (ref)"$map/item/label"
                                                                 value (ref)"$map/item/value"
                                                                 placeholder (ref)"$map/item/label"
+                                                                invalid (ref)"$map/item/invalid"
                                                                 size sm
                                                             }
                                                             (fn)oninput {

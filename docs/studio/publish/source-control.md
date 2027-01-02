@@ -5,6 +5,7 @@ spec:
   - studio.md#5.5
   - studio.md#21
 code:
+  - packages/studio/src/files/deleted-tabs.ts
   - packages/studio/src/publish/source-control.ts
   - packages/studio/src/publish/publish-workspace.ts
   - packages/studio/src/publish/review-changes.ts
@@ -87,7 +88,7 @@ The bar at the foot of the change list shows where you stand against the reposit
 
 **Push** sends your local commits up. If the branch is protected on GitHub, Studio offers to push your commits to a new branch and open a pull request instead (see [When the branch is protected](/docs/studio/publish#when-the-branch-is-protected)). It drops to a line of its own under the status when the column cannot hold both on one, so the status never breaks a word at a time to make room.
 
-Studio also pulls automatically when you open a project that has a remote, so a session starts from the current state. If you have commits of your own that haven't been pushed, pulling merges the two for you, and what you haven't committed yet stays as it was. (If you have told git to rebase on pull, Studio rebases instead.) After a merge, **Push** to send the result up.
+Studio also pulls automatically when you open a project that has a remote, so a session starts from the current state. If you have commits of your own that haven't been pushed, pulling merges the two for you, and what you haven't committed yet stays as it was. (If you have told git to rebase on pull, Studio rebases instead.) Studio tells you it brought commits in and to which branch, and if you have commits of your own you can then **Push** them.
 
 If you and a teammate changed the same lines, Studio stops the pull, leaves your files as they were, and names the ones that collide. Settle those in git or on GitHub, then pull again. Any other pull that can't go ahead is reported the same way, and changes nothing. There is one exception: conflicts caused purely by Studio's own automated package updates are resolved for you (Studio discards its own machine-generated edits, pulls, and re-applies them; if _you_ edited those files it asks before discarding anything).
 
@@ -95,7 +96,9 @@ A project with no remote yet shows **Local only (no remote)** here, with a **Cre
 
 ## Branches
 
-**Publish › Branches** lists your branches, including any that exist only on the remote; switching to one of those makes a local branch that follows it. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **Create Branch…** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Branches let you try a redesign on the side and only merge it when it's ready.
+**Publish › Branches** lists your branches, including any that exist only on the remote; switching to one of those makes a local branch that follows it. The one you are on is marked **Current**, with how far ahead or behind its remote it is; every other has **Switch**. **Create Branch…** opens a **New Branch** dialog; type a name and click **Create**, and Studio creates it from the branch you are on and switches to it. Spaces in the name become hyphens. Branches let you try a redesign on the side and only merge it when it's ready.
+
+A page you have open may not exist on the branch you switch to. Studio closes its tab and says so. If the tab has unsaved changes it stays open instead, and Studio says the file was removed. Saving then asks whether to write your changes back or discard them.
 
 :::doc-note
 In Jx Cloud each branch opens in a session of its own, so switching reloads Studio on that branch. The button there reads **Switch and reload**, and Studio asks before it does.

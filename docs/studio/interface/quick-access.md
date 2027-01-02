@@ -23,13 +23,15 @@ Press :kbd[Esc] or click outside the palette to dismiss it.
 
 ## What it finds
 
-With a project open, type any part of a filename and Quick Access searches the whole project's documents: pages, components, content, and data files alike. Each result shows the filename and the folder it lives in.
+With a project open, type any part of a filename and Quick Access searches the whole project's documents: pages, components, content, and data files alike. Each result shows the filename and the folder it lives in. Accents are optional, so `cafe` finds `Café`, and installed packages and build output are not listed.
 
-Before you type anything, the palette lists your **recently opened** files, so reopening the file you just closed is :kbd[⌘P], :kbd[Enter].
+Before you type anything, the palette lists your **recently opened** files, so reopening the file you just closed is :kbd[⌘P], :kbd[Enter]. The list follows a file you rename or move in Studio, and drops one you delete.
 
 With no project open, the palette lists your recent projects instead. Pick one to reopen it. It never mixes the two: with a project open you only ever see that project's files.
 
 Quick Access matches file names. To find a word inside your pages, use **Search** (**Show Search** in the palette) in the [Navigator](/docs/studio/interface#search).
+
+In the command palette (:kbd[⌘⇧P] or :kbd[Ctrl+Shift+P]), the commands you ran recently come first, under **Recently used**. Until you have run one, the list starts with no heading.
 
 ## Keyboard controls
 

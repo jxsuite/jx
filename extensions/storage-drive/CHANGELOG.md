@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.2](https://github.com/jxsuite/jx/compare/storage-drive-v1.0.1...storage-drive-v1.0.2) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.0.0
+    * @jxsuite/storage bumped to 1.0.2
+  * devDependencies
+    * @jxsuite/compiler bumped to 13.0.0
+    * @jxsuite/parser bumped to 7.0.1
+
 ## [1.0.1](https://github.com/jxsuite/jx/compare/storage-drive-v1.0.0...storage-drive-v1.0.1) (2027-01-01)
 
 

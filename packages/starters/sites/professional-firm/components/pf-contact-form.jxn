@@ -31,7 +31,6 @@ pf-contact-form {
                 fontFamily "var(--font-sans)"
                 fontSize "1rem"
                 color "var(--color-ink)"
-                outline none
                 transition "border-color 0.15s"
             }
             "& input:focus, & textarea:focus" borderBottom="1px solid var(--color-accent)"

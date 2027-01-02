@@ -70,7 +70,7 @@ import type {
 import type { ResolvePathsRequest } from "@jxsuite/protocol/types";
 import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { problem } from "./problem.ts";
-import { scanFiles } from "./fs-glob.ts";
+import { scanFiles, unsearched } from "./fs-glob.ts";
 import {
   PROJECT_FILE_NAMES,
   classifyProjectFile,
@@ -780,7 +780,13 @@ export async function handleStudioApi(
     try {
       if (pattern) {
         const files = [];
+        /* Installed packages and build output are not the author's files, and a search of every
+           document otherwise answers mostly with them. */
+        const skip = unsearched(pattern);
         for await (const match of scanFiles(pattern, absDir)) {
+          if (skip(match)) {
+            continue;
+          }
           const fp = resolve(absDir, match);
           try {
             const s = await stat(fp);

@@ -55,6 +55,7 @@ import {
   clearRefusedPush,
   offerBranchForRefusedPush,
   restateRefusedPush,
+  typedBranchName,
 } from "./protected-branch";
 import { noteSyncBranch } from "./sync-problem";
 import type { AnyCommand, CommandRegistry } from "../commands/registry";
@@ -802,7 +803,7 @@ export async function createBranch(given?: string): Promise<void> {
       validate: (v) => (v.trim() ? "" : "Enter a branch name."),
     }));
   if (name) {
-    await gitAction((plat) => plat.gitCreateBranch(name.trim()));
+    await gitAction((plat) => plat.gitCreateBranch(typedBranchName(name)));
   }
 }
 

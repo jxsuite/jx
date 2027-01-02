@@ -45,7 +45,7 @@ import { notify } from "../services/notify";
 import { maybePromptJxsuiteUpdate } from "../packages/jxsuite-update";
 import { markLocalMutation, markLocalWrite } from "./fs-events";
 import { noteBufferRead } from "../project-state/buffer";
-import { deletePath } from "./based-writes";
+import { deletePath, isLeaving, whileLeaving } from "./based-writes";
 import { RenameRefusedError, renamesThroughHost, renameThroughHost } from "./rename-operation";
 import { notedListing } from "./asset-versions";
 import { ensureIgnoreLayers, isIgnoredEntry, resetIgnoreCache } from "./gitignore";
@@ -82,10 +82,14 @@ import { runActiveReported, runReported } from "../commands/run-reported";
 import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
 import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
+import { collectionKeyOfPath, PAGES_COLLECTION } from "../content/content-collections";
+import { componentTagClash } from "./components";
+import { closeDeletedTabs, closeTabOfRemovedFile, fileIsGone } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
 import { isProjectConfigPath, projectConfigPath } from "../tabs/tab";
+import { opensAsText, openUnreadDocument, settleUnread, withdrawUnread } from "../tabs/unread";
 import { reloadProjectConfig } from "../tabs/project-config";
 // The pure half of the differ: order-insensitive equality with no Yjs behind it.
 import { deepEqual } from "@jxsuite/collab/diff-core";
@@ -115,7 +119,7 @@ import { markSessionRestored, persistedSession, persistedWorkspace } from "../sh
 import type { WorkspaceId } from "../workspace/workspace-ids";
 import { restoreSession } from "../workspace/session";
 import { enterProject, leaveProject, loadOpenedProject } from "./open-sequence";
-import { addRecentProject, trackRecentFile } from "../recent-projects";
+import { addRecentProject, moveRecentFiles, trackRecentFile } from "../recent-projects";
 import { listWindow, revealListRow, watchListWindow } from "../ui/virtual-window";
 import { dragStartsOnTwisty, trackTwistyPress } from "../utils/twisty-press";
 import type { JsonObject, JxMutableNode } from "@jxsuite/schema/types";
@@ -2206,7 +2210,7 @@ async function showRenameFileDialog(
   const promptOptions: PromptDialogOptions = {
     confirmLabel: "Rename",
     select: "stem",
-    validate: (v) => renameRefusal(path, v, taken),
+    validate: (v) => renameRefusal(path, v, taken) || componentTagClash(path, v),
     value: currentName,
   };
   if (message !== undefined) {
@@ -2250,6 +2254,12 @@ export function renameStatus(newName: string, report: RenameResult): string {
  */
 export function notifyMoveOutcome(headline: string, report: RenameResult, path: string): void {
   const stuck = report.errors ?? [];
+  // A rename that could not carry the tag leaves the component under its old name: say so.
+  if (stuck.length === 0 && report.tagSkipped !== undefined) {
+    // In the message itself: a toast shows no detail line.
+    notify.warn(`${headline}. ${report.tagSkipped}`, { path, source: "Files" });
+    return;
+  }
   if (stuck.length === 0) {
     notify.success(headline);
     return;
@@ -2298,6 +2308,7 @@ export async function settleRename(from: string, to: string, report: RenameResul
   invalidateUsages();
   // A cut entry that moved or took a new name is no longer where the cut said.
   forgetCut(from);
+  moveRecentFiles(requireProjectState().projectRoot, from, to);
   // A store's folders are not in the tree.
   if (storeFileRef(from) === null) {
     const fromDir = parentDirOf(from);
@@ -2335,29 +2346,58 @@ export async function settleRename(from: string, to: string, report: RenameResul
  * @returns What the refactor pass rewrote.
  */
 export async function commitRename(from: string, to: string): Promise<RenameResult> {
+  // Read before the move: afterwards nothing answers to the old name.
+  const repoint = await planEntryRepoint(from);
   if (storeFileRef(from) !== null) {
     const moved = await moveStoreFile(from, to);
     rekeyTabs(from, to);
     await settleRename(from, to, moved);
+    void repoint?.(to);
     return moved;
   }
   markLocalMutation(from, to);
   let report: RenameResult;
   try {
     // One operation the host completes or rolls back, when it serves one (`project-state.md` §9).
-    report = (await renamesThroughHost())
-      ? await renameThroughHost(from, to)
-      : await getPlatform().renameFile(from, to);
+    report = await whileLeaving(from, async () =>
+      (await renamesThroughHost())
+        ? renameThroughHost(from, to)
+        : getPlatform().renameFile(from, to),
+    );
   } catch (error) {
     // A rollback that could not move the entry back left it at `to`: its tabs follow it there.
     if (error instanceof RenameRefusedError && error.refusal.unrestored?.includes(to) === true) {
       rekeyTabs(from, to);
+      moveRecentFiles(requireProjectState().projectRoot, from, to);
     }
     throw error;
   }
   rekeyTabs(from, to);
   await settleRename(from, to, report);
+  // Asked once the rename has landed, and not waited on: the caller reports the rename now.
+  void repoint?.(to);
   return report;
+}
+
+/** What to offer the entries that name `from`, when it is a collection entry that others name. */
+async function planEntryRepoint(from: string): Promise<((to: string) => Promise<void>) | null> {
+  const collection = collectionKeyOfPath(from);
+  if (collection === null || collection === PAGES_COLLECTION) {
+    return null;
+  }
+  try {
+    // Dynamic: the reference reader imports the grid modules, which import this one.
+    const { planRepoint } = await import("../content/referrers");
+    return await planRepoint(from);
+  } catch (error) {
+    // Unreadable collections must not stop a rename, but the person should know nothing was offered.
+    notify.warn("Could not check which entries name this one.", {
+      detail: errorMessage(error),
+      path: from,
+      source: "Files",
+    });
+    return null;
+  }
 }
 
 /** Re-key the open tab of `from`, and of everything inside it when it is a folder, to `to`. */
@@ -2400,7 +2440,7 @@ export async function listRenameSiblings(
   }
 }
 
-async function renameFile(
+export async function renameFile(
   entry: { name: string; path: string; type: string },
   renderLeftPanel: () => void,
 ) {
@@ -2427,7 +2467,7 @@ async function renameFile(
   }
 }
 
-async function deleteFile(
+export async function deleteFile(
   entry: { name: string; path: string; type: string },
   renderLeftPanel: () => void,
 ) {
@@ -2439,6 +2479,7 @@ async function deleteFile(
     markLocalMutation(entry.path);
     // Naming what it removes, once the host serves the contract (`project-state.md` §5).
     await deletePath(entry.path);
+    closeDeletedTabs(entry.path);
     invalidateUsages();
     forgetCut(entry.path);
     const delPath = entry.path.replaceAll("\\", "/");
@@ -2595,8 +2636,9 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
   }
 
   const platform = getPlatform();
+  let content = "";
   try {
-    const content = await platform.readFile(path);
+    content = await platform.readFile(path);
     if (!content) {
       /*
        * An empty file still has to answer for itself.
@@ -2647,6 +2689,7 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
     });
     // The bytes just read are the buffer's base (`project-state.md` §6.1).
     void noteBufferRead(tab, content, path);
+    withdrawUnread(path);
     if (follows) {
       requireProjectState().selectedPath = path;
     }
@@ -2663,6 +2706,23 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
       if (await showUnreadProjectFile()) {
         return;
       }
+    }
+    // A document that does not parse opens as its text, which is the one way to repair it.
+    if (content && opensAsText(path)) {
+      const tab = openUnreadDocument({
+        path,
+        text: content,
+        reason: errorMessage(error),
+        sourceFormat: formatForPath(path)?.name ?? null,
+        paneId: opts.paneId,
+        preview: opts.preview,
+        focus: opts.focus,
+      });
+      void noteBufferRead(tab, content, path);
+      if (follows) {
+        requireProjectState().selectedPath = path;
+      }
+      return;
     }
     notify.error(`Could not open ${path}.`, {
       detail: errorMessage(error),
@@ -2706,6 +2766,25 @@ export function reloadCleanTab(path: string): void {
 }
 
 /**
+ * Another writer removed a file: close its tab, or say that the tab's unsaved work is all that is
+ * left. Unlike {@link reloadCleanTab} this hears about edited tabs too.
+ */
+export async function noteFileRemoved(path: string): Promise<void> {
+  // A rename or a delete of this window's own takes the file away: its tab is re-keyed or closed.
+  if (isCollabPath(path) || isLeaving(path)) {
+    return;
+  }
+  imageFileChanged(path);
+  for (const tab of workspace.tabs.values()) {
+    // Asked of the listings: a program that saves by replacing the file removes it for a moment.
+    if (tab.documentPath === path && (await fileIsGone(path))) {
+      closeTabOfRemovedFile(tab, path);
+      return;
+    }
+  }
+}
+
+/**
  * Reload an already-open tab from disk without changing the active tab. Used to refresh after AI
  * assistant writes to a file, an external change, or a reconnect.
  *
@@ -2730,11 +2809,13 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
       const platform = getPlatform();
       const wasDirty = tab.doc.dirty;
       const overtaken = () => (!wasDirty && tab.doc.dirty) || isCollabPath(path);
+      let diskText = "";
       try {
         const content = await platform.readFile(path);
         if (!content) {
           return;
         }
+        diskText = content;
         await loadFormats();
         // Everything below is synchronous except the format parse, which checks again after it.
         if (overtaken()) {
@@ -2756,6 +2837,7 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           }
           reloadDocument(tab, document, frontmatter);
           tab.doc.source = content;
+          settleUnread(tab);
         } else if (path.endsWith(".json")) {
           // The file changed under the tab, so its layout is whatever the new text says.
           const parsed = parseJsonDocument(content, path);
@@ -2771,9 +2853,27 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
             return;
           }
           reloadDocument(tab, document);
+          settleUnread(tab);
         }
         tab.doc.dirty = false;
       } catch (error) {
+        /* A rename or a delete ends the path's collaboration room, and rejoining re-reads it before
+           the tab is re-keyed or closed. This window took the file away: nothing to report. */
+        const gone = tab.documentPath !== path || ![...workspace.tabs.values()].includes(tab);
+        if (diskText === "" && (gone || isLeaving(path))) {
+          return;
+        }
+        // A file that is no longer there has nothing to re-read.
+        if (diskText === "" && (await fileIsGone(path))) {
+          closeTabOfRemovedFile(tab, path);
+          return;
+        }
+        // A tab that never read takes the file's new text: there is no document to keep.
+        if (tab.doc.unread !== null && diskText !== "") {
+          tab.doc.source = diskText;
+          tab.doc.unread = errorMessage(error);
+          return;
+        }
         // A file that changed on disk and cannot be re-read leaves the open tab showing the OLD
         // Document with no indication that it is stale — the most expensive silence in this file.
         notify.error(`Could not reload ${path} after it changed on disk.`, {

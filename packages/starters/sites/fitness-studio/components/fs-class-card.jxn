@@ -47,7 +47,7 @@ fs-class-card {
                 display "${state.level ? 'inline-block' : 'none'}"
                 flexShrink "0"
                 backgroundColor "var(--color-bg-peach)"
-                color "var(--color-ember)"
+                color "var(--color-pilates)"
                 fontSize "0.68rem"
                 fontWeight "800"
                 textTransform uppercase

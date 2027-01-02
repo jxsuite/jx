@@ -11,6 +11,7 @@
  * code view, so `services/monaco-lazy` loads it (and `monaco-setup`'s worker + language
  * registration) on first use by source mode, the function editor, or the formula workspace.
  */
+import { flushPendingEdits, watchTypedFields } from "./ui/pending-edits";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { installModulePreloadBatcher } from "./services/module-preloads";
 import { getPanel } from "./panels/panel-registry";
@@ -27,6 +28,7 @@ import {
   getEffectiveRenderLocale,
   invalidateLayoutCache,
   invalidateLayoutCacheFor,
+  isLayoutFile,
 } from "./site-context";
 import { documentBase } from "./canvas/canvas-origin";
 import { invalidatePageIndexFor } from "./canvas/page-index";
@@ -42,7 +44,12 @@ import {
   registerTabCommands,
   workspace,
 } from "./workspace/workspace";
-import { derivationCommands, installDerivationEffects } from "./workspace/pane-derive";
+import {
+  derivationCommands,
+  forgetTranslationProbes,
+  installDerivationEffects,
+} from "./workspace/pane-derive";
+import { refreshParityScan } from "./panels/i18n-panel";
 import type { DerivationDeps } from "./workspace/pane-derive";
 import { computed, effect, effectScope } from "./reactivity";
 import type { EffectScope } from "@vue/reactivity";
@@ -65,6 +72,7 @@ import {
   initCanvasRender,
   registerSelectionSetCommand,
   redefineElementOnCanvases,
+  replaceCanvasRealms,
   renderCanvas,
   renderOverlays,
   scheduleCanvasRender,
@@ -133,6 +141,7 @@ import {
   openFileInPane,
   openFileInTab,
   openLastSessionOrHome,
+  noteFileRemoved,
   reloadCleanTab,
   reloadFileInTab,
   setSessionWorkspaceShow,
@@ -200,7 +209,7 @@ import {
   registerSignalsCommands,
 } from "./panels/signals-panel";
 import { outlineCommands } from "./panels/outline-expansion";
-import { componentPathOf, noteComponentSaved } from "./files/components";
+import { componentPathOf, noteComponentSaved, onComponentsRemoved } from "./files/components";
 import { maybePromptJxsuiteUpdate } from "./packages/jxsuite-update";
 
 import webdata from "../data/webdata.json";
@@ -218,9 +227,14 @@ import { registerKit } from "./ui/kit";
 import "./ui/panel-resize.js";
 import { focusOpenedDocumentTab } from "./ui/keyboard-home";
 // Built-in schema-form controls (schema-builder, secret) register on import
-import "./ui/form-controls.js";
+import { invalidateReferenceEntries } from "./ui/form-controls.js";
 import { initLayers, isModalOpen, showAlertDialog } from "./ui/layers";
-import { initShortcuts, registerStudioCommands } from "./editor/shortcuts";
+import {
+  focusActivePane,
+  initShortcuts,
+  registerStudioCommands,
+  settleKeyboard,
+} from "./editor/shortcuts";
 import type { ProjectOpenOutcome, ProjectOpenTarget } from "./editor/shortcuts";
 import { createCommandRegistry } from "./commands/registry";
 import { chordsInScopes } from "./commands/keymap";
@@ -236,6 +250,7 @@ import { setProjectAdopter } from "./services/project-adoption";
 import { setImportHandoff } from "./services/import-seed";
 import { watchConnection } from "./services/connection";
 import { commitTabBuffers, tabBufferUnsaved } from "./services/monaco-buffer";
+import { opensAsText, openUnreadDocument } from "./tabs/unread";
 import { imageEditorDirty } from "./media/image-editor";
 import { clearTyping } from "./tabs/typing";
 import * as leftPanelMod from "./panels/left-panel";
@@ -327,7 +342,7 @@ import { registerI18nCommands } from "./i18n/i18n-commands";
 import { convertToComponent } from "./editor/convert-to-component";
 import type { GitDiffState } from "./types";
 import type { Tab } from "./tabs/tab";
-import type { JxDocument, ProjectConfig } from "@jxsuite/schema/types";
+import type { JxDocument, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import { setBundleBase } from "./services/bundle-base";
 import { mountBootFailureTree, mountShellTree } from "./shell/tree";
 import {
@@ -748,11 +763,16 @@ export function hasUnsavedTabs(): boolean {
   return false;
 }
 
+const commitTypedField = watchTypedFields(document);
+
 window.addEventListener("beforeunload", (e: BeforeUnloadEvent) => {
   // The session, so a relaunch reopens what was open (§14.8). Before the prompt, not after: the
   // Author may cancel the close, and the record is the same either way.
   flushSession();
-  if (hasUnsavedTabs()) {
+  flushPendingEdits();
+  // A setting still being typed is written now, and the prompt gives the write time to land.
+  const writing = commitTypedField();
+  if (writing || hasUnsavedTabs()) {
     // The HTML standard's trigger for the leave-page prompt; the legacy `returnValue` is deprecated.
     e.preventDefault();
   }
@@ -873,6 +893,10 @@ function installPaneRenderEffects(paneId: string): void {
       void derived.media;
     }
     if (tab) {
+      // A file that did not parse is drawn from its text, which a change on disk replaces.
+      if (tab.doc.unread !== null) {
+        void tab.doc.source;
+      }
       void tab.doc.mode;
       void tab.session.ui.canvasMode;
       /* A comparison is drawn from the two texts in `shell.git.diffState`, and Review changes'
@@ -1114,6 +1138,7 @@ function ensureFsSync() {
       }
       if (drops.entries) {
         invalidateEntrySummaries();
+        invalidateReferenceEntries();
         invalidateRepeaterSources();
       }
       /* The media listing is a walk of `public/` and every collection's `images/`, so only a batch
@@ -1122,18 +1147,38 @@ function ensureFsSync() {
       if (paths === undefined || paths.some((path) => isMediaScanPath(path))) {
         invalidateMediaCache();
       }
+      /* A translation made outside Studio's own command (New File, the assistant, git): the
+         Languages grid walks again, and a side-by-side companion asks again. */
+      if (structural) {
+        refreshParityScan();
+        forgetTranslationProbes();
+      }
       invalidateParamValues();
       paneContext.resetParamValues();
       invalidateEntryPreview();
       /* A layout is read once and kept, so a layout or component changed on disk (git, another
          editor, an agent) must drop it, or the next canvas render frames the page with the copy
-         read before the change. Dropped only; the pane redraws on its own next render. */
+         read before the change. A change under layouts/ also redraws the panes: nothing else would,
+         and a renamed or deleted template stayed drawn around its pages. */
       invalidateLayoutCacheFor(paths);
+      if (paths?.some((path) => isLayoutFile(path))) {
+        /* A pane editing a template or a component is left alone: a full render ends the caret's
+           session, and saving either one puts the templates that depend on it in this batch. Only a
+           document a template frames is redrawn. */
+        for (const pane of workspace.panes) {
+          const open = pane.activeTabId ? workspace.tabs.get(pane.activeTabId) : undefined;
+          const path = open?.documentPath ?? "";
+          if (!isLayoutFile(path) && !path.startsWith("components/")) {
+            scheduleCanvasRender(pane.id);
+          }
+        }
+      }
       /* The page index reads each page's `$translationKey` once, so a page changed on disk is read
          again (`$page.alternates`, studio.md §4.1). */
       invalidatePageIndexFor(paths);
     },
     onContentChange: reloadCleanTab,
+    onFileRemoved: noteFileRemoved,
     // A component rewritten on disk reaches every canvas frame that defined it.
     onDocumentChange: (path) => {
       void liveComponents.changedOnDisk(path);
@@ -1291,31 +1336,48 @@ if (_projectParam) {
           let layout: JsonLayout | null = null;
           await loadFormats();
           const fileFormat = formatForPath(fileRelPath);
-          if (fileFormat || !fileRelPath.endsWith(".json")) {
-            // ParseSourceForPath throws a descriptive error when no format class claims the
-            // Extension (better than letting JSON.parse choke on non-JSON source).
-            const result = await parseSourceForPath(fileRelPath, content);
-            parsedDoc = result.document;
-            ({ frontmatter } = result);
-            parsedMode = result.mode;
-          } else {
-            // With the file's layout, so a save writes it back as it was laid out (issue 308).
-            ({ document: parsedDoc, layout } = parseJsonDocument(content, fileRelPath));
+          let parseError = "";
+          try {
+            if (fileFormat || !fileRelPath.endsWith(".json")) {
+              // ParseSourceForPath throws a descriptive error when no format class claims the
+              // Extension (better than letting JSON.parse choke on non-JSON source).
+              const result = await parseSourceForPath(fileRelPath, content);
+              parsedDoc = result.document;
+              ({ frontmatter } = result);
+              parsedMode = result.mode;
+            } else {
+              // With the file's layout, so a save writes it back as it was laid out (issue 308).
+              ({ document: parsedDoc, layout } = parseJsonDocument(content, fileRelPath));
+            }
+          } catch (error) {
+            // A document that does not parse opens as its text, as it does from the file tree.
+            if (!opensAsText(fileRelPath)) {
+              throw error;
+            }
+            parseError = errorMessage(error);
           }
 
           // Open in a tab
-          const opened = openTab({
-            id: fileRelPath,
-            documentPath: fileRelPath,
-            document: parsedDoc,
-            ...(frontmatter != null && { frontmatter }),
-            layout,
-            /* The text a format file was read as, which its save merges with so that what the
+          const opened = parseError
+            ? openUnreadDocument({
+                path: fileRelPath,
+                text: content,
+                reason: parseError,
+                sourceFormat: fileFormat?.name ?? null,
+              })
+            : openTab({
+                id: fileRelPath,
+                documentPath: fileRelPath,
+                /* SAFETY: nothing was refused on this branch, so the parse assigned a document. */
+                document: parsedDoc as JxMutableNode,
+                ...(frontmatter != null && { frontmatter }),
+                layout,
+                /* The text a format file was read as, which its save merges with so that what the
                author did not edit keeps its own spelling: a `.jxn` file's comments, a Markdown
                file's markers. Without it the first save from a deep link wrote canonical form. */
-            source: fileFormat ? content : null,
-            sourceFormat: fileFormat?.name ?? null,
-          });
+                source: fileFormat ? content : null,
+                sourceFormat: fileFormat?.name ?? null,
+              });
           // The bytes just read are the buffer's base (`project-state.md` §6.1).
           void noteBufferRead(opened, content, fileRelPath);
 
@@ -1486,6 +1548,7 @@ async function openProject(target: ProjectOpenTarget = "thisWindow"): Promise<Pr
  * screen), so neither can show the previous project's pages or media.
  */
 function resetProjectCaches(): void {
+  invalidateReferenceEntries();
   resetSitePanel();
   resetContentView();
   resetCollectionPages();
@@ -1754,6 +1817,7 @@ registerTabCommands(commandRegistry, {
     await openFileInPane(paneId, path);
     revealInPane(paneId, path);
   },
+  focusActivePane,
 });
 
 /* The derivation's own two verbs (§18.4), beside the `PaneDerivation` they read and write rather
@@ -1801,6 +1865,7 @@ registerShellViewCommands(commandRegistry, {
   },
   inspectorTab: () => rightPanelMod.inspectorTab(),
   restingInspectorTab: () => rightPanelMod.restingInspectorTab(),
+  afterWorkspaceSwitch: settleKeyboard,
   setInspectorTab: (tab) => rightPanelMod.setInspectorTab(tab),
   showWorkspace: showWorkspaceWithHomes,
 });
@@ -1845,6 +1910,10 @@ const liveComponents = createLiveComponentLane({
   redefineOnCanvases: redefineElementOnCanvases,
   repaint: renderLeftPanel,
   workspace,
+});
+/* A component that is gone cannot be redefined away, so the frames that defined it are replaced. */
+onComponentsRemoved(() => {
+  void replaceCanvasRealms();
 });
 /* The third is the component registry: a saved definition rewrites its own entry, so an instance's
    Component Settings and the Library read the props the file has now rather than the ones the scan

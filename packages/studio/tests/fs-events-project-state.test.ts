@@ -213,8 +213,10 @@ describe("startFsSync beside a project state subscription", () => {
     await host.file("a.json", "d1", '{"tagName":"div"}');
     await host.file("b.json", "d2", '{"tagName":"div"}');
     const changed: string[] = [];
+    const removed: string[] = [];
     const stop = startFsSync({
       onContentChange: (path) => changed.push(path),
+      onFileRemoved: (path) => removed.push(path),
       renderLeftPanel: () => {},
     });
     await settle();
@@ -260,6 +262,48 @@ describe("startFsSync beside a project state subscription", () => {
     host.restart();
     await settle();
     expect(changed).toEqual(["a.json", "b.json"]);
+    expect(removed).toContain("a.json");
+    stop();
+  });
+
+  test("a folder another writer removed names the open files under it", async () => {
+    const host = fakeHost();
+    installMockPlatform({
+      subscribeFileEvents: () => () => {},
+      subscribeProjectState: host.subscribe,
+    });
+    resetStudioState();
+    const removed: string[] = [];
+    const stop = startFsSync({
+      onFileRemoved: (path) => removed.push(path),
+      renderLeftPanel: () => {},
+    });
+    await settle();
+    resetWorkspaceWithTab({ tagName: "div" }, { documentPath: "dir/c.json", id: "c" });
+    host.emit({ docId: "d9", isDir: true, origin: "external", path: "dir", type: "fileRemoved" });
+    await settle();
+    expect(removed).toEqual(["dir/c.json"]);
+    stop();
+  });
+
+  test("a snapshot after a restart names the file it no longer holds as removed", async () => {
+    const host = fakeHost();
+    installMockPlatform({
+      subscribeFileEvents: () => () => {},
+      subscribeProjectState: host.subscribe,
+    });
+    resetStudioState();
+    await host.file("a.json", "d1", "A");
+    const removed: string[] = [];
+    const stop = startFsSync({
+      onFileRemoved: (path) => removed.push(path),
+      renderLeftPanel: () => {},
+    });
+    await settle();
+    host.drop("a.json");
+    host.restart();
+    await settle();
+    expect(removed).toEqual(["a.json"]);
     stop();
   });
 

@@ -2,9 +2,9 @@
 
 ## Platform Abstraction, Project Loading, and Component Scoping
 
-**Version:** 0.8.21-draft\
+**Version:** 0.8.22-draft\
 **Status:** Partial\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -1021,7 +1021,7 @@ The snap cannot use the Chromium snap a user already has: a strictly confined sn
         Studio page ◄──────────── token-gated WebSocket RPC ─────┘
 ```
 
-**The two processes speak a small protocol** (`shared/protocol.ts`), over the message port Electron opens when it forks the backend with `utilityProcess.fork` (`process.parentPort` on the backend's side). The backend also answers on a plain Node IPC channel (`process.send`) when it was forked by `child_process` instead, which is how the smoke test drives the staged bundle under Node. Backend to shell: `ready`, `open-window`, `focus-window`, `set-title`, `dialog`, `confirm-trust`, `notice`, `window-root` and `quit`. Shell to backend: `open-project`, `open-path`, `window-closed`, `dialog-result`, `trust-answer` and `update-status`. Project I/O never crosses it. Each side validates what it receives against a guard at the channel (`isBackendMessage`, `isShellMessage`), so nothing past the boundary handles an untyped frame, and a frame that is not one of the protocol's messages is dropped rather than guessed at.
+**The two processes speak a small protocol** (`shared/protocol.ts`), over the message port Electron opens when it forks the backend with `utilityProcess.fork` (`process.parentPort` on the backend's side). The backend also answers on a plain Node IPC channel (`process.send`) when it was forked by `child_process` instead, which is how the smoke test drives the staged bundle under Node. Backend to shell: `ready`, `open-window`, `focus-window`, `set-title`, `dialog`, `confirm-trust`, `notice`, `window-root` and `quit`. Shell to backend: `open-project`, `open-path`, `window-closed`, `dialog-result`, `trust-answer` and `update-status`. Project I/O never crosses it. Each side validates what it receives against a guard at the channel (`isBackendMessage`, `isShellMessage`), so nothing past the boundary handles an untyped frame, and a frame that is not one of the protocol's messages is dropped rather than guessed at. A backend that ends while the application is not quitting is reported in a message before the application exits: one wording for a backend that stopped, another for one that ended before it said `ready`.
 
 **A window is a `ProjectSession`, a loopback server and a token.** The hub (`backend/window-hub.ts`) never draws a window: it asks the shell to. Each window has a server of its own rather than a route on a shared one, so a canvas iframe, which is cross-origin by construction and carries its window's token in its URL, can drive its own project and no other. `backend/handlers.ts` builds the RPC map for one window over that window's session, and `tests/hub-handlers.test.ts` holds its names to `rpc-schema.ts`. Window ids are not reused.
 
@@ -1176,6 +1176,7 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.8.22-draft** (2027-01-02) — The packaged backend stages @jxsuite/schema's core schema files so project entry schemas compose.
 - **0.8.21-draft** (2027-01-01) — §4.5: the desktop and dev-server backends give a created project (not an imported one) a first commit and commit the lockfile of its first install, leaving env files out, and skip it inside an existing repository or where git cannot commit.
 - **0.8.20-draft** (2026-12-30) — §3.1 the platform's optional mediaStoreUpkeep member.
 - **0.8.19-draft** (2026-12-30) — §3.1 the platform's optional mediaStoreFiles member.
@@ -1314,4 +1315,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Studio Desktop Architecture Specification v0.8.21-draft_
+_Jx Studio Desktop Architecture Specification v0.8.22-draft_

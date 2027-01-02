@@ -746,6 +746,17 @@ describe("editing an object's children", () => {
     expect(at(meta(), "properties", "avatar")).toEqual({ type: "boolean" });
   });
 
+  test("a child made a reference names a content type, never an empty one", async () => {
+    const { container } = await setup({
+      $defs: postDefs(),
+      content: { authors: { source: "./content/authors" } },
+    });
+    await selectDef(container, "Post");
+    setAndFire(typePicker(nested(container, "meta", "author")), "reference");
+    await settle();
+    expect(at(meta(), "properties", "author")).toEqual({ $ref: "#/content/authors" });
+  });
+
   test("a child's format keeps its type, and gives an untyped property one", async () => {
     const { container } = await withDefs({
       Post: {
@@ -891,11 +902,11 @@ describe("a reference field", () => {
     expect(writes(state)).toBe(0);
   });
 
-  test("choosing the reference type from the picker writes the bare pointer", async () => {
+  test("choosing the reference type from the picker points it at the first content type", async () => {
     const { container } = await withRefs({ type: "string" });
     setAndFire(typePicker(row(container, "author")), "reference");
     await settle();
-    expect(live("Post", "properties", "author")).toEqual({ $ref: "#/content/" });
+    expect(live("Post", "properties", "author")).toEqual({ $ref: "#/content/authors" });
     // With a target list to offer, the picker appears in the same move.
     expect(card(container, "author").querySelector('[part="ref-target-select"]')).not.toBeNull();
   });

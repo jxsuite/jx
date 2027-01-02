@@ -33,6 +33,10 @@ import type { Tab } from "../tabs/tab";
  * @returns {Promise<string>}
  */
 export async function serializeDocument(tab: Tab): Promise<string> {
+  // A file that did not parse has only its text; its stand-in document must never reach the disk.
+  if (tab.doc.unread !== null && tab.doc.source !== null) {
+    return tab.doc.source;
+  }
   // Grid tabs serialize through their source (pending edits included) — e.g. the Monaco source
   // View of a CSV grid tab shows the live file text.
   const grid = getGridController(tab);

@@ -238,6 +238,33 @@ describe("saveFile", () => {
     expect(activeTab.value!.doc.dirty).toBe(false);
   });
 
+  test("a save that works takes the file's earlier failed save off Problems", async () => {
+    resetNotifications();
+    let up = false;
+    registerPartialPlatform({
+      writeFile: async () => {
+        if (!up) {
+          throw new Error("server gone");
+        }
+      },
+    });
+    openTab({
+      document: { children: [], tagName: "div" },
+      documentPath: "pages/index.json",
+      id: "test-save-retry",
+    });
+    activeTab.value!.doc.dirty = true;
+
+    await saveFile();
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not save pages/index.json.",
+    ]);
+
+    up = true;
+    await saveFile();
+    expect(problems).toEqual([]);
+  });
+
   test("saves via File System Access API when fileHandle exists", async () => {
     let writtenContent: string | null = null;
     const mockHandle = writableHandle((content) => {

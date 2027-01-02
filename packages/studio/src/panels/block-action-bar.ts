@@ -113,6 +113,7 @@ import type {
   BlockBarTool,
   BlockBarView,
 } from "../surfaces/block-action-bar";
+import { instanceHoldsNothing } from "../editor/slotless";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 
 /**
@@ -557,7 +558,12 @@ function canMoveDown(): boolean {
 
 function canMoveIn(): boolean {
   const target = structuralTarget();
-  return target !== null && target.index > 0 && isContainerNode(target.siblings[target.index - 1]);
+  if (target === null || target.index === 0) {
+    return false;
+  }
+  const previous = target.siblings[target.index - 1];
+  /* SAFETY: isContainerNode holds only for an element object. */
+  return isContainerNode(previous) && !instanceHoldsNothing(previous as JxMutableNode);
 }
 
 function canMoveOut(): boolean {

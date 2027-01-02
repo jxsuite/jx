@@ -37,6 +37,8 @@
  * @docs studio/interface
  */
 
+import { openMenu } from "../surfaces/menu";
+import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import { nothing } from "lit-html";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
@@ -298,6 +300,11 @@ export function invalidateSiteIndex(paths?: readonly string[], structural = true
     ((structural || !live) && paths.some((path) => mayDefineComponent(path)))
   ) {
     _registryStale = true;
+    /* Scanned now, panel open or not: the canvas redraws when a component has gone, and a host with
+       no live subscription has nothing else that would notice. */
+    if (structural && paths !== undefined) {
+      void rescanIfDefinitionGone(paths);
+    }
   }
   if (_standing) {
     repaint();
@@ -344,6 +351,22 @@ export function mayDefineComponent(path: string): boolean {
 
 let _registryStale = false;
 let _registryLoading = false;
+
+/** Scan again when a file that defined a component is no longer there. */
+async function rescanIfDefinitionGone(paths: readonly string[]): Promise<void> {
+  const defined = new Set(componentRegistry.map((entry) => entry.path));
+  for (const path of paths) {
+    if (defined.has(path)) {
+      const there = await getPlatform()
+        .readFile(path)
+        .then(Boolean, () => false);
+      if (!there) {
+        ensureRegistry();
+        return;
+      }
+    }
+  }
+}
 
 /** Make sure the registry has been read (or re-read after an invalidation) once. */
 function ensureRegistry(): void {
@@ -524,6 +547,58 @@ function openPath(path: string): void {
   void import("../files/files").then(({ openFileInTab }) => openFileInTab(path));
 }
 
+let _componentMenu: MenuHandle | null = null;
+
+/**
+ * A component card's menu. A package component has no file here, so it has no menu either.
+ *
+ * Rename and Delete are the Files panel's own, with their dialogs: the rename rewrites every
+ * reference and the delete says what still uses the component. That panel is a developer panel and
+ * off the rail, so without this a component could be made here and never renamed or removed.
+ */
+function openComponentMenu(tagName: string, x: number, y: number): void {
+  const path = definitionPath(componentRegistry.find((entry) => entry.tagName === tagName));
+  if (!path) {
+    return;
+  }
+  const entry = { name: path.slice(path.lastIndexOf("/") + 1), path, type: "file" };
+  const row = (
+    id: string,
+    title: string,
+    run: () => void,
+    extra: Partial<MenuRowProjection> = {},
+  ): MenuRowProjection => ({
+    destructive: false,
+    disabled: false,
+    dividerAbove: false,
+    id,
+    run,
+    title,
+    ...extra,
+  });
+  const files = (act: "renameFile" | "deleteFile") => {
+    void import("../files/files").then((module) => module[act](entry, repaint));
+  };
+  /* Closed by this module first: every menu of a region shares one layer slot, so a second right
+     click would otherwise let the first menu's dismissal clear the new one too. */
+  _componentMenu?.close();
+  _componentMenu = openMenu({
+    label: "Component actions",
+    onClosed: (handle) => {
+      if (_componentMenu === handle) {
+        _componentMenu = null;
+      }
+    },
+    origin: { x, y },
+    region: "site",
+    rows: [
+      row("open", "Open", () => openPath(path)),
+      row("rename", "Rename\u2026", () => files("renameFile"), { dividerAbove: true }),
+      row("delete", "Delete", () => files("deleteFile"), { destructive: true }),
+    ],
+  });
+}
+
 const ACTIONS = {
   /* Add new (§9.1.1), through its command, so the `+`, the palette and ⌘N are one door. */
   add: () => {
@@ -542,6 +617,9 @@ const ACTIONS = {
     }
     // A package component has no definition in the project: its package is what there is to see.
     void runActiveReported("view.setActivity", { tab: "packages" }, "Site panel");
+  },
+  componentMenu: (tagName: string, x: number, y: number) => {
+    openComponentMenu(tagName, x, y);
   },
   openMedia: () => {
     void runActiveReported("view.setWorkspace", { workspace: "media" }, "Site panel");

@@ -10,14 +10,15 @@
  *   `/404.html` and which is never a page to index;
  * - Whether a built page asks crawlers not to index it ({@link htmlDeclaresNoindex}), because a
  *   sitemap that lists a page the page itself disowns sends two answers to the same question;
- * - Where a page's machine-readable twin lives, and the `<link rel="alternate">` that tells a reader
- *   of the HTML about it ({@link withAlternateLink}), because a file nothing points to is a file
- *   nobody finds.
+ * - Where a page's machine-readable twin lives, and the `<link rel="alternate">` that tells a
+ *   reader of the HTML about it ({@link withAlternateLink}), because a file nothing points to is a
+ *   file nobody finds.
  *
  * @docs framework/site/deployment
  * @docs framework/agents/machine-readable
  */
 
+import { escapePathSyntax } from "@jxsuite/schema/asset-paths";
 import { relative, sep } from "node:path";
 import { escapeHtml } from "../shared.ts";
 
@@ -149,5 +150,6 @@ export function withAlternateLink(html: string, link: { href: string; type: stri
  * @returns {string} `/templates/index.md`
  */
 export function outputUrlPath(outDir: string, file: string): string {
-  return new URL(`/${relative(outDir, file).split(sep).join("/")}`, "http://localhost").pathname;
+  const path = escapePathSyntax(relative(outDir, file).split(sep).join("/"));
+  return new URL(`/${path}`, "http://localhost").pathname;
 }

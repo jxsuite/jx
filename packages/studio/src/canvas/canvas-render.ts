@@ -96,7 +96,7 @@ import type { SourceTypeCheckInit } from "../services/source-type-check";
 import { outsideOfDocument } from "../services/type-check";
 import { noteTyping } from "../tabs/typing";
 import { normalizeDocument } from "../tabs/bare-repeaters";
-import { unreadProblemKey } from "../tabs/tab";
+import { repairUnread } from "../tabs/unread";
 import { diffModelUrisFor, modelUriFor, monacoLangForPath } from "../services/model-uri";
 import { renderWelcome } from "../surfaces/welcome";
 import { emptyState } from "../surfaces/empty-state";
@@ -144,6 +144,8 @@ import {
   postOpenSlash,
   postRedefineElementToLiveHosts,
   postStyleUpdateToStylebookHosts,
+  flushCanvasEdits,
+  releaseAllCanvasHosts,
   releaseCanvasHosts,
 } from "./iframe-host";
 import { findEnclosingRepeater } from "../editor/repeater-scope";
@@ -162,7 +164,7 @@ import { dismissSlashMenu } from "../editor/slash-menu";
 import { mediaDisplayName } from "../panels/shared";
 import { tabLabel } from "../panels/tab-strip";
 import { activeRegistry } from "../commands/active-registry";
-import { clearProblems, notify } from "../services/notify";
+import { notify } from "../services/notify";
 import * as overlaysPanel from "../panels/overlays";
 
 import type { CanvasPanel, GitDiffState } from "../types";
@@ -207,16 +209,6 @@ function sourceLang(tab: Tab) {
   const fromType = mediaTypeEssence(format.mediaType)?.split("/").pop();
   // `.jxn` has no media type to read a language from, and its path says everything it needs to.
   return fromType ?? monacoLangForPath(tab.documentPath ?? "");
-}
-
-/** The file reads now: it is a document again, and the Problem that said otherwise is withdrawn. */
-function settleUnread(tab: Tab): void {
-  if (tab.doc.unread === null) {
-    return;
-  }
-  tab.doc.unread = null;
-  const key = unreadProblemKey(tab.documentPath ?? "");
-  clearProblems((record) => record.key === key);
 }
 
 /**
@@ -942,6 +934,12 @@ async function mountSourceEditor(
     // Must not read disabled over text the commit has not parsed yet.
     writes.markTyped();
     noteTyping(tab.id);
+    /* An unread file has no document to hold what is typed, so the tab keeps the text itself: a
+       half-made repair survives a switch of tabs, and closing asks first. */
+    if (tab.doc.unread !== null) {
+      tab.doc.source = sourceEditor.getValue();
+      tab.doc.dirty = true;
+    }
     writes.arm(BUFFER_COMMIT, 600, async () => {
       /* `tab` is the tab this editor was MOUNTED for, captured above and never re-read. It used to
          be `activeTab.value` — whatever was focused when the timer fired — which is the same
@@ -975,12 +973,13 @@ async function mountSourceEditor(
           const same =
             JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document)) &&
             JSON.stringify(frontmatter) === JSON.stringify(toRaw(tab.doc.content.frontmatter));
-          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document, frontmatter))) {
+          const apply = () =>
+            same || transactDoc(tab, (t) => mutateReplaceDocument(t, document, frontmatter));
+          if (!repairUnread(tab, apply)) {
             return;
           }
           // The buffer is the author's own spelling now, so it is what the next save keeps.
           tab.doc.source = sourceEditor.getValue();
-          settleUnread(tab);
           tab.doc.dirty = true;
           writes.markSettled();
         } catch {
@@ -998,13 +997,13 @@ async function mountSourceEditor(
           // The member form every edit assumes, and the record of the bare repeaters the text wrote.
           tab.doc.bareRepeaters = normalizeDocument(document);
           const same = JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document));
-          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document))) {
+          const apply = () => same || transactDoc(tab, (t) => mutateReplaceDocument(t, document));
+          if (!repairUnread(tab, apply)) {
             return;
           }
           tab.doc.layout = parsed.layout;
           // A JSON document's record is its layout; the text it was shown as while unread is done.
           tab.doc.source = null;
-          settleUnread(tab);
           tab.doc.dirty = true;
           writes.markSettled();
         } catch {
@@ -1051,6 +1050,18 @@ export function redefineElementOnCanvases(doc: JxMutableNode, base: string): num
     renderCanvas(pane.id);
   }
   return posted;
+}
+
+/**
+ * Draw every pane in a fresh frame, committing any text still being typed first. For a component
+ * that no longer exists: a redefinition cannot take a tag away, only a new realm can.
+ */
+export async function replaceCanvasRealms(): Promise<void> {
+  await Promise.all(workspace.panes.map((pane) => flushCanvasEdits(pane.activeTabId)));
+  releaseAllCanvasHosts();
+  for (const pane of workspace.panes) {
+    renderCanvas(pane.id);
+  }
 }
 
 /**

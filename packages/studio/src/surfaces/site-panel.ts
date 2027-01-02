@@ -71,6 +71,8 @@ export interface SitePanelActions {
   open: (path: string) => void;
   /** Open a component's definition by its tag. */
   openComponent: (tagName: string) => void;
+  /** A component card was right-clicked, at the pointer. */
+  componentMenu: (tagName: string, x: number, y: number) => void;
   /** The `+` was pressed: open Add new. */
   add: () => void;
   /** Switch to the Media workspace. */

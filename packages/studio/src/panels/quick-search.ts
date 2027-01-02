@@ -172,6 +172,19 @@ export function resolvePaletteMode(
 const BOUNDARY = new Set(["/", "-", "_", ".", " "]);
 
 /**
+ * Case and Latin accents removed, so `cafe` finds `Café` however its file name was composed. Only
+ * that block of marks goes: in other scripts a mark is a different letter.
+ */
+function foldText(text: string): string {
+  // Recomposed afterwards, so a mark that stays is still part of its letter.
+  return text
+    .normalize("NFD")
+    .replaceAll(/[\u0300-\u036F]/gu, "")
+    .normalize("NFC")
+    .toLowerCase();
+}
+
+/**
  * Score `text` against `query` as a subsequence, or `null` when it is not one.
  *
  * Higher is better. The weights encode what a person means when they type six characters at a file
@@ -186,8 +199,8 @@ export function fuzzyScore(text: string, query: string): number | null {
   if (query === "") {
     return 0;
   }
-  const haystack = text.toLowerCase();
-  const needle = query.toLowerCase();
+  const haystack = foldText(text);
+  const needle = foldText(query);
   const basenameStart = haystack.lastIndexOf("/") + 1;
   let score = 0;
   let cursor = 0;
@@ -599,7 +612,10 @@ function commandRows(registry: CommandRegistry, query: string): CommandRow[] {
     rows.push({
       kind: "command",
       id: command.id,
-      name: `${command.category}: ${command.title}`,
+      // Some titles already lead with their category; printing it twice is noise.
+      name: command.title.startsWith(`${command.category}: `)
+        ? command.title
+        : `${command.category}: ${command.title}`,
       detail: registry.disabledReason(command.id) ?? "",
       chord: registry.keymap.formatBinding(command.id) ?? "",
       enabled: registry.isEnabled(command.id),
@@ -678,7 +694,8 @@ function currentRows(): CurrentRows {
       const registry = activeRegistry();
       return {
         rows: registry ? commandRows(registry, query) : [],
-        showingRecent: query.trim() === "",
+        // The list is every command; the recent ones are pinned and badged one by one.
+        showingRecent: false,
       };
     }
     case "nodes": {
@@ -851,8 +868,8 @@ function rowTrailing(row: PaletteRow, showingRecent: boolean): RowTrailing {
   if ((row.kind === "command" || row.kind === "mode") && row.chord) {
     return "chord";
   }
-  if (row.kind === "command" && row.recent) {
-    return "recent";
+  if (row.kind === "command") {
+    return row.recent ? "recent" : "none";
   }
   return showingRecent ? "recent" : "none";
 }
@@ -1039,7 +1056,9 @@ function renderOverlay() {
   const { rows, showingRecent } = currentRows();
   const spec = modeSpec(mode);
   _rows = rows;
-  state.placeholder = _pending ? `Choose a ${_pending.name}…` : spec.placeholder;
+  state.placeholder = _pending
+    ? `Choose ${/^[aeiou]/i.test(_pending.name) ? "an" : "a"} ${_pending.name}…`
+    : spec.placeholder;
   state.hasChip = _pending !== null || mode !== "picker";
   state.chipLabel = _pending ? _pending.command.title : spec.chip;
   state.query = _query;
@@ -1060,7 +1079,9 @@ function renderOverlay() {
   state.activeId = rows.length > 0 ? optionId(_selectedIndex) : "";
   state.isEmpty = rows.length === 0;
   state.emptyHint = emptyHint(mode, query);
-  state.showSection = showingRecent && rows.length > 0;
+  const pinnedCommands =
+    query.trim() === "" && rows.some((row) => row.kind === "command" && row.recent);
+  state.showSection = (showingRecent && rows.length > 0) || pinnedCommands;
   state.sectionLabel = _pending
     ? `${_pending.command.title} — ${_pending.name}`
     : mode === "projects"

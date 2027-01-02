@@ -35,7 +35,7 @@ import {
 } from "@jxsuite/server/storage";
 import { applyRename, createFsWatcher, findReferences } from "@jxsuite/server/refactor";
 import { startSitePreview } from "@jxsuite/server/site-preview";
-import { scanFiles } from "@jxsuite/server/fs-glob";
+import { scanFiles, unsearched } from "@jxsuite/server/fs-glob";
 import { extractStudioSchema } from "@jxsuite/server/class-schema";
 import type { StudioSchema } from "@jxsuite/server/class-schema";
 import type { ClassJsonDef } from "@jxsuite/server/types";
@@ -1434,9 +1434,11 @@ export function createProjectSession(
     const exts = ["json", ...(params.extensions ?? []).map((e) => e.replace(/^\./, ""))];
     const results: DirEntry[] = [];
 
-    for await (const rawMatch of scanFiles(`**/*${params.query}*.{${exts.join(",")}}`, root)) {
+    const pattern = `**/*${params.query}*.{${exts.join(",")}}`;
+    const skip = unsearched(pattern);
+    for await (const rawMatch of scanFiles(pattern, root)) {
       const match = toPosix(rawMatch);
-      if (match.includes("node_modules") || match.includes("dist/")) {
+      if (skip(match)) {
         continue;
       }
       const absPath = resolve(root, match);
