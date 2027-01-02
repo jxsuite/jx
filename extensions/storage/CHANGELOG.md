@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.3](https://github.com/jxsuite/jx/compare/storage-v1.0.2...storage-v1.0.3) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.1.0
+
 ## [1.0.2](https://github.com/jxsuite/jx/compare/storage-v1.0.1...storage-v1.0.2) (2027-01-02)
 
 

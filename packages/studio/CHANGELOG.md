@@ -1,5 +1,68 @@
 # Changelog
 
+## [16.1.0](https://github.com/jxsuite/jx/compare/studio-v16.0.0...studio-v16.1.0) (2027-01-02)
+
+
+### Features
+
+* **studio:** fix layout and page settings problems a site builder hits ([#1282](https://github.com/jxsuite/jx/issues/1282)) ([04beb19](https://github.com/jxsuite/jx/commit/04beb199433cfb736fc2cb71664cb36ef08699e6))
+
+
+### Bug Fixes
+
+* handle missing and broken content on built pages and on the canvas ([#1288](https://github.com/jxsuite/jx/issues/1288)) ([2356ee5](https://github.com/jxsuite/jx/commit/2356ee51af14b1c166f2bda249398a3bc6ee89d1))
+* name broken front matter's line, title the preview tab, drop Invalid Date ([#1292](https://github.com/jxsuite/jx/issues/1292)) ([f27b19e](https://github.com/jxsuite/jx/commit/f27b19ead1d2d489887c38db572d579b13773081))
+* **studio:** carry entries along when a field or entry is renamed, and reorder fields ([#1272](https://github.com/jxsuite/jx/issues/1272)) ([33886c9](https://github.com/jxsuite/jx/commit/33886c933291ae5fa368006a780ce168bae35dae))
+* **studio:** close the tab of a file that is no longer there ([14318b2](https://github.com/jxsuite/jx/commit/14318b24795b7618519449e6e45a17d788e3ed8c))
+* **studio:** cover folder removal, pending edits and dot files for removed-file tabs ([e340def](https://github.com/jxsuite/jx/commit/e340defadaaa0e5534b32c5a28ed95238ce0c5d7))
+* **studio:** drag onto the canvas in WebKit and store typed spaces in component text as plain spaces ([#1296](https://github.com/jxsuite/jx/issues/1296)) ([2149c7f](https://github.com/jxsuite/jx/commit/2149c7fd634f5508e2ed173ee6d84f9f6c6f53d5))
+* **studio:** fit the Command Bar in very narrow windows ([#1298](https://github.com/jxsuite/jx/issues/1298)) ([e43f5a7](https://github.com/jxsuite/jx/commit/e43f5a746b47de7becf1202067a1d7e89275fdbb))
+* **studio:** give a new collection's pages their entries ([#1232](https://github.com/jxsuite/jx/issues/1232)) ([dc4424b](https://github.com/jxsuite/jx/commit/dc4424bfa7ec7a3c86c23b664dd5e1c3276e45c6))
+* **studio:** keep components following their defaults and never hide content in them ([#1254](https://github.com/jxsuite/jx/issues/1254)) ([9db63c8](https://github.com/jxsuite/jx/commit/9db63c861e72dd295b3934d9aaafc0770e265334))
+* **studio:** keep installed packages out of quick open, and ignore accents ([#1269](https://github.com/jxsuite/jx/issues/1269)) ([10da3f3](https://github.com/jxsuite/jx/commit/10da3f3b9b8ee5cab2ff575299c770b7472a9055))
+* **studio:** keep keyboard focus and app chords where the docs say they work ([#1252](https://github.com/jxsuite/jx/issues/1252)) ([4ca379f](https://github.com/jxsuite/jx/commit/4ca379f11be1f5664441d1590c3ccd7322518286))
+* **studio:** keep page values when converting an element to a component ([#1274](https://github.com/jxsuite/jx/issues/1274)) ([7a21ee5](https://github.com/jxsuite/jx/commit/7a21ee501d1278f4464a9b6b74fe39f9b1f5aa27))
+* **studio:** keep recent files true after a rename, move or delete ([#1273](https://github.com/jxsuite/jx/issues/1273)) ([e555d9d](https://github.com/jxsuite/jx/commit/e555d9dfa1eeeb29efdefb8a8e51fc7ea61c10d5))
+* **studio:** keep Studio usable in small and zoomed windows ([#1233](https://github.com/jxsuite/jx/issues/1233)) ([8ca83fe](https://github.com/jxsuite/jx/commit/8ca83fe0080fd5af2a5e85848c2c2922389a7624))
+* **studio:** make the Data grid undo, count and save feedback behave ([#1231](https://github.com/jxsuite/jx/issues/1231)) ([43dc510](https://github.com/jxsuite/jx/commit/43dc51060f798408124e5a49af6b6a749bf8a0ee))
+* **studio:** make the languages and problems pages work as documented ([#1229](https://github.com/jxsuite/jx/issues/1229)) ([4ec6c4d](https://github.com/jxsuite/jx/commit/4ec6c4d2f2dcc482a840c98a865e04b4329ff88d))
+* **studio:** mark a deleted component as missing on open pages ([#1267](https://github.com/jxsuite/jx/issues/1267)) ([fab18d2](https://github.com/jxsuite/jx/commit/fab18d2f1646559a936fadfad34b37afac71bd5b))
+* **studio:** open a file that does not parse in Code view, to repair it ([#1248](https://github.com/jxsuite/jx/issues/1248)) ([fad7a71](https://github.com/jxsuite/jx/commit/fad7a714537817279d7324c2d1f83b13bf5f81a9))
+* **studio:** rename and delete a component safely from its card ([#1261](https://github.com/jxsuite/jx/issues/1261)) ([aaff9fd](https://github.com/jxsuite/jx/commit/aaff9fd22b67fb5e739c42327f684a1f22790e8d))
+* **studio:** rewrite links to a page when it is renamed or moved ([#1264](https://github.com/jxsuite/jx/issues/1264)) ([6526fe6](https://github.com/jxsuite/jx/commit/6526fe691beba40a88e3406b9aeb77cfb56bd4ec))
+* **studio:** satisfy lint and cover the removed-file guards ([ab39ea3](https://github.com/jxsuite/jx/commit/ab39ea32052f2c76b056cabdc04d387f9c9d3167))
+* **studio:** say what failed, and offer a way back ([#1244](https://github.com/jxsuite/jx/issues/1244)) ([e95010f](https://github.com/jxsuite/jx/commit/e95010ffc3694d2165c3b3067fda065c05cdc9c4))
+* **studio:** say what is wrong while editing collections and entries ([#1262](https://github.com/jxsuite/jx/issues/1262)) ([d47ad92](https://github.com/jxsuite/jx/commit/d47ad926bb0048b9ccbd0ac6b987cf5838dc5566))
+* **studio:** say what the pull on opening a project brought in ([#1266](https://github.com/jxsuite/jx/issues/1266)) ([20439f3](https://github.com/jxsuite/jx/commit/20439f3e42719a23dc7a894f3a804d5f231d4552))
+* **studio:** show an unstyled link on the canvas as the built page does ([#1265](https://github.com/jxsuite/jx/issues/1265)) ([f69b8fd](https://github.com/jxsuite/jx/commit/f69b8fd9b215e9161af45537d0a46a646bae979e))
+* **studio:** stop losing unsaved work on save, undo, close and delete ([#1241](https://github.com/jxsuite/jx/issues/1241)) ([fdedaa4](https://github.com/jxsuite/jx/commit/fdedaa4d2689b73987fcf1e66f8d55c257541e2e))
+* **studio:** take the disk copy of a removed dot file, and say so in the docs ([43a996a](https://github.com/jxsuite/jx/commit/43a996ae6a3bdffe7f03fe91f6606b5da185d378))
+* **studio:** tell edited tabs when their file is removed ([1bd024b](https://github.com/jxsuite/jx/commit/1bd024bdff63286b4d4d21005efb2d602029c2da))
+* **studio:** turn spaces in a new branch name into hyphens ([#1270](https://github.com/jxsuite/jx/issues/1270)) ([a42df05](https://github.com/jxsuite/jx/commit/a42df0598c2d4c322b3931f080c0fcc70cfbfbed))
+* **studio:** wrap long words on the canvas as the built page does ([#1271](https://github.com/jxsuite/jx/issues/1271)) ([9a667ab](https://github.com/jxsuite/jx/commit/9a667ab5b2f068f8dab88924b0fd825f1e584232))
+
+
+### Performance Improvements
+
+* **studio:** keep saving, Go to File and grid pasting quick on a large site ([#1293](https://github.com/jxsuite/jx/issues/1293)) ([2e43ba2](https://github.com/jxsuite/jx/commit/2e43ba26c3d2022789f0047b2eff941112377f9e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.6
+    * @jxsuite/collab bumped to 1.0.6
+    * @jxsuite/create bumped to 2.2.2
+    * @jxsuite/erase bumped to 0.4.6
+    * @jxsuite/formulas bumped to 0.0.51
+    * @jxsuite/markup bumped to 2.0.6
+    * @jxsuite/protocol bumped to 8.3.3
+    * @jxsuite/runtime bumped to 11.0.1
+    * @jxsuite/schema bumped to 10.1.0
+    * @jxsuite/site bumped to 5.2.0
+    * @jxsuite/ui bumped to 0.26.1
+
 ## [16.0.0](https://github.com/jxsuite/jx/compare/studio-v15.4.0...studio-v16.0.0) (2027-01-02)
 
 

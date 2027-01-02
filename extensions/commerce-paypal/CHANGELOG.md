@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.5](https://github.com/jxsuite/jx/compare/commerce-paypal-v1.0.4...commerce-paypal-v1.0.5) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/commerce bumped to 1.1.4
+    * @jxsuite/schema bumped to 10.1.0
+  * devDependencies
+    * @jxsuite/compiler bumped to 14.0.0
+
 ## [1.0.4](https://github.com/jxsuite/jx/compare/commerce-paypal-v1.0.3...commerce-paypal-v1.0.4) (2027-01-02)
 
 

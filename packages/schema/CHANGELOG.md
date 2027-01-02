@@ -1,5 +1,18 @@
 # Changelog
 
+## [10.1.0](https://github.com/jxsuite/jx/compare/schema-v10.0.0...schema-v10.1.0) (2027-01-02)
+
+
+### Features
+
+* **studio:** fix layout and page settings problems a site builder hits ([#1282](https://github.com/jxsuite/jx/issues/1282)) ([04beb19](https://github.com/jxsuite/jx/commit/04beb199433cfb736fc2cb71664cb36ef08699e6))
+
+
+### Bug Fixes
+
+* **cli:** say what went wrong and what to do when a jx command cannot run ([#1295](https://github.com/jxsuite/jx/issues/1295)) ([922017e](https://github.com/jxsuite/jx/commit/922017e79eb71983b86fd6af5cc6237ba28aecb5))
+* **studio:** keep components following their defaults and never hide content in them ([#1254](https://github.com/jxsuite/jx/issues/1254)) ([9db63c8](https://github.com/jxsuite/jx/commit/9db63c861e72dd295b3934d9aaafc0770e265334))
+
 ## [10.0.0](https://github.com/jxsuite/jx/compare/schema-v9.4.0...schema-v10.0.0) (2027-01-02)
 
 

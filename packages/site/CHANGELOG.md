@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.2.0](https://github.com/jxsuite/jx/compare/site-v5.1.2...site-v5.2.0) (2027-01-02)
+
+
+### Features
+
+* **studio:** fix layout and page settings problems a site builder hits ([#1282](https://github.com/jxsuite/jx/issues/1282)) ([04beb19](https://github.com/jxsuite/jx/commit/04beb199433cfb736fc2cb71664cb36ef08699e6))
+
+
+### Bug Fixes
+
+* name broken front matter's line, title the preview tab, drop Invalid Date ([#1292](https://github.com/jxsuite/jx/issues/1292)) ([f27b19e](https://github.com/jxsuite/jx/commit/f27b19ead1d2d489887c38db572d579b13773081))
+* **site:** draw components inside lists and switch cases in the live preview ([#1278](https://github.com/jxsuite/jx/issues/1278)) ([6245f0b](https://github.com/jxsuite/jx/commit/6245f0b1732b983ce09be4941e12bbd5e9503ee3))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 11.0.1
+    * @jxsuite/schema bumped to 10.1.0
+
 ## [5.1.2](https://github.com/jxsuite/jx/compare/site-v5.1.1...site-v5.1.2) (2027-01-02)
 
 

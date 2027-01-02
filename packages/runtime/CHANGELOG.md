@@ -1,5 +1,22 @@
 # Changelog
 
+## [11.0.1](https://github.com/jxsuite/jx/compare/runtime-v11.0.0...runtime-v11.0.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* handle missing and broken content on built pages and on the canvas ([#1288](https://github.com/jxsuite/jx/issues/1288)) ([2356ee5](https://github.com/jxsuite/jx/commit/2356ee51af14b1c166f2bda249398a3bc6ee89d1))
+* name broken front matter's line, title the preview tab, drop Invalid Date ([#1292](https://github.com/jxsuite/jx/issues/1292)) ([f27b19e](https://github.com/jxsuite/jx/commit/f27b19ead1d2d489887c38db572d579b13773081))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.1.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.6
+
 ## [11.0.0](https://github.com/jxsuite/jx/compare/runtime-v10.3.0...runtime-v11.0.0) (2027-01-02)
 
 

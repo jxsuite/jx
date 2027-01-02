@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.2.2](https://github.com/jxsuite/jx/compare/create-v2.2.1...create-v2.2.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **cli:** say what went wrong and what to do when a jx command cannot run ([#1295](https://github.com/jxsuite/jx/issues/1295)) ([922017e](https://github.com/jxsuite/jx/commit/922017e79eb71983b86fd6af5cc6237ba28aecb5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.1.0
+    * @jxsuite/starters bumped to 7.0.1
+
 ## [2.2.1](https://github.com/jxsuite/jx/compare/create-v2.2.0...create-v2.2.1) (2027-01-02)
 
 

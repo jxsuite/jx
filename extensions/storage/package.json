@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/storage",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "External stores for Jx: media and content from S3, Google Drive or WebDAV, addressed by one site URL",
   "license": "MIT",
   "repository": {

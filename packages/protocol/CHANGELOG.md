@@ -1,5 +1,21 @@
 # Changelog
 
+## [8.3.3](https://github.com/jxsuite/jx/compare/protocol-v8.3.2...protocol-v8.3.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **studio:** keep components following their defaults and never hide content in them ([#1254](https://github.com/jxsuite/jx/issues/1254)) ([9db63c8](https://github.com/jxsuite/jx/commit/9db63c861e72dd295b3934d9aaafc0770e265334))
+* **studio:** rewrite links to a page when it is renamed or moved ([#1264](https://github.com/jxsuite/jx/issues/1264)) ([6526fe6](https://github.com/jxsuite/jx/commit/6526fe691beba40a88e3406b9aeb77cfb56bd4ec))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.1.0
+    * @jxsuite/site bumped to 5.2.0
+
 ## [8.3.2](https://github.com/jxsuite/jx/compare/protocol-v8.3.1...protocol-v8.3.2) (2027-01-02)
 
 
