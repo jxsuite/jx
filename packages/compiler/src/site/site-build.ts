@@ -2587,16 +2587,17 @@ async function compilePage(
     layoutDoc.$media = { ...projectConfig.$media, ...layoutDoc.$media };
   }
 
+  // The variant pass writes `width` and `height`; this keeps them from becoming a used height.
+  // Spliced before the script below, so the script still precedes the page's first `<style>`.
+  if (imageConfig.optimize) {
+    mergedHead.splice(2, 0, { tagName: "style", textContent: SIZED_IMAGE_CSS });
+  }
+
   // Declaring a pure color-scheme query opts the page into the forced-scheme contract: restore
   // The visitor's persisted scheme before first paint (spec §9.5). Injected after the
   // Charset/viewport defaults and ahead of every preserved <style> block.
   if (Object.values(layoutDoc.$media ?? {}).some((q) => pureSchemeOf(String(q)) !== null)) {
     mergedHead.splice(2, 0, { tagName: "script", textContent: colorSchemePrePaintScript() });
-  }
-
-  // The variant pass writes `width` and `height`; this keeps them from becoming a used height.
-  if (imageConfig.optimize) {
-    mergedHead.push({ tagName: "style", textContent: SIZED_IMAGE_CSS });
   }
 
   /*

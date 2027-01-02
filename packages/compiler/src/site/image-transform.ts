@@ -723,6 +723,19 @@ function fallbackVariant(variants: ImageVariant[], formats: readonly string[]): 
   return best && variantUrl(best.outputPath);
 }
 
+/**
+ * Whether an image's own style sizes it by height alone. A written `width` would then stand as the
+ * used width and distort it, and no rule can undo that without changing what `srcset` lays out.
+ */
+function sizedByHeight(style: JxMutableNode["style"]): boolean {
+  // Authored JSON: a `style` that is not an object (a CSS string, say) declares nothing here.
+  if (!isNonNullObject(style)) {
+    return false;
+  }
+  const { height, maxHeight, width } = style;
+  return width === undefined && [height, maxHeight].some((v) => v !== undefined && v !== "auto");
+}
+
 const CSS_LENGTH = /^(\d+(?:\.\d+)?)(px|rem)$/;
 
 /** A CSS length in px, but only when it is a plain `px`/`rem` literal. `null` for anything else. */
@@ -872,7 +885,8 @@ async function transformImgNode(
       }
     }
     // Intrinsic dimensions prevent layout shift; author-supplied values win.
-    if (variants.dims && attrs.width === undefined && attrs.height === undefined) {
+    const unsized = attrs.width === undefined && attrs.height === undefined;
+    if (variants.dims && unsized && !sizedByHeight(node.style)) {
       attrs.width = String(variants.dims.width);
       attrs.height = String(variants.dims.height);
       attrs[SIZED_ATTR] = "";
@@ -957,10 +971,11 @@ const SIZED_ATTR = "data-jx-sized";
 
 /**
  * Keeps those written dimensions a ratio and never a used height: the `height` attribute would
- * otherwise override `aspect-ratio`, and stretch an image narrowed by `max-width`. `:where` so any
- * author rule wins (site-architecture.md §9.2.2).
+ * otherwise override `aspect-ratio`, and stretch an image narrowed by `max-width`. Declared in the
+ * first layer of the page, with no specificity, so that any author rule wins (site-architecture.md
+ * §9.2.2).
  */
-export const SIZED_IMAGE_CSS = `:where(img[${SIZED_ATTR}]) { height: auto }`;
+export const SIZED_IMAGE_CSS = `@layer jx-sized { :where(img[${SIZED_ATTR}]) { height: auto } }`;
 
 const IMG_TAG_RE = /<img\b([^>]*)>/gi;
 const DATA_NO_OPT_RE = /\bdata-no-optimize\b/;

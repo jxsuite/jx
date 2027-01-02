@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -1717,5 +1717,32 @@ describe("resolveImagePath — an encoded reference", () => {
     const { resolveImagePath } = await import("../src/site/image-transform.ts");
     writeFileSync(join(TMP, "secret.png"), "fake-png-data");
     expect(resolveImagePath("/%2e%2e/secret.png", TMP)).toBe(join(TMP, "public/%2e%2e/secret.png"));
+  });
+});
+
+describe("transformImageNodes — an image its style sizes by height alone", () => {
+  beforeAll(() => {
+    setup();
+    processImage.mockResolvedValue(mockManifest);
+  });
+  afterAll(() => {
+    teardown();
+  });
+
+  const dims = async (style: Record<string, string>) => {
+    const doc: any = { attributes: { src: "/images/hero.png" }, style, tagName: "img" };
+    await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
+    const img = doc.tagName === "picture" ? doc.children.at(-1) : doc;
+    return img.attributes.width;
+  };
+
+  test("gets no written size, which would stand as its width", async () => {
+    expect(await dims({ height: "40px" })).toBeUndefined();
+    expect(await dims({ maxHeight: "40px" })).toBeUndefined();
+  });
+
+  test("still gets one when a width is declared, or the height is auto", async () => {
+    expect(await dims({ height: "40px", width: "40px" })).toBe("1200");
+    expect(await dims({ height: "auto" })).toBe("1200");
   });
 });

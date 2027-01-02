@@ -8,9 +8,15 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildSite } from "../src/site/site-build";
 
-const RULE = ":where(img[data-jx-sized]) { height: auto }";
+const RULE = "@layer jx-sized { :where(img[data-jx-sized]) { height: auto } }";
 
-describe("buildSite — the rule for images the build sized", () => {
+/** A 1x1 PNG. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+describe("buildSite — images the build sized", () => {
   const roots: string[] = [];
 
   afterAll(() => {
@@ -24,24 +30,39 @@ describe("buildSite — the rule for images the build sized", () => {
     roots.push(root);
     rmSync(root, { force: true, recursive: true });
     mkdirSync(resolve(root, "pages"), { recursive: true });
+    mkdirSync(resolve(root, "public"), { recursive: true });
+    writeFileSync(resolve(root, "public/dot.png"), PNG);
     writeFileSync(
       resolve(root, "project.json"),
-      JSON.stringify({ build: { outDir: "./dist" }, images: { optimize }, name }),
+      JSON.stringify({
+        $head: [{ tagName: "style", textContent: "@layer base { img { height: 9px } }" }],
+        build: { outDir: "./dist" },
+        images: { optimize },
+        name,
+      }),
     );
     writeFileSync(
       resolve(root, "pages/index.json"),
-      JSON.stringify({ $layout: false, children: ["hello"], tagName: "div" }),
+      JSON.stringify({
+        $layout: false,
+        children: [{ attributes: { alt: "dot", src: "/dot.png" }, tagName: "img" }],
+        tagName: "div",
+      }),
     );
     const { errors } = await buildSite(root, { verbose: false });
     expect(errors).toEqual([]);
     return readFileSync(resolve(root, "dist/index.html"), "utf8");
   }
 
-  it("is on every page while the variant pass writes sizes", async () => {
-    expect(await build("__test-site-sized-images__", true)).toContain(RULE);
+  it("marks them, and declares its rule before any layer the page's own CSS names", async () => {
+    const html = await build("__test-site-sized-images__", true);
+    expect(html).toMatch(/<img[^>]*height="1"[^>]*data-jx-sized/);
+    expect(html).toContain(RULE);
+    expect(html.indexOf(RULE)).toBeLessThan(html.indexOf("@layer base"));
   });
 
-  it("is left out when the project turns the variant pass off", async () => {
-    expect(await build("__test-site-unsized-images__", false)).not.toContain(RULE);
+  it("leaves both out when the project turns the variant pass off", async () => {
+    const html = await build("__test-site-unsized-images__", false);
+    expect(html).not.toContain("data-jx-sized");
   });
 });
