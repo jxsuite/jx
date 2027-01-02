@@ -22,6 +22,7 @@ import {
   mountI18nPanel,
   parityRows,
   refreshParityScan,
+  rescanParity,
   registerI18nPanel,
 } from "../src/panels/i18n-panel";
 import { getPanel, resetPanels } from "../src/panels/panel-registry";
@@ -31,7 +32,7 @@ import { setActiveRegistry } from "../src/commands/active-registry";
 import { argsSchema, stringProperty } from "../src/commands/command-args";
 import { i18nCommands } from "../src/i18n/i18n-commands";
 import { problems, resetNotifications, toasts } from "../src/services/notify";
-import { setProjectState } from "../src/store";
+import { projectState, setProjectState } from "../src/store";
 import type { AnyCommand } from "../src/commands/registry";
 import type { CommandContext } from "../src/commands/context";
 import type { LibraryFile } from "../src/browse/library-model";
@@ -701,6 +702,14 @@ describe("the scan", () => {
     expect(parts(after, "row")).toHaveLength(1);
   });
 
+  test("a translation written by a command is picked up without Rescan", async () => {
+    const host = await paintSettled();
+    expect(parts(host, "row")).toHaveLength(3);
+    installMockPlatform({}, { "pages/index.json": "{}" });
+    rescanParity();
+    expect(parts(await paintSettled(), "row")).toHaveLength(1);
+  });
+
   test("a project switch re-reads rather than drawing the previous project's files", async () => {
     await paintSettled();
     installMockPlatform({}, { "pages/only.json": "{}" });
@@ -754,6 +763,21 @@ describe("the scan", () => {
     ]);
   });
 
+  test("a project with no content folder is a complete answer, not a partial one", async () => {
+    installMockPlatform({
+      listDirectory: async (dir: string) => {
+        if (dir !== "pages") {
+          throw new Error(`Failed to list directory: ${dir}`);
+        }
+        return [{ name: "index.json", path: "pages/index.json", type: "file" }];
+      },
+    });
+    projectState!.projectDirs = ["pages"];
+    const host = await paintSettled();
+    expect(parts(host, "key").map((el) => el.textContent.trim())).toEqual(["pages/index.json"]);
+    expect(part(host, "incomplete")?.textContent ?? "").not.toContain("content");
+  });
+
   test("a directory it could not read makes the grid a partial answer, and says so", async () => {
     installMockPlatform({
       listDirectory: async (dir: string) => {
@@ -765,6 +789,7 @@ describe("the scan", () => {
           : [];
       },
     });
+    projectState!.projectDirs = ["pages", "content"];
     const host = await paintSettled();
     expect(part(host, "incomplete")?.textContent).toContain("content (EACCES)");
   });

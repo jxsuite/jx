@@ -140,6 +140,12 @@ export function refreshParityScan(): void {
   scanning = null;
 }
 
+/** A translation was just written: take a fresh scan and repaint, so its cell stops saying missing. */
+export function rescanParity(): void {
+  refreshParityScan();
+  rerender();
+}
+
 /**
  * Walk the project once, then repaint.
  *
@@ -150,7 +156,11 @@ export function refreshParityScan(): void {
  */
 async function takeScan(root: string, rerender: () => void): Promise<void> {
   try {
-    const scan = await scanLibrary(PARITY_DIRS, getPlatform());
+    /* A project that has no `content/` (or no `pages/`) yet has nothing there to translate, which
+       is not a partial answer. A folder the project does list still reports a failed read. */
+    const present = new Set(projectState?.projectDirs);
+    const absent = new Set(PARITY_DIRS.filter((dir) => !present.has(dir)));
+    const scan = await scanLibrary(PARITY_DIRS, getPlatform(), absent);
     scanned = {
       declared: await readDeclaredKeys(scan.files),
       failures: scan.failures,

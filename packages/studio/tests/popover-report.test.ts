@@ -199,6 +199,14 @@ describe("document.repairPopoverDisplay", () => {
     expect(tab.history.snapshots.length - before).toBe(1);
   });
 
+  test("takes the repaired row off the list", () => {
+    const tab = openTab(docWith({ ...GOOD, display: "flex" }));
+    reportPopoverProblems(tab.doc.document);
+    expect(forRule("base-display")).toHaveLength(1);
+    void run("document.repairPopoverDisplay", { path: ["children", 1] });
+    expect(forRule("base-display")).toHaveLength(0);
+  });
+
   test("keeps an existing open display and just deletes the base one", () => {
     // The open state is the author's intent; the base rule is the accident.
     openTab(docWith({ ":popover-open": { display: "grid" }, display: "flex" }));

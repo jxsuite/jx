@@ -329,6 +329,10 @@ export function i18nCommands(): AnyCommand[] {
           title: `New ${localeLabel(locale)} translation`,
         });
         if (created !== null) {
+          const { rescanParity } = await import("../panels/i18n-panel");
+          rescanParity();
+          const { forgetTranslationProbes } = await import("../workspace/pane-derive");
+          forgetTranslationProbes();
           await openFileInTab(created);
         }
       },
@@ -356,12 +360,15 @@ export function i18nCommands(): AnyCommand[] {
       title: "Show Translation Parity",
     },
     {
-      args: argsSchema({
-        locale: stringProperty(
-          "A BCP 47 language tag to declare — `fr`, `pt-BR`, `zh-Hant`. Canonicalized on the way " +
-            "in; a malformed tag is refused rather than written.",
-        ),
-      }),
+      args: argsSchema(
+        {
+          locale: stringProperty(
+            "A BCP 47 language tag to declare — `fr`, `pt-BR`, `zh-Hant`. Canonicalized on the way " +
+              "in; a malformed tag is refused rather than written. Without it, Settings › Locales opens.",
+          ),
+        },
+        [],
+      ),
       category: "Project",
       id: "i18n.addLocale",
       level: "project",
@@ -373,6 +380,10 @@ export function i18nCommands(): AnyCommand[] {
       requires: "an open project",
       when: (ctx) => ctx.project.open,
       undo: "project",
+      /* The palette cannot prompt for free text, so its row runs this with no tag, and a run with
+         no tag opens Settings › Locales, where the tag is typed. Without it the first language of
+         a project had no palette door at all. */
+      runsBare: true,
       aiTool: {
         description:
           "Declare a language for this project, adding it to the project file's i18n.locales. Every " +
@@ -385,6 +396,13 @@ export function i18nCommands(): AnyCommand[] {
            and returns `false`, the sentence here says so rather than reporting a declaration, and
            `wrote: []` keeps the ledger from filing a `project.json` the run never touched. */
         report: ({ args }) => {
+          if (optionalStringArg("i18n.addLocale", args, "locale") === undefined) {
+            return {
+              summary:
+                "Opened Settings › Locales. No language was declared; pass `locale` to do it.",
+              wrote: [],
+            };
+          }
           const canonical = canonicalizeLocale(stringArg("i18n.addLocale", args, "locale")) ?? "";
           const declared = declaredLocales().join(", ") || canonical;
           return _lastAddLocaleWrote
@@ -396,7 +414,13 @@ export function i18nCommands(): AnyCommand[] {
         },
       },
       run: async (_ctx, args) => {
-        const tag = stringArg("i18n.addLocale", args, "locale");
+        const tag = optionalStringArg("i18n.addLocale", args, "locale");
+        if (tag === undefined) {
+          _lastAddLocaleWrote = false;
+          const { openProjectSettings } = await import("../settings/settings-document");
+          await openProjectSettings("locales");
+          return;
+        }
         /* Refuse by THROWING, not by toasting. `addProjectLocale` notifies a malformed tag and
            returns, because its other caller is the Locales form, which has already refused it under
            the field — but a projected `run` is read by the model, and a toast is a refusal only the

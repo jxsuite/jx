@@ -41,7 +41,7 @@
     ]
   },
   "a project with no document": {
-    "listing": "30bab3cfcf7e5954af1a9e284aa293f0dd96175ce325fcdfa6ebda8e6ac72ab0",
+    "listing": "5c6a53b9db45658d74365487ce2345b20a78ca210ef174b1c2eda974b4354b89",
     "offered": [
       "ask_user",
       "create_component",
@@ -71,7 +71,7 @@
     ]
   },
   "a document on the canvas": {
-    "listing": "6f5c72bdd1fa21ffdc868f15a72340312c5d85d4ff432707db8cdb8edd131a2c",
+    "listing": "b79e4be17d5ef1fc535542f7cdb7bf1d7fe3d47ba21e1f49d138ac0e35b18fa8",
     "offered": [
       "ask_user",
       "read_document",
@@ -107,7 +107,7 @@
     ]
   },
   "a document in Code view": {
-    "listing": "ef5b3f5f22078c4707e9d86ff50769fd856bb141a8aa6c9e76e7567720dd3de2",
+    "listing": "efc9299c52a58681a075fc091c76df538b13c46d50270f1df0147adfcc10e8f4",
     "offered": [
       "ask_user",
       "read_document",
@@ -172,7 +172,7 @@
     ]
   },
   "a document on the canvas with no extension catalogue": {
-    "listing": "4f1046fc9936856449c4b849a9bd9f2dbe4af72cdcd7abaa43dd3745b0fcd40c",
+    "listing": "d55dc64754c94ec228c505671c99fe97f599f735083abc2a9bc8f77642548a44",
     "offered": [
       "ask_user",
       "read_document",

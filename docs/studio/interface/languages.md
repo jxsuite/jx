@@ -29,7 +29,7 @@ Every surface here appears only once the project file declares more than one loc
 Tags are [BCP 47](https://www.rfc-editor.org/info/bcp47) and validated as you type, by the same parser the build uses, so a tag Studio accepts is a tag that builds. `en_US` is refused with a sentence, so you never write it and find out later.
 
 :::doc-tip
-:kbd[⌘K] → **Add Language** does the same write. It is the one language command available in a project that has none yet. That is exactly where you need it.
+In the command palette (:kbd[⌘K], then `>`), **Add Language** opens this section. It is the one language command available in a project that has none yet. That is exactly where you need it.
 :::
 
 ## Work in one language
@@ -49,12 +49,12 @@ It also decides which language's content the canvas draws where a document has n
 The working language only narrows lists and that content. The **Languages** panel still shows every language side by side, the pane's rendering language is unaffected, and you can still open any file in any language.
 
 :::doc-tip
-The **Language** picker in the Content workspace's toolbar is the same choice, so picking Español there picks it everywhere. :kbd[⌘K] → **Set Working Language** does it from the keyboard.
+The **Language** picker in the Content workspace's toolbar is the same choice, so picking Español there picks it everywhere. From the keyboard, press :kbd[⌘K], type `>Set Working Language` and pick the language.
 :::
 
 ## Languages panel: what exists, what doesn't
 
-:kbd[⌘K] → **Show Translation Parity** opens **Languages** in the Navigator. It is a grid: one row per page or entry, one column per language, and one of three answers in every cell. A collection whose source has no `{locale}` folder serves the same entries to every language, so its entries are not listed and **Create Translation** declines them.
+Press :kbd[⌘K] and type `>Show Translation Parity` to open **Languages** in the Navigator. It is a grid: one row per page or entry, one column per language, and one of three answers in every cell. A collection whose source has no `{locale}` folder serves the same entries to every language, so its entries are not listed and **Create Translation** declines them.
 
 | Cell        | Means                                                       | Clicking it              |
 | ----------- | ----------------------------------------------------------- | ------------------------ |
@@ -80,7 +80,7 @@ Because a translation is a different file, the companion **opens** it rather tha
 
 ## Rendering language
 
-The pane context bar's **Language** segment (:kbd[⌘K] → **Set Rendering Language**) is a different thing, and worth keeping straight:
+The pane context bar's **Language** segment is a different thing, and worth keeping straight:
 
 | Control                 | Changes                                    |
 | ----------------------- | ------------------------------------------ |
@@ -99,7 +99,7 @@ The [Content workspace](/docs/studio/projects/browse) has a **Language** column 
 
 | Command                     | Does                                                         |
 | --------------------------- | ------------------------------------------------------------ |
-| **Add Language**            | appends a tag to `i18n.locales`                              |
+| **Add Language**            | appends a tag; from the palette, opens **Locales**           |
 | **Show Translation Parity** | opens the Languages panel                                    |
 | **Open Translation**        | opens this page's file in another language                   |
 | **Create Translation**      | creates the missing file, seeded from this one, and opens it |

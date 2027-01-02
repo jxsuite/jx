@@ -776,6 +776,16 @@ function loadDiffFor(paneId: string, target: DerivedTarget, deps: DerivationDeps
 const _localeProbes = new Map<string, { path: string; exists: boolean | null }>();
 
 /**
+ * A translation was just written, so every "it is not there" in hand is out of date.
+ *
+ * A probe is asked once per wanted path, and creating the file does not change the path: without
+ * this the companion goes on saying there is no copy of a document the author has just made.
+ */
+export function forgetTranslationProbes(): void {
+  _localeProbes.clear();
+}
+
+/**
  * Ask whether the translation a locale companion wants is on disk, once per wanted path.
  *
  * @param {string} paneId

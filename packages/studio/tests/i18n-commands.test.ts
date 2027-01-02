@@ -353,6 +353,24 @@ describe("i18n.addLocale", () => {
     expect(writtenConfig(state).i18n).toEqual({ defaultLocale: "en", locales: ["en", "ja"] });
   });
 
+  test("run with no tag, as the palette runs it, opens Settings › Locales and writes nothing", async () => {
+    const sections: (string | undefined)[] = [];
+    const real = await import("../src/settings/settings-document");
+    await mock.module("../src/settings/settings-document", () => ({
+      ...real,
+      openProjectSettings: (section?: string) => {
+        sections.push(section);
+        return Promise.resolve();
+      },
+    }));
+    const { state } = installMockPlatform();
+    resetStudioState({ projectConfig: {} });
+    await liveRegistry().run("i18n.addLocale");
+    await flush(2);
+    expect(sections).toEqual(["locales"]);
+    expect(state.files.has("project.json")).toBe(false);
+  });
+
   test("a malformed tag is refused by THROWING, names the tag, and writes nothing", async () => {
     /* It used to toast and return — a refusal only the person could read. `add_project_locale`
        is this record now (a declaration makes a tool), and the model reads a thrown `RangeError`

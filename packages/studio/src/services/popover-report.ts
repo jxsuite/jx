@@ -163,6 +163,16 @@ function repairTab(id: string) {
 }
 
 /**
+ * Check again after a repair, so the row just fixed leaves the list.
+ *
+ * Left standing, it offers a button that now refuses, and the rows beside it name paths from before
+ * the edit.
+ */
+function refile(tab: ReturnType<typeof repairTab>): void {
+  reportPopoverProblems(tab.doc.document, tab.documentPath ?? undefined);
+}
+
+/**
  * The three repairs, and the registrar that keeps them out of a second definition site.
  *
  * Each one is a single `transactDoc`, so the whole move is ONE undo entry: an author who does not
@@ -250,6 +260,7 @@ export function popoverCommands(): AnyCommand[] {
             mutateUpdateNestedStyle(t, path, ":popover-open", "display", repair.openDisplay);
           }
         });
+        refile(tab);
         notify.success("Moved `display` into `:popover-open`.", {
           key: "popover.repaired.display",
           source: POPOVER_PROBLEM_SOURCE,
@@ -285,6 +296,7 @@ export function popoverCommands(): AnyCommand[] {
           mutateUpdateAttribute(t, path, "popovertarget");
           mutateUpdateAttribute(t, path, "popovertargetaction");
         });
+        refile(tab);
         notify.success("Removed the attributes, which did nothing on this element.", {
           key: "popover.repaired.invoker",
           source: POPOVER_PROBLEM_SOURCE,
@@ -315,6 +327,7 @@ export function popoverCommands(): AnyCommand[] {
         transactDoc(tab, (t) => {
           mutateUpdateAttribute(t, path, "popover", POPOVER_DEFAULT_MODE);
         });
+        refile(tab);
         notify.success(`Set \`popover\` to "${POPOVER_DEFAULT_MODE}".`, {
           key: "popover.repaired.mode",
           source: POPOVER_PROBLEM_SOURCE,
