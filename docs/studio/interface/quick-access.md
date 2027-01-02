@@ -25,7 +25,7 @@ Press :kbd[Esc] or click outside the palette to dismiss it.
 
 With a project open, type any part of a filename and Quick Access searches the whole project's documents: pages, components, content, and data files alike. Each result shows the filename and the folder it lives in.
 
-Before you type anything, the palette lists your **recently opened** files, so reopening the file you just closed is :kbd[⌘P], :kbd[Enter].
+Before you type anything, the palette lists your **recently opened** files, so reopening the file you just closed is :kbd[⌘P], :kbd[Enter]. The list follows a file you rename or move in Studio, and drops one you delete.
 
 With no project open, the palette lists your recent projects instead. Pick one to reopen it. It never mixes the two: with a project open you only ever see that project's files.
 

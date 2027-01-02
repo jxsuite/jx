@@ -194,3 +194,31 @@ export function trackRecentFile(file: { path: string; name: string; root: string
   }
   localStorage.setItem(FILES_STORAGE_KEY, JSON.stringify(kept));
 }
+
+/**
+ * Keep the recent files true to a rename, a move or a delete made in Studio: an entry at `from`, or
+ * inside it when it is a folder, follows it to `to`, or is forgotten when `to` is null.
+ */
+export function moveRecentFiles(root: string, from: string, to: string | null): void {
+  const all = loadRecentFiles();
+  const hit = (f: RecentFile) =>
+    f.root === root && (f.path === from || f.path.startsWith(`${from}/`));
+  if (!all.some((f) => hit(f))) {
+    return;
+  }
+  // Whatever was listed at the destination has been replaced by what moved there.
+  const replaced = new Set(
+    to === null ? [] : all.filter((f) => hit(f)).map((f) => to + f.path.slice(from.length)),
+  );
+  const moved = all.flatMap((f) => {
+    if (!hit(f)) {
+      return f.root === root && replaced.has(f.path) ? [] : [f];
+    }
+    if (to === null) {
+      return [];
+    }
+    const path = to + f.path.slice(from.length);
+    return [{ ...f, name: path.slice(path.lastIndexOf("/") + 1), path }];
+  });
+  localStorage.setItem(FILES_STORAGE_KEY, JSON.stringify(moved));
+}

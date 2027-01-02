@@ -119,7 +119,7 @@ import { markSessionRestored, persistedSession, persistedWorkspace } from "../sh
 import type { WorkspaceId } from "../workspace/workspace-ids";
 import { restoreSession } from "../workspace/session";
 import { enterProject, leaveProject, loadOpenedProject } from "./open-sequence";
-import { addRecentProject, trackRecentFile } from "../recent-projects";
+import { addRecentProject, moveRecentFiles, trackRecentFile } from "../recent-projects";
 import { listWindow, revealListRow, watchListWindow } from "../ui/virtual-window";
 import { dragStartsOnTwisty, trackTwistyPress } from "../utils/twisty-press";
 import type { JsonObject, JxMutableNode } from "@jxsuite/schema/types";
@@ -2374,6 +2374,7 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
 
 /** Re-key the open tab of `from`, and of everything inside it when it is a folder, to `to`. */
 function rekeyTabs(from: string, to: string): void {
+  moveRecentFiles(requireProjectState().projectRoot, from, to);
   // A copy of the keys, since a re-key edits the map being walked.
   const openIds = [...workspace.tabs.keys()];
   for (const id of openIds) {

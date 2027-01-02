@@ -3,6 +3,8 @@
  * unsaved edits are lost with the file: the confirmation says so first, and the tab closes after.
  */
 import { closeTab, workspace } from "../workspace/workspace";
+import { moveRecentFiles } from "../recent-projects";
+import { projectState } from "../store";
 import { imageEditorDirty } from "../media/image-editor";
 import { tabBufferUnsaved } from "../services/monaco-buffer";
 import type { Tab } from "../tabs/tab";
@@ -31,8 +33,11 @@ export function unsavedLostLine(paths: readonly string[]): string {
     : `${unsaved.length} open documents have unsaved changes, which will be lost too.`;
 }
 
-/** Close the tabs over a file or folder that has been deleted. */
+/** Close the tabs over a file or folder that has been deleted, and forget it as a recent file. */
 export function closeDeletedTabs(path: string): void {
+  if (projectState) {
+    moveRecentFiles(projectState.projectRoot, slashed(path), null);
+  }
   for (const [id] of tabsUnder(path)) {
     closeTab(id);
   }
