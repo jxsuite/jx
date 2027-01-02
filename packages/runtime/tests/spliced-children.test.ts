@@ -122,7 +122,7 @@ describe("a templated string child that resolves to nodes — parity with the si
       state(),
     );
     expect(source.innerHTML).toBe(built.innerHTML);
-    expect(source.innerHTML).toBe("Words3undefined");
+    expect(source.innerHTML).toBe("Words3");
   });
 
   test("a spliced member that is a template is bound as text, and not spliced again", () => {

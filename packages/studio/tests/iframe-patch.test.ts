@@ -300,8 +300,8 @@ describe("applyIframePatch — set-text", () => {
     const chip = after.querySelector("data");
     expect(chip?.dataset.jxTag).toBe("${state.name}");
     expect(chip?.getAttribute("contenteditable")).toBe("false");
-    // The value is the runtime's, as the page would print it; the expression itself is never drawn.
-    expect(after.textContent).toBe("Hi undefined");
+    // A value that is not there draws nothing on the canvas; the expression itself is never drawn.
+    expect(after.textContent).toBe("Hi ");
   });
 
   test("an expression holding braces of its own is one chip, like the full render", () => {

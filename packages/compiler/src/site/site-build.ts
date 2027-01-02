@@ -181,6 +181,7 @@ import {
   buildListRows,
   tagNameToClassName,
   assertExpressionRules,
+  RESERVED_KEYS,
 } from "../shared.ts";
 import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
 import { SLOT_ATTR, isDeclarationAtRule, isKeyframesAtRule } from "@jxsuite/runtime";
@@ -2395,7 +2396,7 @@ async function compilePage(
    * apply.
    */
   const resolvedPageHead = resolveHeadBareSpecifiers(
-    resolveHeadTemplates(pageHead, scope),
+    resolveHeadTemplates(writtenHead(pageHead, scope, buildResolved), scope),
     rewriteNpmAsset,
   );
   const description = pageDescription(resolvedPageHead);
@@ -2403,7 +2404,7 @@ async function compilePage(
     settlePage({ description });
   }
   const resolvedLayoutHead = resolveHeadBareSpecifiers(
-    resolveHeadTemplates(layoutHead, scope),
+    resolveHeadTemplates(writtenHead(layoutHead, scope, buildResolved), scope),
     rewriteNpmAsset,
   );
 
@@ -2959,6 +2960,27 @@ function resolveTemplatesDeep(value: JsonValue, scope: JxScope): JsonValue {
 }
 
 /**
+ * The `$head` entries that have something to say: a tag whose content or address is a field the
+ * entry lacks is not written (compiler.md §8.1).
+ */
+function writtenHead(
+  headEntries: JxHeadEntry[],
+  scope: JxScope,
+  buildResolved: ReadonlySet<string>,
+): JxHeadEntry[] {
+  return headEntries.filter(
+    (entry) =>
+      !isNonNullObject(entry) ||
+      !Object.entries(entry.attributes ?? {}).some(
+        ([name, value]) =>
+          (name === "content" || URL_NAMES.has(name)) &&
+          isTemplateString(value) &&
+          readsMissingBuildValue(value, scope, buildResolved, true),
+      ),
+  );
+}
+
+/**
  * Resolve template strings in $head entries against the compiled scope.
  *
  * @param {JxHeadEntry[]} headEntries
@@ -3310,6 +3332,41 @@ function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
   }
 }
 
+/** One expression that only reads a path of names and indexes off `state`, `$site` or `$page`. */
+const BUILD_PATH =
+  /^\$\{\s*((?:state\.([A-Za-z_$][\w$]*)|\$site|\$page)(?:\??\.[A-Za-z_$][\w$]*|\[\d+\])*)\s*\}$/;
+
+/**
+ * Whether a template reads a build-resolved value that is not there: a field an entry leaves out,
+ * or writes with no value (compiler.md §8.1). Nothing is written for it and nothing stays bound.
+ * Anything else that resolves to nothing keeps its template, for the page's module to answer.
+ *
+ * @param {string} template
+ * @param {JxScope} scope
+ * @param {ReadonlySet<string>} buildResolved - See {@link buildResolvedStateKeys}
+ * @returns {boolean}
+ */
+function readsMissingBuildValue(
+  template: string,
+  scope: JxScope,
+  buildResolved: ReadonlySet<string>,
+  emptyToo = false,
+): boolean {
+  const [, path, key] = BUILD_PATH.exec(template) ?? [];
+  if (path === undefined || (key !== undefined && !buildResolved.has(key))) {
+    return false;
+  }
+  // A field under a reference or group the entry leaves out is as absent as the parent.
+  const read = path.replaceAll(/(?<!\?)\./g, "?.").replaceAll(/(?<!\?\.)\[/g, "?.[");
+  // An address written empty is no address: `src=""` asks for the page itself.
+  const test = emptyToo ? `((${read}) ?? "") === ""` : `(${read}) == null`;
+  // `true` only when the read succeeded: a throw or a runtime-only entry evaluates to `null`.
+  return evaluateStaticTemplate(`\${${test}}`, scope) === true;
+}
+
+/** The properties and attributes that hold an address. */
+const URL_NAMES = new Set(["href", "poster", "src", "srcset"]);
+
 /**
  * Recursively resolve template strings in a document tree against a scope. Mutates the document in
  * place — evaluates ${...} in innerHTML, textContent, style values, attribute values, and text
@@ -3330,6 +3387,12 @@ function resolveDocTemplates(
     return;
   }
 
+  if (
+    isTemplateString(node.innerHTML) &&
+    readsMissingBuildValue(node.innerHTML, scope, buildResolved)
+  ) {
+    delete node.innerHTML;
+  }
   if (isTemplateString(node.innerHTML)) {
     const resolved = evaluateStaticTemplate(node.innerHTML, scope);
     if (resolved != null) {
@@ -3337,6 +3400,18 @@ function resolveDocTemplates(
       // Re-interpret them as template expressions. After resolution, any `${` in the
       // Result is literal content (e.g., code examples), not an intentional template.
       node.innerHTML = String(resolved).replaceAll("${", "&#36;{");
+    }
+  }
+  /* An element property (`src`, `href`, `textContent`) there is no value for is not written. */
+  for (const [k, v] of Object.entries(node)) {
+    if (
+      (k === "textContent" ? scriptCode(node) === null : !RESERVED_KEYS.has(k)) &&
+      !k.startsWith("$") &&
+      !k.startsWith("on") &&
+      isTemplateString(v) &&
+      readsMissingBuildValue(v, scope, buildResolved, URL_NAMES.has(k))
+    ) {
+      Reflect.deleteProperty(node, k);
     }
   }
   const text = node.textContent;
@@ -3368,7 +3443,12 @@ function resolveDocTemplates(
   }
   if (isNonNullObject(node.attributes)) {
     for (const [k, v] of Object.entries(node.attributes)) {
-      if (isTemplateString(v)) {
+      if (
+        isTemplateString(v) &&
+        readsMissingBuildValue(v, scope, buildResolved, URL_NAMES.has(k))
+      ) {
+        delete node.attributes[k];
+      } else if (isTemplateString(v)) {
         /* SAFETY: the result replaces the attribute value it was written as, and the compile
            targets write attribute values into markup as their string form. */
         const resolved = evaluateStaticTemplate(v, scope) as JxAttributeValue | null;
@@ -3385,7 +3465,9 @@ function resolveDocTemplates(
            `data-jx-props` with JSON.stringify), so a result is serialized exactly as a value
            authored at that prop would be. */
         const resolved = evaluateStaticTemplate(v, scope) as JsonValue | null;
-        props[k] = inertValue(resolved) ?? v;
+        props[k] = readsMissingBuildValue(v, scope, buildResolved)
+          ? null
+          : (inertValue(resolved) ?? v);
       }
     }
   }
@@ -3414,6 +3496,10 @@ function resolveDocTemplates(
     let i = 0;
     while (i < node.children.length) {
       const child = node.children[i]!;
+      if (isTemplateString(child) && readsMissingBuildValue(child, scope, buildResolved)) {
+        node.children.splice(i, 1);
+        continue;
+      }
       if (isTemplateString(child)) {
         const resolved = evaluateStaticTemplate(child, scope);
         if (Array.isArray(resolved)) {

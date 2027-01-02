@@ -338,6 +338,8 @@ A resolved entry has this shape:
 
 Frontmatter and data fields live under `data` (`${state.post.data.title}`); for Markdown entries, `body` is the raw source and `$children` is the parsed Jx tree, rendered with `"children": "${state.post.$children ?? []}"`. The entry's content is rendered as written. A `${…}` in a post, such as a code sample about templates, stays text: only the page's own templates are evaluated. Inside a repeater over the collection, the same form reads the row: `"children": "${item.$children ?? []}"`.
 
+A field an entry does not have writes nothing. If an entry leaves out `cover`, or writes `cover:` with no value, then `"src": "${state.post.data.cover}"` gives that page's image no `src` at all, and `"textContent": "${state.post.data.author}"` is empty. A `$head` tag whose `content` or `href` reads it is left off the page, and an address written as empty text (`cover: ""`) is treated the same on a built page. This holds when the expression is the whole value and only reads a path. With text around it, as in `"By ${state.post.data.author}"`, write a fallback (`${state.post.data.author ?? ''}`) or make the field required.
+
 Markdown headings in `$children` carry automatic anchor `id`s: the heading text lowercased, punctuation stripped, spaces hyphenated, with `-2`, `-3` suffixes deduplicating repeats in document order. The entry's table of contents (`_meta.toc`: `depth`, `text`, `id` per heading) uses the same ids, so TOC links, search results, and hand-written `#fragment` URLs all land on the rendered section.
 
 For languages outside English, **letters outside ASCII are kept**: a Japanese or Russian heading gets an anchor made of its own words rather than falling back to an empty `section`. The marks written on a letter are kept with it, so Hindi vowel signs and Hebrew points stay in the anchor (a link written before they were kept needs the new spelling), while an emoji and its variation selector are dropped. An accented heading gets **one** anchor whichever way it was typed. Because `é` as a single character and `e` with a combining accent look identical, text is normalized before the id is built. Anchors for plain-ASCII headings are unchanged, so existing links still work.
@@ -383,6 +385,13 @@ Without a `format`, a date is just a string. `MarkdownCollection`'s default sort
 :::
 
 Every entry loaded from a file also carries `_meta.mtime`, the file's last modification time (`2025-03-04T16:00:00Z`). Each row of a CSV file, or item of a JSON array, shares its file's time. Feeds use it when an entry has no date, and the sitemap dates a page generated from the entry by it. An entry from a remote `https://` source has no file, so it has no `_meta.mtime`.
+
+## When a file is broken
+
+A message about a content file names the file, and the line when there is one to name. Your file is never changed by it.
+
+- The build stops on a JSON file with a syntax error, a JSON file or list item that is not an object, front matter that is not valid YAML, and a CSV quote that never closes. An unclosed quote would put every later row inside one cell.
+- The build warns and goes on about a CSV column named twice, a row with more or fewer values than the header, a value a `number` or `boolean` column cannot hold, and front matter that opens with `---` and never closes, whose fields are then read as body text.
 
 ## Relationships
 
