@@ -38,7 +38,7 @@ sa-cta {
             a href="${state.ctaHref}" "${state.cta}" {
                 style {
                     display inline-block
-                    backgroundColor "var(--color-primary)"
+                    backgroundColor "var(--color-primary-fill)"
                     color "var(--color-text-white)"
                     padding "0.9rem 2.25rem"
                     borderRadius "var(--radius)"
@@ -46,7 +46,7 @@ sa-cta {
                     fontWeight "600"
                     textDecoration none
                     transition "background-color 0.15s"
-                    :hover backgroundColor="var(--color-primary-hover)"
+                    :hover backgroundColor="var(--color-primary-fill-hover)"
                 }
             }
             a href="${state.cta2Href}" "${state.cta2}" {

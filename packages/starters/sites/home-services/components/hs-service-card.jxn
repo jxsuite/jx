@@ -55,7 +55,7 @@ hs-service-card {
             gap "0.4rem"
             marginTop auto
             paddingTop "1.25rem"
-            color "var(--color-primary)"
+            color "var(--color-primary-text)"
             fontFamily "var(--font-heading)"
             textTransform uppercase
             letterSpacing "0.05em"

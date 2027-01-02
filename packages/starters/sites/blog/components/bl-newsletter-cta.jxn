@@ -70,7 +70,6 @@ bl-newsletter-cta {
                     color "var(--color-text-white)"
                     fontSize "1.05rem"
                     fontFamily "var(--font-heading)"
-                    outline none
                     @--sm borderBottom="1.5px solid rgba(246, 241, 231, 0.5)" textAlign=center
                 }
             }

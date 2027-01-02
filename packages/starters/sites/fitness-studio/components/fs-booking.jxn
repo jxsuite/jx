@@ -35,12 +35,10 @@ fs-booking {
             transition "border-color 0.15s, box-shadow 0.15s"
         }
         "& input:focus" {
-            outline none
             borderColor "var(--color-primary)"
             boxShadow "0 0 0 3px rgba(255,46,99,0.14)"
         }
         "& textarea:focus" {
-            outline none
             borderColor "var(--color-primary)"
             boxShadow "0 0 0 3px rgba(255,46,99,0.14)"
         }

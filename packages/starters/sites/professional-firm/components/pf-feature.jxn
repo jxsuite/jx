@@ -11,7 +11,7 @@ pf-feature {
             fontSize "0.72rem"
             textTransform uppercase
             letterSpacing "0.16em"
-            color "var(--color-accent)"
+            color "var(--color-accent-deep)"
             marginBottom "1rem"
             fontVariantNumeric tabular-nums
         }

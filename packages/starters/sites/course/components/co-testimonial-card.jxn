@@ -17,7 +17,7 @@ co-testimonial-card {
             style color="#eab308" fontSize="0.95rem" letterSpacing="0.1em"
         }
         span "hired ✔" {
-            style fontFamily="var(--font-mono)" fontSize="0.7rem" color="#65a30d" fontWeight="600"
+            style fontFamily="var(--font-mono)" fontSize="0.7rem" color="#51820a" fontWeight="600"
         }
     }
     p "“${state.quote}”" {

@@ -146,7 +146,7 @@ re-listings-filter {
                 }
                 span Filters
             }
-            span {
+            span role=status {
                 style {
                     display inline-flex
                     alignItems center
@@ -182,7 +182,7 @@ re-listings-filter {
                 gap "0.4rem"
                 marginBottom "1.5rem"
             }
-            button onclick=(ref)"#/state/setBeds0" Any {
+            button aria-pressed="${state.minBeds === 0}" onclick=(ref)"#/state/setBeds0" Any {
                 style {
                     padding "0.55rem 0.4rem"
                     borderRadius "var(--radius-sm)"
@@ -196,7 +196,7 @@ re-listings-filter {
                     color "${state.minBeds === 0 ? 'var(--color-text-white)' : 'var(--color-text-primary)'}"
                 }
             }
-            button onclick=(ref)"#/state/setBeds2" "2+" {
+            button aria-pressed="${state.minBeds === 2}" onclick=(ref)"#/state/setBeds2" "2+" {
                 style {
                     padding "0.55rem 0.4rem"
                     borderRadius "var(--radius-sm)"
@@ -210,7 +210,7 @@ re-listings-filter {
                     color "${state.minBeds === 2 ? 'var(--color-text-white)' : 'var(--color-text-primary)'}"
                 }
             }
-            button onclick=(ref)"#/state/setBeds3" "3+" {
+            button aria-pressed="${state.minBeds === 3}" onclick=(ref)"#/state/setBeds3" "3+" {
                 style {
                     padding "0.55rem 0.4rem"
                     borderRadius "var(--radius-sm)"
@@ -224,7 +224,7 @@ re-listings-filter {
                     color "${state.minBeds === 3 ? 'var(--color-text-white)' : 'var(--color-text-primary)'}"
                 }
             }
-            button onclick=(ref)"#/state/setBeds4" "4+" {
+            button aria-pressed="${state.minBeds === 4}" onclick=(ref)"#/state/setBeds4" "4+" {
                 style {
                     padding "0.55rem 0.4rem"
                     borderRadius "var(--radius-sm)"
@@ -251,7 +251,7 @@ re-listings-filter {
         }
         div {
             style display=grid gridTemplateColumns="repeat(2, 1fr)" gap="0.4rem"
-            button onclick=(ref)"#/state/setPrice0" Any {
+            button aria-pressed="${state.maxPrice === 0}" onclick=(ref)"#/state/setPrice0" Any {
                 style {
                     padding "0.6rem 0.5rem"
                     borderRadius "var(--radius-sm)"
@@ -266,7 +266,7 @@ re-listings-filter {
                     color "${state.maxPrice === 0 ? 'var(--color-text-white)' : 'var(--color-text-primary)'}"
                 }
             }
-            button onclick=(ref)"#/state/setPrice400" "≤ $400k" {
+            button aria-pressed="${state.maxPrice === 400000}" onclick=(ref)"#/state/setPrice400" "≤ $400k" {
                 style {
                     padding "0.6rem 0.5rem"
                     borderRadius "var(--radius-sm)"
@@ -281,7 +281,7 @@ re-listings-filter {
                     color "${state.maxPrice === 400000 ? 'var(--color-text-white)' : 'var(--color-text-primary)'}"
                 }
             }
-            button onclick=(ref)"#/state/setPrice700" "≤ $700k" {
+            button aria-pressed="${state.maxPrice === 700000}" onclick=(ref)"#/state/setPrice700" "≤ $700k" {
                 style {
                     padding "0.6rem 0.5rem"
                     borderRadius "var(--radius-sm)"
@@ -296,7 +296,7 @@ re-listings-filter {
                     color "${state.maxPrice === 700000 ? 'var(--color-text-white)' : 'var(--color-text-primary)'}"
                 }
             }
-            button onclick=(ref)"#/state/setPrice1200" "≤ $1.2M" {
+            button aria-pressed="${state.maxPrice === 1200000}" onclick=(ref)"#/state/setPrice1200" "≤ $1.2M" {
                 style {
                     padding "0.6rem 0.5rem"
                     borderRadius "var(--radius-sm)"

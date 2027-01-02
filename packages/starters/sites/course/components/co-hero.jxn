@@ -159,7 +159,7 @@ co-hero {
                         borderRadius "0.5rem"
                     }
                     span ✔ {
-                        style color="#65a30d" fontWeight="700"
+                        style color="#51820a" fontWeight="700"
                     }
                     span "${state.o1}"
                 }
@@ -178,7 +178,7 @@ co-hero {
                         borderRadius "0.5rem"
                     }
                     span ✔ {
-                        style color="#65a30d" fontWeight="700"
+                        style color="#51820a" fontWeight="700"
                     }
                     span "${state.o2}"
                 }
@@ -197,7 +197,7 @@ co-hero {
                         borderRadius "0.5rem"
                     }
                     span ✔ {
-                        style color="#65a30d" fontWeight="700"
+                        style color="#51820a" fontWeight="700"
                     }
                     span "${state.o3}"
                 }

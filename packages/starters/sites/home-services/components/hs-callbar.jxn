@@ -43,7 +43,7 @@ hs-callbar {
             justifyContent center
             gap "0.5rem"
             padding "0.95rem 1rem"
-            backgroundColor "var(--color-primary)"
+            backgroundColor "var(--color-primary-text)"
             color "var(--color-text-white)"
             textDecoration none
             fontFamily "var(--font-heading)"
