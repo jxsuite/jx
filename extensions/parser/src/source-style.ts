@@ -242,6 +242,14 @@ export function startOffset(node: MdastNode): number | null {
   return isNumber(offset) ? offset : null;
 }
 
+/** The offset just past `node` in the source it was parsed from. */
+export function endOffset(node: MdastNode): number | null {
+  // SAFETY: as in `startOffset`, `end` is a point carrying an `offset`, read as optional.
+  const position = node.position as { end?: { offset?: unknown } } | undefined;
+  const offset = position?.end?.offset;
+  return isNumber(offset) ? offset : null;
+}
+
 /**
  * The emphasis, strong and bullet markers `tree` (parsed from `source`) was written with: the first
  * of each kind decides. A kind the body never uses keeps the house default (`*`, `*`, `-`).
