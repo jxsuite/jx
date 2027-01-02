@@ -34,6 +34,7 @@ import { pageRoute } from "../panels/tab-strip";
 import { createGridController, getGridController } from "./grid-controller";
 import {
   REDIRECT_TARGETS,
+  isExternal,
   REWRITE,
   configFromRules,
   parseRedirectImport,
@@ -152,12 +153,20 @@ function ruleFromCells(cells: Record<string, GridCellValue>): RedirectRule {
 }
 
 /** Why one rule cannot be written, or null. */
-function ruleErrors(rule: RedirectRule): string | null {
+function ruleErrors(rule: RedirectRule, changed: boolean): string | null {
   if (rule.source === "") {
     return "A source path is required.";
   }
   if (rule.destination === "") {
     return "A destination is required.";
+  }
+  /* A rule already in the file is left to stand: one hand-written oddity must not block every
+     other edit. A source is a path, or a whole address for a host that redirects a domain. */
+  if (changed && !rule.source.startsWith("/") && !isExternal(rule.source)) {
+    return "A source path starts with /, like /old-page.";
+  }
+  if (changed && (/\s/.test(rule.source) || /\s/.test(rule.destination))) {
+    return "A path cannot contain spaces; write %20 instead.";
   }
   if (!REDIRECT_TARGETS.includes(rule.status)) {
     return `Status must be one of ${REDIRECT_TARGETS.join(", ")}.`;
@@ -277,6 +286,7 @@ export function createRedirectsSource(): GridSource {
     async commit(batch: GridEditBatch): Promise<CommitResult> {
       const rules = load();
       const result: CommitResult = { cells: [], deletes: [], inserts: [] };
+      const changed = new Set<RedirectRule>();
 
       // Cell edits land on the rule at that position; a row whose position no longer exists is a
       // Row the author cannot see, so it is refused rather than written somewhere else.
@@ -292,6 +302,7 @@ export function createRedirectsSource(): GridSource {
           });
           continue;
         }
+        changed.add(rule);
         const text = cell.value === null ? "" : String(cell.value);
         if (cell.field === "status") {
           rule.status = parseTarget(text);
@@ -309,7 +320,9 @@ export function createRedirectsSource(): GridSource {
         result.deletes.push({ ok: true, rowKey: row.rowKey });
       }
       for (const insert of batch.inserts) {
-        next.push(ruleFromCells(insert.cells));
+        const added = ruleFromCells(insert.cells);
+        changed.add(added);
+        next.push(added);
         result.inserts.push({ ok: true, tempKey: insert.tempKey });
       }
 
@@ -318,7 +331,9 @@ export function createRedirectsSource(): GridSource {
       const seen = new Set<string>();
       const failures: string[] = [];
       for (const rule of next) {
-        const error = ruleErrors(rule) ?? (seen.has(rule.source) ? `Duplicate source.` : null);
+        const error =
+          ruleErrors(rule, changed.has(rule)) ??
+          (seen.has(rule.source) ? `Duplicate source.` : null);
         if (error) {
           failures.push(`${rule.source || "(blank)"} — ${error}`);
         }

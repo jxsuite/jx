@@ -43,6 +43,7 @@
  */
 
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { escapePathSyntax } from "@jxsuite/schema/asset-paths";
 import type {
   JxDocument,
   JxElement,
@@ -282,7 +283,10 @@ export function injectContext(
       current: member.urlPattern === route.urlPattern,
       dir: localeDirection(member.locale),
       label: localeLabel(member.locale),
-      url: target === null ? member.urlPattern : target.origin + target.path,
+      url:
+        target === null
+          ? escapePathSyntax(member.urlPattern)
+          : target.origin + escapePathSyntax(target.path),
     };
   });
   const pageState: JxStateObject = {
@@ -300,7 +304,8 @@ export function injectContext(
   if (route.pagination) {
     const { first, itemCount, last, next, number, pageCount, pageSize, pages, prev } =
       route.pagination;
-    const publish = (url: string) => publishedUrl(url, routeLocale, i18n);
+    /* Links, so a `#` or `?` from a file name is written as path text. */
+    const publish = (url: string) => escapePathSyntax(publishedUrl(url, routeLocale, i18n));
     pageState.pagination = {
       first: publish(first),
       itemCount,

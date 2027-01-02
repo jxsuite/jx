@@ -196,6 +196,12 @@ export const MISSING_IMAGE_SELECTOR =
   'img:not([src]):not([srcset]):not(picture > img),img[src=""]:not([srcset]):not(picture > img)';
 
 /**
+ * A `<slot>` with nothing in it, as the author's own document draws it: a template or component
+ * open on its own. Without a mark it has no size, so a new template is a blank canvas.
+ */
+export const EMPTY_SLOT_SELECTOR = "slot[data-jx-path]:empty";
+
+/**
  * The design/edit-mode canvas CSS, ported from the parent editor stylesheet (index.html) with
  * iframe-safe fallbacks — the parent theme variables (--fg-dim/--radius/--accent) don't exist in
  * the iframe document. The placeholder CLASSES are stamped by prepareForEditMode (parent-side
@@ -244,6 +250,22 @@ ${MISSING_IMAGE_SELECTOR} {
   color: transparent;
   font-size: 0;
   overflow: hidden;
+}
+${EMPTY_SLOT_SELECTOR} {
+  display: block;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px dashed color-mix(in srgb, #808080 45%, transparent);
+  border-radius: 4px;
+}
+${EMPTY_SLOT_SELECTOR}::after {
+  content: "Slot: content goes here";
+  color: color-mix(in srgb, #808080 70%, transparent);
+  font: italic 13px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+${EMPTY_SLOT_SELECTOR}[name]::after {
+  content: "Slot " attr(name) ": content goes here";
 }
 .empty-text-placeholder:is(:empty, :has(> br:only-child)):not([data-jx-active-block]):not([contenteditable])::after {
   content: "Click here to add text...";

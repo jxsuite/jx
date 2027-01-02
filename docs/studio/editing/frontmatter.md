@@ -47,10 +47,13 @@ The basics every page should have:
 
 - **Title**: the browser-tab and search-result title.
 - **URL**: the address the page is published at, which comes from where its file sits in `pages/`. To change it, rename or move the file.
+- **Language**: the language this page is written in, as a tag such as `fr` or `es-MX`. Leave it empty to use the site's default, which the field shows. A site published in [several languages](/docs/framework/site/i18n) has no Language field, because each address sets its own.
+
+A template has no Page section: its title never becomes a page's title.
 
 ### Template
 
-The **Template** picker: keep the project default, choose a specific layout, or pick **None**; see **[Pages, layouts, components](/docs/studio/projects/pages-layouts-components)**. **Edit template** under it opens the layout the page is drawn in, so you can change the header or footer every page shares. A Markdown page keeps its choice as a `$layout` key in its frontmatter, and a JSON page on its root.
+The **Template** picker: keep the project default, choose a specific layout, or pick **None**; see **[Pages, layouts, components](/docs/studio/projects/pages-layouts-components)**. **Edit template** under it opens the layout the page is drawn in, so you can change the header or footer every page shares. A Markdown page keeps its choice as a `$layout` key in its frontmatter, and a JSON page on its root. If the template a page names has been deleted or moved, the picker marks it **(missing)** and says so, because the site will not build until you pick another.
 
 ### Search & sharing
 
@@ -58,6 +61,7 @@ What the page looks like in search results and when it is shared, with the **Sea
 
 - **Description**: the summary search engines show under the title. A page has one description, and this field edits it wherever the page keeps it: a Markdown page's `description:` frontmatter key, or a description tag in the page's head. Because it is edited here, that frontmatter key is not listed again among the page's other fields.
 - **Social image**: the picture on the card shown when the page is shared, picked from your media.
+- **Hide from search engines**: asks search engines not to list the page, and leaves it out of the sitemap. It writes a `robots` meta tag with `noindex`.
 
 ### Advanced
 

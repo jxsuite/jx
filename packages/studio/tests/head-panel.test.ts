@@ -777,17 +777,20 @@ function layoutDirEntries(): DirEntry[] {
   ];
 }
 
-function setupSitePage(documentPath = "pages/about.json") {
+function setupSitePage(documentPath = "pages/about.json", files: Record<string, string> = {}) {
   const counters = { layoutLists: 0 };
-  installMockPlatform({
-    listDirectory: async (dir: string) => {
-      if (dir === "layouts") {
-        counters.layoutLists += 1;
-        return layoutDirEntries();
-      }
-      return [];
+  installMockPlatform(
+    {
+      listDirectory: async (dir: string) => {
+        if (dir === "layouts") {
+          counters.layoutLists += 1;
+          return layoutDirEntries();
+        }
+        return [];
+      },
     },
-  });
+    files,
+  );
   resetStudioState({
     isSiteProject: true,
     projectConfig: { defaults: { layout: "./layouts/main-layout.json" } },
@@ -972,7 +975,8 @@ describe("layout section", () => {
 
     resetWorkspaceWithTab(undefined, { documentPath: "layouts/base.json" });
     const layoutDoc = await draw({ tagName: "div" });
-    expect(section(layoutDoc.host, "page")!.querySelector('[part="readout"]')).toBeNull();
+    // A template has no address, Title or Language, so the section is not drawn at all.
+    expect(section(layoutDoc.host, "page")).toBeNull();
   });
 
   test("the clear dot removes an explicit $layout", async () => {
@@ -2196,5 +2200,184 @@ describe("a collection's page in the Page tab", () => {
     closeAllTabs();
     await draw({ tagName: "div" });
     expect(drawn.host.isConnected).toBe(true);
+  });
+});
+
+// ─── Templates, language and search visibility ───────────────────────────────
+
+describe("a page whose template is gone", () => {
+  /** Draw, let the listing and any file read land, and draw again. */
+  async function settled(doc: JxMutableNode): Promise<HTMLElement> {
+    await draw(doc);
+    await flush();
+    await draw(doc);
+    await flush();
+    const drawn = await draw(doc);
+    return section(drawn.host, "layout")!;
+  }
+
+  test("the picker says it is missing and offers no Edit template", async () => {
+    setupSitePage();
+    for (const path of ["layouts/marketing.json", "layouts/partials/old.json"]) {
+      const layout = await settled({ $layout: `./${path}`, tagName: "div" });
+      expect(layout.textContent).toContain("(missing)");
+      expect(layout.textContent).toContain(`${path} does not exist`);
+      expect(layout.textContent).not.toContain("Edit template");
+    }
+  });
+
+  test("a template the picker does not list, but that is there, is not called missing", async () => {
+    setupSitePage("pages/about.json", { "layouts/partials/bare.json": "{}" });
+    const layout = await settled({ $layout: "./layouts/partials/bare.json", tagName: "div" });
+    expect(layout.textContent).not.toContain("does not exist");
+    expect(layout.textContent).toContain("Edit template");
+  });
+});
+
+describe("a template open on its own", () => {
+  test("has no Title or Language to set", async () => {
+    setupSitePage("layouts/frame.json");
+    const drawn = await draw({ tagName: "div" });
+    expect(section(drawn.host, "page")).toBeNull();
+  });
+});
+
+describe("language", () => {
+  test("writes $lang, shows the site's default, and clears it", async () => {
+    setupSitePage();
+    const drawn = await draw({ tagName: "div" });
+    const page = section(drawn.host, "page")!;
+    expect(control(page, "lang").getAttribute("placeholder")).toBe("en");
+    setAndFire(page, "lang", "fr-CA");
+    expect(drawn.doc.$lang).toBe("fr-CA");
+    setAndFire(page, "lang", "");
+    expect(drawn.doc.$lang).toBeUndefined();
+  });
+
+  test("refuses a tag the build cannot read", async () => {
+    setupSitePage();
+    const drawn = await draw({ tagName: "div" });
+    setAndFire(section(drawn.host, "page")!, "lang", "en_US");
+    expect(drawn.doc.$lang).toBeUndefined();
+  });
+
+  test("is not offered where each address has its own language", async () => {
+    setupSitePage();
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { i18n: { locales: ["en", "fr"] } },
+    });
+    const drawn = await draw({ tagName: "div" });
+    expect(section(drawn.host, "page")!.querySelector('[data-prop="lang"]')).toBeNull();
+  });
+
+  test("a page that already names a language keeps the field on a site with locales", async () => {
+    setupSitePage();
+    resetStudioState({ isSiteProject: true, projectConfig: { i18n: { locales: ["en", "fr"] } } });
+    const drawn = await draw({ $lang: "de", tagName: "div" });
+    expect(control(section(drawn.host, "page")!, "lang").value).toBe("de");
+  });
+
+  test("on a Markdown page it is a frontmatter key", () => {
+    const tab = resetWorkspaceWithTab(undefined, { documentPath: "pages/about.md" });
+    tab.doc.mode = "content";
+    tab.doc.content.frontmatter = { title: "About" };
+    applyContentMutation(
+      tab,
+      () => {},
+      (d) => {
+        d.$lang = "fr";
+      },
+    );
+    expect(tab.doc.content.frontmatter).toEqual({ $lang: "fr", title: "About" });
+    expect(buildHeadDoc(tab.doc.document, tab.doc.content.frontmatter).$lang).toBe("fr");
+  });
+});
+
+describe("hide from search engines", () => {
+  /** The native box inside the switch's `jx-checkbox`. */
+  const box = (host: HTMLElement) =>
+    widget(section(host, "search")!, "noindex").querySelector("input")!;
+  const tick = (el: HTMLInputElement, next: boolean) => {
+    el.checked = next;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  test("ticking writes robots noindex, unticking removes it", async () => {
+    setupSitePage();
+    const drawn = await draw({ tagName: "div" });
+    expect(box(drawn.host).checked).toBe(false);
+    tick(box(drawn.host), true);
+    expect(metaContent(drawn.doc, "name", "robots")).toBe("noindex");
+
+    const again = await draw(drawn.doc);
+    expect(box(again.host).checked).toBe(true);
+    tick(box(again.host), false);
+    expect(metaContent(again.doc, "name", "robots")).toBeUndefined();
+  });
+
+  test("says when the template or site already hides the page", async () => {
+    setupSitePage();
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: {
+        $head: [{ attributes: { content: "noindex", name: "robots" }, tagName: "meta" }],
+      },
+    });
+    const drawn = await draw({ tagName: "div" });
+    expect(section(drawn.host, "search")!.textContent).toContain("already hides this page");
+  });
+
+  test("two robots tags become one, and unticking clears both", async () => {
+    setupSitePage();
+    const robots = (content: string) => ({
+      attributes: { content, name: "robots" },
+      tagName: "meta",
+    });
+    const $head = [robots("nofollow"), robots("noindex, follow")];
+    const drawn = await draw({ $head, tagName: "div" });
+    expect(box(drawn.host).checked).toBe(true);
+    tick(box(drawn.host), false);
+    expect(drawn.doc.$head).toEqual([robots("follow")]);
+  });
+
+  test("taking the switch off `none` keeps links unfollowed", async () => {
+    setupSitePage();
+    const none = { attributes: { content: "none", name: "robots" }, tagName: "meta" };
+    const drawn = await draw({ $head: [none], tagName: "div" });
+    tick(box(drawn.host), false);
+    expect(drawn.doc.$head).toEqual([
+      { ...none, attributes: { content: "nofollow", name: "robots" } },
+    ]);
+  });
+
+  test("an empty slot in a head does not break the panel", async () => {
+    setupSitePage();
+    /* SAFETY: a hand-written `$head` can hold an empty slot the type does not allow for. */
+    const empty = [null] as never;
+    resetStudioState({ isSiteProject: true, projectConfig: { $head: empty } });
+    const drawn = await draw({ $head: empty, tagName: "div" });
+    expect(box(drawn.host).checked).toBe(false);
+  });
+
+  test("a page's own robots tag replaces the site's, so no note claims it is hidden", async () => {
+    setupSitePage();
+    const robots = (content: string) => ({
+      attributes: { content, name: "robots" },
+      tagName: "meta",
+    });
+    resetStudioState({ isSiteProject: true, projectConfig: { $head: [robots("noindex")] } });
+    const drawn = await draw({ $head: [robots("nofollow")], tagName: "div" });
+    expect(section(drawn.host, "search")!.textContent).not.toContain("already hides this page");
+  });
+
+  test("other robots directives survive", async () => {
+    setupSitePage();
+    const drawn = await draw({
+      $head: [{ attributes: { content: "nofollow", name: "robots" }, tagName: "meta" }],
+      tagName: "div",
+    });
+    tick(box(drawn.host), true);
+    expect(metaContent(drawn.doc, "name", "robots")).toBe("noindex, nofollow");
   });
 });

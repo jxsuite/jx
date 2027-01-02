@@ -28,7 +28,7 @@
  */
 
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
-import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { withPageDescription } from "@jxsuite/site/head-merger";
 import { layoutLevels } from "@jxsuite/site/layout";
 import { projectState, updateSession } from "../store";
@@ -42,7 +42,14 @@ import { mutateUpdateFrontmatter, transact, transactDoc } from "../tabs/transact
 import { collectFmFields, projectFmField } from "./frontmatter-fields";
 import { refusedNumber } from "../ui/schema-form";
 import { isGoogleFontEntry, isGoogleFontPreconnect } from "../utils/google-fonts";
-import { getEffectiveLayoutPath, invalidateLayoutCache, resolveLayoutDoc } from "../site-context";
+import {
+  getEffectiveLayoutPath,
+  getEffectiveLocales,
+  invalidateLayoutCache,
+  isLayoutFile,
+  resolveLayoutDoc,
+} from "../site-context";
+import { isWellFormedLocale } from "@jxsuite/schema/locale";
 import { getPlatform } from "../platform";
 import {
   inheritedStructuredData,
@@ -147,6 +154,8 @@ async function loadLayoutEntries() {
  */
 export function invalidateLayoutPickerCache() {
   layoutEntries.value = null;
+  _layoutFilesGeneration += 1;
+  layoutFiles.value = {};
   invalidateLayoutHeadCache();
 }
 
@@ -1059,6 +1068,9 @@ export function buildHeadDoc(
     // The page's description property, which the build writes as its description meta.
     headDoc.description = fm.description;
   }
+  if (isString(fm.$lang)) {
+    headDoc.$lang = fm.$lang;
+  }
   if (isString(fm.$layout) || fm.$layout === false) {
     // A Markdown page's layout override is its frontmatter `$layout`, which the build reads.
     headDoc.$layout = fm.$layout;
@@ -1112,18 +1124,22 @@ export function applyContentMutation(
   if (isString(fmNow.$layout) || fmNow.$layout === false) {
     tmp.$layout = fmNow.$layout;
   }
+  if (isString(fmNow.$lang)) {
+    tmp.$lang = fmNow.$lang;
+  }
   fn(tmp);
   const newHead = tmp.$head && tmp.$head.length > 0 ? tmp.$head : undefined;
   const layoutChanged = tmp.$layout !== fmNow.$layout;
   const titleChanged = tmp.title !== fmNow.title;
   const descriptionChanged = isString(fmNow.description) && tmp.description !== fmNow.description;
   const headChanged = JSON.stringify(newHead) !== JSON.stringify(fmHead);
+  const langChanged = tmp.$lang !== (isString(fmNow.$lang) ? fmNow.$lang : undefined);
   /* The writes go through the transaction log, as every other frontmatter commit does. That is what
      records them for undo and swaps the document's root reference, which is the signal the canvas
      redraws on: a Layout pick on a Markdown page that only mutated the frontmatter in place was
      stored, and the page went on showing its old layout until something unrelated redrew it. A
      mutation that changed nothing records nothing, since an empty transaction is still an undo step. */
-  if (layoutChanged || titleChanged || descriptionChanged || headChanged) {
+  if (layoutChanged || titleChanged || descriptionChanged || headChanged || langChanged) {
     transactDoc(tab, (t) => {
       // The Layout picker writes `$layout`, and on a Markdown page that is a frontmatter key.
       if (layoutChanged) {
@@ -1132,6 +1148,9 @@ export function applyContentMutation(
           "$layout",
           isString(tmp.$layout) || tmp.$layout === false ? tmp.$layout : undefined,
         );
+      }
+      if (langChanged) {
+        mutateUpdateFrontmatter(t, "$lang", isString(tmp.$lang) ? tmp.$lang : undefined);
       }
       if (titleChanged) {
         mutateUpdateFrontmatter(t, "title", tmp.title);
@@ -1288,6 +1307,116 @@ function titleRow(doc: JxMutableNode, apply: PagePanelContext["applyMutation"]):
     placeholder: "Page title…",
     value: title,
   };
+}
+
+/**
+ * The page's `$lang`, or null for a document that is not a page, and on a site with locales, where
+ * each page's language comes from its address, unless the page already names its own.
+ */
+function languageRow(
+  tab: Tab | null,
+  doc: JxMutableNode,
+  apply: PagePanelContext["applyMutation"],
+): PageRow | null {
+  const value = isString(doc.$lang) ? doc.$lang : "";
+  if (!isPageDocument(tab) || (getEffectiveLocales() && !value)) {
+    return null;
+  }
+  _commits.set("__lang", {
+    images: false,
+    clear: () =>
+      apply((d) => {
+        delete d.$lang;
+      }),
+    commit: (raw) => {
+      const tag = String(raw).trim();
+      if (tag && !isWellFormedLocale(tag)) {
+        notify.warn(`"${tag}" is not a language code. Try en, es or fr-CA.`);
+        return;
+      }
+      apply((d) => {
+        if (tag) {
+          d.$lang = tag;
+        } else {
+          delete d.$lang;
+        }
+      });
+    },
+  });
+  return {
+    ...blankRow("__lang", "lang", "Language"),
+    isSet: Boolean(value),
+    placeholder: projectState?.projectConfig?.defaults?.lang ?? "en",
+    value,
+  };
+}
+
+/** A `robots` directive that keeps a page out of search results. */
+const HIDING_DIRECTIVE = /^(?:noindex|none)$/i;
+
+/** The `$head` of the site and of every template around a page. */
+function inheritedHead(tab: Tab | null, doc: JxMutableNode): JxHeadEntry[] {
+  return [
+    ...(projectState?.projectConfig?.$head ?? []),
+    ...layoutHeadEntries(tab, doc.$layout).levels.flatMap((level) => level.entries),
+  ];
+}
+
+/** Whether a head entry is the `robots` meta. */
+function isRobotsMeta(entry: JxHeadEntry): boolean {
+  /* A hand-written `$head` can hold an empty slot. */
+  return isNonNullObject(entry) && entry.tagName === "meta" && entry.attributes?.name === "robots";
+}
+
+/** The directives the build honours: it keeps one `robots` meta, and a later one replaces it. */
+function robotsDirectives(head: JxHeadEntry[]): string[] {
+  const tag = head.findLast((entry) => isRobotsMeta(entry));
+  return String(tag?.attributes?.content ?? "")
+    .split(/[\s,]+/)
+    .filter(Boolean);
+}
+
+/**
+ * "Hide from search engines": the page's `robots` meta, which the build also reads to leave the
+ * page out of the sitemap. Other directives are kept, and several tags become one.
+ *
+ * @param inherited - The `$head` of the site and of every template around the page
+ */
+function noindexRow(
+  head: JxHeadEntry[],
+  inherited: JxHeadEntry[],
+  apply: PagePanelContext["applyMutation"],
+): PageRow {
+  const directives = robotsDirectives(head);
+  _commits.set("__noindex", {
+    images: false,
+    clear: () => apply((d) => setRobots(d, [])),
+    commit: (raw) => {
+      const rest = directives.filter((part) => !HIDING_DIRECTIVE.test(part));
+      /* `none` is `noindex, nofollow`: taking the switch off leaves the other half. */
+      if (directives.some((part) => part.toLowerCase() === "none")) {
+        rest.push("nofollow");
+      }
+      apply((d) => setRobots(d, raw === true ? ["noindex", ...rest] : rest));
+    },
+  });
+  /* The page's own tag replaces an inherited one, so the note is only true without one. */
+  const byTemplate =
+    !head.some((entry) => isRobotsMeta(entry)) &&
+    robotsDirectives(inherited).some((part) => HIDING_DIRECTIVE.test(part));
+  return {
+    ...blankRow("__noindex", "noindex", "Hide from search engines"),
+    checked: directives.some((part) => HIDING_DIRECTIVE.test(part)),
+    hasNote: byTemplate,
+    kind: "boolean",
+    note: byTemplate ? "The template or the site already hides this page." : "",
+  };
+}
+
+/** Leave one `robots` meta holding `directives`, or none. */
+function setRobots(doc: JxMutableNode, directives: string[]): void {
+  doc.$head = (doc.$head ?? []).filter((entry) => !isRobotsMeta(entry));
+  upsertMeta(doc, "name", "robots", directives.join(", "));
 }
 
 /** One structured `<meta>` field — the four OpenGraph keys, plus description and viewport. */
@@ -1525,6 +1654,61 @@ function fieldsSection(collection: PageCollection): PageSection | null {
   };
 }
 
+/** Whether each template path the picker does not list is a file, by path. */
+const layoutFiles = shallowRef<Record<string, boolean>>({});
+let _layoutFilesGeneration = 0;
+
+/**
+ * Whether the template a page names is gone. A listed file is there. Anything else (a subfolder, a
+ * path outside `layouts/`, or a listing that failed) is read, and judged once the read lands.
+ */
+function isMissingLayout(path: string, entries: { path: string }[]): boolean {
+  const normalized = path.replace(/^\.\//, "");
+  if (entries.some((entry) => entry.path.replace(/^\.\//, "") === normalized)) {
+    return false;
+  }
+  const known = layoutFiles.value[normalized];
+  if (known === undefined) {
+    void readLayoutFile(normalized);
+  }
+  return known === false;
+}
+
+/**
+ * Whether a file is there. A read that fails is not proof it is gone (a network error fails too),
+ * so only a folder listing that lacks the next step of the path says no.
+ */
+async function isFile(path: string): Promise<boolean> {
+  const platform = getPlatform();
+  try {
+    await platform.readFile(path);
+    return true;
+  } catch {
+    let folder = "";
+    for (const name of path.split("/")) {
+      try {
+        const listing = await platform.listDirectory(folder || ".");
+        if (!listing.some((entry) => entry.name === name)) {
+          return false;
+        }
+      } catch {
+        return true;
+      }
+      folder = folder ? `${folder}/${name}` : name;
+    }
+    return true;
+  }
+}
+
+async function readLayoutFile(path: string): Promise<void> {
+  const generation = _layoutFilesGeneration;
+  const exists = await isFile(path);
+  /* A change on disk since the read began makes this answer old. */
+  if (generation === _layoutFilesGeneration) {
+    layoutFiles.value = { ...layoutFiles.value, [path]: exists };
+  }
+}
+
 /**
  * The Layout picker, or `null` when this document takes none — a component has no layout, and a
  * page whose layouts directory is still being listed has nothing to offer yet.
@@ -1566,6 +1750,10 @@ function layoutSection(
       invalidateLayoutCache();
     },
   });
+  /* A page can name a template that has since been deleted or moved. The picker says so, because
+     the canvas can only draw such a page bare and the build refuses it. */
+  const effective = getEffectiveLayoutPath(current);
+  const missing = effective !== null && isMissingLayout(effective, entries);
   const row = blankRow("__layout", "layout", "Template");
   row.kind = "select";
   row.isSet = current !== undefined;
@@ -1573,11 +1761,16 @@ function layoutSection(
     { label: defaultLabel ? `Default (${defaultLabel})` : "Default", value: "__default__" },
     { label: "None", value: "__none__" },
     ...entries.map((l) => ({ label: l.name, value: l.path })),
+    ...(missing && current
+      ? [{ label: `${layoutDisplayName(current)} (missing)`, value: current }]
+      : []),
   ];
   row.value = current === false ? "__none__" : current || "__default__";
   // The template the page is drawn in, opened in Design: its own `$layout`, else the default.
-  const effective = getEffectiveLayoutPath(current);
-  if (effective) {
+  if (missing) {
+    row.hasNote = true;
+    row.note = `${effective.replace(/^\.\//, "")} does not exist. The site will not build until you pick another template.`;
+  } else if (effective) {
     row.action = "Edit template";
     row.hasAction = true;
     _rowActions.set("__layout", () => {
@@ -1671,9 +1864,11 @@ function view(ctx: PagePanelContext): PagePanelView {
      brings follow it, ready to be placed. Its title is the entry's, so it has no Title row. */
   const collection = collectionOfPage(tab, doc);
   if (collection) {
+    const language = languageRow(tab, doc, ctx.applyMutation);
     sections.push(
       section(`collection`, `One page for every entry in ${collection.title}`, [
         ...(tab?.documentPath ? [patternRow(tab.documentPath)] : []),
+        ...(language ? [language] : []),
         ...(layout?.rows ?? []),
       ]),
     );
@@ -1683,19 +1878,32 @@ function view(ctx: PagePanelContext): PagePanelView {
     }
   } else {
     const url = urlRow(tab);
-    sections.push(
-      section("page", "Page", [titleRow(doc, ctx.applyMutation), ...(url ? [url] : [])]),
-    );
+    // A template's title never becomes a page's <title>, so it has none to set.
+    if (!isLayoutFile(tab?.documentPath ?? "")) {
+      const language = languageRow(tab, doc, ctx.applyMutation);
+      sections.push(
+        section("page", "Page", [
+          titleRow(doc, ctx.applyMutation),
+          ...(url ? [url] : []),
+          ...(language ? [language] : []),
+        ]),
+      );
+    }
     if (layout) {
       sections.push(layout);
     }
   }
+  const searchRows = [
+    descriptionRow(doc, ctx.applyMutation),
+    metaRow(SOCIAL_IMAGE, head, ctx.applyMutation),
+  ];
+  if (isPageDocument(tab)) {
+    const inherited = inheritedHead(tab, doc);
+    searchRows.push(noindexRow(head, inherited, ctx.applyMutation));
+  }
   sections.push(
     {
-      ...section("search", "Search & sharing", [
-        descriptionRow(doc, ctx.applyMutation),
-        metaRow(SOCIAL_IMAGE, head, ctx.applyMutation),
-      ]),
+      ...section("search", "Search & sharing", searchRows),
       hasSeo: true,
     },
     section("advanced", "Advanced", [
@@ -1980,7 +2188,7 @@ export function pageTabTitle(path: string | null | undefined): string {
   if (path.startsWith("pages/")) {
     return "Page";
   }
-  if (path.startsWith("layouts/")) {
+  if (isLayoutFile(path)) {
     return "Template";
   }
   if (path.startsWith("components/")) {

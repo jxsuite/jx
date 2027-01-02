@@ -28,6 +28,7 @@ import {
   getEffectiveRenderLocale,
   invalidateLayoutCache,
   invalidateLayoutCacheFor,
+  isLayoutFile,
 } from "./site-context";
 import { documentBase } from "./canvas/canvas-origin";
 import { invalidatePageIndexFor } from "./canvas/page-index";
@@ -1156,8 +1157,21 @@ function ensureFsSync() {
       invalidateEntryPreview();
       /* A layout is read once and kept, so a layout or component changed on disk (git, another
          editor, an agent) must drop it, or the next canvas render frames the page with the copy
-         read before the change. Dropped only; the pane redraws on its own next render. */
+         read before the change. A change under layouts/ also redraws the panes: nothing else would,
+         and a renamed or deleted template stayed drawn around its pages. */
       invalidateLayoutCacheFor(paths);
+      if (paths?.some((path) => isLayoutFile(path))) {
+        /* A pane editing a template or a component is left alone: a full render ends the caret's
+           session, and saving either one puts the templates that depend on it in this batch. Only a
+           document a template frames is redrawn. */
+        for (const pane of workspace.panes) {
+          const open = pane.activeTabId ? workspace.tabs.get(pane.activeTabId) : undefined;
+          const path = open?.documentPath ?? "";
+          if (!isLayoutFile(path) && !path.startsWith("components/")) {
+            scheduleCanvasRender(pane.id);
+          }
+        }
+      }
       /* The page index reads each page's `$translationKey` once, so a page changed on disk is read
          again (`$page.alternates`, studio.md §4.1). */
       invalidatePageIndexFor(paths);

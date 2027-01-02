@@ -24,6 +24,8 @@ Three columns, all editable:
 | **Destination** | where they land: another path on the site, or a full URL somewhere else   |
 | **Status**      | `301`, `302`, `307`, `308`, or `200`                                      |
 
+A source is a path on your own site, so it starts with `/`, or a full address for a host that redirects a whole domain. Neither path can contain spaces (write `%20` instead). These two checks apply to the rules you add or edit.
+
 `301` is a permanent move and is what a new row gets. `200` is a **rewrite**: the destination's content is served at the source's URL and the address bar doesn't change.
 
 It's a grid, so everything in **[Grid mode](/docs/studio/editing/grid)** applies here: double-click to edit, add and delete rows, select ranges, find and replace, undo, and one batched **Save** (:kbd[⌘S] / :kbd[Ctrl+S]) that writes every pending change at once. The view menu keeps saved views, column order and sorting per table.
