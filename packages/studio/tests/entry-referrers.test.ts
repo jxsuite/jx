@@ -5,6 +5,7 @@
 
 import { installMockPlatform, mountOverlayLayers, pressDialog, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
+import { invalidateReferenceEntries, referenceEntryState } from "../src/ui/form-controls";
 import { confirmFileDelete, renamePromptMessage } from "../src/files/file-ops";
 import { entryReferrers } from "../src/content/referrers";
 import { initLayers } from "../src/ui/layers";
@@ -98,5 +99,66 @@ describe("entries named in a reference field", () => {
     const message = await renamePromptMessage("content/authors/bo.json");
     expect(message).toContain("1 entry names it in a reference field (second).");
     expect(message).toContain("is not updated");
+  });
+
+  test("a reference holding the target's idField value is found, as is the file's name", async () => {
+    const authors = { ...CONFIG.content.authors, idField: "slug" };
+    /* SAFETY: a partial project, as above. */
+    resetStudioState({
+      projectConfig: { content: { ...CONFIG.content, authors } } as ProjectConfig,
+    });
+    installMockPlatform(
+      {},
+      {
+        ...FILES,
+        "content/authors/ada.json": JSON.stringify({ slug: "countess" }),
+        "content/posts/fourth.json": JSON.stringify({ author: "countess" }),
+      },
+    );
+    expect(await entryReferrers("content/authors/ada.json")).toEqual(["first", "fourth", "second"]);
+  });
+
+  test("a reference inside a list of objects, and one in a CSV collection, are found", async () => {
+    const refs = {
+      items: { properties: { by: { $ref: "#/content/authors" } }, type: "object" },
+      type: "array",
+    };
+    const content = {
+      ...CONFIG.content,
+      notes: { format: "json", schema: { properties: { refs } }, source: "./content/notes/" },
+      prices: {
+        schema: {
+          properties: { who: { items: { $ref: "#/content/authors" }, type: "array" } },
+        },
+        source: "./content/prices.csv",
+      },
+    };
+    /* SAFETY: a partial project, as above. */
+    resetStudioState({ projectConfig: { content } as ProjectConfig });
+    installMockPlatform(
+      {},
+      {
+        ...FILES,
+        "content/notes/one.json": JSON.stringify({ refs: [{ by: "bo" }] }),
+        "content/prices.csv": 'title,who\nLoaf,"ada, bo"\n',
+      },
+    );
+    expect(await entryReferrers("content/authors/bo.json")).toEqual(["Loaf", "one", "second"]);
+  });
+});
+
+describe("the reference picker's list", () => {
+  test("a change to the files while it is loading asks again, so it does not stay loading", async () => {
+    invalidateReferenceEntries();
+    let asked = 0;
+    const ask = (): void => {
+      asked += 1;
+      referenceEntryState("authors", ask);
+    };
+    expect(referenceEntryState("authors", ask)).toBeNull();
+    invalidateReferenceEntries();
+    await tick();
+    expect(asked).toBeGreaterThan(0);
+    expect(referenceEntryState("authors")).toEqual({ ids: ["ada", "bo"] });
   });
 });

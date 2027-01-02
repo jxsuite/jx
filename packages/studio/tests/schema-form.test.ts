@@ -1277,6 +1277,10 @@ describe("what is wrong with a value", () => {
     expect(validateFieldValue(link, "not a url", false)).toContain("full web address");
     expect(validateFieldValue(link, "https://example.com", false)).toBe("");
     expect(validateFieldValue(link, "${state.site}", false)).toBe("");
+    for (const within of ["/about", "#contact", "?page=2", "../team"]) {
+      expect(validateFieldValue(link, within, false)).toBe("");
+    }
+    expect(validateFieldValue(link, "example.com", false)).not.toBe("");
     const email = { format: "email", type: "string" };
     expect(validateFieldValue(email, "ada", false)).toContain("email address");
     expect(validateFieldValue(email, "ada@example.com", false)).toBe("");

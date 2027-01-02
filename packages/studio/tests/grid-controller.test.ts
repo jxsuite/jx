@@ -339,6 +339,8 @@ describe("save", () => {
     expect(controller.buffer.cellState("a", "title")).toBe("error");
     expect(controller.buffer.cellError(tempKey, "title")).toBe("Required");
     expect(controller.buffer.cellError(tempKey, "count")).toBeNull();
+    controller.buffer.setCell(tempKey, "title", "Named");
+    expect(controller.buffer.cellError(tempKey, "title")).toBeNull();
     expect(statusCalls.at(-1)).toContain("Required cells");
   });
 

@@ -9,17 +9,56 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { collectionInfo, readCollectionEntries } from "../grid/sources/content-source";
 import { collectionKeyOfPath, PAGES_COLLECTION } from "./content-collections";
-import { collectionNames, entryCollection } from "./entry-model";
+import { collectionNames } from "./entry-model";
+import type { ContentTypeSchemaField } from "@jxsuite/schema/types";
+import type { EntryFields } from "./entry-fields";
+import { parseListLine } from "@jxsuite/schema/list-line";
+import { entryStem } from "./entry-summaries";
+import { referenceTarget } from "../ui/schema-form";
 
-/** The names of the fields of a collection that point at `target`, singly or as a list. */
-function referenceFields(collection: string, target: string): string[] {
-  const pointer = `#/content/${target}`;
-  return Object.entries(entryCollection(collection)?.schema?.properties ?? {})
-    .filter(([, field]) => {
-      const items = isJsonObject(field.items) ? field.items : undefined;
-      return field.$ref === pointer || items?.$ref === pointer;
-    })
-    .map(([name]) => name);
+/** Whether `field`, or anything nested in it, points at `target`. */
+function pointsAt(field: ContentTypeSchemaField | undefined, target: string): boolean {
+  if (!field) {
+    return false;
+  }
+  return (
+    referenceTarget(field) === target ||
+    pointsAt(field.items, target) ||
+    Object.values(field.properties ?? {}).some((member) => pointsAt(member, target))
+  );
+}
+
+/** Whether `value`, read as `field` declares it, holds one of `ids` in a reference to `target`. */
+function holds(
+  field: ContentTypeSchemaField | undefined,
+  value: EntryFields[string],
+  target: string,
+  ids: Set<string>,
+): boolean {
+  if (!field) {
+    return false;
+  }
+  if (referenceTarget(field) === target) {
+    return isString(value) && ids.has(value);
+  }
+  if (field.items) {
+    // A CSV cell holds a list as one line of text.
+    const items = isString(value) ? parseListLine(value) : value;
+    return Array.isArray(items) && items.some((item) => holds(field.items, item, target, ids));
+  }
+  const members = field.properties;
+  return (
+    members !== undefined &&
+    isJsonObject(value) &&
+    Object.entries(members).some(([name, member]) => holds(member, value[name], target, ids))
+  );
+}
+
+/** The fields of a collection that point at `target`, however deeply. */
+function referenceFields(collection: string, target: string): [string, ContentTypeSchemaField][] {
+  return Object.entries(collectionInfo(collection)?.def.schema?.properties ?? {}).filter(
+    ([, field]) => pointsAt(field, target),
+  );
 }
 
 /** The id an entry states in the collection's `idField`, or "" when it states none. */
@@ -49,17 +88,17 @@ export async function entryReferrers(path: string): Promise<string[]> {
   if (sources.length === 0) {
     return [];
   }
-  const stem = (file: string) => file.slice(file.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
-  const id = (await heldId(target, path, info.def.idField)) || stem(path);
+  // The build's id is the `idField` value when there is one; the picker writes the file's name.
+  const ids = new Set([entryStem(path), await heldId(target, path, info.def.idField)]);
+  ids.delete("");
   const found = new Set<string>();
   for (const { fields, name } of sources) {
     for (const entry of await readCollectionEntries(name)) {
-      const names = fields.some((field) => {
-        const value = entry.fields[field];
-        return Array.isArray(value) ? value.includes(id) : value === id;
-      });
-      if (names && entry.path !== path) {
-        found.add(stem(entry.path));
+      const refers = fields.some(([field, schema]) =>
+        holds(schema, entry.fields[field], target, ids),
+      );
+      if (refers && entry.path !== path) {
+        found.add(entry.label ?? entryStem(entry.path));
       }
     }
   }

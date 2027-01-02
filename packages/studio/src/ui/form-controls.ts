@@ -416,7 +416,7 @@ function mountSchemaBuilder(
           return false;
         }
         holder.properties ??= {};
-        holder.properties[name] = schemaForType(draft.type || "string");
+        holder.properties[name] = schemaForType(draft.type || "string", undefined, firstTarget());
         /* The name clears and the type does not: adding three strings in a row is the ordinary
            case, and re-choosing the type each time would be the editor asking what it just heard. */
         draft.name = "";
@@ -565,7 +565,7 @@ function mountSchemaBuilder(
         /* A format survives a move between the two types that carry one, and is dropped by any type
            that does not: `schemaForType` is handed the old format only when the new type takes it. */
         const format = takesFormat(value) ? detectFieldFormat(property) : undefined;
-        holder.properties[key] = schemaForType(value, format || undefined);
+        holder.properties[key] = schemaForType(value, format || undefined, firstTarget());
         return true;
       });
     },
@@ -814,14 +814,16 @@ const entryIdWaiting = new Map<string, Set<() => void>>();
  * after a create; exported so the test harness can start from a known state.
  */
 export function invalidateReferenceEntries(collection?: string): void {
-  if (collection === undefined) {
-    entryIdCache.clear();
-    entryIdResult.clear();
-    entryIdWaiting.clear();
-  } else {
-    entryIdCache.delete(collection);
-    entryIdResult.delete(collection);
-    entryIdWaiting.delete(collection);
+  const names = collection === undefined ? [...entryIdCache.keys()] : [collection];
+  const waiting = names.flatMap((name) => [...(entryIdWaiting.get(name) ?? [])]);
+  for (const name of names) {
+    entryIdCache.delete(name);
+    entryIdResult.delete(name);
+    entryIdWaiting.delete(name);
+  }
+  // A picker still on "Loading…" has to ask again: the read it was waiting on settles into nothing.
+  for (const again of waiting) {
+    again();
   }
 }
 

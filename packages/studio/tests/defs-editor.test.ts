@@ -746,6 +746,17 @@ describe("editing an object's children", () => {
     expect(at(meta(), "properties", "avatar")).toEqual({ type: "boolean" });
   });
 
+  test("a child made a reference names a content type, never an empty one", async () => {
+    const { container } = await setup({
+      $defs: postDefs(),
+      content: { authors: { source: "./content/authors" } },
+    });
+    await selectDef(container, "Post");
+    setAndFire(typePicker(nested(container, "meta", "author")), "reference");
+    await settle();
+    expect(at(meta(), "properties", "author")).toEqual({ $ref: "#/content/authors" });
+  });
+
   test("a child's format keeps its type, and gives an untyped property one", async () => {
     const { container } = await withDefs({
       Post: {

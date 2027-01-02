@@ -129,6 +129,8 @@ export interface SchemaFormContext {
   signals?: string[] | undefined;
   /** Unique prefix for the dynamic slot's per-field, per-rung value memory. */
   fieldKeyPrefix?: string | undefined;
+  /** Which record the values are: one mounted form is drawn for one record after another. */
+  recordKey?: string | undefined;
   /**
    * Commit hook for the "secret" control: stores the VALUE in the platform's secret store (never
    * project.json) and returns the derived env-var NAME, which the control persists to the field
@@ -374,6 +376,9 @@ function asText(value: JsonValue | undefined): string {
 
 // ─── Field validation (§16.1, inline tier) ───────────────────────────────────
 
+/** A link within the site: `/about`, `#contact`, `?page=2`, `../team`. */
+const SITE_LINK = /^(?:[/#?]|\.\.?\/)\S*$/;
+
 /**
  * Why this value is not acceptable for this property schema, or `""` when it is.
  *
@@ -406,8 +411,8 @@ export function validateFieldValue(
     return `Choose one of: ${schema.enum.map(String).join(", ")}.`;
   }
   if (isString(value) && !value.includes("${")) {
-    if (schema.format === "uri" && !URL.canParse(value)) {
-      return "Enter a full web address, such as https://example.com.";
+    if (schema.format === "uri" && !URL.canParse(value) && !SITE_LINK.test(value)) {
+      return "Enter a full web address, such as https://example.com, or a path that starts with /.";
     }
     if (schema.format === "email" && !/^[^\s@]+@[^\s@]+$/.test(value)) {
       return "Enter an email address, such as name@example.com.";
@@ -577,7 +582,8 @@ function createController(): FormController {
   const unparsed = new Map<string, { text: string; over: string }>();
 
   /** Which record's field this is: one form is drawn for one entry after another. */
-  const draftKey = (prop: string): string => `${ctx.fieldKeyPrefix ?? ""}.${prop}`;
+  const draftKey = (prop: string): string =>
+    `${ctx.recordKey ?? ""}|${ctx.fieldKeyPrefix ?? ""}.${prop}`;
   const heldText = (prop: string): string =>
     value[prop] === undefined ? "" : JSON.stringify(value[prop]);
 
@@ -649,6 +655,10 @@ function createController(): FormController {
         return;
       }
       case "json": {
+        // A box emptied on the way to typing something else is not yet a removal.
+        if (!settled && raw.trim() === "") {
+          return;
+        }
         let next: JsonValue | undefined;
         try {
           // SAFETY: `JSON.parse` with no reviver yields only JSON values, which is all a JsonValue is.
