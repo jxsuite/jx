@@ -20,6 +20,7 @@ import {
   insertIntoPane,
   openTab,
   paneById,
+  paneCommands,
   paneBeside,
   setTabPinned,
   splitRight,
@@ -65,6 +66,25 @@ beforeEach(() => {
 
 afterEach(() => {
   closeAllTabs();
+});
+
+describe("the pane commands move the keyboard with the pane", () => {
+  test("splitting and focusing either pane each take it into the focused pane", async () => {
+    const taken: string[] = [];
+    const registry = createCommandRegistry({
+      getContext: () => makeContext({ document: { open: true }, pane: { count: 2 } }),
+    });
+    registry.registerAll(
+      paneCommands({ ...deps, focusActivePane: () => taken.push(workspace.activePaneId) }),
+    );
+    open("a");
+    open("b");
+    await registry.run("pane.splitRight");
+    await registry.run("pane.focusPrimary");
+    await registry.run("pane.focusSecondary");
+    await registry.run("pane.unsplit");
+    expect(taken).toEqual([SECONDARY_PANE, PRIMARY_PANE, SECONDARY_PANE, PRIMARY_PANE]);
+  });
 });
 
 describe("a pane id already in the grid is answered, never minted twice", () => {

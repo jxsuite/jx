@@ -226,7 +226,12 @@ import { focusOpenedDocumentTab } from "./ui/keyboard-home";
 // Built-in schema-form controls (schema-builder, secret) register on import
 import "./ui/form-controls.js";
 import { initLayers, isModalOpen, showAlertDialog } from "./ui/layers";
-import { initShortcuts, registerStudioCommands } from "./editor/shortcuts";
+import {
+  focusActivePane,
+  initShortcuts,
+  registerStudioCommands,
+  settleKeyboard,
+} from "./editor/shortcuts";
 import type { ProjectOpenOutcome, ProjectOpenTarget } from "./editor/shortcuts";
 import { createCommandRegistry } from "./commands/registry";
 import { chordsInScopes } from "./commands/keymap";
@@ -1793,6 +1798,7 @@ registerTabCommands(commandRegistry, {
     await openFileInPane(paneId, path);
     revealInPane(paneId, path);
   },
+  focusActivePane,
 });
 
 /* The derivation's own two verbs (§18.4), beside the `PaneDerivation` they read and write rather
@@ -1840,6 +1846,7 @@ registerShellViewCommands(commandRegistry, {
   },
   inspectorTab: () => rightPanelMod.inspectorTab(),
   restingInspectorTab: () => rightPanelMod.restingInspectorTab(),
+  afterWorkspaceSwitch: settleKeyboard,
   setInspectorTab: (tab) => rightPanelMod.setInspectorTab(tab),
   showWorkspace: showWorkspaceWithHomes,
 });

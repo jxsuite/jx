@@ -10,6 +10,13 @@
 
 import { workspace } from "../workspace/workspace";
 
+/** The focused pane's open document tab, or `null` where the pane draws no strip. */
+export function openedDocumentTab(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    `[data-jx-region="pane.${workspace.activePaneId}/tabs"] jx-tab[aria-selected="true"]`,
+  );
+}
+
 /**
  * After the next frame (a dialog closing on the same turn restores its focus first), focus the open
  * document's tab if the keyboard is on nothing. A reader still on a control is left there.
@@ -21,11 +28,7 @@ export function focusOpenedDocumentTab(): void {
       if (active && active !== document.body && active.isConnected) {
         return;
       }
-      document
-        .querySelector<HTMLElement>(
-          `[data-jx-region="pane.${workspace.activePaneId}/tabs"] jx-tab[aria-selected="true"]`,
-        )
-        ?.focus();
+      openedDocumentTab()?.focus();
     }, 0);
   });
 }

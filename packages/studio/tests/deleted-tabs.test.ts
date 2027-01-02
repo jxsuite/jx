@@ -1,4 +1,4 @@
-import {resetStudioState} from "./harness";
+import { resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { closeDeletedTabs, unsavedLostLine } from "../src/files/deleted-tabs";
 import { openTab, workspace } from "../src/workspace/workspace";
