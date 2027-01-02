@@ -60,6 +60,8 @@ The routing decision is a single recursive tree walk (`isDynamic()`) that never 
 - a mapped array (`$prototype: "Array"`)
 - any child that is itself dynamic
 
+A component that declares `observedAttributes` or `formAssociated: true` ships its module even when the walk finds nothing, including when it is compiled on its own.
+
 Five kinds of state are exempt because they are resolved during the build and then removed:
 
 - the injected `$site` and `$page` context (read-only, never reactive)

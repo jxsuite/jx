@@ -4,7 +4,7 @@
  * Routes Jx documents to the appropriate compilation target:
  *
  * - `$prototype: "Class"` → compile-class.js (ES class module, compiler.md §5.6)
- * - Fully static → compile-static.js (plain HTML/CSS, zero JS)
+ * - Fully static, and the root needs no module → compile-static.js (plain HTML/CSS, zero JS)
  * - Custom element (-) → compile-element.js (lit-html web component)
  * - Dynamic (standard) → compile-client.js (pre-rendered HTML + reactive bindings)
  *
@@ -23,6 +23,7 @@ import {
   createDroppedStyleReport,
   escapeHtml,
   isDynamic,
+  observedAttributeNames,
   pageImportMap,
   tagNameToClassName,
   assertExpressionRules,
@@ -112,8 +113,9 @@ interface PageTargetOverrides {
  *
  * Routing, first match wins: 0. Root `$prototype` is `"Class"` → ES class module (compiler.md §5.6)
  *
- * 1. Not dynamic → static HTML/CSS, zero JS 2. tagName contains hyphen → custom element (lit-html) 3.
- *    Otherwise → pre-rendered HTML with reactive bindings
+ * 1. Not dynamic, and the root neither declares `formAssociated: true` nor is a custom element that
+ *    declares `observedAttributes` → static HTML/CSS, zero JS 2. tagName contains hyphen → custom
+ *    element (lit-html) 3. Otherwise → pre-rendered HTML with reactive bindings
  *
  * @param {string | JxDocument} sourcePath - Path to .json file, URL, or raw document object
  * @param {CompileOptions} [opts]
@@ -169,8 +171,12 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
   assertExpressionRules(raw);
 
   /* Route 1: Fully static → plain HTML/CSS. A form-associated element is never one: only its
-     class joins it to a form (spec.md §16.11). */
-  if (!isDynamic(raw) && raw.formAssociated !== true) {
+     class joins it to a form (spec.md §16.11). Nor is a custom element that declares
+     `observedAttributes`: only its module hears an attribute change (spec.md §16.5). Both are asked
+     of the root alone, the only place either is declared. */
+  const observesAttributes =
+    isString(raw.tagName) && raw.tagName.includes("-") && observedAttributeNames(raw).length > 0;
+  if (!isDynamic(raw) && raw.formAssociated !== true && !observesAttributes) {
     // The static target emits no module, so it takes no runtime source and no `$src` rewriter.
     const staticOptions: Parameters<typeof compileStaticPage>[1] = { projectStyle, title };
     if (opts.prePaintScheme === false) {
