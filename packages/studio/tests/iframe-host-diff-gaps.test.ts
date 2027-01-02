@@ -102,6 +102,7 @@ const {
   postOpenSlash,
   resumeCanvasCaret,
   publishKeymap,
+  releaseAllCanvasHosts,
   releaseCanvasHosts,
   requestCanvasEval,
   setKeymapSource,
@@ -277,6 +278,17 @@ describe("dragHostTab", () => {
 });
 
 // ─── releaseHost settles what the released host was owed, and only that ──────
+
+describe("releaseAllCanvasHosts", () => {
+  test("releases every pane's frame", async () => {
+    const a = await mountReady({ parent: makeRoot(), tabId: "tab-a" });
+    const b = await mountReady({ parent: makeRoot(), tabId: "tab-b" });
+    releaseAllCanvasHosts();
+    expect(a.channel.disposed).toBe(true);
+    expect(b.channel.disposed).toBe(true);
+    expect(hostForCanvas(a.canvasEl)).toBeNull();
+  });
+});
 
 describe("releaseCanvasHosts settles the released host's in-flight work", () => {
   test("a pending eval resolves null; another host's stays in flight", async () => {

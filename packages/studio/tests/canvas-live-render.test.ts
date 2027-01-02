@@ -19,7 +19,7 @@ import { activateTab, activeTab, closeAllTabs, openTab } from "../src/workspace/
 
 import { STUDIO_PROJECT_URL } from "../src/surfaces/specimens";
 import { isNodeObject, isString } from "@jxsuite/schema/guards";
-import type { JxMutableNode } from "@jxsuite/schema/types";
+import type { JxMutableNode, JsonValue } from "@jxsuite/schema/types";
 
 // Happy-dom defaults to about:blank (origin "null"), which breaks docBase-relative URL math.
 /* SAFETY: harness imports with-dom first, whose GlobalRegistrator.register() copies happy-dom's
@@ -30,6 +30,7 @@ const { happyDOM } = globalThis as typeof globalThis & {
 happyDOM.setURL("http://localhost:3000/");
 
 interface ResolveOpts {
+  frontmatter?: Record<string, JsonValue>;
   documentPath?: string;
   mode?: string;
   /** The tab's own base canvas mode. It used to be an injected `getCanvasMode()` — see `resolve`. */
@@ -86,6 +87,9 @@ describe("resolveCanvasDocument", () => {
     });
     if (opts.mode) {
       tab.doc.mode = opts.mode;
+    }
+    if (opts.frontmatter) {
+      tab.doc.content.frontmatter = opts.frontmatter;
     }
     // Design unless the case says otherwise: these cases were written against an injected
     // `getCanvasMode()` that answered "design", and the mode is a tab field now.
@@ -401,6 +405,30 @@ describe("resolveCanvasDocument", () => {
     );
     const refs = (result.renderDoc.$elements ?? []).map((e) => (isString(e) ? undefined : e.$ref));
     expect(refs.some((r) => r?.includes("components/x-card-live.json"))).toBe(true);
+  });
+
+  test("hands the frame a declared import whose component is gone, so it can say so", async () => {
+    installMockPlatform({
+      discoverComponents: async () => [
+        { path: "components/x-card-live.json", source: "jx", tagName: "x-card-live" },
+      ],
+    });
+    await loadComponentRegistry();
+    const result = await resolve(
+      { children: [{ tagName: "gone-card" }], tagName: "div" },
+      {
+        documentPath: "content/home.md",
+        frontmatter: {
+          $elements: [
+            { $ref: "../components/gone-card.jxn" },
+            { $ref: "../components/unused-card.jxn" },
+          ],
+        },
+        mode: "content",
+      },
+    );
+    const refs = (result.renderDoc.$elements ?? []).map((e) => (isString(e) ? undefined : e.$ref));
+    expect(refs).toEqual(["../components/gone-card.jxn"]);
   });
 
   test("auto-discovers project components in a layout opened directly (no content mode)", async () => {

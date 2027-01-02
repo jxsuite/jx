@@ -9,6 +9,7 @@ import {
   componentPathOf,
   computeRelativePath,
   loadComponentRegistry,
+  onComponentsRemoved,
   noteComponentSaved,
 } from "../src/files/components";
 import { installMockPlatform } from "./harness";
@@ -331,6 +332,25 @@ describe("loadComponentRegistry", () => {
     await Promise.all([older, newer]);
     expect(olderDone).toBe(true);
     expect(componentRegistry.map((comp) => comp.tagName)).toEqual(["fresh-card"]);
+  });
+
+  test("says when a rescan no longer finds a component, and not otherwise", async () => {
+    let removals = 0;
+    onComponentsRemoved(() => {
+      removals += 1;
+    });
+    let found = [entry("one-card"), entry("two-card")];
+    installMockPlatform({ discoverComponents: async () => found });
+    await loadComponentRegistry();
+    removals = 0;
+    await loadComponentRegistry();
+    found = [...found, entry("three-card")];
+    await loadComponentRegistry();
+    expect(removals).toBe(0);
+    found = [entry("one-card")];
+    await loadComponentRegistry();
+    expect(removals).toBe(1);
+    onComponentsRemoved(null);
   });
 
   test("a failed scan leaves the registry as it was", async () => {

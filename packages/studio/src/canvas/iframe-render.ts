@@ -99,6 +99,33 @@ export interface RenderHandle {
   ctx: IframeRenderCtx;
 }
 
+/** Id of the sheet that labels a component the document names and this realm could not define. */
+export const MISSING_COMPONENT_STYLE_ID = "jx-canvas-missing-components";
+
+/**
+ * Label every instance of a component whose file could not be defined. Such an element draws only
+ * its slotted content, so without this a deleted component leaves no trace on the page. The tag is
+ * the file's name, which is how Studio names a component; `:not(:defined)` drops the label by
+ * itself if the definition arrives later.
+ */
+function labelMissingComponent(ref: string): void {
+  const tag = ref.slice(ref.lastIndexOf("/") + 1).replace(/\.[^.]*$/, "");
+  if (!/^[a-z][.0-9_a-z]*-[-.0-9_a-z]*$/.test(tag) || customElements.get(tag)) {
+    return;
+  }
+  let style = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`);
+  if (!style) {
+    style = document.createElement("style");
+    style.id = MISSING_COMPONENT_STYLE_ID;
+    document.head.append(style);
+  }
+  const selector = `${tag.replaceAll(".", String.raw`\.`)}:not(:defined)`;
+  if (style.textContent.includes(selector)) {
+    return;
+  }
+  style.textContent += `${selector}{display:block}${selector}::before{content:"Missing component: ${tag}";display:block;margin:4px 0;padding:8px 12px;border:1px dashed currentColor;font:13px/1.4 system-ui,sans-serif}`;
+}
+
 /**
  * Register the document's `$elements` (components) in this iframe realm so the runtime can render
  * them.
@@ -135,6 +162,9 @@ export async function registerElements(doc: JxDocument, docBase: string): Promis
         ]);
       } catch (error) {
         console.warn("iframe canvas: failed to register element", JSON.stringify(entry), error);
+        if (isNonNullObject(entry) && "$ref" in entry) {
+          labelMissingComponent(String(entry.$ref));
+        }
       }
     }),
   );
@@ -408,14 +438,14 @@ data[data-jx-tag][${STATUS_ATTR}]:empty::before {
  * A chip (`data[data-jx-tag]`) has NO rule at rest: it is an inline element with the text around
  * it, so the page reads as the page. Three states draw it:
  *
- * - One holding ELEMENTS is a computed list, and takes no box of its own (`display: contents`), so a
- *   flex or grid parent lays the list's nodes out as its own children. That one rule is in
+ * - One holding ELEMENTS is a computed list, and takes no box of its own (`display: contents`), so
+ *   a flex or grid parent lays the list's nodes out as its own children. That one rule is in
  *   `CANVAS_OVERLAY_CSS`, because chips are drawn in every mode the document is prepared for
  *   (Project Styles and a diff side included), not only where it is edited.
  * - One that resolved to nothing draws its name, dimmed, so a binding with no value yet (no sample
  *   row, an empty field) still says what goes there instead of collapsing to nothing.
- * - While the caret is in its block (`[data-jx-active-block]`) it is a named token: tinted, with its
- *   name before its value, and a pointer over it, since a press there opens the tag (§6.9). No
+ * - While the caret is in its block (`[data-jx-active-block]`) it is a named token: tinted, with
+ *   its name before its value, and a pointer over it, since a press there opens the tag (§6.9). No
  *   padding and no border, so only the name's own width moves text.
  *
  * `data-jx-binding-display="names"` on the root is `canvas.setBindingDisplay`: every text chip

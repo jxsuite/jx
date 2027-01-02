@@ -71,6 +71,7 @@ import {
   initCanvasRender,
   registerSelectionSetCommand,
   redefineElementOnCanvases,
+  replaceCanvasRealms,
   renderCanvas,
   renderOverlays,
   scheduleCanvasRender,
@@ -206,7 +207,7 @@ import {
   registerSignalsCommands,
 } from "./panels/signals-panel";
 import { outlineCommands } from "./panels/outline-expansion";
-import { componentPathOf, noteComponentSaved } from "./files/components";
+import { componentPathOf, noteComponentSaved, onComponentsRemoved } from "./files/components";
 import { maybePromptJxsuiteUpdate } from "./packages/jxsuite-update";
 
 import webdata from "../data/webdata.json";
@@ -1891,6 +1892,10 @@ const liveComponents = createLiveComponentLane({
   redefineOnCanvases: redefineElementOnCanvases,
   repaint: renderLeftPanel,
   workspace,
+});
+/* A component that is gone cannot be redefined away, so the frames that defined it are replaced. */
+onComponentsRemoved(() => {
+  void replaceCanvasRealms();
 });
 /* The third is the component registry: a saved definition rewrites its own entry, so an instance's
    Component Settings and the Library read the props the file has now rather than the ones the scan

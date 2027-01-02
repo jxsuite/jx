@@ -284,6 +284,7 @@ void mock.module("../src/canvas/canvas-render.ts", () => ({
     canvasRenderCtx = ctx;
   },
   redefineElementOnCanvases: mock(() => 0),
+  replaceCanvasRealms: mock(() => Promise.resolve()),
   registerSelectionSetCommand: mock(() => {}),
   renderCanvas: renderCanvasMock,
   renderOverlays: mock(() => {}),

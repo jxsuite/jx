@@ -23,6 +23,7 @@ import {
   injectHead,
   installCanvasImageRetry,
   makeStamper,
+  MISSING_COMPONENT_STYLE_ID,
   prepareResolvedDocument,
   registerElements,
   STYLEBOOK_STYLE_ID,
@@ -1078,6 +1079,29 @@ describe("registerElements", () => {
 
     // Missing/non-array $elements is a no-op.
     expect(await registerElements({}, "http://localhost:3000/")).toBeUndefined();
+  });
+});
+
+describe("a component whose file cannot be defined", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.remove();
+  });
+
+  test("is labelled on the canvas by its file's name, once", async () => {
+    globalThis.fetch = Object.assign(() => Promise.reject(new Error("gone")), {
+      preconnect: realFetch.preconnect,
+    });
+    const doc: JxDocument = {
+      $elements: [{ $ref: "../components/gone-card.jxn" }, { $ref: "../components/Bad.jxn" }],
+    };
+    await registerElements(doc, "http://localhost:3000/pages/a.json");
+    await registerElements(doc, "http://localhost:3000/pages/a.json");
+    const css = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.textContent ?? "";
+    expect(css.split('content:"Missing component: gone-card"')).toHaveLength(2);
+    expect(css).toContain("gone-card:not(:defined)::before");
+    expect(css).not.toContain("Bad");
   });
 });
 

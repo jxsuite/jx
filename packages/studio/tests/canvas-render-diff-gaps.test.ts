@@ -65,6 +65,9 @@ void mock.module("../src/canvas/canvas-live-render.js", () => ({
   resolveCanvasDocument: () => Promise.resolve(null),
 }));
 
+/** How many times every frame was released. */
+let realmsReleased = 0;
+
 void mock.module("../src/canvas/iframe-host.js", () => ({
   resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
@@ -83,6 +86,9 @@ void mock.module("../src/canvas/iframe-host.js", () => ({
   postRedefineElementToLiveHosts: () => 0,
   postStyleUpdateToStylebookHosts: () => 0,
   postSiteStyleToLiveHosts: () => 0,
+  releaseAllCanvasHosts: () => {
+    realmsReleased += 1;
+  },
   releaseCanvasHosts: () => 0,
   requestCanvasEval: () => Promise.resolve(null),
   setToolbarRefresh: () => {},
@@ -185,7 +191,8 @@ void mock.module("../src/content/entry-editor.js", () => ({
   titleFirst: (schema: JsonSchema) => schema,
 }));
 
-const { initCanvasRender, renderCanvas } = await import("../src/canvas/canvas-render");
+const { initCanvasRender, renderCanvas, replaceCanvasRealms } =
+  await import("../src/canvas/canvas-render");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { makeContext } = await import("../src/commands/context");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
@@ -259,6 +266,14 @@ beforeEach(() => {
 
 afterEach(() => {
   closeAllTabs();
+});
+
+describe("replaceCanvasRealms", () => {
+  test("releases every frame before drawing the panes again", async () => {
+    realmsReleased = 0;
+    await replaceCanvasRealms();
+    expect(realmsReleased).toBe(1);
+  });
 });
 
 // ─── The non-iframe editor modes ──────────────────────────────────────────────

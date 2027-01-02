@@ -775,8 +775,22 @@ export async function resolveCanvasDocument(
         reachable.add(used);
       }
     }
+    /* A Markdown page imports its components in frontmatter. One whose file is gone has no registry
+       entry, so its declared import is handed to the frame, which fails to load it and says so. */
+    const declared: unknown = tab?.doc.content.frontmatter.$elements;
     for (const tag of reachable) {
       const comp = byTag.get(tag);
+      if (!comp && Array.isArray(declared)) {
+        /* SAFETY: `Array.isArray` held; each entry is still checked below before it is read. */
+        for (const entry of declared as unknown[]) {
+          const ref = isNonNullObject(entry) && "$ref" in entry ? String(entry.$ref) : "";
+          const file = ref.slice(ref.lastIndexOf("/") + 1);
+          if (file.slice(0, file.lastIndexOf(".")) === tag && !existingRefs.has(ref)) {
+            effectiveElements.push({ $ref: ref });
+            existingRefs.add(ref);
+          }
+        }
+      }
       if (comp && comp.source !== "npm" && comp.path) {
         const relPath = computeRelativePath(S.documentPath ?? null, comp.path);
         if (!existingRefs.has(relPath)) {
