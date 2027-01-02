@@ -3309,6 +3309,29 @@ describe("iframe canvas inline-edit bridge", () => {
       });
     });
 
+    test("a refused commit on a canvas no patch can reach is answered every time", async () => {
+      // With no redraw on its way there is nothing to have answered the next refusal.
+      const { resetNotifications, toasts } = await import("../src/services/notify");
+      resetWorkspaceWithTab({
+        children: [{ $props: { title: "Local" }, tagName: "x-card" }],
+        tagName: "div",
+      });
+      await mountReady();
+      channels[0]!.posts.length = 0;
+      setTransactGate(() => "source-canonical");
+      try {
+        for (const value of ["Typed", "Again"]) {
+          resetNotifications();
+          channels[0]!.deliver({ ...commit, value });
+          expect(toasts.filter((n) => n.message.startsWith("The Code view holds"))).toHaveLength(1);
+        }
+        expect(postsOfKind(channels[0]!, "patch")).toEqual([]);
+      } finally {
+        setTransactGate(null);
+        resetNotifications();
+      }
+    });
+
     test("an ordinary $props edit posts a patch that names nothing to redraw", async () => {
       // The Inspector's edit: the instance takes the write in place (§4.1).
       await withStage((tab) => {

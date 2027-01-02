@@ -7,7 +7,8 @@
  * The Diff lens (`workspace/pane-derive.ts`) asks the same two questions.
  */
 
-import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { isJsonObject, isNumber, isString } from "@jxsuite/schema/guards";
+import type { JsonValue } from "@jxsuite/schema/types";
 import { formatForPath } from "../format/format-host";
 import { isViewableMedia } from "../media/media-open";
 
@@ -64,9 +65,10 @@ export function canRenderComparison(path: string, text = ""): boolean {
  * Unreadable or empty text answers no, and the path alone decides.
  */
 function holdsDataOnly(text: string): boolean {
-  let value: unknown;
+  let value: JsonValue;
   try {
-    value = JSON.parse(text);
+    // SAFETY: `JSON.parse` with no reviver yields only JSON values, which is all a JsonValue is.
+    value = JSON.parse(text) as JsonValue;
   } catch {
     return false;
   }
@@ -77,7 +79,7 @@ function holdsDataOnly(text: string): boolean {
  * Whether a JSON file's root is that of an element tree. A record may well have a field named
  * `tagName` or `children`, so each of the two counts only when it holds what a document's does.
  */
-function isElementTree(value: unknown): boolean {
+function isElementTree(value: JsonValue): boolean {
   if (!isJsonObject(value)) {
     return false;
   }
@@ -98,8 +100,8 @@ function isElementTree(value: unknown): boolean {
 }
 
 /** Text, an element, a `$switch`, a mapped list or a reference: what `children` holds. */
-function isChildNode(child: unknown): boolean {
-  if (isString(child) || typeof child === "number") {
+function isChildNode(child: JsonValue): boolean {
+  if (isString(child) || isNumber(child)) {
     return true;
   }
   return (
