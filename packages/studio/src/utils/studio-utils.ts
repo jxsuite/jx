@@ -25,6 +25,7 @@ export interface FieldControlMeta {
   readonly $shorthand?: string | boolean | undefined;
   readonly $input?: string | undefined;
   readonly $units?: readonly string[] | undefined;
+  readonly $unitless?: boolean | undefined;
   readonly format?: string | undefined;
   readonly type?: string | undefined;
   readonly enum?: readonly JsonValue[] | undefined;

@@ -23,6 +23,7 @@
       "layout": "map",
       "entry": {
         "noun": "content type",
+        "folder": "source",
         "ui": { "schema": { "control": "schema-builder" } },
         "newEntry": {
           "source": "./content/${key}/",

@@ -252,6 +252,10 @@ Write `"display": "revert-layer"` when the browser should decide instead. That i
 
 The compiler extracts every static `style` definition into a single `<style>` block in the document `<head>`, so a page carries one stylesheet rather than a rule per element.
 
+## Element defaults for a whole project
+
+In a project file's `style` block, `"& h1"` or `"& a"` sets the default for every element of that tag. A default weighs the same as the bare tag selector, so a style set on one element, in a page or a component, always wins over it.
+
 ## Design tokens as CSS custom properties
 
 Define tokens in your project file `style` block and use them everywhere:

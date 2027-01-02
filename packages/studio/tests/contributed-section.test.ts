@@ -445,7 +445,8 @@ describe("map layout", () => {
     expect(projectWrites(platformState)).toHaveLength(1);
   });
 
-  test("Enter creates, Escape closes, blanks and duplicates are ignored", async () => {
+  test("Enter creates, Escape closes, blanks are ignored and a duplicate says why", async () => {
+    resetNotifications();
     renderContributedSection(container, mapContribution);
     await settle();
     pointer(part(container, "new-open"), "click");
@@ -463,6 +464,10 @@ describe("map layout", () => {
     key(control(nameField()), "Enter");
     await settle();
     expect(Object.keys(connections())).toEqual(["main"]);
+    // The blank name said it has no letter; the taken one names what is already there.
+    expect(toasts.map((toast) => toast.message)).toContain(
+      "“main” already exists. Choose another name.",
+    );
 
     key(control(nameField()), "Escape");
     await settle();
@@ -475,6 +480,31 @@ describe("map layout", () => {
     key(control(nameField()), "Enter");
     await settle();
     expect(Object.keys(connections())).toEqual(["main", "backup-store"]);
+  });
+
+  test("an entry that names a folder gets it, so the build finds it", async () => {
+    const withFolder: SettingsContribution = {
+      ...mapContribution,
+      key: "content",
+      settings: {
+        ...mapContribution.settings,
+        entry: { folder: "source", newEntry: { source: "./content/${key}/" } },
+      },
+    };
+    platformState.files.set("content/posts/hello.md", "# Hello");
+    renderContributedSection(container, withFolder);
+    await settle();
+    for (const name of ["Team", "posts"]) {
+      pointer(part(container, "new-open"), "click");
+      await settle();
+      setAndFire(part(container, "new-field"), name, "input");
+      await settle();
+      key(control(part(container, "new-field")), "Enter");
+      await settle();
+    }
+    // The missing folder is made; a folder that already holds files is left as it is.
+    expect(platformState.files.has("content/team/.gitkeep")).toBe(true);
+    expect(platformState.files.has("content/posts/.gitkeep")).toBe(false);
   });
 
   test("the half-typed new-entry name survives a redraw that arrives mid-typing", async () => {
@@ -540,6 +570,7 @@ describe("map layout", () => {
   });
 
   test("a refused rename puts the key on disk back in the field", async () => {
+    resetNotifications();
     config().connections = { alpha: { provider: "d1" }, beta: { provider: "sqlite" } };
     renderContributedSection(container, mapContribution);
     await settle();
@@ -549,6 +580,9 @@ describe("map layout", () => {
     setAndFire(part(container, "entry-name"), "beta");
     await settle();
     expect(shows(part(container, "entry-name"))).toBe("alpha");
+    expect(toasts.map((toast) => toast.message)).toEqual([
+      "“beta” already exists. Choose another name.",
+    ]);
 
     setAndFire(part(container, "entry-name"), "!!!");
     await settle();

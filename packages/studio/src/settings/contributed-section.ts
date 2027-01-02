@@ -44,6 +44,7 @@ import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/sc
 import { errorMessage } from "@jxsuite/schema/parse";
 import { slugifyAscii } from "@jxsuite/schema/slug";
 import { getPlatform } from "../platform";
+import { sayNameTaken } from "../services/name-taken";
 import { commitProjectConfig } from "../tabs/project-config";
 import { projectState } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
@@ -89,6 +90,11 @@ export interface SettingsContribution {
            * means a collection's item everywhere else in Studio. Defaults to "entry".
            */
           noun?: string | undefined;
+          /**
+           * The `newEntry` key that names a project folder ("source"). Studio makes the folder with
+           * the entry, because a build refuses one that is not there.
+           */
+          folder?: string | undefined;
         }
       | undefined;
   };
@@ -300,6 +306,28 @@ function typedEntryKey(typed: string): string {
     notify.warn(`“${typed.trim()}” has no Latin letter or number, so it cannot be a name.`);
   }
   return key;
+}
+
+/**
+ * Make the project folder a new entry names, with a placeholder file: Git keeps no empty folder, so
+ * a bare one would be missing again on the next clone.
+ */
+async function ensureEntryFolder(value: string): Promise<void> {
+  const folder = value.replace(/^\.\//u, "").replace(/\/+$/u, "");
+  // Only a folder inside the project: never a URL, an absolute path or a climb out of it.
+  if (folder === "" || folder.startsWith("/") || folder.includes(":") || folder.includes("..")) {
+    return;
+  }
+  const platform = getPlatform();
+  try {
+    // A listing of a missing folder throws on one host and is empty on another.
+    const entries = await platform.listDirectory(folder).catch(() => []);
+    if (entries.length === 0) {
+      await platform.writeFile(`${folder}/.gitkeep`, "");
+    }
+  } catch (error) {
+    notify.warn(`Could not create the folder ${folder} — ${errorMessage(error)}`);
+  }
 }
 
 /** Instantiate a newEntry template, substituting `${key}` in every string value. */
@@ -666,7 +694,11 @@ function actionsFor(record: SectionMount): ContributedActions {
       const sectionKey = keyOf();
       const slug = typedEntryKey(newEntryNames.get(sectionKey) ?? "");
       const target = sectionValue(sectionKey);
-      if (!slug || !target || target[slug]) {
+      if (!slug || !target) {
+        return;
+      }
+      if (Object.hasOwn(target, slug)) {
+        sayNameTaken(slug);
         return;
       }
       const { providers, settings } = record.contribution;
@@ -680,7 +712,14 @@ function actionsFor(record: SectionMount): ContributedActions {
       selectedEntries.set(sectionKey, slug);
       newEntryOpen.delete(sectionKey);
       newEntryNames.delete(sectionKey);
-      done(`/${sectionKey}`);
+      const folderKey = settings.entry?.folder;
+      const folder = folderKey ? entry[folderKey] : undefined;
+      if (isString(folder)) {
+        // The folder first: the commit that follows can start a build that reads it.
+        void ensureEntryFolder(folder).then(() => done(`/${sectionKey}`));
+      } else {
+        done(`/${sectionKey}`);
+      }
     },
     editNew(value) {
       newEntryNames.set(keyOf(), value);
@@ -707,7 +746,12 @@ function actionsFor(record: SectionMount): ContributedActions {
       const selected = selectedEntries.get(sectionKey) ?? null;
       const target = sectionValue(sectionKey);
       const slug = typedEntryKey(value);
-      if (!selected || !target || !slug || slug === selected || target[slug]) {
+      if (!selected || !target || !slug || slug === selected) {
+        refuse();
+        return;
+      }
+      if (Object.hasOwn(target, slug)) {
+        sayNameTaken(slug);
         refuse();
         return;
       }

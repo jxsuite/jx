@@ -1601,7 +1601,7 @@ These cascade without explicit import:
 
 4. **Language** — `defaults.lang` from `project.json` sets `<html lang>` on every page.
 
-5. **Global stylesheet rules** — Root-level `style` rules from `project.json` (custom properties compiled to `:root`, element selectors as nested objects) are applied to all pages and cascaded into all rendered contexts including Studio's canvas and stylebook.
+5. **Global stylesheet rules** — Root-level `style` rules from `project.json` (custom properties compiled to `:root`, element selectors as nested objects) are applied to all pages and cascaded into all rendered contexts including Studio's canvas and stylebook. An element default, written `& <tag>` (`& a`, `& h1`), is emitted as `<tag>` alone, at the top level and inside an `@` block alike: it weighs no more than the element, so the style a page or component sets on one element wins over it (§10.7), and a breakpoint or scheme override carries the same selector as its base rule. Any other `&` key (`&[data-theme="light"]`) is a state of `:root`.
 
 6. **Type definitions** — `$defs` from `project.json` resolve any `#/$defs/<Name>` reference a document does not define itself (§3.1). Tooling only: nothing reaches the rendered page.
 

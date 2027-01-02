@@ -38,6 +38,7 @@ import { mountMediaPicker, unmountMediaPicker } from "./media-picker";
 import { toCamelCase } from "../utils/studio-utils";
 import { propLabel } from "../utils/labels";
 
+import { sayNameTaken } from "../services/name-taken";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import type { NestedFieldDraft, SchemaProperty } from "../settings/schema-field-ui";
 import type { SchemaBuilderView } from "../surfaces/schema-builder";
@@ -73,10 +74,10 @@ import type { SurfaceOption } from "./surface";
  *   document's binding only writes when the scope value CHANGES, and after a refusal the scope
  *   still holds what the schema says — so every rename says what the control now holds first
  *   ({@link say}), and the snap-back is then a real move.
- * - **A vanished field is a no-op, not an empty commit.** Every handler used to clone the value, run
- *   a mutation that returned early, and commit the clone anyway — so an edit to a card whose field
- *   had gone underneath it wrote the schema back minus nothing, and the host recorded an edit that
- *   was not one. A refusal now commits nothing at all.
+ * - **A vanished field is a no-op, not an empty commit.** Every handler used to clone the value,
+ *   run a mutation that returned early, and commit the clone anyway — so an edit to a card whose
+ *   field had gone underneath it wrote the schema back minus nothing, and the host recorded an edit
+ *   that was not one. A refusal now commits nothing at all.
  */
 
 /** The JSON-Schema object shape the schema-builder edits. */
@@ -413,6 +414,10 @@ function mountSchemaBuilder(
           return false;
         }
         holder.properties ??= {};
+        if (Object.hasOwn(holder.properties, name)) {
+          sayNameTaken(name);
+          return false;
+        }
         holder.properties[name] = schemaForType(draft.type || "string");
         /* The name clears and the type does not: adding three strings in a row is the ordinary
            case, and re-choosing the type each time would be the editor asking what it just heard. */
@@ -431,9 +436,13 @@ function mountSchemaBuilder(
         return;
       }
       const { format, required, type } = ui.add;
-      ui.addOpen = false;
-      ui.add = { ...BLANK_FIELD };
       write((next) => {
+        if (Object.hasOwn(next.properties, name)) {
+          sayNameTaken(name);
+          return false;
+        }
+        ui.addOpen = false;
+        ui.add = { ...BLANK_FIELD };
         next.properties[name] = schemaForType(type, format || undefined);
         if (required) {
           markRequired(next, name, true);
@@ -497,7 +506,11 @@ function mountSchemaBuilder(
       say(nameId(key), value);
       const name = toCamelCase(value.trim());
       write((next) => {
-        if (!next.properties[key] || !name || name === key || next.properties[name]) {
+        if (!next.properties[key] || !name || name === key) {
+          return false;
+        }
+        if (Object.hasOwn(next.properties, name)) {
+          sayNameTaken(name);
           return false;
         }
         renameKey(next.properties, key, name);
@@ -510,7 +523,11 @@ function mountSchemaBuilder(
       const name = toCamelCase(value.trim());
       write((next) => {
         const holder = parentOf(next, parent);
-        if (!holder?.properties?.[key] || !name || name === key || holder.properties[name]) {
+        if (!holder?.properties?.[key] || !name || name === key) {
+          return false;
+        }
+        if (Object.hasOwn(holder.properties, name)) {
+          sayNameTaken(name);
           return false;
         }
         renameKey(holder.properties, key, name);
