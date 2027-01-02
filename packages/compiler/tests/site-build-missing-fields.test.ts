@@ -103,6 +103,15 @@ function scaffold() {
           id: "rows",
           tagName: "ul",
         },
+        {
+          children: {
+            $prototype: "Array",
+            items: [{ when: "Invalid Date" }],
+            map: { tagName: "li", textContent: { $ref: "$map/item/when" } },
+          },
+          id: "read-rows",
+          tagName: "ul",
+        },
         { tagName: "h1", textContent: "${state.entry.data.title}" },
         { id: "author", tagName: "span", textContent: "${state.entry.data.author}" },
         { children: ["${state.entry.data.date}"], id: "date", tagName: "time" },
@@ -231,6 +240,7 @@ describe("a built entry page with fields missing", () => {
     expect(document.querySelector("#posted")!.textContent).toBe("");
     expect(document.querySelector("#posted-child")!.textContent).toBe("");
     expect(document.querySelector("#rows li")!.textContent).toBe("");
+    expect(document.querySelector("#read-rows li")!.textContent).toBe("");
     expect(html).not.toContain("Invalid Date");
   });
 

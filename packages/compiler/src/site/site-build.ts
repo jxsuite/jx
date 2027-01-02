@@ -156,6 +156,7 @@ import {
   escapeStyleText,
   evaluateStaticTemplate,
   blankUnreadableDate,
+  writtenText,
   inheritProjectFormulas,
   isLiteralNode,
   scriptCode,
@@ -3213,7 +3214,9 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
       } else if (bound.value !== undefined) {
         /* SAFETY: a scalar read off the row takes the place of the pointer at the same key, as a
            row template's substitution does. */
-        node[k] = inertValue(bound.value) as JxElement[string];
+        node[k] = inertValue(
+          k === "textContent" ? writtenText(v as JxDocumentValue, bound.value) : bound.value,
+        ) as JxElement[string];
       }
     }
   }

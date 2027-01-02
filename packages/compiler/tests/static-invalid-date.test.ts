@@ -24,3 +24,13 @@ describe("the words Invalid Date typed by an author", () => {
     );
   });
 });
+
+describe("a content property bound to a date that cannot be read", () => {
+  test("writes nothing", () => {
+    const { html } = compileClient(
+      { children: [{ tagName: "p", innerText: "${'Invalid Date'}" }], tagName: "div" },
+      { title: "T" },
+    );
+    expect(html).not.toContain("Invalid Date</p>");
+  });
+});

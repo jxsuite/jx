@@ -2654,7 +2654,10 @@ export function contentPropertyText(
     }
     /* SAFETY: a content property is a DOM property like any other, written as a literal, a `$ref`
        or a template (spec.md §8.1). */
-    const value = resolvePropertyValue(raw as JxDocumentValue, scope);
+    const value = writtenText(
+      raw as JxDocumentValue,
+      resolvePropertyValue(raw as JxDocumentValue, scope),
+    );
     const text = value === null || value === undefined ? "" : escapeHtml(String(value));
     return key === "innerText" ? text.replaceAll(/\r\n|\r|\n/gu, "<br>") : text;
   }
