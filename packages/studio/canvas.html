@@ -28,7 +28,11 @@
         width: 100%;
         height: var(--jx-design-viewport-height, 800px);
       }
+      /* `flow-root` keeps the first and last child's margins INSIDE the root. Without it they
+         collapse through, `scrollHeight` misses them, and a component of one heading gets a frame
+         two margins too short, which cuts the heading off. */
       #jx-canvas-root {
+        display: flow-root;
         min-height: 100%;
       }
       /* A page's root should fill the design viewport (short pages still look like real pages —

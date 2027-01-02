@@ -28,7 +28,7 @@ import { displayTagName, isNumber, isString } from "@jxsuite/schema/guards";
 import { nothing } from "lit-html";
 import { buildComponentInstance, componentRegistry } from "../files/components";
 import { partitionComponents } from "../files/component-scope";
-import { mutateImportComponent } from "../editor/insert-component";
+import { instanceHoldsNothing, mutateImportComponent } from "../editor/insert-component";
 import { childList, getNodeAtPath } from "../store";
 import { childIndex, parentElementPath } from "../state";
 import { insertBesidePath, takesNoBlock } from "../canvas/iframe-drop";
@@ -287,7 +287,7 @@ function insertAtSelection(def: JxMutableNode): void {
   }
   const selected = primarySelection(tab.session.selection) ?? [];
   const tag = displayTagName(def.tagName) || "div";
-  const beside = insertBesidePath(tab.doc.document, selected, tag);
+  const beside = insertBesidePath(tab.doc.document, selected, tag, instanceHoldsNothing);
   const at = beside ? childIndex(beside) : undefined;
   const above = beside && isNumber(at) ? parentElementPath(beside) : null;
   if (beside && !above) {

@@ -153,7 +153,12 @@ function phrasingHostOf(el: HTMLElement, shadowDoc: JxMutableNode): HTMLElement 
  * ancestor in a child list: the list or the switch itself. An empty path means there is none, and
  * the element cannot be placed.
  */
-export function insertBesidePath(doc: JxMutableNode, path: JxPath, tag: string): JxPath | null {
+export function insertBesidePath(
+  doc: JxMutableNode,
+  path: JxPath,
+  tag: string,
+  holdsNothing?: (node: JxMutableNode | null | undefined) => boolean,
+): JxPath | null {
   let blocked: JxPath | null = null;
   if (!TEXT_LEVEL_TAGS.has(tag.toLowerCase())) {
     /* Every prefix, not every second one: a template adds a single "map" segment to a path. */
@@ -164,7 +169,8 @@ export function insertBesidePath(doc: JxMutableNode, path: JxPath, tag: string):
       }
     }
   }
-  if (!blocked && path.length > 0 && VOID_TAGS.has(tagOf(getNodeAtPath(doc, path)))) {
+  const target = path.length > 0 ? getNodeAtPath(doc, path) : null;
+  if (!blocked && target && (VOID_TAGS.has(tagOf(target)) || holdsNothing?.(target))) {
     blocked = path;
   }
   while (blocked && blocked.length > 0 && !isNumber(blocked.at(-1))) {
@@ -283,9 +289,9 @@ function nearestBlockEdge(
  * - Leaf (void tag, or no element children) → relY<0.5 above (edge top) else below (edge bottom).
  * - Container → relY<0.25 above, >0.75 below, else make-child (edge inside). Returns null when the
  *   drop is disallowed (a tree-node onto its own ancestor or itself).
- * - A repeater row's ROOT: above and below mean beside the REPEATER, in its parent, since a template
- *   has one root and nothing can be its sibling (studio.md §4.5). The reference is the box of the
- *   whole list. Inside is still inside the template.
+ * - A repeater row's ROOT: above and below mean beside the REPEATER, in its parent, since a
+ *   template has one root and nothing can be its sibling (studio.md §4.5). The reference is the box
+ *   of the whole list. Inside is still inside the template.
  */
 export function computeDropInstruction(
   targetEl: HTMLElement,

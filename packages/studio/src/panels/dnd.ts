@@ -32,7 +32,7 @@ import { closeOutlineKey } from "./outline-expansion";
 import { activeTab } from "../workspace/workspace";
 import { view } from "../view";
 import { buildComponentInstance, componentRegistry } from "../files/components";
-import { mutateImportComponent } from "../editor/insert-component";
+import { instanceHoldsNothing, mutateImportComponent } from "../editor/insert-component";
 import { cardSnapshot } from "../preview-realm/ask";
 import { previewRealmGeneration } from "../preview-realm/client";
 import { mountPreview } from "../browse/preview-root";
@@ -535,7 +535,15 @@ export function applyDropInstruction(
       transactDoc(tab, (t) => mutateMoveNode(t, fromPath, slot.parent, slot.index));
     }
   } else if (srcData.type === "block") {
-    const slot = dropSlot(tab.doc.document, instruction.type, targetPath);
+    /* A component with no default slot draws nothing it is handed, so a drop "into" one lands after
+       it, as a click does. */
+    const type =
+      instruction.type === "make-child" &&
+      targetPath.length > 0 &&
+      instanceHoldsNothing(getNodeAtPath(tab.doc.document, targetPath))
+        ? "reorder-below"
+        : instruction.type;
+    const slot = dropSlot(tab.doc.document, type, targetPath);
     if (slot === undefined) {
       return;
     }

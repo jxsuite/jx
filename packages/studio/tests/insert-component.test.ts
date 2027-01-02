@@ -13,6 +13,7 @@ import {
   componentSlashCommands,
   mutateImportComponent,
 } from "../src/editor/insert-component";
+import { applyDropInstruction } from "../src/panels/dnd";
 import { SITE_CARD } from "./shared-fixtures";
 import { mutateInsertNode, transactDoc, undo } from "../src/tabs/transact";
 import type { ComponentEntry } from "../src/files/components";
@@ -98,11 +99,8 @@ describe("mutateImportComponent, in the insert's transaction", () => {
 });
 
 describe("componentInstance", () => {
-  test("is a fresh instance with its prop defaults, or null for an unknown tag", () => {
-    expect(componentInstance("site-card")).toEqual({
-      $props: { heading: "Hi" },
-      tagName: "site-card",
-    });
+  test("is a fresh instance that sets no prop, or null for an unknown tag", () => {
+    expect(componentInstance("site-card")).toEqual({ tagName: "site-card" });
     expect(componentInstance("never-registered")).toBeNull();
   });
 });
@@ -124,6 +122,32 @@ describe("componentSlashCommands", () => {
         label: "<acme-button>",
         tag: "acme-button",
       },
+    ]);
+  });
+});
+
+describe("dropping into a component", () => {
+  test("a component with no default slot takes the block after it", () => {
+    const tab = resetWorkspaceWithTab({ children: [{ tagName: "site-card" }], tagName: "div" });
+    applyDropInstruction(
+      tab,
+      { type: "make-child" },
+      { fragment: { tagName: "p" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.children).toEqual([{ tagName: "site-card" }, { tagName: "p" }]);
+  });
+
+  test("a package component still takes the block inside", () => {
+    const tab = resetWorkspaceWithTab({ children: [{ tagName: "acme-button" }], tagName: "div" });
+    applyDropInstruction(
+      tab,
+      { type: "make-child" },
+      { fragment: { tagName: "p" }, type: "block" },
+      ["children", 0],
+    );
+    expect(tab.doc.document.children).toEqual([
+      { children: [{ tagName: "p" }], tagName: "acme-button" },
     ]);
   });
 });

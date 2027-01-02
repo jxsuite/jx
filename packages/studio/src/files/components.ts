@@ -307,9 +307,6 @@ async function rederive(path: string): Promise<boolean> {
  * @returns {JxMutableNode}
  */
 export function buildComponentInstance(comp: ComponentEntry): JxMutableNode {
-  const $props = Object.fromEntries(
-    (comp.props ?? []).map((p) => [p.name, p.default !== undefined ? p.default : ""]),
-  );
   const children: (JxMutableNode | string)[] = [];
   for (const slot of comp.slots ?? []) {
     for (const child of structuredClone(slot.fallback ?? [])) {
@@ -325,7 +322,9 @@ export function buildComponentInstance(comp: ComponentEntry): JxMutableNode {
       }
     }
   }
-  const instance: JxMutableNode = { $props, tagName: comp.tagName };
+  /* No `$props`: a prop the author has not set reads the component's own default, so editing that
+     default later reaches every page. A copy here would pin today's value. */
+  const instance: JxMutableNode = { tagName: comp.tagName };
   if (children.length > 0) {
     instance.children = children;
   }
