@@ -507,7 +507,10 @@ describe("map layout", () => {
     expect(platformState.files.has("content/posts/.gitkeep")).toBe(false);
   });
 
-  async function createIn(source: string, overrides: Parameters<typeof installMockPlatform>[0]) {
+  async function addContentType(
+    source: string,
+    overrides: Parameters<typeof installMockPlatform>[0],
+  ) {
     ({ state: platformState } = installMockPlatform(overrides));
     resetNotifications();
     renderContributedSection(container, {
@@ -526,19 +529,20 @@ describe("map layout", () => {
     key(control(part(container, "new-field")), "Enter");
     await settle();
   }
-  const written = () => [...platformState.files.keys()].filter((path) => path.endsWith(".gitkeep"));
+  const gitkeeps = () =>
+    [...platformState.files.keys()].filter((path) => path.endsWith(".gitkeep"));
 
   test("a host that cannot list a missing folder still gets it made", async () => {
-    await createIn("./content/${key}/", {
+    await addContentType("./content/${key}/", {
       listDirectory: async () => {
         throw new Error("no such folder");
       },
     });
-    expect(written()).toEqual(["content/team/.gitkeep"]);
+    expect(gitkeeps()).toEqual(["content/team/.gitkeep"]);
   });
 
   test("a folder that cannot be made is said, and the type is still created", async () => {
-    await createIn("./content/${key}/", {
+    await addContentType("./content/${key}/", {
       writeFile: async (path, content) => {
         if (path.endsWith(".gitkeep")) {
           throw new Error("disk is read only");
@@ -549,13 +553,17 @@ describe("map layout", () => {
     expect(toasts.map((toast) => toast.message)).toEqual([
       "Could not create the folder content/team — disk is read only",
     ]);
-    expect(Object.keys(config().content ?? {})).toEqual(["team"]);
+    expect(platformState.files.get("project.json")).toContain('"team"');
   });
 
-  test("a source outside the project makes no folder", async () => {
-    await createIn("../shared/${key}/", {});
-    expect(written()).toEqual([]);
-  });
+  test.each(["../shared/${key}/", "/srv/${key}/", "https://example.com/${key}/"])(
+    "a source outside the project (%s) makes no folder, and the type is saved",
+    async (source) => {
+      await addContentType(source, {});
+      expect(gitkeeps()).toEqual([]);
+      expect(platformState.files.get("project.json")).toContain('"team"');
+    },
+  );
 
   test("the half-typed new-entry name survives a redraw that arrives mid-typing", async () => {
     renderContributedSection(container, mapContribution);
