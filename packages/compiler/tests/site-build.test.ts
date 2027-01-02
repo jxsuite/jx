@@ -3938,6 +3938,51 @@ describe("buildSite — rich map template expansion", () => {
     // String child template resolving to an array of nodes is spliced in.
     expect(html).toContain("BOLD");
   });
+
+  it("a statically expanded row resolves a $ref and a nested template into its own rule", async () => {
+    const dir = resolve(MAP_TMP, "rows");
+    mkdirSync(resolve(dir, "pages"), { recursive: true });
+    writeFileSync(
+      resolve(dir, "project.json"),
+      JSON.stringify({ build: { outDir: "./dist" }, name: "Rows" }),
+      "utf8",
+    );
+    writeFileSync(
+      resolve(dir, "pages/index.json"),
+      JSON.stringify({
+        children: {
+          $prototype: "Array",
+          items: [
+            { c: "red", face: "serif", mark: "a<b" },
+            { c: "blue", face: "mono", mark: "ok" },
+          ],
+          map: {
+            style: {
+              "--rowFace": { $ref: "$map/item/face" },
+              ":focus": { "--mark": { $ref: "$map/item/mark" }, content: "${$map.item.mark}" },
+              ":hover": { color: "${$map.item.c}" },
+              "@property --x": { syntax: '"*"' },
+            },
+            tagName: "li",
+          },
+        },
+        tagName: "ul",
+        title: "Rows",
+      }),
+      "utf8",
+    );
+    const { errors } = await buildSite(dir);
+    expect(errors).toEqual([]);
+    const html = readFileSync(resolve(dir, "dist/index.html"), "utf8");
+    expect(html).toContain(".jx-0 { --rowFace: serif }");
+    expect(html).toContain(".jx-0:hover { color: red }");
+    expect(html).toContain(".jx-1 { --rowFace: mono }");
+    expect(html).toContain(".jx-1:hover { color: blue }");
+    // A nested value holding `<` is left out of the rule; the row beside it keeps its own.
+    expect(html).not.toContain("a<b");
+    expect(html).toContain("--mark: ok");
+    expect(html).not.toContain("$map");
+  });
 });
 
 // ── Template text children (compiler.md §2.2) ─────────────────────────────────

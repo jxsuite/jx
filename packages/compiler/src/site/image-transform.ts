@@ -432,9 +432,10 @@ async function walkAndTransform(
   node: JxMutableNode | JxDocument,
   pass: ImagePass,
   containerWidth: number | null = null,
+  inPicture = false,
 ) {
   if (node.tagName === "img") {
-    const wrapped = await transformImgNode(node, pass, containerWidth);
+    const wrapped = await transformImgNode(node, pass, containerWidth, inPicture);
     // Wrapping rewrote this node into a `<picture>` whose children this pass just authored.
     // Descending into them would find the `<img>` and wrap it again, forever.
     if (wrapped) {
@@ -455,7 +456,7 @@ async function walkAndTransform(
   // Every descendant is bounded by the narrowest literal max-width or width above it.
   const inner = containerWidthOf(node, containerWidth);
   for (const child of templateChildren(node)) {
-    await walkAndTransform(child, pass, inner);
+    await walkAndTransform(child, pass, inner, inPicture || node.tagName === "picture");
   }
 }
 
@@ -832,6 +833,7 @@ async function transformImgNode(
   node: JxMutableNode | JxDocument,
   pass: ImagePass,
   containerWidth: number | null = null,
+  inPicture = false,
 ): Promise<boolean> {
   const { config } = pass;
   if (!node.attributes) {
@@ -844,8 +846,9 @@ async function transformImgNode(
   const variants = config.optimize
     ? await resolveVariants(
         attrs.src,
-        // An image that already carries a candidate list is its author's, as in the innerHTML half.
-        attrs["data-no-optimize"] !== undefined || attrs.srcset !== undefined,
+        /* An image that already carries a candidate list is its author's, and so is one inside a
+           `<picture>` the author wrote, as in the innerHTML half. */
+        inPicture || attrs["data-no-optimize"] !== undefined || attrs.srcset !== undefined,
         pass,
       )
     : null;
@@ -905,6 +908,9 @@ function wrapInPicture(
   const inheritedSizes = imgAttrs.sizes ?? sizes;
   delete imgAttrs.srcset;
   delete imgAttrs.sizes;
+  // A named slot is read from the outermost element, which is now the picture.
+  const { slot } = imgAttrs;
+  delete imgAttrs.slot;
   const img: JxMutableNode = { attributes: imgAttrs, tagName: "img" };
   if (node.style !== undefined) {
     img.style = node.style;
@@ -927,14 +933,23 @@ function wrapInPicture(
     }
     attributes.srcset = source.srcset;
     attributes.type = source.type;
+    attributes.hidden = true;
     return { attributes, tagName: "source" };
   });
   children.push(img);
 
   node.tagName = "picture";
-  node.attributes = {};
+  node.attributes = slot === undefined ? { style: PICTURE_STYLE } : { slot, style: PICTURE_STYLE };
   node.children = children;
 }
+
+/**
+ * A generated `<picture>` draws no box, so the `<img>` stays the grid or flex item its own rules
+ * place (site-architecture.md §9.2.2). Each `<source>` is `hidden` too, since without a picture box
+ * a browser would lay it out as an empty item. Both are written on the elements because a page rule
+ * cannot reach a picture inside a shadow root.
+ */
+const PICTURE_STYLE = "display: contents";
 
 const IMG_TAG_RE = /<img\b([^>]*)>/gi;
 const DATA_NO_OPT_RE = /\bdata-no-optimize\b/;
@@ -1065,9 +1080,9 @@ function renderPictureTag(
   // An empty `sizes` is not a neutral default: leave it off and the browser assumes 100vw.
   const sizesAttr = sizes === undefined || sizes === "" ? "" : ` sizes="${sizes}"`;
   const sourceTags = sources
-    .map((s) => `<source type="${s.type}" srcset="${s.srcset}"${sizesAttr}>`)
+    .map((s) => `<source type="${s.type}" srcset="${s.srcset}"${sizesAttr} hidden>`)
     .join("");
-  return `<picture>${sourceTags}<img${imgAttrs}${imgExtra}></picture>`;
+  return `<picture style="${PICTURE_STYLE}">${sourceTags}<img${imgAttrs}${imgExtra}></picture>`;
 }
 
 /**

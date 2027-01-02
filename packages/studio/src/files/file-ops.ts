@@ -403,6 +403,15 @@ export async function saveFile(tab: Tab | null = activeTab.value): Promise<boole
     );
     return false;
   }
+  /* Text that still does not parse is only in the Code view's buffer. Writing the tab would put the
+     old bytes back and call that a save. */
+  if (tab.doc.unread !== null) {
+    notify.warn(
+      `${tab.documentPath ?? tab.id} still has an error, so it was not saved. Fix it in Code view.`,
+      atTabPath(tab, { key: saveProblemKey(tab), source: "Save", tier: "problem" }),
+    );
+    return false;
+  }
   // Grid tabs batch-save through their controller (per-source commit semantics, not a doc write).
   const grid = getGridController(tab);
   if (grid) {

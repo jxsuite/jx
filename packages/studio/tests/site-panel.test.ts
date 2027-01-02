@@ -12,6 +12,7 @@
 import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { ReferencesResult, StudioPlatform } from "../src/types";
+import { initLayers } from "../src/ui/layers";
 import { SITE_CARD } from "./shared-fixtures";
 import type { ComponentEntry } from "../src/files/components";
 import type { NavigatorPanelDeps } from "../src/panels/panel-registry";
@@ -20,7 +21,9 @@ import type { CommandArgValues } from "../src/commands/command-args";
 import type { PreviewSnapshot } from "../src/preview-realm/host";
 
 const openFileInTab = mock(async (_path: string) => {});
-void mock.module("../src/files/files", () => ({ openFileInTab }));
+const renameFile = mock(async (_entry: { path: string }) => {});
+const deleteFile = mock(async (_entry: { path: string }) => {});
+void mock.module("../src/files/files", () => ({ deleteFile, openFileInTab, renameFile }));
 
 /** The doubled render: a fresh snapshot per call, so a re-render is a different one. */
 async function renderPreview(path: string): Promise<PreviewSnapshot | undefined> {
@@ -396,7 +399,7 @@ describe("Components", () => {
     const card = part("component-card")[1]!;
     expect(card.getAttribute("draggable")).toBe("true");
     expect(componentDragData("acme-button")).toEqual({
-      fragment: { $props: {}, tagName: "acme-button" },
+      fragment: { tagName: "acme-button" },
       type: "block",
     });
     card.click();
@@ -492,10 +495,58 @@ describe("Components", () => {
     await flush(4);
     expect(openFileInTab).toHaveBeenCalledWith("components/site-card.json");
     expect(componentDragData("site-card")).toEqual({
-      fragment: { $props: { heading: "Hi" }, tagName: "site-card" },
+      fragment: { tagName: "site-card" },
       type: "block",
     });
     expect(componentDragData("gone-away")).toBeNull();
+  });
+
+  test("a project component's card offers Open, Rename and Delete", async () => {
+    // The menu opens in the popover layer, which a bare panel mount does not build.
+    const layers = document.createElement("div");
+    layers.innerHTML = '<div id="layer-popover"></div>';
+    document.body.append(layers);
+    initLayers();
+    await paint();
+    const [card, packaged] = part("component-card");
+    const rightClick = async (element: Element) => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      await flush(4);
+      return event.defaultPrevented;
+    };
+    const rows = () => [
+      ...document.querySelectorAll<HTMLElement>("#layer-popover jx-menu-item[data-command-id]"),
+    ];
+
+    // A package component has no file here to rename or delete.
+    await rightClick(packaged!);
+    expect(rows()).toHaveLength(0);
+
+    expect(await rightClick(card!)).toBe(true);
+    expect(rows().map((row) => row.dataset.commandId)).toEqual(["open", "rename", "delete"]);
+
+    // A second right click replaces the menu: both share the layer slot.
+    await rightClick(card!);
+    expect(rows().map((row) => row.dataset.commandId)).toEqual(["open", "rename", "delete"]);
+
+    const entry = { name: "site-card.json", path: "components/site-card.json", type: "file" };
+    const choose = async (id: string) => {
+      await rightClick(card!);
+      rows()
+        .find((row) => row.dataset.commandId === id)!
+        .click();
+      await flush(4);
+    };
+    openFileInTab.mockClear();
+    await choose("open");
+    expect(openFileInTab).toHaveBeenCalledWith("components/site-card.json");
+    await choose("rename");
+    expect(renameFile.mock.calls[0]?.[0]).toEqual(entry);
+    expect(deleteFile).not.toHaveBeenCalled();
+    await choose("delete");
+    expect(deleteFile.mock.calls[0]?.[0]).toEqual(entry);
+    layers.remove();
   });
 });
 
@@ -615,7 +666,7 @@ describe("the drag sources", () => {
     await paint();
     const card = sources.find((source) => source.element.matches('[part="component-card"]'))!;
     expect(card.getInitialData()).toEqual({
-      fragment: { $props: { heading: "Hi" }, tagName: "site-card" },
+      fragment: { tagName: "site-card" },
       type: "block",
     });
     const hero = sources.find((source) => source.element.dataset.path === "public/hero.png")!;

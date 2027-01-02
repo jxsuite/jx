@@ -33,6 +33,7 @@ import { activeTab } from "../workspace/workspace";
 import { view } from "../view";
 import { buildComponentInstance, componentRegistry } from "../files/components";
 import { mutateImportComponent } from "../editor/insert-component";
+import { redirectDrop } from "../editor/slotless";
 import { cardSnapshot } from "../preview-realm/ask";
 import { previewRealmGeneration } from "../preview-realm/client";
 import { mountPreview } from "../browse/preview-root";
@@ -526,16 +527,17 @@ export function applyDropInstruction(
   if (!tab) {
     return;
   }
+  const { type, path } = redirectDrop(tab.doc.document, instruction.type, targetPath);
   if (srcData.type === "tree-node") {
     /* SAFETY: both minters of a "tree-node" payload — an Outline row's `getInitialData` and the
        block action bar's drag handle — set `path` to the dragged node's JxPath. */
     const fromPath = srcData.path as JxPath;
-    const slot = dropSlot(tab.doc.document, instruction.type, targetPath);
+    const slot = dropSlot(tab.doc.document, type, path);
     if (slot) {
       transactDoc(tab, (t) => mutateMoveNode(t, fromPath, slot.parent, slot.index));
     }
   } else if (srcData.type === "block") {
-    const slot = dropSlot(tab.doc.document, instruction.type, targetPath);
+    const slot = dropSlot(tab.doc.document, type, path);
     if (slot === undefined) {
       return;
     }

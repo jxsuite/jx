@@ -346,8 +346,9 @@ export interface Tab {
     /**
      * Why the file's text did not read, or null when it did. While it is set, `document` is empty
      * and `source` holds the text exactly as the file has it, which is what the Code view shows so
-     * the author can fix it (site-architecture.md §2.3). A source-view commit that parses clears
-     * it, and the Problem filed under {@link unreadProblemKey} with it.
+     * the author can fix it (§16.4; site-architecture.md §2.3 for the project file). Text that
+     * parses, typed or read from disk, clears it and the Problem filed under
+     * {@link unreadProblemKey}.
      */
     unread: string | null;
   };
@@ -511,6 +512,7 @@ export function createTab({
   preview: previewTab = false,
   layout = null,
   source = null,
+  unread = null,
   canvasMode,
 }: {
   id: string;
@@ -525,6 +527,8 @@ export function createTab({
   layout?: JsonLayout | null;
   /** The text a format-class file was read as (`doc.source`). */
   source?: string | null;
+  /** Why the file did not parse. Such a tab is its text, in Code view and no other mode. */
+  unread?: string | null;
   /**
    * The mode to open in instead of the first declared one: a comparison opens straight into
    * `git-diff`, so the tab is never active in an edit mode that belongs to another workspace.
@@ -537,13 +541,15 @@ export function createTab({
   // (and its first history checkpoint) are stored.
   const bareRepeaters = normalizeDocument(document);
 
-  const resolvedModes = (capabilities?.modes ?? inferModes(documentPath, sourceFormat)).filter(
-    (mode) => !RETIRED_MODES.has(mode),
-  );
+  const resolvedModes =
+    unread !== null && !isProjectConfigPath(documentPath)
+      ? ["source"]
+      : (capabilities?.modes?.filter((mode) => !RETIRED_MODES.has(mode)) ??
+        inferModes(documentPath, sourceFormat));
   // A tab opens in its first allowed mode — never one the toolbar would disable.
   // Formats author mode order so the default comes first (edit, stylebook, etc.).
   const initialCanvasMode =
-    canvasMode !== undefined && !RETIRED_MODES.has(canvasMode)
+    canvasMode !== undefined && !RETIRED_MODES.has(canvasMode) && unread === null
       ? canvasMode
       : (resolvedModes[0] ?? "edit");
 
@@ -572,7 +578,7 @@ export function createTab({
     mode: inferDocumentMode(documentPath, sourceFormat),
     source,
     sourceFormat,
-    unread: null,
+    unread,
   };
   const history: Tab["history"] = {
     index: 0,
@@ -620,13 +626,13 @@ export function createTab({
 
 /**
  * Allowed modes for a document: a format's own list, or the native `.json` one. A retired mode a
- * format still declares is filtered out by the caller ({@link RETIRED_MODES}).
+ * format still declares is left out ({@link RETIRED_MODES}).
  *
  * @param {string | null | undefined} documentPath
  * @param {string | null} sourceFormat
  * @returns {string[]}
  */
-function inferModes(documentPath: string | null | undefined, sourceFormat: string | null) {
+export function inferModes(documentPath: string | null | undefined, sourceFormat: string | null) {
   if (isProjectConfigPath(documentPath)) {
     /* Elements, Variables and Code: the Styles workspace's three views. Spelled here rather than
        imported from `style/project-styles` (`STYLES_TAB_MODES`), whose imports reach `store`,
@@ -635,7 +641,9 @@ function inferModes(documentPath: string | null | undefined, sourceFormat: strin
   }
   const format = formatByName(sourceFormat) ?? formatForPath(documentPath);
   if (format) {
-    return format.studio?.modes ?? ["edit", "design", "source"];
+    return (format.studio?.modes ?? ["edit", "design", "source"]).filter(
+      (mode) => !RETIRED_MODES.has(mode),
+    );
   }
   return ALL_MODES;
 }

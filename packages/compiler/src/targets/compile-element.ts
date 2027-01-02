@@ -20,7 +20,7 @@ import {
   declaresParameters,
   handlerParamNames,
 } from "@jxsuite/schema/function-role";
-import { RESERVED_KEYS, camelToKebab, derivedStateKeys, formStateKeys } from "@jxsuite/runtime";
+import { RESERVED_KEYS, derivedStateKeys, formStateKeys } from "@jxsuite/runtime";
 import {
   ATTR_HELPER,
   DEFAULT_LIT_HTML_SRC,
@@ -72,6 +72,7 @@ import {
   authorClassValue,
   styleChildren,
   styleHandleOf,
+  inlineStyleSources,
   writesMergedClass,
   compileExpression,
   compileOperandSource,
@@ -84,6 +85,9 @@ import {
   emitRequestFetch,
   emitServerCall,
   escapeHtml,
+  buildComponentCSS,
+  escapeStyleText,
+  shadowSheetText,
   assertHandlersInScope,
   inheritProjectFormulas,
   isMutating,
@@ -253,6 +257,11 @@ export interface CompileElementOptions {
    * `$switch` case lowered to one of these tags loads its module the first time its key is active.
    */
   caseModules?: ReadonlyMap<string, string>;
+  /**
+   * For a caller that writes no stylesheet file: a shadow component with no `stylesheetHref` links
+   * its sheet as a `data:` URL, so its root still has the rules (spec.md §9.1).
+   */
+  inlineShadowSheets?: boolean;
 }
 
 /**
@@ -269,16 +278,19 @@ function stylesheetHrefSource(href: string): string {
  *
  * @param {string | JxDocument} sourcePath - Path to .json file or raw object
  * @param {CompileElementOptions} [opts]
- * @returns {Promise<{ files: { path: string; content: string; tagName: string }[] }>}
+ * @returns {Promise<{ files: ElementFile[] }>}
  */
 export async function compileElement(
   sourcePath: string | JxDocument,
   opts: CompileElementOptions = {},
 ) {
   const { resolveElementPath, $media: optsMedia, formats } = opts;
-  /** @type {{ path: string; content: string; tagName: string }[]} */
-  const files: { path: string; content: string; tagName: string }[] = [];
+  const files: ElementFile[] = [];
   const visited = new Set<string>();
+  // What a shadow root's sheet is closed over: every definition compiled so far, dependencies first.
+  const definitions = new Map<string, JxDocument>();
+  const ownSheets = new Map<string, string>();
+  const shadowTags = new Set<string>();
   // The root call is the first one, and the only one `caseTag` applies to.
   let rootPending = true;
 
@@ -382,27 +394,51 @@ export async function compileElement(
     }
     const { resolveClass, rewriteSrc } = opts;
     const classImports = doc.imports ?? {};
+    const shadow = resolveShadowMode(doc, opts.defaults);
+    const definition = doc;
+    const sheet = () =>
+      buildComponentCSS(tagName, definition.style, definition, definition.$media ?? {}, shadow);
+    let href = opts.stylesheetHref?.(tagName) ?? null;
+    if (opts.inlineShadowSheets) {
+      definitions.set(tagName, doc);
+      ownSheets.set(tagName, sheet());
+      if (shadow !== null) {
+        shadowTags.add(tagName);
+        const text = shadowSheetText(tagName, definitions, ownSheets, shadowTags);
+        href ??= `data:text/css,${encodeURIComponent(text)}`;
+      }
+    }
     const jsContent = emitElementModule(
       doc,
       className,
       elementImports,
       rewriteSrc ? (spec: string) => rewriteSrc(spec, currentDir) : undefined,
-      resolveShadowMode(doc, opts.defaults),
+      shadow,
       opts.serverBaseUrl,
       Object.keys(doc.state ?? {}).filter((key) => !(key in declaredState)),
       resolveClass
         ? (def: JxPrototypeDef) => resolveClass(def, currentDir, classImports)
         : undefined,
-      opts.stylesheetHref?.(tagName) ?? null,
+      href,
       opts.caseModules,
       caseHost,
     );
     const outputPath = filePath ? filePath.replace(/\.(?:json|jxn)$/i, ".js") : `${tagName}.js`;
-    files.push({ content: jsContent, path: outputPath, tagName });
+    files.push({ content: jsContent, path: outputPath, shadow: shadow !== null, sheet, tagName });
   }
 
   await processElement(sourcePath, opts.basePath ?? null);
   return { files };
+}
+
+/** One compiled element module, and the stylesheet its declarations are rules in (spec.md §9.1). */
+export interface ElementFile {
+  path: string;
+  content: string;
+  tagName: string;
+  /** Whether the sheet belongs inside the element's shadow root rather than in the document. */
+  shadow: boolean;
+  sheet: () => string;
 }
 
 /** Options accepted by compileElementPage: the page shell's, plus everything compileElement takes. */
@@ -435,7 +471,7 @@ export async function compileElementPage(
     litHtmlSrc = DEFAULT_LIT_HTML_SRC,
   } = opts;
 
-  const result = await compileElement(sourcePath, opts);
+  const result = await compileElement(sourcePath, { ...opts, inlineShadowSheets: true });
   const root = result.files.at(-1);
   if (!root) {
     throw new Error("compileElementPage: no element modules were produced");
@@ -443,6 +479,11 @@ export async function compileElementPage(
 
   const { basename } = await import("node:path");
   const rootScript = basename(root.path);
+  const sheets = result.files
+    .filter((file) => !file.shadow)
+    .map((file) => file.sheet())
+    .join("");
+  const styleBlock = sheets === "" ? "" : `\n  <style>\n${escapeStyleText(sheets)}  </style>`;
 
   const htmlContent = `<!DOCTYPE html>
 <html lang="en">
@@ -450,7 +491,7 @@ export async function compileElementPage(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
-  ${pageImportMap({ litHtmlSrc, reactivitySrc, runtimeImports: opts.runtimeImports })}
+  ${pageImportMap({ litHtmlSrc, reactivitySrc, runtimeImports: opts.runtimeImports })}${styleBlock}
 </head>
 <body>
   <${root.tagName}></${root.tagName}>
@@ -1206,34 +1247,29 @@ function emitElementModuleText(
   /* The definition's root `attributes`, written on the host (spec.md §16.1) after the props merge
      and before the render, as the interpreter's `applyAttributes(this, def.attributes)` is. */
   lines.push(...hostAttributeLines(doc));
-  if (isNonNullObject(doc.style)) {
-    const dynamicStyles: [string, string][] = [];
-    for (const [prop, value] of Object.entries(doc.style)) {
-      if (
-        prop.startsWith(":") ||
-        prop.startsWith(".") ||
-        prop.startsWith("&") ||
-        prop.startsWith("[") ||
-        prop.startsWith("@")
-      ) {
-        continue;
+  /* The host's reactive values, set as the custom properties the component sheet reads (spec.md
+     §9.1), so the sheet's state blocks and breakpoints keep their say over each declaration. */
+  const hostSources = inlineStyleSources(doc.style, doc.tagName, { host: "light" });
+  if (hostSources.length > 0) {
+    const writes = hostSources.map(({ name, value }) => {
+      const write = (source: string) =>
+        `      this.style.setProperty(${JSON.stringify(name)}, String(${source} ?? ""));`;
+      if (isRef(value)) {
+        return { line: write(refExpression(value.$ref, "this.state")), namesState: false };
       }
-      // Only a template declaration is dynamic; nested blocks and literal values are static CSS.
-      if (isString(value) && value.includes("${")) {
-        dynamicStyles.push([camelToKebab(prop), value]);
-      }
-    }
-    if (dynamicStyles.length > 0) {
-      lines.push("    this.#effects.push(effect(() => {");
-      for (const [cssProp, value] of dynamicStyles) {
-        const expr = value.replaceAll(
-          /\$\{([^}]+)\}/g,
-          (_: string, e: string) => `\${${rewriteState(e, "this.state")}}`,
-        );
-        lines.push(`      this.style['${cssProp}'] = \`${expr}\`;`);
-      }
-      lines.push("    }));");
-    }
+      const template = rewriteState(value, "this.state", { code: false });
+      // A template may hand the scope itself to a helper, as a computed one may.
+      return {
+        line: write(templateValueSource(template)),
+        namesState: holesReadBareState(template),
+      };
+    });
+    lines.push(
+      "    this.#effects.push(effect(() => {",
+      ...(writes.some((write) => write.namesState) ? ["      const state = this.state;"] : []),
+      ...writes.map((write) => write.line),
+      "    }));",
+    );
   }
   /*
    * The slot emulation is a light-DOM construction: capture the host's children, render over them,
@@ -1577,8 +1613,9 @@ ${no}
   const parts: string[] = [];
 
   const classAttr = litClassAttr(def, toLitExpr, refToExpr);
+  const styleStr = emitStyleString(def.style, styleHandleOf(def), def.attributes);
 
-  parts.push(...attributeParts(def.attributes, classAttr !== null));
+  parts.push(...attributeParts(def.attributes, classAttr !== null, styleStr !== ""));
 
   // `id`/`className` take the same template rewriting as every other attribute — inside a map
   // These routinely carry `${$map.item…}`/`${$map.index}`, which emitMappedArray already rewrites
@@ -1651,7 +1688,6 @@ ${no}
     }
   }
 
-  const styleStr = emitStyleString(def.style);
   if (styleStr) {
     parts.push(`style="${styleStr}"`);
   }
@@ -1815,7 +1851,8 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
   // The map root gets the same attribute treatment as any other element (emitLitNode above);
   // `${item…}`/`${index…}` templates resolve against the map callback's own parameters.
   const classAttr = litClassAttr(mapDef, toLitExpr, refToExpr);
-  parts.push(...attributeParts(mapDef.attributes, classAttr !== null));
+  const styleStr = emitStyleString(mapDef.style, styleHandleOf(mapDef), mapDef.attributes);
+  parts.push(...attributeParts(mapDef.attributes, classAttr !== null, styleStr !== ""));
 
   if (mapDef.id) {
     parts.push(`id="${toLitExpr(String(mapDef.id))}"`);
@@ -1868,7 +1905,6 @@ function emitMappedArray(arrayDef: JxMappedArray, indent: string) {
     }
   }
 
-  const styleStr = emitStyleString(mapDef.style);
   if (styleStr) {
     parts.push(`style="${styleStr}"`);
   }
@@ -2016,12 +2052,17 @@ function toLitExpr(str: string) {
  *
  * @param {JxElement["attributes"]} attributes
  * @param {boolean} classWritten - The caller writes `class` itself, merged with the style handle
+ * @param {boolean} styleWritten - The caller writes `style` itself, merged with the variables
  * @returns {string[]}
  */
-function attributeParts(attributes: JxElement["attributes"], classWritten: boolean): string[] {
+function attributeParts(
+  attributes: JxElement["attributes"],
+  classWritten: boolean,
+  styleWritten: boolean,
+): string[] {
   const parts: string[] = [];
   for (const [key, val] of Object.entries(attributes ?? {})) {
-    if (key === "class" && classWritten) {
+    if ((key === "class" && classWritten) || (key.toLowerCase() === "style" && styleWritten)) {
       continue;
     }
     if (isRef(val)) {
@@ -2260,32 +2301,36 @@ function inlineHandlerBody(def: JxFunctionDef) {
 }
 
 /**
+ * The `style` attribute of a template element: the custom properties its rules read, each set from
+ * its live value (spec.md §9.1). Every declaration is a rule in the component's sheet. An author's
+ * `attributes.style` joins them, after them, as `buildAttrs` writes it: a second `style` attribute
+ * on one tag is one the parser discards.
+ *
  * @param {JxStyle | null | undefined} styleDef
- * @returns {string}
+ * @param {string | undefined} key - The element's style handle
+ * @param {JxElement["attributes"]} attributes
+ * @returns {string} "" when the style holds nothing reactive, which leaves `attributes` to write it
  */
-function emitStyleString(styleDef: JxStyle | null | undefined) {
-  if (!isNonNullObject(styleDef)) {
+function emitStyleString(
+  styleDef: JxStyle | null | undefined,
+  key: string | undefined,
+  attributes: JxElement["attributes"],
+) {
+  const variables = inlineStyleSources(styleDef, key).map(({ name, value }) =>
+    isRef(value) ? `${name}: \${${refToExpr(value.$ref)}}` : `${name}: ${toLitExpr(value)}`,
+  );
+  if (variables.length === 0) {
     return "";
   }
-
-  const parts: string[] = [];
-  for (const [prop, value] of Object.entries(styleDef)) {
-    if (
-      prop.startsWith(":") ||
-      prop.startsWith(".") ||
-      prop.startsWith("&") ||
-      prop.startsWith("[") ||
-      prop.startsWith("@")
-    ) {
-      continue;
-    }
-
-    // Only a template declaration is dynamic; nested blocks and literal values are static CSS.
-    if (isString(value) && value.includes("${")) {
-      const cssProp = camelToKebab(prop);
-      parts.push(`${cssProp}: ${toLitExpr(value)}`);
-    }
+  const authored = Object.entries(attributes ?? {}).find(([k]) => k.toLowerCase() === "style")?.[1];
+  let text = "";
+  if (isRef(authored)) {
+    // `?? ""`: lit drops the whole attribute for `nothing`, and the variables with it.
+    text = `\${${refToExpr(authored.$ref)} ?? ""}`;
+  } else if (isString(authored) && isSingleExpression(authored)) {
+    text = `\${(${toLitExpr(authored).slice(2, -1)}) ?? ""}`;
+  } else if (isString(authored)) {
+    text = authored.includes("${") ? toLitExpr(authored) : escapeHtml(authored);
   }
-
-  return parts.join("; ");
+  return [...variables, text].filter(Boolean).join("; ");
 }

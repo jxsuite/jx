@@ -46,7 +46,7 @@ import { notify } from "../services/notify";
 import { maybePromptJxsuiteUpdate } from "../packages/jxsuite-update";
 import { markLocalMutation, markLocalWrite } from "./fs-events";
 import { noteBufferRead } from "../project-state/buffer";
-import { deletePath } from "./based-writes";
+import { deletePath, isLeaving, whileLeaving } from "./based-writes";
 import { RenameRefusedError, renamesThroughHost, renameThroughHost } from "./rename-operation";
 import { notedListing } from "./asset-versions";
 import { ensureIgnoreLayers, isIgnoredEntry, resetIgnoreCache } from "./gitignore";
@@ -83,11 +83,13 @@ import { runActiveReported, runReported } from "../commands/run-reported";
 import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
 import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
+import { componentTagClash } from "./components";
 import { closeDeletedTabs } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
 import { isProjectConfigPath, projectConfigPath } from "../tabs/tab";
+import { opensAsText, openUnreadDocument, settleUnread, withdrawUnread } from "../tabs/unread";
 import { reloadProjectConfig } from "../tabs/project-config";
 // The pure half of the differ: order-insensitive equality with no Yjs behind it.
 import { deepEqual } from "@jxsuite/collab/diff-core";
@@ -2208,7 +2210,7 @@ async function showRenameFileDialog(
   const promptOptions: PromptDialogOptions = {
     confirmLabel: "Rename",
     select: "stem",
-    validate: (v) => renameRefusal(path, v, taken),
+    validate: (v) => renameRefusal(path, v, taken) || componentTagClash(path, v),
     value: currentName,
   };
   if (message !== undefined) {
@@ -2252,6 +2254,12 @@ export function renameStatus(newName: string, report: RenameResult): string {
  */
 export function notifyMoveOutcome(headline: string, report: RenameResult, path: string): void {
   const stuck = report.errors ?? [];
+  // A rename that could not carry the tag leaves the component under its old name: say so.
+  if (stuck.length === 0 && report.tagSkipped !== undefined) {
+    // In the message itself: a toast shows no detail line.
+    notify.warn(`${headline}. ${report.tagSkipped}`, { path, source: "Files" });
+    return;
+  }
   if (stuck.length === 0) {
     notify.success(headline);
     return;
@@ -2347,9 +2355,11 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
   let report: RenameResult;
   try {
     // One operation the host completes or rolls back, when it serves one (`project-state.md` §9).
-    report = (await renamesThroughHost())
-      ? await renameThroughHost(from, to)
-      : await getPlatform().renameFile(from, to);
+    report = await whileLeaving(from, async () =>
+      (await renamesThroughHost())
+        ? renameThroughHost(from, to)
+        : getPlatform().renameFile(from, to),
+    );
   } catch (error) {
     // A rollback that could not move the entry back left it at `to`: its tabs follow it there.
     if (error instanceof RenameRefusedError && error.refusal.unrestored?.includes(to) === true) {
@@ -2402,7 +2412,7 @@ export async function listRenameSiblings(
   }
 }
 
-async function renameFile(
+export async function renameFile(
   entry: { name: string; path: string; type: string },
   renderLeftPanel: () => void,
 ) {
@@ -2429,7 +2439,7 @@ async function renameFile(
   }
 }
 
-async function deleteFile(
+export async function deleteFile(
   entry: { name: string; path: string; type: string },
   renderLeftPanel: () => void,
 ) {
@@ -2598,8 +2608,9 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
   }
 
   const platform = getPlatform();
+  let content = "";
   try {
-    const content = await platform.readFile(path);
+    content = await platform.readFile(path);
     if (!content) {
       /*
        * An empty file still has to answer for itself.
@@ -2650,6 +2661,7 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
     });
     // The bytes just read are the buffer's base (`project-state.md` §6.1).
     void noteBufferRead(tab, content, path);
+    withdrawUnread(path);
     if (follows) {
       requireProjectState().selectedPath = path;
     }
@@ -2666,6 +2678,23 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
       if (await showUnreadProjectFile()) {
         return;
       }
+    }
+    // A document that does not parse opens as its text, which is the one way to repair it.
+    if (content && opensAsText(path)) {
+      const tab = openUnreadDocument({
+        path,
+        text: content,
+        reason: errorMessage(error),
+        sourceFormat: formatForPath(path)?.name ?? null,
+        paneId: opts.paneId,
+        preview: opts.preview,
+        focus: opts.focus,
+      });
+      void noteBufferRead(tab, content, path);
+      if (follows) {
+        requireProjectState().selectedPath = path;
+      }
+      return;
     }
     notify.error(`Could not open ${path}.`, {
       detail: errorMessage(error),
@@ -2733,11 +2762,13 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
       const platform = getPlatform();
       const wasDirty = tab.doc.dirty;
       const overtaken = () => (!wasDirty && tab.doc.dirty) || isCollabPath(path);
+      let diskText = "";
       try {
         const content = await platform.readFile(path);
         if (!content) {
           return;
         }
+        diskText = content;
         await loadFormats();
         // Everything below is synchronous except the format parse, which checks again after it.
         if (overtaken()) {
@@ -2759,6 +2790,7 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           }
           reloadDocument(tab, document, frontmatter);
           tab.doc.source = content;
+          settleUnread(tab);
         } else if (path.endsWith(".json")) {
           // The file changed under the tab, so its layout is whatever the new text says.
           const parsed = parseJsonDocument(content, path);
@@ -2774,9 +2806,22 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
             return;
           }
           reloadDocument(tab, document);
+          settleUnread(tab);
         }
         tab.doc.dirty = false;
       } catch (error) {
+        /* A rename or a delete ends the path's collaboration room, and rejoining re-reads it before
+           the tab is re-keyed or closed. This window took the file away: nothing to report. */
+        const gone = tab.documentPath !== path || ![...workspace.tabs.values()].includes(tab);
+        if (diskText === "" && (gone || isLeaving(path))) {
+          return;
+        }
+        // A tab that never read takes the file's new text: there is no document to keep.
+        if (tab.doc.unread !== null && diskText !== "") {
+          tab.doc.source = diskText;
+          tab.doc.unread = errorMessage(error);
+          return;
+        }
         // A file that changed on disk and cannot be re-read leaves the open tab showing the OLD
         // Document with no indication that it is stale — the most expensive silence in this file.
         notify.error(`Could not reload ${path} after it changed on disk.`, {

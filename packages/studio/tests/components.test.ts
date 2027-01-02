@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   buildComponentInstance,
   componentRegistry,
+  componentTagClash,
   componentPathOf,
   computeRelativePath,
   loadComponentRegistry,
@@ -33,19 +34,16 @@ function elementChildren(instance: JxMutableNode): JxMutableNode[] {
 describe("buildComponentInstance", () => {
   test("no props, no slots — bare instance without children key", () => {
     const instance = buildComponentInstance({ tagName: "my-card" });
-    expect(instance).toEqual({ $props: {}, tagName: "my-card" });
+    expect(instance).toEqual({ tagName: "my-card" });
     expect("children" in instance).toBe(false);
   });
 
-  test("prop defaults fill $props", () => {
+  test("a new instance sets no prop, so it follows the component's defaults", () => {
     const instance = buildComponentInstance({
-      props: [
-        { default: "Hello", name: "title" },
-        { name: "subtitle" }, // No default → empty string
-      ],
+      props: [{ default: "Hello", name: "title" }, { name: "subtitle" }],
       tagName: "my-card",
     });
-    expect(instance.$props).toEqual({ subtitle: "", title: "Hello" });
+    expect(instance).toEqual({ tagName: "my-card" });
   });
 
   test("slots without fallback inject no children", () => {
@@ -237,6 +235,17 @@ describe("noteComponentSaved", () => {
     await seed();
     expect(componentPathOf("mas-service-card")).toBe("components/mas-service-card.json");
     expect(componentPathOf("mas-missing")).toBeUndefined();
+  });
+
+  test("a rename may not take another component's tag", async () => {
+    await seed();
+    noteComponentSaved("components/mas-hero.json", { state: {}, tagName: "mas-hero" });
+    const clash = componentTagClash("components/mas-hero.json", "mas-service-card.jxn");
+    expect(clash).toBe("<mas-service-card> is already another component.");
+    expect(componentTagClash("components/mas-hero.json", "mas-banner.json")).toBe("");
+    // Its own tag, and a file that is no component, are never a clash.
+    expect(componentTagClash("components/mas-hero.json", "mas-hero.jxn")).toBe("");
+    expect(componentTagClash("pages/index.json", "mas-service-card.json")).toBe("");
   });
 
   test("a component saved for the first time joins the registry", async () => {

@@ -12,7 +12,9 @@
 
 import { describe, expect, test } from "bun:test";
 import {
+  assignStyleHandles,
   buildAttrs,
+  buildComponentCSS,
   buildInitialScope,
   buildInstanceScope,
   createSlotFill,
@@ -22,11 +24,12 @@ import {
   preRenderComponentHtml,
   renderStaticNode,
   resolveHostStyle,
+  styleVariable,
 } from "../src/shared";
 import { MAX_COMPONENT_NESTING } from "@jxsuite/runtime";
 import { isString } from "@jxsuite/schema/guards";
 import type { ComponentPrerenderContext } from "../src/shared";
-import type { JxElement } from "@jxsuite/schema/types";
+import type { JxElement, JxStyle } from "@jxsuite/schema/types";
 
 // ── Fixtures: the issue's two components, plus the icon its Impact section describes ──
 
@@ -56,6 +59,10 @@ const lcbIcon: JxElement = {
   },
   tagName: "lcb-icon",
 };
+
+/** The custom properties the icon's sheet reads its two reactive declarations through. */
+const ICON_HEIGHT = styleVariable("lcb-icon", "${state.size}");
+const ICON_MASK = styleVariable("lcb-icon", "${'var(--icon-' + state.name + ')'}");
 
 const lcbButton: JxElement = {
   children: [
@@ -286,25 +293,45 @@ describe("preRenderComponentHtml — an instance inside a definition", () => {
 // ── Host style ────────────────────────────────────────────────────────────────
 
 describe("preRenderComponentHtml — a nested instance's host style", () => {
-  test("resolves the definition's template entries against the instance, inline", () => {
+  test("resolves the definition's reactive entries against the instance, as variables", () => {
     const html = preRenderComponentHtml(lcbButton, { icon: "phone" }, null, registry(lcbIcon));
     expect(html).toBe(
       '<a href="/quote">Go' +
-        '<lcb-icon style="margin-left: 4px; height: 24px; mask-image: var(--icon-phone)" ' +
+        `<lcb-icon style="${ICON_HEIGHT}: 24px; ${ICON_MASK}: var(--icon-phone)" ` +
         "data-jx-static></lcb-icon></a>",
     );
   });
 
-  test("the instance's own template style resolves against the parent, before the host's", () => {
+  test("the instance's own variables resolve against the parent, before the host's", () => {
+    // The site build stamps a definition's styled nodes when it writes the component's sheet.
+    const button = structuredClone(lcbButton);
+    buildComponentCSS("lcb-button", button.style, button);
     const html = preRenderComponentHtml(
-      lcbButton,
+      button,
       { gap: "8px", icon: "phone" },
       null,
       registry(lcbIcon),
     );
-    // The host declarations go last, which is the precedence the page walk gives them
-    // (`{ ...node.style, ...resolvedStyle }`): a later inline declaration of a property wins.
-    expect(html).toContain('style="margin-left: 8px; height: 24px; mask-image: var(--icon-phone)"');
+    const gap = styleVariable("lcb-button-0", "${state.gap}");
+    expect(html).toContain(
+      `style="${gap}: 8px; ${ICON_HEIGHT}: 24px; ${ICON_MASK}: var(--icon-phone)"`,
+    );
+  });
+
+  test("a custom property the instance declares is not overwritten by the definition's", () => {
+    const def: JxElement = {
+      state: { face: "serif" },
+      style: { "--face": "${state.face}" },
+      tagName: "face-tag",
+    };
+    const holder: JxElement = {
+      children: [{ style: { "--face": "mono" }, tagName: "face-tag" }],
+      tagName: "face-holder",
+    };
+    const html = preRenderComponentHtml(holder, null, null, registry(def));
+    // The instance's own declaration is its rule, which an inline `--face` would outweigh.
+    expect(html).toContain(`style="${styleVariable("face-tag", "${state.face}")}: serif"`);
+    expect(html).not.toContain("--face:");
   });
 
   test("a literal host declaration stays in the stylesheet, not on the element", () => {
@@ -324,8 +351,8 @@ describe("preRenderComponentHtml — a nested instance's host style", () => {
       registry(lcbIcon),
     );
     expect(html).toContain(
-      'style="margin-left: 4px; height: 24px; ' +
-        'mask-image: var(--icon-x&quot;) onload=&quot;alert(1))" data-jx-static>',
+      `style="${ICON_HEIGHT}: 24px; ` +
+        `${ICON_MASK}: var(--icon-x&quot;) onload=&quot;alert(1))" data-jx-static>`,
     );
     expect(html).not.toContain(' onload="');
   });
@@ -341,8 +368,9 @@ describe("preRenderComponentHtml — a nested instance's host style", () => {
       tagName: "hero-wall",
     };
     const html = preRenderComponentHtml(wall, null, null, registry(hero));
+    const name = styleVariable("hero-tile", "${'url(\"' + state.src + '\")'}");
     expect(html).toBe(
-      '<hero-tile style="background-image: url(&quot;/b &quot;c&quot;.png&quot;)" data-jx-static>' +
+      `<hero-tile style="${name}: url(&quot;/b &quot;c&quot;.png&quot;)" data-jx-static>` +
         "</hero-tile>",
     );
   });
@@ -361,7 +389,7 @@ describe("preRenderComponentHtml — two levels, a live child, a shadow child", 
     expect(html).toBe(
       "<h3>Outer</h3>\n" +
         '<lcb-button data-jx-static><a href="/quote">Free Quote' +
-        '<lcb-icon style="margin-left: 4px; height: 24px; mask-image: var(--icon-phone)" ' +
+        `<lcb-icon style="${ICON_HEIGHT}: 24px; ${ICON_MASK}: var(--icon-phone)" ` +
         "data-jx-static></lcb-icon></a></lcb-button>",
     );
   });
@@ -691,44 +719,89 @@ describe("buildInstanceScope", () => {
 });
 
 describe("resolveHostStyle", () => {
-  test("resolves only the template entries, and drops one that resolves to nothing", () => {
+  test("resolves only the reactive entries, and drops one that resolves to nothing", () => {
     const scope = buildInitialScope({ size: "24px" });
     expect(
       resolveHostStyle(
         { display: "block", height: "${state.size}", width: "${state.missing.x}" },
+        "x-tag",
         scope,
       ),
-    ).toEqual({ height: "24px" });
+    ).toEqual({ [styleVariable("x-tag", "${state.size}")]: "24px" });
+  });
+
+  test("reads a $ref, and a nested block's value", () => {
+    const scope = buildInitialScope({ face: "serif", size: 4 });
+    expect(
+      resolveHostStyle(
+        { fontFamily: { $ref: "#/state/face" }, ":hover": { order: "${state.size}" } },
+        "x-tag",
+        scope,
+      ),
+    ).toEqual({
+      [styleVariable("x-tag", { $ref: "#/state/face" })]: "serif",
+      [styleVariable("x-tag", "${state.size}")]: "4",
+    });
   });
 
   test("is empty for no style", () => {
-    expect(resolveHostStyle(undefined, buildInitialScope({}))).toEqual({});
+    expect(resolveHostStyle(undefined, "x-tag", buildInitialScope({}))).toEqual({});
   });
 });
 
 describe("inlineStyleDeclarations and buildAttrs", () => {
-  test("declarations are the template entries, kebab-cased, resolved against the scope", () => {
+  const color = styleVariable("jx-0", "${state.c}");
+  /** A styled node as a style pass leaves it: its handle stamped. */
+  const styled = (style: JxStyle): JxElement => {
+    const node: JxElement = { style, tagName: "p" };
+    assignStyleHandles(node, { n: 0 }, "jx");
+    return node;
+  };
+
+  test("declarations are the variables the element's rules read, resolved against the scope", () => {
     const scope = buildInitialScope({ c: "red" });
     expect(
-      inlineStyleDeclarations({ ":hover": { color: "blue" }, color: "${state.c}" }, scope),
-    ).toBe("color: red");
-    expect(inlineStyleDeclarations({ color: "${state.c}" }, null)).toBe("");
-    expect(inlineStyleDeclarations(undefined, scope)).toBe("");
+      inlineStyleDeclarations({ ":hover": { color: "blue" }, color: "${state.c}" }, scope, "jx-0"),
+    ).toBe(`${color}: red`);
+    expect(inlineStyleDeclarations({ color: "${state.c}" }, null, "jx-0")).toBe("");
+    expect(inlineStyleDeclarations(null, scope, "jx-0")).toBe("");
+    expect(inlineStyleDeclarations({ color: "${state.c}" }, scope, "")).toBe("");
+  });
+
+  test("a nested block's value is set too", () => {
+    const scope = buildInitialScope({ c: "red" });
+    expect(inlineStyleDeclarations({ "@--md": { color: "${state.c}" } }, scope, "jx-0")).toBe(
+      `${color}: red`,
+    );
   });
 
   test("buildAttrs folds host declarations into the one style attribute, after its own", () => {
     const scope = buildInitialScope({ c: "red" });
-    expect(buildAttrs({ style: { color: "${state.c}" } }, scope, "height: 24px")).toBe(
-      ' style="color: red; height: 24px"',
-    );
-    expect(buildAttrs({}, scope, "height: 24px")).toBe(' style="height: 24px"');
-    expect(buildAttrs({ style: { color: "${state.c}" } }, scope)).toBe(' style="color: red"');
+    const node = styled({ color: "${state.c}" });
+    expect(buildAttrs(node, scope, "--h: 24px")).toContain(` style="${color}: red; --h: 24px"`);
+    expect(buildAttrs({}, scope, "--h: 24px")).toBe(' style="--h: 24px"');
+    expect(buildAttrs(node, scope)).toContain(` style="${color}: red"`);
+  });
+
+  test("the author's style attribute follows the variables in the same attribute", () => {
+    const scope = buildInitialScope({ c: "red" });
+    const node = styled({ color: "${state.c}" });
+    node.attributes = { style: "outline: 0" };
+    const attrs = buildAttrs(node, scope);
+    expect(attrs).toContain(` style="${color}: red; outline: 0"`);
+    expect(attrs.match(/ style=/g)).toHaveLength(1);
+  });
+
+  test("nothing is written without a handle or a scope", () => {
+    const scope = buildInitialScope({ c: "red" });
+    expect(buildAttrs({ style: { color: "${state.c}" } }, scope)).toBe("");
+    expect(buildAttrs(styled({ color: "${state.c}" }), null)).not.toContain("style=");
   });
 
   test("buildAttrs escapes the style attribute like every other attribute", () => {
     const scope = buildInitialScope({ c: 'red" onload="x' });
-    expect(buildAttrs({ style: { color: "${state.c}" } }, scope)).toBe(
-      ' style="color: red&quot; onload=&quot;x"',
+    expect(buildAttrs(styled({ color: "${state.c}" }), scope)).toContain(
+      ` style="${color}: red&quot; onload=&quot;x"`,
     );
     expect(buildAttrs({}, scope, 'content: "<b>"')).toBe(' style="content: &quot;&lt;b&gt;&quot;"');
   });

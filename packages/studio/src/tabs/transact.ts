@@ -252,6 +252,10 @@ export function transactDoc(
   if (origin !== "remote" && _transactGate?.(tab, origin)) {
     return false;
   }
+  // A file that did not parse holds a stand-in, which nothing may edit: its text is the document.
+  if (tab.doc.unread !== null) {
+    return false;
+  }
   const writer = actor ?? _scopeActor;
   /* A remote collaborator's ops are the room's, not a local writer's: they skip history and are
      never published back, so they neither join a lane nor close one. */

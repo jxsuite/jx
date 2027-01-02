@@ -1536,6 +1536,8 @@ export interface ShellCommandDeps {
    * (the CI projection), it is {@link DEFAULT_INSPECTOR_TAB}.
    */
   restingInspectorTab?: () => InspectorTabId;
+  /** Called after a ⌘1–5 switch, so the keyboard is not left on the page body. */
+  afterWorkspaceSwitch?: (region: "pane") => void;
   /**
    * Whether a dock tab's panel record is currently available — its own `when` holding.
    *
@@ -1795,6 +1797,7 @@ export function shellViewCommands(deps: ShellCommandDeps): AnyCommand[] {
       when: projectOpen,
       run: () => {
         showWorkspace(entry.id, deps);
+        deps.afterWorkspaceSwitch?.("pane");
       },
       title: `Go to ${entry.title}`,
     })),

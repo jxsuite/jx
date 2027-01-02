@@ -47,32 +47,33 @@
  * — the first four are "the buffer moved on", and the fifth is the one the co-edited surface
  * added:
  *
- * 1. **It is gone.** `dispose()` detaches the model, and `CodeEditorWidget.getValue()` opens with `if
- *    (!this._modelData) return "";` — so a dead editor answers the empty string and a write into it
- *    lands nowhere.
+ * 1. **It is gone.** `dispose()` detaches the model, and `CodeEditorWidget.getValue()` opens with
+ *    `if (!this._modelData) return "";` — so a dead editor answers the empty string and a write
+ *    into it lands nowhere.
  * 2. **The user is in it.** `hasTextFocus()` means their next keystroke is newer than your value.
  * 3. **It holds text the document has not been given.** A repaint that resolves a buffer/document
  *    difference in the document's favour discards whatever put the difference there.
  *
- *    This clause was first written as `pending()` — "a commit is armed" — which is the same thing for
- *    a KEYSTROKE and a different thing for every other write. A programmatic write sets
+ *    This clause was first written as `pending()` — "a commit is armed" — which is the same thing
+ *    for a KEYSTROKE and a different thing for every other write. A programmatic write sets
  *    `_ignoreNextChange`, so the change handler returns before it can arm anything: the buffer is
  *    ahead with nothing pending, and a timer-shaped clause reported "settled". That is exactly the
- *    state format-on-open leaves — it pretty-prints into the buffer and deliberately never commits —
- *    so the next repaint reverted it, and **"Format on open" visibly un-formatted itself** within
+ *    state format-on-open leaves — it pretty-prints into the buffer and deliberately never commits
+ *    — so the next repaint reverted it, and **"Format on open" visibly un-formatted itself** within
  *    seconds of every open, now that the dock repaints on the Problems badge, on Activity and on a
  *    30-second git poll.
  *
- *    So it is a FACT the buffer carries ({@link BufferWrites.ahead}), not an inference from a timer.
- *    Whoever writes into a buffer says which side the text came from: text that did not come from the
- *    document marks it {@link BufferWrites.markAhead}, and the document taking the buffer's text — or
- *    the buffer taking the document's — marks it {@link BufferWrites.markSettled}. A keystroke marks
- *    ahead and arms its commit; the commit marks settled.
- * 4. **It is not what the write was computed from.** A caller that read the buffer before an `await`
- *    passes what it read as `expected`; a mismatch means the round trip lost the race.
- * 5. **It is not this process's buffer to replace.** The one clause that is not "the buffer moved on"
- *    — it is "the buffer is not yours". A co-edited source buffer is bound to a shared `Y.Text` and
- *    the CRDT is the source of truth for that text while the source lock is held: the structure
+ *    So it is a FACT the buffer carries ({@link BufferWrites.ahead}), not an inference from a
+ *    timer. Whoever writes into a buffer says which side the text came from: text that did not come
+ *    from the document marks it {@link BufferWrites.markAhead}, and the document taking the
+ *    buffer's text — or the buffer taking the document's — marks it
+ *    {@link BufferWrites.markSettled}. A keystroke marks ahead and arms its commit; the commit
+ *    marks settled.
+ * 4. **It is not what the write was computed from.** A caller that read the buffer before an
+ *    `await` passes what it read as `expected`; a mismatch means the round trip lost the race.
+ * 5. **It is not this process's buffer to replace.** The one clause that is not "the buffer moved
+ *    on" — it is "the buffer is not yours". A co-edited source buffer is bound to a shared `Y.Text`
+ *    and the CRDT is the source of truth for that text while the source lock is held: the structure
  *    tree is DERIVED from it by the source reconciler (`collab/collab-session.ts`'s
  *    `sourceParseNow` parses the shared text back into the tree). A repaint serializing that tree
  *    over the buffer is therefore a rendering of the text asserting itself over the text — and
@@ -352,6 +353,10 @@ function reportDiscarded(
     return true;
   }
   const tab = buffer._editingTab ?? null;
+  // A file that did not parse keeps its typed text on the tab, so the next mount shows it again.
+  if (surface === "source" && tab && tab.doc.unread !== null) {
+    return true;
+  }
   const where = tab?.documentPath ?? "Untitled";
   const { holds, reached, source } = SURFACE[surface];
   const options: NotifyOptions = failure ? { detail: describeCommitFailure(failure.error) } : {};

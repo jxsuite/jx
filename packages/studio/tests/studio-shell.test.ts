@@ -226,6 +226,8 @@ void mock.module("../src/surfaces/welcome.ts", () => ({
 }));
 
 void mock.module("../src/editor/shortcuts.ts", () => ({
+  focusActivePane: () => {},
+  settleKeyboard: () => {},
   // The registry is the first argument; the STAGE-context reader is the second — it takes a
   // Surface now, because a wheel belongs to the stage the pointer is over rather than to the
   // Focused pane.

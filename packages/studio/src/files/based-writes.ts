@@ -513,6 +513,27 @@ async function deleteBase(
   return { files };
 }
 
+/** The paths a rename or a delete in flight is taking away. */
+const leaving = new Set<string>();
+
+/** Whether `path`, or a folder holding it, is being renamed or deleted by this window right now. */
+export function isLeaving(path: string): boolean {
+  return [...leaving].some((from) => path === from || path.startsWith(`${from}/`));
+}
+
+/**
+ * Run `act`, which takes `path` away, with {@link isLeaving} saying so. A collaboration room ends
+ * with its file and rejoining re-reads it, which is not a file that went missing.
+ */
+export async function whileLeaving<T>(path: string, act: () => Promise<T>): Promise<T> {
+  leaving.add(path);
+  try {
+    return await act();
+  } finally {
+    leaving.delete(path);
+  }
+}
+
 /**
  * Delete `path` and everything beneath it, naming what is there as the host last reported it (§5),
  * or as read now for a file the host listed without a hash, or as {@link plainWriteRoute} deletes it
@@ -520,6 +541,10 @@ async function deleteBase(
  * deleting nothing, when the path changed since: the caller's error says so.
  */
 export async function deletePath(path: string): Promise<void> {
+  await whileLeaving(path, () => removePath(path));
+}
+
+async function removePath(path: string): Promise<void> {
   const platform = getPlatform();
   if (!(await servedFor(platform, "deleteProjectState"))) {
     await platform.deleteFile(path);

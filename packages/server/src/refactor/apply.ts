@@ -145,6 +145,14 @@ export interface PlanRenameOptions {
 }
 
 /**
+ * A name the browser will register: a lower-case letter first, a hyphen, and no upper case, space
+ * or ASCII punctuation beyond `-`, `.` and `_` (HTML's "valid custom element name"). A tag
+ * rewritten to anything else defines no element, so every page using the component would draw
+ * nothing.
+ */
+const TAG_NAME = /^(?=.*-)[a-z][-.0-9_a-z\u{B7}\u{C0}-\u{EFFFF}]*$/u;
+
+/**
  * The planning half of a rename: for every candidate document, the rewritten references and, for a
  * component, the renamed tag, as the bytes that would be written. Nothing is written. Pure but for
  * `load`, so a caller decides where the documents come from and what to do with the plan.
@@ -166,7 +174,7 @@ export async function planRename(opts: PlanRenameOptions): Promise<RenamePlan> {
     newTag !== oldTag &&
     newTag !== deriveTag(absFrom)
   ) {
-    if (newTag.includes("-")) {
+    if (TAG_NAME.test(newTag)) {
       plan.tagRename = { from: oldTag, to: newTag };
     } else {
       plan.tagSkipped = `Tag "${oldTag}" left unchanged: "${newTag}" is not a valid custom-element name`;
