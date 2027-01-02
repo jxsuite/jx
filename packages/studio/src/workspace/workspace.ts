@@ -971,6 +971,8 @@ export function openTab(opts: {
   layout?: JsonLayout | null;
   /** The text a format-class file was read as (`createTab`'s `source`). */
   source?: string | null;
+  /** Why the file did not parse (`createTab`'s `unread`). */
+  unread?: string | null;
   /** The mode it opens in, when not its first declared one (`createTab`). */
   canvasMode?: string;
   /**

@@ -241,6 +241,7 @@ import { setProjectAdopter } from "./services/project-adoption";
 import { setImportHandoff } from "./services/import-seed";
 import { watchConnection } from "./services/connection";
 import { commitTabBuffers, tabBufferUnsaved } from "./services/monaco-buffer";
+import { openUnreadDocument } from "./tabs/unread";
 import { imageEditorDirty } from "./media/image-editor";
 import { clearTyping } from "./tabs/typing";
 import * as leftPanelMod from "./panels/left-panel";
@@ -332,7 +333,7 @@ import { registerI18nCommands } from "./i18n/i18n-commands";
 import { convertToComponent } from "./editor/convert-to-component";
 import type { GitDiffState } from "./types";
 import type { Tab } from "./tabs/tab";
-import type { JxDocument, ProjectConfig } from "@jxsuite/schema/types";
+import type { JxDocument, JxMutableNode, ProjectConfig } from "@jxsuite/schema/types";
 import { setBundleBase } from "./services/bundle-base";
 import { mountBootFailureTree, mountShellTree } from "./shell/tree";
 import {
@@ -1302,31 +1303,48 @@ if (_projectParam) {
           let layout: JsonLayout | null = null;
           await loadFormats();
           const fileFormat = formatForPath(fileRelPath);
-          if (fileFormat || !fileRelPath.endsWith(".json")) {
-            // ParseSourceForPath throws a descriptive error when no format class claims the
-            // Extension (better than letting JSON.parse choke on non-JSON source).
-            const result = await parseSourceForPath(fileRelPath, content);
-            parsedDoc = result.document;
-            ({ frontmatter } = result);
-            parsedMode = result.mode;
-          } else {
-            // With the file's layout, so a save writes it back as it was laid out (issue 308).
-            ({ document: parsedDoc, layout } = parseJsonDocument(content, fileRelPath));
+          let refused = "";
+          try {
+            if (fileFormat || !fileRelPath.endsWith(".json")) {
+              // ParseSourceForPath throws a descriptive error when no format class claims the
+              // Extension (better than letting JSON.parse choke on non-JSON source).
+              const result = await parseSourceForPath(fileRelPath, content);
+              parsedDoc = result.document;
+              ({ frontmatter } = result);
+              parsedMode = result.mode;
+            } else {
+              // With the file's layout, so a save writes it back as it was laid out (issue 308).
+              ({ document: parsedDoc, layout } = parseJsonDocument(content, fileRelPath));
+            }
+          } catch (error) {
+            // A document that does not parse opens as its text, as it does from the file tree.
+            if (!fileFormat && !fileRelPath.endsWith(".json")) {
+              throw error;
+            }
+            refused = errorMessage(error);
           }
 
           // Open in a tab
-          const opened = openTab({
-            id: fileRelPath,
-            documentPath: fileRelPath,
-            document: parsedDoc,
-            ...(frontmatter != null && { frontmatter }),
-            layout,
-            /* The text a format file was read as, which its save merges with so that what the
+          const opened = refused
+            ? openUnreadDocument({
+                path: fileRelPath,
+                text: content,
+                reason: refused,
+                sourceFormat: fileFormat?.name ?? null,
+              })
+            : openTab({
+                id: fileRelPath,
+                documentPath: fileRelPath,
+                /* SAFETY: nothing was refused on this branch, so the parse assigned a document. */
+                document: parsedDoc as JxMutableNode,
+                ...(frontmatter != null && { frontmatter }),
+                layout,
+                /* The text a format file was read as, which its save merges with so that what the
                author did not edit keeps its own spelling: a `.jxn` file's comments, a Markdown
                file's markers. Without it the first save from a deep link wrote canonical form. */
-            source: fileFormat ? content : null,
-            sourceFormat: fileFormat?.name ?? null,
-          });
+                source: fileFormat ? content : null,
+                sourceFormat: fileFormat?.name ?? null,
+              });
           // The bytes just read are the buffer's base (`project-state.md` §6.1).
           void noteBufferRead(opened, content, fileRelPath);
 

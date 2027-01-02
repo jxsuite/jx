@@ -87,6 +87,7 @@ import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./fi
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
 import { isProjectConfigPath, projectConfigPath } from "../tabs/tab";
+import { openUnreadDocument, settleUnread, withdrawUnread } from "../tabs/unread";
 import { reloadProjectConfig } from "../tabs/project-config";
 // The pure half of the differ: order-insensitive equality with no Yjs behind it.
 import { deepEqual } from "@jxsuite/collab/diff-core";
@@ -2596,8 +2597,9 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
   }
 
   const platform = getPlatform();
+  let content = "";
   try {
-    const content = await platform.readFile(path);
+    content = await platform.readFile(path);
     if (!content) {
       /*
        * An empty file still has to answer for itself.
@@ -2648,6 +2650,7 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
     });
     // The bytes just read are the buffer's base (`project-state.md` §6.1).
     void noteBufferRead(tab, content, path);
+    withdrawUnread(path);
     if (follows) {
       requireProjectState().selectedPath = path;
     }
@@ -2664,6 +2667,23 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
       if (await showUnreadProjectFile()) {
         return;
       }
+    }
+    // A document that does not parse opens as its text, which is the one way to repair it.
+    if (content && (formatForPath(path) || path.toLowerCase().endsWith(".json"))) {
+      const tab = openUnreadDocument({
+        path,
+        text: content,
+        reason: errorMessage(error),
+        sourceFormat: formatForPath(path)?.name ?? null,
+        paneId: opts.paneId,
+        preview: opts.preview,
+        focus: opts.focus,
+      });
+      void noteBufferRead(tab, content, path);
+      if (follows) {
+        requireProjectState().selectedPath = path;
+      }
+      return;
     }
     notify.error(`Could not open ${path}.`, {
       detail: errorMessage(error),
@@ -2731,11 +2751,13 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
       const platform = getPlatform();
       const wasDirty = tab.doc.dirty;
       const overtaken = () => (!wasDirty && tab.doc.dirty) || isCollabPath(path);
+      let read = "";
       try {
         const content = await platform.readFile(path);
         if (!content) {
           return;
         }
+        read = content;
         await loadFormats();
         // Everything below is synchronous except the format parse, which checks again after it.
         if (overtaken()) {
@@ -2757,6 +2779,7 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
           }
           reloadDocument(tab, document, frontmatter);
           tab.doc.source = content;
+          settleUnread(tab);
         } else if (path.endsWith(".json")) {
           // The file changed under the tab, so its layout is whatever the new text says.
           const parsed = parseJsonDocument(content, path);
@@ -2772,9 +2795,16 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
             return;
           }
           reloadDocument(tab, document);
+          settleUnread(tab);
         }
         tab.doc.dirty = false;
       } catch (error) {
+        // A tab that never read takes the file's new text: there is no document to keep.
+        if (tab.doc.unread !== null && read !== "") {
+          tab.doc.source = read;
+          tab.doc.unread = errorMessage(error);
+          return;
+        }
         // A file that changed on disk and cannot be re-read leaves the open tab showing the OLD
         // Document with no indication that it is stale — the most expensive silence in this file.
         notify.error(`Could not reload ${path} after it changed on disk.`, {

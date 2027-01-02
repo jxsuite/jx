@@ -96,7 +96,7 @@ import type { SourceTypeCheckInit } from "../services/source-type-check";
 import { outsideOfDocument } from "../services/type-check";
 import { noteTyping } from "../tabs/typing";
 import { normalizeDocument } from "../tabs/bare-repeaters";
-import { unreadProblemKey } from "../tabs/tab";
+import { settleUnread } from "../tabs/unread";
 import { diffModelUrisFor, modelUriFor, monacoLangForPath } from "../services/model-uri";
 import { renderWelcome } from "../surfaces/welcome";
 import { emptyState } from "../surfaces/empty-state";
@@ -162,7 +162,7 @@ import { dismissSlashMenu } from "../editor/slash-menu";
 import { mediaDisplayName } from "../panels/shared";
 import { tabLabel } from "../panels/tab-strip";
 import { activeRegistry } from "../commands/active-registry";
-import { clearProblems, notify } from "../services/notify";
+import { notify } from "../services/notify";
 import * as overlaysPanel from "../panels/overlays";
 
 import type { CanvasPanel, GitDiffState } from "../types";
@@ -207,16 +207,6 @@ function sourceLang(tab: Tab) {
   const fromType = mediaTypeEssence(format.mediaType)?.split("/").pop();
   // `.jxn` has no media type to read a language from, and its path says everything it needs to.
   return fromType ?? monacoLangForPath(tab.documentPath ?? "");
-}
-
-/** The file reads now: it is a document again, and the Problem that said otherwise is withdrawn. */
-function settleUnread(tab: Tab): void {
-  if (tab.doc.unread === null) {
-    return;
-  }
-  tab.doc.unread = null;
-  const key = unreadProblemKey(tab.documentPath ?? "");
-  clearProblems((record) => record.key === key);
 }
 
 /**
