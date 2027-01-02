@@ -576,6 +576,14 @@ export const CANVAS_OVERLAY_CSS = `
     color: LinkText;
     text-decoration: underline;
   }
+  /* The browser gives every editing host its own wrapping (break-word, and a break at a
+     non-breaking space), and everything inside inherits it. The built page has no editing host, so a
+     long word that overflows there must overflow here too. */
+  [contenteditable]:not([contenteditable="false"]) {
+    overflow-wrap: inherit;
+    line-break: inherit;
+    -webkit-nbsp-mode: normal;
+  }
 }
 /* SHOWN IN PLACE, and the position declaration is what makes that true.
 
