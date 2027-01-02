@@ -21,7 +21,8 @@
  */
 import { projectConfigPath } from "../../tabs/tab";
 import { getPlatform } from "../../platform";
-import { projectState } from "../../store";
+import { projectState, requireProjectState } from "../../store";
+import { moveRecentFiles } from "../../recent-projects";
 import { workspace } from "../../workspace/workspace";
 import { applyHoldFilter, holdSwitch, includingHeld } from "../../content/hold-state";
 import type { HoldBearer } from "../../content/hold-state";
@@ -851,6 +852,7 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
           markLocalMutation(del.rowKey);
           await platform.deleteFile(del.rowKey);
           entries.delete(del.rowKey);
+          moveRecentFiles(requireProjectState().projectRoot, del.rowKey, null);
           result.deletes.push({ ok: true, rowKey: del.rowKey });
         } catch (error) {
           result.deletes.push({
