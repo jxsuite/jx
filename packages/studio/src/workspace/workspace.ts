@@ -1474,6 +1474,11 @@ export interface TabCommandDeps {
    * owns no I/O, and `files/files.ts` imports from here.
    */
   openFileInPane: (paneId: string, path: string) => void | Promise<void>;
+  /**
+   * Take the keyboard into the focused pane. The model's focus is a record; this moves the DOM's.
+   * Absent where there is no DOM to move (the CI projection of the command set).
+   */
+  focusActivePane?: () => void;
 }
 
 /**
@@ -1817,6 +1822,7 @@ export function paneCommands(deps: TabCommandDeps): AnyCommand[] {
            right edge does, and `document.openToSide` is its file-tree counterpart. A keyboard-only
            author can reach every arrangement the drag offers. */
         splitRight();
+        deps.focusActivePane?.();
       },
     },
     {
@@ -1877,6 +1883,7 @@ export function paneCommands(deps: TabCommandDeps): AnyCommand[] {
       undo: "none",
       run: () => {
         focusPane(PRIMARY_PANE);
+        deps.focusActivePane?.();
       },
     },
     {
@@ -1892,6 +1899,7 @@ export function paneCommands(deps: TabCommandDeps): AnyCommand[] {
       undo: "none",
       run: () => {
         focusPane(SECONDARY_PANE);
+        deps.focusActivePane?.();
       },
     },
     {
@@ -1909,7 +1917,10 @@ export function paneCommands(deps: TabCommandDeps): AnyCommand[] {
       requires: UNSPLIT_REQUIRES,
       paneRows: () => [{ disabled: twoPanes() ? null : UNSPLIT_REQUIRES }],
       undo: "none",
-      run: runUnsplit,
+      run: () => {
+        runUnsplit();
+        deps.focusActivePane?.();
+      },
     },
   ];
 }
