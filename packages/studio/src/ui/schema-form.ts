@@ -405,6 +405,14 @@ export function validateFieldValue(
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
     return `Choose one of: ${schema.enum.map(String).join(", ")}.`;
   }
+  if (isString(value) && !value.includes("${")) {
+    if (schema.format === "uri" && !URL.canParse(value)) {
+      return "Enter a full web address, such as https://example.com.";
+    }
+    if (schema.format === "email" && !/^[^\s@]+@[^\s@]+$/.test(value)) {
+      return "Enter an email address, such as name@example.com.";
+    }
+  }
   if (schema.type === "number" || schema.type === "integer") {
     const n = isNumber(value) ? value : Number(value);
     if (!Number.isFinite(n)) {
@@ -562,6 +570,30 @@ function createController(): FormController {
   const mountedControls = new Map<string, { host: HTMLElement; handle: SchemaFormControlHandle }>();
   /** The rung picker, while one is up. One at a time, and it goes down with the form. */
   let sourceMenu: MenuHandle | null = null;
+  /**
+   * Text a JSON field was left holding that does not parse, with the value it was typed over. It
+   * stays on screen with a reason until it parses or the value under it changes.
+   */
+  const unparsed = new Map<string, { text: string; over: string }>();
+
+  /** Which record's field this is: one form is drawn for one entry after another. */
+  const draftKey = (prop: string): string => `${ctx.fieldKeyPrefix ?? ""}.${prop}`;
+  const heldText = (prop: string): string =>
+    value[prop] === undefined ? "" : JSON.stringify(value[prop]);
+
+  const derive = (): SchemaFormFieldView[] => {
+    plans.clear();
+    const fields = deriveFields(schema, value, opts, ctx, plans);
+    for (const row of fields) {
+      const draft = unparsed.get(draftKey(row.key));
+      if (draft && draft.over === heldText(row.key)) {
+        row.value = draft.text;
+        row.error = "Not saved: this is not valid JSON.";
+        row.invalid = true;
+      }
+    }
+    return fields;
+  };
 
   const later = (key: string, ms: number, run: () => void): void => {
     timers.get(key)?.cancel();
@@ -592,7 +624,7 @@ function createController(): FormController {
   };
 
   /** Turn a committed string into the document value this plan says it is. */
-  const write = (plan: FieldPlan, raw: string): void => {
+  const write = (plan: FieldPlan, raw: string, settled = false): void => {
     if (plan.commit === "none") {
       // The value is not a string this module writes: a control or a row editor owns it.
       return;
@@ -617,12 +649,25 @@ function createController(): FormController {
         return;
       }
       case "json": {
+        let next: JsonValue | undefined;
         try {
           // SAFETY: `JSON.parse` with no reviver yields only JSON values, which is all a JsonValue is.
-          patch(plan.prop, JSON.parse(raw) as JsonValue);
+          next = raw.trim() ? (JSON.parse(raw) as JsonValue) : undefined;
         } catch {
-          /* A half-typed object is not a refusal: the last parsable text is what the document
-             keeps, and the field goes on showing what is actually in it. */
+          /* A half-typed object is not a refusal: the document keeps the last parsable value. Text
+             the author has left the field with is said to be unsaved rather than dropped. */
+          if (settled) {
+            unparsed.set(draftKey(plan.prop), { over: heldText(plan.prop), text: raw });
+            surface.update({ fields: derive() });
+            paintControls();
+          }
+          return;
+        }
+        const redraw = unparsed.delete(draftKey(plan.prop));
+        patch(plan.prop, next);
+        if (redraw) {
+          surface.update({ fields: derive() });
+          paintControls();
         }
         return;
       }
@@ -667,6 +712,16 @@ function createController(): FormController {
     return copies;
   };
 
+  /** Put the keyboard in a row that was just added, once the document has drawn it. */
+  const focusRow = (field: string, index: number): void => {
+    setTimeout(() => {
+      const rows = surface.host.querySelectorAll(
+        `[part="field"][data-prop="${field}"] [part="row"]`,
+      );
+      rows[index]?.querySelector<HTMLElement>("input, textarea, select")?.focus();
+    }, 0);
+  };
+
   const actions = {
     addRow: (field: string) => {
       const plan = plans.get(field);
@@ -682,13 +737,15 @@ function createController(): FormController {
         }
       }
       dropCellTimers(field);
+      const added = cellRows(plan).length;
       patchRows(plan, [...cellRows(plan), seed]);
       opts.rerender?.();
+      focusRow(field, added);
     },
     commit: (key: string, raw: string, badInput?: boolean) => {
       const plan = plans.get(key);
       if (plan && !refusedNumber(badInput)) {
-        now(key, () => write(plan, raw));
+        now(key, () => write(plan, raw, true));
       }
     },
     commitChecked: (key: string, checked: boolean) => {
@@ -980,8 +1037,7 @@ function createController(): FormController {
       value = nextValue;
       opts = nextOpts;
       ctx = nextOpts.context ?? NULL_FORM_CONTEXT;
-      plans.clear();
-      surface.update({ fields: deriveFields(schema, value, opts, ctx, plans) });
+      surface.update({ fields: derive() });
       paintControls();
     },
   };

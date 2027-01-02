@@ -430,7 +430,11 @@ function actionsFor(container: HTMLElement): DefsActions {
       if (!def.properties) {
         def.properties = {};
       }
-      def.properties[name] = schemaForType(ui.add.type, ui.add.format || undefined);
+      def.properties[name] = schemaForType(
+        ui.add.type,
+        ui.add.format || undefined,
+        targets()[0]?.value,
+      );
       if (ui.add.required) {
         markRequired(def, name, true);
       }
@@ -596,7 +600,7 @@ function actionsFor(container: HTMLElement): DefsActions {
       /* A format survives a move between the two types that carry one, and is dropped by any type
          that does not: `schemaForType` is handed the old format only when the new type takes it. */
       const format = takesFormat(value) ? detectFieldFormat(property) : undefined;
-      holder.properties[key] = schemaForType(value, format || undefined);
+      holder.properties[key] = schemaForType(value, format || undefined, targets()[0]?.value);
       done();
     },
     setRequired(key, required) {
@@ -626,7 +630,7 @@ function actionsFor(container: HTMLElement): DefsActions {
         return;
       }
       const format = takesFormat(value) ? detectFieldFormat(property) : undefined;
-      def.properties[key] = schemaForType(value, format || undefined);
+      def.properties[key] = schemaForType(value, format || undefined, targets()[0]?.value);
       done();
     },
   };

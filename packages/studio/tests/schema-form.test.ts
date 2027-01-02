@@ -1270,3 +1270,60 @@ describe("the standing mount", () => {
     expect(kept.querySelector('[part="form"]')).not.toBeNull();
   });
 });
+
+describe("what is wrong with a value", () => {
+  test("a link and an email address say what a good one looks like", () => {
+    const link = { format: "uri", type: "string" };
+    expect(validateFieldValue(link, "not a url", false)).toContain("full web address");
+    expect(validateFieldValue(link, "https://example.com", false)).toBe("");
+    expect(validateFieldValue(link, "${state.site}", false)).toBe("");
+    const email = { format: "email", type: "string" };
+    expect(validateFieldValue(email, "ada", false)).toContain("email address");
+    expect(validateFieldValue(email, "ada@example.com", false)).toBe("");
+  });
+
+  test("text that is not JSON stays in the field with a reason until it parses", async () => {
+    const schema = { properties: { data: { type: "object" } }, type: "object" };
+    const m = await mountForm(schema, { data: { a: 1 } });
+    commit(control(m, "data", "json-text"), "{ a: 2");
+    await flush(4);
+    expect(m.patches).toEqual([]);
+    expect(control(m, "data", "json-text").value).toBe("{ a: 2");
+    expect(row(m, "data").textContent).toContain("Not saved: this is not valid JSON.");
+
+    commit(control(m, "data", "json-text"), '{ "a": 2 }');
+    await flush(4);
+    expect(m.patches).toEqual([{ data: { a: 2 } }]);
+    expect(row(m, "data").textContent).not.toContain("Not saved");
+
+    commit(control(m, "data", "json-text"), "");
+    await flush(4);
+    expect(m.patches.at(-1)).toEqual({ data: undefined });
+  });
+
+  test("Add puts the keyboard in the new row", async () => {
+    const schema = { properties: { tags: { items: { type: "string" }, type: "array" } } };
+    const container = document.createElement("div");
+    document.body.append(container);
+    containers.push(container);
+    let value: JsonObject = {};
+    const build = (): HTMLElement =>
+      mountSchemaForm("test:add-row", schema, value, {
+        onChange: (patch) => {
+          /* SAFETY: a form patch holds the JSON values just typed, which is a JsonObject here. */
+          value = { ...value, ...(patch as JsonObject) };
+        },
+        rerender: () => {
+          build();
+        },
+      });
+    container.append(build());
+    await flush(6);
+    pointer(container.querySelector('[part="row-add"]')!, "click");
+    await flush(6);
+    await settle(5);
+    const input = container.querySelector('[part="row"] input');
+    expect(input).not.toBeNull();
+    expect(document.activeElement).toBe(input!);
+  });
+});

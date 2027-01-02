@@ -337,7 +337,8 @@ describe("save", () => {
     await controller.save();
     expect(source.commits).toHaveLength(0);
     expect(controller.buffer.cellState("a", "title")).toBe("error");
-    expect(controller.buffer.cellError(tempKey, "title")).toContain("Missing required: title");
+    expect(controller.buffer.cellError(tempKey, "title")).toBe("Required");
+    expect(controller.buffer.cellError(tempKey, "count")).toBeNull();
     expect(statusCalls.at(-1)).toContain("Required cells");
   });
 

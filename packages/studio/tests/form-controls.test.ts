@@ -7,14 +7,15 @@
  * - It is registered as a MOUNT, not as a template. `builder.mount(host, args)` is called once and
  *   every later paint of the form reaches it through `handle.update(args)` — which is what the
  *   engine does, and what {@link mountBuilder} imitates for a host of its own.
- * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a detached
- *   host gets `<jx-textfield>` tags with nothing inside them and every assertion about a control
- *   reads `null` — a failure that looks like a missing element rather than a missing connection.
+ * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a
+ *   detached host gets `<jx-textfield>` tags with nothing inside them and every assertion about a
+ *   control reads `null` — a failure that looks like a missing element rather than a missing
+ *   connection.
  * - Everything is addressed by `part` and by the field's `data-field` key. There is no
  *   `.schema-field-card` or `sp-picker` to find, and a card is never addressed by its position.
- * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit hears
- *   its own input's event and lets it bubble on, so writing the host's `value` property would be
- *   moving the control without telling it.
+ * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit
+ *   hears its own input's event and lets it bubble on, so writing the host's `value` property would
+ *   be moving the control without telling it.
  *
  * The secret control is a document too (`src/surfaces/secret-field.json`), so the same four apply
  * to the second half of this file — with one addition it is the whole reason that control exists: a
@@ -316,6 +317,21 @@ describe("the field cards", () => {
 // ─── Adding a field ──────────────────────────────────────────────────────────
 
 describe("adding a field", () => {
+  test("a new reference points at the first content type, not at nothing", async () => {
+    const m = await mountBuilder(
+      { properties: {}, required: [], type: "object" },
+      { ctx: contentTypesCtx },
+    );
+    pointer(part(m.host, "add-open"), "click");
+    await m.settle();
+    setAndFire(part(m.host, "add-name"), "Author", "input");
+    setAndFire(part(m.host, "add-type"), "reference");
+    await m.settle();
+    pointer(part(m.host, "add-confirm"), "click");
+    await m.settle();
+    expect(schemaOf(m).properties.author).toEqual({ $ref: "#/content/page" });
+  });
+
   test("the add form commits a camelCased, formatted, required field and closes", async () => {
     const m = await mountBuilder({ properties: {}, required: [], type: "object" });
     expect(m.host.querySelector('[part="add-form"]')).toBeNull();
@@ -497,14 +513,14 @@ describe("reference fields", () => {
     expect(schemaOf(m).properties.related).toEqual({ $ref: "#/content/post" });
   });
 
-  test("choosing the reference type from a plain field writes the empty pointer", async () => {
+  test("choosing the reference type from a plain field points it at the first content type", async () => {
     const m = await mountBuilder(
       { properties: { summary: { type: "string" } }, required: [], type: "object" },
       { ctx: contentTypesCtx },
     );
     setAndFire(fieldPart(m, "summary", "field-type"), "reference");
     await m.settle();
-    expect(schemaOf(m).properties.summary).toEqual({ $ref: "#/content/" });
+    expect(schemaOf(m).properties.summary).toEqual({ $ref: "#/content/page" });
     expect(card(m, "summary").querySelector('[part="ref-target"]')).not.toBeNull();
   });
 

@@ -242,6 +242,27 @@ async function listCollectionFiles(info: CollectionInfo): Promise<string[]> {
   return lists.flat().toSorted();
 }
 
+/** Every readable entry file of a collection with its fields; unreadable ones are left out. */
+export async function readCollectionEntries(
+  typeName: string,
+): Promise<{ path: string; fields: EntryFields }[]> {
+  await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
+  const info = collectionInfo(typeName);
+  if (!info || collectionSourceFile(typeName) !== null) {
+    return [];
+  }
+  const platform = getPlatform();
+  const entries = await mapLimit(await listCollectionFiles(info), 32, async (path) => {
+    try {
+      const record = await readEntryRecord(path, await platform.readFile(path));
+      return { fields: record.frontmatter, path };
+    } catch {
+      return null;
+    }
+  });
+  return entries.filter((entry) => entry !== null);
+}
+
 /**
  * The ids of a file-backed collection's records (`content/file-records.ts`), or `null` when the
  * source is a directory. A source that names a file is read, never listed: listing a CSV as a
