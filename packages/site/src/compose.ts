@@ -44,7 +44,7 @@ import { resolveShadowMode } from "@jxsuite/runtime/css";
 import type { ToggleState } from "@jxsuite/runtime/css";
 import { inheritableFormulas } from "@jxsuite/runtime/expression";
 import { qualifyScripts, withoutModuleScripts } from "@jxsuite/schema/document-scripts";
-import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { isNonNullObject, isString, tagNameCandidates } from "@jxsuite/schema/guards";
 import {
   localeDirection,
   localeOfRoute,
@@ -56,6 +56,7 @@ import type {
   JxDocument,
   JxElement,
   JxHeadEntry,
+  JsonValue,
   JxStateDefinition,
   ProjectConfig,
   TextDirection,
@@ -240,26 +241,56 @@ function refPath(ref: string): string {
   return new URL(ref, "file:///").pathname;
 }
 
+/** A custom element's opening tag inside an `innerHTML` string. */
+const MARKUP_TAG = /<([a-z][\w.]*-[\w.-]*)/gi;
+
 /**
- * Every custom-element tag a document tree names, root included.
+ * Every custom-element tag a document names, at any depth, and every document file it points at.
  *
- * Text children are skipped, and so is a `null` an authored children array can still hold.
+ * The walk is over the whole tree rather than over `children`, because the runtime renders from
+ * more than that: a repeater's `map`, a `$switch`'s `cases`, element trees held in `state` (a baked
+ * content entry's `$children`), a tag chosen by an expression and `innerHTML`. Naming too much is
+ * harmless: a tag counts only when the project has a component for it.
  */
-function collectTagNames(node: JxElement | string, into: Set<string>): void {
-  if (!isNonNullObject(node)) {
+function collectTagNames(
+  value: JxDocument | JsonValue,
+  tags: Set<string>,
+  refs: Set<string>,
+): void {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectTagNames(item, tags, refs);
+    }
     return;
   }
-  const { children, tagName } = node;
-  if (isString(tagName) && tagName.includes("-")) {
-    into.add(tagName);
+  if (!isNonNullObject(value)) {
+    return;
   }
-  /* A repeater filling the whole children slot names no tag of its own, and its row template
-     (`map`) is not walked, so only an array of children leads anywhere. */
-  if (Array.isArray(children)) {
-    for (const child of children) {
-      collectTagNames(child, into);
+  /* SAFETY: a document is parsed JSON or composed from it, so every value it holds is JSON. */
+  for (const [key, held] of Object.entries(value) as [string, JsonValue][]) {
+    if (key === "tagName") {
+      for (const tag of tagNameCandidates(held)) {
+        tags.add(tag);
+      }
+    } else if (key === "innerHTML" && isString(held)) {
+      for (const match of held.matchAll(MARKUP_TAG)) {
+        tags.add(String(match[1]).toLowerCase());
+      }
+    } else if (key === "$ref" && isString(held) && isNativeDocumentPath(held)) {
+      refs.add(held);
     }
+    collectTagNames(held, tags, refs);
   }
+}
+
+/**
+ * The tree files a `$ref` may name. A composed document merges layouts, so which directory a ref
+ * was written against is gone by now; every file it could be is read, for the reason over-naming a
+ * tag is harmless.
+ */
+function filesForRef(io: SiteIO, ref: string): string[] {
+  const tail = ref.replace(/^(?:\.{0,2}\/)+/, "");
+  return [...io.paths()].filter((path) => path === tail || path.endsWith(`/${tail}`));
 }
 
 /**
@@ -308,31 +339,57 @@ async function discoverElements(io: SiteIO, doc: JxDocument): Promise<{ $ref: st
 
   const discovered: { $ref: string }[] = [];
   const opened = new Set<string>();
+  const registered = new Set<string>();
   let frontier: JxDocument[] = [doc];
   while (frontier.length > 0) {
     const tags = new Set<string>();
+    const refs = new Set<string>();
     for (const node of frontier) {
-      collectTagNames(node, tags);
+      collectTagNames(node, tags, refs);
     }
     const next: JxDocument[] = [];
+    const open = async (path: string) => {
+      if (opened.has(path)) {
+        return;
+      }
+      opened.add(path);
+      const definition = await readDocument(io, path);
+      if (definition) {
+        next.push(definition);
+      }
+    };
+    /* Registered apart from opened: a `$ref` may have opened a component's file before any
+       document was read that names its tag. */
     for (const tag of tags) {
       const path = available.get(tag);
-      if (path === undefined || opened.has(tag)) {
+      if (path === undefined || registered.has(path)) {
         continue;
       }
-      opened.add(tag);
+      registered.add(path);
       const ref = `./${path}`;
       if (!declared.has(refPath(ref))) {
         discovered.push({ $ref: ref });
       }
-      const definition = await readDocument(io, path);
-      if (definition) {
-        next.push(definition);
+      await open(path);
+    }
+    /* A `$ref`'d file, a switch case above all, is opened for the components it names. One that
+       cannot be read adds none: composing the page is not where it fails, whatever fetches it is. */
+    for (const ref of refs) {
+      for (const path of filesForRef(io, ref)) {
+        await open(path).catch(() => {});
       }
     }
     frontier = next;
   }
   return discovered;
+}
+
+/** Add to a composed document's `$elements` every project component it names and does not declare. */
+export async function registerUsedComponents(io: SiteIO, doc: JxDocument): Promise<void> {
+  const elements = unionElements(doc.$elements, await discoverElements(io, doc));
+  if (elements) {
+    doc.$elements = elements;
+  }
 }
 
 /**
@@ -450,11 +507,7 @@ export async function composePage(
 
   /* After `injectContext`, because that is what merges the PROJECT's `$elements` in — discovering
      before it would re-declare every component the project already names for every page. */
-  const discovered = await discoverElements(io, merged);
-  const withDiscovered = unionElements(merged.$elements, discovered);
-  if (withDiscovered) {
-    merged.$elements = withDiscovered;
-  }
+  await registerUsedComponents(io, merged);
 
   const pageHead = [...(facts.head ?? [])];
   const layoutHead = merged.$head ?? [];

@@ -1,7 +1,8 @@
 import { installMockPlatform, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
-import { closeTab, openTab, workspace } from "../src/workspace/workspace";
+import { openTab, workspace } from "../src/workspace/workspace";
+import { registerCollabPath, unregisterCollabPath } from "../src/collab/collab-state";
 
 const statusMessages: string[] = [];
 void mock.module("../src/services/notify.js", () =>
@@ -10,7 +11,6 @@ void mock.module("../src/services/notify.js", () =>
 
 const { noteFileRemoved, reloadCleanTab, reloadFileInTab } = await import("../src/files/files");
 const { closeTabOfRemovedFile, fileIsGone } = await import("../src/files/deleted-tabs");
-const { registerCollabPath, unregisterCollabPath } = await import("../src/collab/collab-state");
 const { noteBufferRead, noteDiskHash } = await import("../src/project-state/buffer");
 
 function open(documentPath: string) {
@@ -78,21 +78,24 @@ describe("a tab whose file another writer took away", () => {
     expect(statusMessages).toEqual([]);
   });
 
-  test("leaves a co-edited path to its room", async () => {
+  test("leaves a co-edited tab to its room", async () => {
     installMockPlatform({}, {});
     open("pages/shared.json");
     registerCollabPath("pages/shared.json");
-    await noteFileRemoved("pages/shared.json");
-    unregisterCollabPath("pages/shared.json");
+    try {
+      await noteFileRemoved("pages/shared.json");
+    } finally {
+      unregisterCollabPath("pages/shared.json");
+    }
     expect(workspace.tabs.has("pages/shared.json")).toBe(true);
     expect(statusMessages).toEqual([]);
   });
 
-  test("says nothing about a tab that closed while the file was looked for", () => {
+  test("leaves a tab that has moved off the removed path", () => {
     installMockPlatform({}, {});
-    const tab = open("pages/only-here.json");
-    closeTab("pages/only-here.json");
-    closeTabOfRemovedFile(tab, "pages/only-here.json");
+    const tab = open("pages/renamed.json");
+    closeTabOfRemovedFile(tab, "pages/old-name.json");
+    expect(workspace.tabs.has("pages/renamed.json")).toBe(true);
     expect(statusMessages).toEqual([]);
   });
 

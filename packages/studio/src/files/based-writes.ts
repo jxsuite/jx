@@ -188,8 +188,8 @@ function resolveConflict(tab: Tab, path: string, output: string): Promise<boolea
   return askConflict(tab, path, {
     keep: () => writeAgainst(tab, path, output, tab.doc.buffer.diskHash),
     output: () => Promise.resolve(output),
-    /* A `null` disk hash is a file that is gone. Only a tab's own buffer can say so: `diskHash`
-       does not follow the disk for a co-edited tab. */
+    // A `null` disk hash is a file that is gone.
+    // Only a tab's own buffer says so: a co-edited tab's `diskHash` does not follow the disk.
     removed: tab.doc.buffer.diskHash === null,
     take: async () => {
       // Lazily: `files.ts` reaches this module through `file-ops.ts`, and a static edge closes a cycle.

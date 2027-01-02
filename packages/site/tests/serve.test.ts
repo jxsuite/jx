@@ -341,6 +341,28 @@ describe("a host that resolves build-time state itself", () => {
     expect(html).toContain('State entry "ui" ($prototype "ContentEntry"): content/ui/es/site.json');
   });
 
+  /* A content entry's body is only in state once the host has resolved it, after composition. */
+  test("a component a baked entry's body names is registered", async () => {
+    const res = await serve(
+      {
+        "components/x-note.json": JSON.stringify({ tagName: "x-note" }),
+        "pages/index.json": JSON.stringify({
+          children: "${state.post.$children}",
+          state: { post: { $prototype: "ContentEntry", contentType: "posts", id: "a" } },
+          tagName: "main",
+        }),
+      },
+      "/",
+      {
+        ...SHELL,
+        resolveEntry: () => Promise.resolve({ value: { $children: [{ tagName: "x-note" }] } }),
+      },
+    );
+    const html = await res.text();
+    const doc = JSON.parse(html.split('id="jx-page-document">')[1]!.split("</script>")[0]!);
+    expect(doc.$elements).toEqual([{ $ref: "./components/x-note.json" }]);
+  });
+
   test("the project's 404 is baked too, since it is composed through the same layout", async () => {
     const res = await serve(files, "/nowhere", {
       ...SHELL,

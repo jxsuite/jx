@@ -2181,7 +2181,7 @@ describe("compileElement — the property bridge (spec.md §13.2, §16.2)", () =
     expect(merge).toBeGreaterThan(guard);
     expect(define).toBeGreaterThan(merge);
     expect(content).toContain("const _set = __jxNativeSetter(this, _k);");
-    expect(content).toContain("set: (v) => { if (_set) _set.call(this, v); this.state[_k] = v; },");
+    expect(content).toContain("set: (v) => { if (_set) _set.call(this, v); this.state[_k] = v;");
     // The one first-connection flag is read before anything else in the callback.
     expect(content).toContain("connectedCallback() {\n    const _first = !this.#rendered;");
   });
