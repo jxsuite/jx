@@ -2187,6 +2187,16 @@ describe("a command that redraws what held the keyboard", () => {
     button.remove();
   });
 
+  test("a press before the pane is redrawn calls off a pane command's move", async () => {
+    const button = navigatorButton();
+    button.focus();
+    focusActivePane();
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await redrawn();
+    expect(document.activeElement).toBe(button);
+    button.remove();
+  });
+
   test("the pane commands take the keyboard out of another region", async () => {
     const button = navigatorButton();
     button.focus();
