@@ -23,12 +23,12 @@ Pages are always prerendered at build time — there is no per-request page rend
 
 The compiler inspects each input document and routes to the appropriate compilation target. Routes 0 to 3 are tried in that order and the first match wins:
 
-| Route              | Condition                             | Output                                 | Status          |
-| ------------------ | ------------------------------------- | -------------------------------------- | --------------- |
-| 0 — Class          | Root `$prototype` is `"Class"` (§5.6) | ES class module                        | **Implemented** |
-| 1 — Static         | `isDynamic()` returns false           | Plain HTML/CSS, zero JS                | **Implemented** |
-| 2 — Custom Element | Root `tagName` contains hyphen        | `class extends HTMLElement` + lit-html | **Implemented** |
-| 3 — Dynamic Page   | `isDynamic()` returns true, no hyphen | Pre-rendered HTML + reactive JS        | **Implemented** |
+| Route              | Condition                                                                                                                                    | Output                                 | Status          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | --------------- |
+| 0 — Class          | Root `$prototype` is `"Class"` (§5.6)                                                                                                        | ES class module                        | **Implemented** |
+| 1 — Static         | `isDynamic()` returns false, and the root neither declares `formAssociated: true` nor is a custom element that declares `observedAttributes` | Plain HTML/CSS, zero JS                | **Implemented** |
+| 2 — Custom Element | Root `tagName` contains hyphen                                                                                                               | `class extends HTMLElement` + lit-html | **Implemented** |
+| 3 — Dynamic Page   | `isDynamic()` returns true, no hyphen                                                                                                        | Pre-rendered HTML + reactive JS        | **Implemented** |
 
 ### 2.1 Static Detection (`isDynamic`)
 
@@ -741,7 +741,7 @@ In `site-build`, the pipeline integrates at step 6 (per-route compilation):
 
 ### 8.1 Fully Static Output
 
-When `isDynamic()` returns false for an entire document, the compiler emits plain HTML/CSS with zero JavaScript.
+When a document takes the static route (§2), the compiler emits plain HTML/CSS with zero JavaScript.
 
 **A boolean attribute is emitted by family, not stringified.** `buildAttrs()` defers to `booleanAttrValue()` in `@jxsuite/runtime` (spec.md §8.3): a presence attribute resolving to `false` is omitted and one resolving to `true` is emitted bare — `open`, never `open="true"` — while every `aria-*` and the three enumerated HTML attributes keep the written word in both directions.
 
