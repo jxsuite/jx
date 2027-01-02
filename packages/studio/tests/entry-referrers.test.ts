@@ -7,6 +7,7 @@ import { installMockPlatform, mountOverlayLayers, pressDialog, resetStudioState 
 import { beforeEach, describe, expect, test } from "bun:test";
 import { invalidateReferenceEntries, referenceEntryState } from "../src/ui/form-controls";
 import { confirmFileDelete, renamePromptMessage } from "../src/files/file-ops";
+import { readCollectionEntries } from "../src/grid/sources/content-source";
 import { entryReferrers } from "../src/content/referrers";
 import { initLayers } from "../src/ui/layers";
 import { invalidateUsages } from "../src/services/references";
@@ -126,6 +127,8 @@ describe("entries named in a reference field", () => {
     const content = {
       ...CONFIG.content,
       notes: { format: "json", schema: { properties: { refs } }, source: "./content/notes/" },
+      // Entries kept in a store are not files, so there is nothing here to read.
+      remote: { schema: { properties: { refs } }, source: "./content/remote/", store: "db" },
       prices: {
         schema: {
           properties: { who: { items: { $ref: "#/content/authors" }, type: "array" } },
@@ -144,6 +147,7 @@ describe("entries named in a reference field", () => {
       },
     );
     expect(await entryReferrers("content/authors/bo.json")).toEqual(["Loaf", "one", "second"]);
+    expect(await readCollectionEntries("remote")).toEqual([]);
   });
 });
 

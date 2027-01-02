@@ -30,21 +30,19 @@ function pointsAt(field: ContentTypeSchemaField | undefined, target: string): bo
 
 /** Whether `value`, read as `field` declares it, holds one of `ids` in a reference to `target`. */
 function holds(
-  field: ContentTypeSchemaField | undefined,
+  field: ContentTypeSchemaField,
   value: EntryFields[string],
   target: string,
   ids: Set<string>,
 ): boolean {
-  if (!field) {
-    return false;
-  }
   if (referenceTarget(field) === target) {
     return isString(value) && ids.has(value);
   }
-  if (field.items) {
+  const each = field.items;
+  if (each) {
     // A CSV cell holds a list as one line of text.
     const items = isString(value) ? parseListLine(value) : value;
-    return Array.isArray(items) && items.some((item) => holds(field.items, item, target, ids));
+    return Array.isArray(items) && items.some((item) => holds(each, item, target, ids));
   }
   const members = field.properties;
   return (
@@ -77,11 +75,6 @@ export async function entryReferrers(path: string): Promise<string[]> {
   if (target === null || target === PAGES_COLLECTION) {
     return [];
   }
-  const info = collectionInfo(target);
-  const ext = info?.exts.find((candidate) => path.endsWith(candidate));
-  if (!info || !ext) {
-    return [];
-  }
   const sources = collectionNames()
     .map((name) => ({ fields: referenceFields(name, target), name }))
     .filter((source) => source.fields.length > 0);
@@ -89,7 +82,10 @@ export async function entryReferrers(path: string): Promise<string[]> {
     return [];
   }
   // The build's id is the `idField` value when there is one; the picker writes the file's name.
-  const ids = new Set([entryStem(path), await heldId(target, path, info.def.idField)]);
+  const ids = new Set([
+    entryStem(path),
+    await heldId(target, path, collectionInfo(target)?.def.idField),
+  ]);
   ids.delete("");
   const found = new Set<string>();
   for (const { fields, name } of sources) {

@@ -401,6 +401,16 @@ describe("form dispatch", () => {
     expect(m.patches).toContainEqual({ empty: undefined });
   });
 
+  test("emptying a JSON box removes the property only once the field is left", async () => {
+    const m = await mountForm({ properties: { data: { type: "object" } } }, { data: { a: 1 } });
+    type(control(m, "data", "json-text"), "");
+    await settle(700);
+    expect(m.patches).toEqual([]);
+    commit(control(m, "data", "json-text"), "");
+    await flush(4);
+    expect(m.patches).toEqual([{ data: undefined }]);
+  });
+
   test("string placeholder prefers default, falls back to examples", async () => {
     const m = await mountForm(
       {
