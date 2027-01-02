@@ -497,6 +497,110 @@ describe("editing a field", () => {
   });
 });
 
+// ─── Order, and fields that entries hold values for ──────────────────────────
+
+describe("the order of fields", () => {
+  test("a field is left as it was when the entries cannot be checked", async () => {
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: async () => {
+        throw new Error("no disk");
+      },
+    };
+    const m = await mountBuilder({ properties: { a: { type: "string" } } }, { ctx });
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    await m.settle();
+    expect(m.patches).toEqual([]);
+    expect(shows(fieldPart(m, "a", "field-name"))).toBe("a");
+  });
+
+  const three = () => ({
+    properties: {
+      a: { type: "string" },
+      b: { properties: { x: { type: "string" }, y: { type: "string" } }, type: "object" },
+      c: { type: "string" },
+    },
+    required: ["c"],
+    type: "object",
+  });
+
+  test("a move past an end, and a rename of a field gone meanwhile, write nothing", async () => {
+    const answers: ((go: boolean) => void)[] = [];
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    };
+    const m = await mountBuilder(three(), { ctx });
+    // The button is disabled, so this is the event reaching the action all the same.
+    pointer(fieldPart(m, "a", "field-up"), "click");
+    await m.settle();
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    setAndFire(nestedPart(m, "b", "x", "field-name"), "ex");
+    await m.settle();
+    m.handle.update({
+      ctx,
+      key: "schema",
+      onChange: (next) => {
+        m.patches.push(next);
+      },
+      schema: { format: "json-schema", type: "object" },
+      value: { properties: { b: { properties: {}, type: "object" } }, type: "object" },
+    });
+    for (const answer of answers) {
+      answer(true);
+    }
+    await m.settle();
+    expect(answers).toHaveLength(2);
+    expect(m.patches).toEqual([]);
+  });
+
+  test("the arrows move a field and a sub-field, and stop at the ends", async () => {
+    const m = await mountBuilder(three());
+    pointer(part(fieldPart(m, "c", "field-up"), "control"), "click");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["a", "c", "b"]);
+    pointer(part(fieldPart(m, "a", "field-down"), "control"), "click");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["c", "a", "b"]);
+    pointer(part(nestedPart(m, "b", "y", "field-up"), "control"), "click");
+    await m.settle();
+    const { properties: subFields } = objectSchema(schemaOf(m).properties.b);
+    expect(Object.keys(subFields)).toEqual(["y", "x"]);
+    expect(part(fieldPart(m, "c", "field-up"), "control").hasAttribute("disabled")).toBe(true);
+    expect(part(fieldPart(m, "b", "field-down"), "control").hasAttribute("disabled")).toBe(true);
+    expect(schemaOf(m).required).toEqual(["c"]);
+  });
+
+  test("a rename or delete the person turns down leaves the schema alone", async () => {
+    const asked: [string[], string | null][] = [];
+    let answer = false;
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: async (path, to) => {
+        asked.push([path, to]);
+        return answer;
+      },
+    };
+    const m = await mountBuilder(three(), { ctx });
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    pointer(part(nestedPart(m, "b", "x", "field-delete"), "control"), "click");
+    await m.settle();
+    expect(m.patches).toEqual([]);
+    answer = true;
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["title", "b", "c"]);
+    expect(asked).toEqual([
+      [["a"], "title"],
+      [["b", "x"], null],
+      [["a"], "title"],
+    ]);
+  });
+});
+
 // ─── References ──────────────────────────────────────────────────────────────
 
 describe("reference fields", () => {

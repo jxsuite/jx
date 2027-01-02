@@ -99,7 +99,7 @@ describe("entries named in a reference field", () => {
   test("the rename prompt says the reference is not updated", async () => {
     const message = await renamePromptMessage("content/authors/bo.json");
     expect(message).toContain("1 entry names it in a reference field (second).");
-    expect(message).toContain("is not updated");
+    expect(message).toContain("update this once the entry is renamed");
   });
 
   test("a reference holding the target's idField value is found, as is the file's name", async () => {

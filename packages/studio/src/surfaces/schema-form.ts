@@ -67,6 +67,8 @@ export interface SchemaFormCellView {
   value: string;
   checked: boolean;
   options: SurfaceOption[];
+  /** A text cell holding something that cannot be saved; the field's error line says why. */
+  invalid?: boolean;
 }
 
 /** One item of an array-of-objects field. */

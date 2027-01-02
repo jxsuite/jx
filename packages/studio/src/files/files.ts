@@ -83,6 +83,7 @@ import { runActiveReported, runReported } from "../commands/run-reported";
 import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
 import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
+import { collectionKeyOfPath, PAGES_COLLECTION } from "../content/content-collections";
 import { componentTagClash } from "./components";
 import { closeDeletedTabs } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
@@ -2345,10 +2346,13 @@ export async function settleRename(from: string, to: string, report: RenameResul
  * @returns What the refactor pass rewrote.
  */
 export async function commitRename(from: string, to: string): Promise<RenameResult> {
+  // Read before the move: afterwards nothing answers to the old name.
+  const repoint = await planEntryRepoint(from);
   if (storeFileRef(from) !== null) {
     const moved = await moveStoreFile(from, to);
     rekeyTabs(from, to);
     await settleRename(from, to, moved);
+    void repoint?.(to);
     return moved;
   }
   markLocalMutation(from, to);
@@ -2369,7 +2373,30 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
   }
   rekeyTabs(from, to);
   await settleRename(from, to, report);
+  // Asked once the rename has landed, and not waited on: the caller reports the rename now.
+  void repoint?.(to);
   return report;
+}
+
+/** What to offer the entries that name `from`, when it is a collection entry that others name. */
+async function planEntryRepoint(from: string): Promise<((to: string) => Promise<void>) | null> {
+  const collection = collectionKeyOfPath(from);
+  if (collection === null || collection === PAGES_COLLECTION) {
+    return null;
+  }
+  try {
+    // Dynamic: the reference reader imports the grid modules, which import this one.
+    const { planRepoint } = await import("../content/referrers");
+    return await planRepoint(from);
+  } catch (error) {
+    // Unreadable collections must not stop a rename, but the person should know nothing was offered.
+    notify.warn("Could not check which entries name this one.", {
+      detail: errorMessage(error),
+      path: from,
+      source: "Files",
+    });
+    return null;
+  }
 }
 
 /** Re-key the open tab of `from`, and of everything inside it when it is a folder, to `to`. */

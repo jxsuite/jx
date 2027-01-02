@@ -645,7 +645,7 @@ function referrerLine(ids: string[], verb: UsageVerb): string {
   const then =
     verb === "delete"
       ? "The reference will point at nothing."
-      : "The reference is not updated, so change it there afterwards.";
+      : "You can update this once the entry is renamed.";
   return `${who} it in a reference field (${shown}). ${then}`;
 }
 

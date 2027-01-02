@@ -22,6 +22,7 @@
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { notify } from "../services/notify";
 import { referenceTarget, registerFormControl } from "./schema-form";
 import {
   BLANK_FIELD,
@@ -269,6 +270,11 @@ function fieldView(
   };
 }
 
+/** Which of a row's two move buttons have nowhere to go. */
+function ends(at: number, count: number) {
+  return { downDisabled: at === count - 1, upDisabled: at === 0 };
+}
+
 /** A property map with one key renamed, rebuilt in place so a rename never reorders the list. */
 function renameKey<T>(properties: Record<string, T>, from: string, to: string): void {
   const next: Record<string, T> = {};
@@ -337,9 +343,13 @@ function mountSchemaBuilder(
       addRequired: ui.add.required,
       addState: ui.addOpen ? "open" : "closed",
       addType: ui.add.type,
-      fields: Object.entries(schema.properties ?? {}).map(([key, property]) =>
-        fieldView(ui, key, property, required.includes(key), rows.length > 0),
-      ),
+      fields: Object.entries(schema.properties ?? {}).map(([key, property], at, all) => {
+        const view = fieldView(ui, key, property, required.includes(key), rows.length > 0);
+        for (const [index, child] of view.children.entries()) {
+          Object.assign(child, ends(index, view.children.length));
+        }
+        return Object.assign(view, ends(at, all.length));
+      }),
       formatOptions: FORMAT_ROWS,
       targets: rows,
       typeOptions: TYPE_ROWS,
@@ -387,6 +397,47 @@ function mountSchemaBuilder(
     ui.echo = null;
     latest.onChange(clone);
     redraw();
+  };
+
+  /** Make a change that existing entries may hold values for, once the reader has agreed to it. */
+  const guarded = (path: string[], to: string | null, change: () => void): void => {
+    const ask = latest.ctx.confirmFieldChange;
+    if (!ask) {
+      change();
+      return;
+    }
+    void ask(path, to).then(
+      (go) => {
+        if (go) {
+          change();
+        } else {
+          refuse();
+        }
+      },
+      (error) => {
+        refuse();
+        notify.error("Could not check the entries, so the field was left as it was.", {
+          detail: errorMessage(error),
+          source: "Content",
+        });
+      },
+    );
+  };
+
+  /** Swap a property with its neighbour, keeping the rest of the order. */
+  const moveKey = <T>(properties: Record<string, T>, key: string, step: number): boolean => {
+    const entries = Object.entries(properties);
+    const from = entries.findIndex(([name]) => name === key);
+    const to = from + step;
+    if (from === -1 || to < 0 || to >= entries.length) {
+      return false;
+    }
+    entries.splice(to, 0, ...entries.splice(from, 1));
+    for (const name of Object.keys(properties)) {
+      delete properties[name];
+    }
+    Object.assign(properties, Object.fromEntries(entries));
+    return true;
   };
 
   /** The parent object a nested edit is about, or `undefined` when it has gone underneath. */
@@ -473,54 +524,86 @@ function mountSchemaBuilder(
       ui.add = { ...BLANK_FIELD };
       redraw();
     },
-    removeField(key) {
+    moveField(key, step) {
+      write((next) => moveKey(next.properties, key, step));
+      surface.focusMove(`[data-field="${CSS.escape(key)}"]`, step);
+    },
+    moveNested(parent, key, step) {
       write((next) => {
-        if (!next.properties[key]) {
-          return false;
-        }
-        delete next.properties[key];
-        next.required = next.required.filter((name) => name !== key);
-        return true;
+        const members = parentOf(next, parent)?.properties;
+        return members ? moveKey(members, key, step) : false;
+      });
+      surface.focusMove(
+        `[data-field="${CSS.escape(parent)}"] [data-nested="${CSS.escape(key)}"]`,
+        step,
+      );
+    },
+    removeField(key) {
+      guarded([key], null, () => {
+        write((next) => {
+          if (!next.properties[key]) {
+            return false;
+          }
+          delete next.properties[key];
+          next.required = next.required.filter((name) => name !== key);
+          return true;
+        });
       });
     },
     removeNested(parent, key) {
-      write((next) => {
-        const holder = parentOf(next, parent);
-        if (!holder?.properties?.[key]) {
-          return false;
-        }
-        delete holder.properties[key];
-        if (holder.required) {
-          holder.required = holder.required.filter((name) => name !== key);
-        }
-        return true;
+      guarded([parent, key], null, () => {
+        write((next) => {
+          const holder = parentOf(next, parent);
+          if (!holder?.properties?.[key]) {
+            return false;
+          }
+          delete holder.properties[key];
+          if (holder.required) {
+            holder.required = holder.required.filter((name) => name !== key);
+          }
+          return true;
+        });
       });
     },
     renameField(key, value) {
       say(nameId(key), value);
       const name = toCamelCase(value.trim());
-      write((next) => {
-        if (!next.properties[key] || !name || name === key || next.properties[name]) {
-          return false;
-        }
-        renameKey(next.properties, key, name);
-        next.required = next.required.map((entry) => (entry === key ? name : entry));
-        return true;
+      const { properties } = source();
+      if (!properties?.[key] || !name || name === key || properties[name]) {
+        refuse();
+        return;
+      }
+      guarded([key], name, () => {
+        write((next) => {
+          if (!next.properties[key] || next.properties[name]) {
+            return false;
+          }
+          renameKey(next.properties, key, name);
+          next.required = next.required.map((entry) => (entry === key ? name : entry));
+          return true;
+        });
       });
     },
     renameNested(parent, key, value) {
       say(nameId(nestedId(parent, key)), value);
       const name = toCamelCase(value.trim());
-      write((next) => {
-        const holder = parentOf(next, parent);
-        if (!holder?.properties?.[key] || !name || name === key || holder.properties[name]) {
-          return false;
-        }
-        renameKey(holder.properties, key, name);
-        if (holder.required) {
-          holder.required = holder.required.map((entry) => (entry === key ? name : entry));
-        }
-        return true;
+      const members = source().properties?.[parent]?.properties;
+      if (!members?.[key] || !name || name === key || members[name]) {
+        refuse();
+        return;
+      }
+      guarded([parent, key], name, () => {
+        write((next) => {
+          const holder = parentOf(next, parent);
+          if (!holder?.properties?.[key] || holder.properties[name]) {
+            return false;
+          }
+          renameKey(holder.properties, key, name);
+          if (holder.required) {
+            holder.required = holder.required.map((entry) => (entry === key ? name : entry));
+          }
+          return true;
+        });
       });
     },
     setFormat(key, value) {

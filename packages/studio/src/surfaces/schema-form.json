@@ -723,6 +723,9 @@
                                       "placeholder": {
                                         "$ref": "$map/item/label"
                                       },
+                                      "invalid": {
+                                        "$ref": "$map/item/invalid"
+                                      },
                                       "size": "sm"
                                     },
                                     "oninput": {

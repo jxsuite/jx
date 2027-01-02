@@ -27,6 +27,7 @@ import { applyHoldFilter, holdSwitch, includingHeld } from "../../content/hold-s
 import type { HoldBearer } from "../../content/hold-state";
 import { getGridController } from "../grid-controller";
 import { markLocalMutation, markLocalWrite } from "../../files/fs-events";
+import { isCollabPath } from "../../collab/collab-state";
 import {
   defaultContentFormat,
   documentExtensions,
@@ -121,6 +122,90 @@ async function readEntryRecord(path: string, text: string): Promise<EntryRecord>
 export interface UnreadableEntry {
   path: string;
   error: string;
+}
+
+/**
+ * Write one entry with its fields changed, keeping what the change does not touch, and answer the
+ * record as it now stands. `change` is given every field and answers the ones to keep.
+ */
+async function saveEntry(
+  path: string,
+  entry: EntryRecord,
+  change: (fields: EntryFields) => EntryFields,
+): Promise<EntryRecord> {
+  const platform = getPlatform();
+  if (entry.formatName === JSON_FORMAT) {
+    // A JSON entry is its document, and the file keeps its layout.
+    const next = change(entry.document);
+    const text = serializeJson(next, entry.layout ?? null);
+    markLocalWrite(path, text);
+    await platform.writeFile(path, text);
+    return { ...entry, document: next, frontmatter: jsonFields(next), rawText: text };
+  }
+  const frontmatter = change(entry.frontmatter);
+  const doc = entry.document;
+  const fullDoc = { ...frontmatter, ...doc, children: doc.children ?? [] };
+  // The entry's own text, so only the changed keys are re-spelled.
+  const text = await formatSerialize(entry.formatName, fullDoc, {
+    mode: "roundtrip",
+    source: entry.rawText,
+  });
+  markLocalWrite(path, text);
+  await platform.writeFile(path, text);
+  return { ...entry, frontmatter, rawText: text };
+}
+
+/**
+ * Write a text edit in place of a re-serialization, when the edited text reads back as exactly the
+ * changed fields. It keeps what a serializer cannot: a renamed key's place and its comments.
+ */
+async function saveRespelled(
+  path: string,
+  entry: EntryRecord,
+  change: (fields: EntryFields) => EntryFields,
+  respell?: (text: string) => string,
+): Promise<boolean> {
+  if (!respell || entry.formatName === JSON_FORMAT) {
+    return false;
+  }
+  const text = respell(entry.rawText);
+  const read = await readEntryRecord(path, text);
+  if (JSON.stringify(read.frontmatter) !== JSON.stringify(change(entry.frontmatter))) {
+    return false;
+  }
+  markLocalWrite(path, text);
+  await getPlatform().writeFile(path, text);
+  return true;
+}
+
+/**
+ * Change the fields of one entry file from outside a grid: a field renamed across a collection, a
+ * reference that follows a renamed entry. Refuses an entry open with unsaved changes, and reloads a
+ * clean open tab. Refuses one that is being co-edited.
+ */
+export async function rewriteEntryFields(
+  path: string,
+  change: (fields: EntryFields) => EntryFields,
+  respell?: (text: string) => string,
+): Promise<void> {
+  const openTab = openTabFor(path);
+  if (openTab?.doc.dirty) {
+    throw new Error("Open in a tab with unsaved changes");
+  }
+  // The shared document would write its own copy back over the file.
+  if (isCollabPath(path)) {
+    throw new Error("Open with collaborators");
+  }
+  await loadFormats().catch(() => {});
+  const entry = await readEntryRecord(path, await getPlatform().readFile(path));
+  if (!(await saveRespelled(path, entry, change, respell))) {
+    await saveEntry(path, entry, change);
+  }
+  if (openTab) {
+    // Dynamic import: files.ts imports the grid modules, so a static one would be a cycle.
+    const { reloadFileInTab } = await import("../../files/files");
+    await reloadFileInTab(path);
+  }
 }
 
 /** A collection's grid source, which also says which of its entries it could not read. */
@@ -248,6 +333,7 @@ async function listCollectionFiles(info: CollectionInfo): Promise<string[]> {
  */
 export async function readCollectionEntries(
   typeName: string,
+  onUnreadable?: (path: string) => void,
 ): Promise<{ path: string; fields: EntryFields; label?: string }[]> {
   await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
   const info = collectionInfo(typeName);
@@ -271,6 +357,7 @@ export async function readCollectionEntries(
       const record = await readEntryRecord(path, await platform.readFile(path));
       return { fields: record.frontmatter, path };
     } catch {
+      onUnreadable?.(path);
       return null;
     }
   });
@@ -611,46 +698,19 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
     entry: EntryRecord,
     patches: { field: string; value: GridCellValue }[],
   ): Promise<void> => {
-    const platform = getPlatform();
-    const frontmatter = { ...entry.frontmatter };
-    for (const patch of patches) {
-      if (patch.value === null) {
-        delete frontmatter[patch.field];
-      } else {
-        frontmatter[patch.field] = patch.value;
-      }
-    }
-    if (entry.formatName === JSON_FORMAT) {
-      // A JSON entry is its document: a cleared cell drops the key, and the file keeps its layout.
-      const next: EntryFields = { ...entry.document };
+    const patched = (fields: EntryFields): EntryFields => {
+      const next: EntryFields = { ...fields };
       for (const patch of patches) {
+        // A cleared cell drops the key.
         if (patch.value === null) {
           delete next[patch.field];
         } else {
           next[patch.field] = patch.value;
         }
       }
-      const text = serializeJson(next, entry.layout ?? null);
-      markLocalWrite(path, text);
-      await platform.writeFile(path, text);
-      entries.set(path, {
-        ...entry,
-        document: next,
-        frontmatter: jsonFields(next),
-        rawText: text,
-      });
-      return;
-    }
-    const doc = entry.document;
-    const fullDoc = { ...frontmatter, ...doc, children: doc.children ?? [] };
-    // The entry's own text, so only the patched keys are re-spelled.
-    const text = await formatSerialize(entry.formatName, fullDoc, {
-      mode: "roundtrip",
-      source: entry.rawText,
-    });
-    markLocalWrite(path, text);
-    await platform.writeFile(path, text);
-    entries.set(path, { ...entry, frontmatter, rawText: text });
+      return next;
+    };
+    entries.set(path, await saveEntry(path, entry, patched));
   };
 
   return {

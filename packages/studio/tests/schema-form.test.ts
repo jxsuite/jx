@@ -1025,6 +1025,28 @@ describe("array-of-objects fields", () => {
       expect(m.patches).toEqual([{ hold: [rule] }]);
     });
 
+    test("keeps unparsable text in the cell and says why, until it parses", async () => {
+      const m = await mountForm(rulesSchema, { hold: [rule] }, { withRerender: true });
+      const input = whenInput(m);
+      commit(input, '{ "hidden": ');
+      await flush(4);
+      expect(row(m, "hold").textContent).toContain("in row 1 is not valid JSON.");
+      expect(input).toHaveProperty("value", '{ "hidden": ');
+      commit(input, '{ "hidden": true }');
+      await flush(4);
+      expect(row(m, "hold").textContent).not.toContain("is not valid JSON");
+      expect(m.patches.at(-1)).toEqual({ hold: [{ label: "Draft", when: { hidden: true } }] });
+    });
+
+    test("removing the row drops its unparsable text", async () => {
+      const m = await mountForm(rulesSchema, { hold: [rule, rule] }, { withRerender: true });
+      commit(whenInput(m), "{");
+      await flush(4);
+      pointer(row(m, "hold").querySelector('[part="row-remove"] [part="control"]')!, "click");
+      await m.repaint({ hold: [rule] }, { withRerender: true });
+      expect(row(m, "hold").textContent).not.toContain("is not valid JSON");
+    });
+
     test("clearing the cell clears the member", async () => {
       const m = await mountForm(rulesSchema, { hold: [rule] });
       commit(whenInput(m), "");
