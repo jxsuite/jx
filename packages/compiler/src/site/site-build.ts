@@ -183,7 +183,7 @@ import {
   assertExpressionRules,
 } from "../shared.ts";
 import type { ComponentPrerenderContext, SlottedChild, StaticChild } from "../shared.ts";
-import { SLOT_ATTR } from "@jxsuite/runtime";
+import { SLOT_ATTR, isDeclarationAtRule, isKeyframesAtRule } from "@jxsuite/runtime";
 import { lowerSiteState, resolvePrototypes } from "./prototype-resolver.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
@@ -2619,7 +2619,7 @@ async function compilePage(
   const slotRules: string[] = [];
   const slotCounter = { n: 0 };
   for (const child of slotStyled) {
-    collectStyles(child, slotRules, slotMedia, "", slotCounter, "jxs", { origin: "slot" });
+    collectStyles(child, slotRules, slotMedia, "", slotCounter, "jxs");
   }
 
   // Compile the document using the existing compiler
@@ -3114,30 +3114,7 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
         return [expandMapTemplate(child, scope)];
       });
     } else if (k === "style" && isNonNullObject(template.style)) {
-      const style: JxStyle = { ...template.style };
-      for (const [sk, sv] of Object.entries(style)) {
-        /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
-        const bound = readRowRef(sv as JxDocumentValue, scope);
-        if (!bound.kept) {
-          if (bound.value === undefined) {
-            delete style[sk];
-          } else {
-            /* SAFETY: a row template is authored JSON, so each of its members is a document value. */
-            style[sk] = inertValue(bound.value) as string;
-          }
-        } else if (isTemplateString(sv)) {
-          const row = evaluateMapTemplate(sv, scope);
-          if (row.absent) {
-            delete style[sk];
-            continue;
-          }
-          /* SAFETY: template evaluation yields a substituted scalar for the declaration it was
-             written as, and the style compilers interpolate declaration values into CSS text. */
-          const resolved = row.value as string | number | undefined;
-          style[sk] = inertValue(resolved) ?? sv;
-        }
-      }
-      node.style = style;
+      node.style = expandRowStyle(template.style, scope);
     } else if (k === "attributes" && isNonNullObject(template.attributes)) {
       const attrs = { ...template.attributes };
       for (const [ak, av] of Object.entries(attrs)) {
@@ -3210,6 +3187,52 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     }
   }
   return node;
+}
+
+/**
+ * A copy of a row's style with every value that names the row resolved against it, at every depth:
+ * the row's scope exists only while the build expands the list, so no later stage could resolve
+ * one. A value the row lacks is removed and one that does not resolve keeps its source. A
+ * declaration-body at-rule and `@keyframes` are left as written, as the style pass reads neither
+ * from an element (spec.md §9.2). Inside a nested block, a resolved value holding `<` is left out:
+ * it is not text a declaration block carries.
+ *
+ * @param {JxStyle} style
+ * @param {JxScope} scope - The row's scope
+ * @param {boolean} [nested] - Inside a selector or at-rule block
+ * @returns {JxStyle}
+ */
+function expandRowStyle(style: JxStyle, scope: JxScope, nested = false): JxStyle {
+  /* SAFETY: a row template is authored JSON, so each member of its style is a document value. */
+  const members = style as Record<string, JxDocumentValue>;
+  const out: Record<string, JxDocumentValue> = {};
+  for (const [key, value] of Object.entries(members)) {
+    if (isDeclarationAtRule(key) || isKeyframesAtRule(key)) {
+      out[key] = value;
+      continue;
+    }
+    const bound = readRowRef(value, scope);
+    if (!bound.kept) {
+      if (bound.value !== undefined && !(nested && String(bound.value).includes("<"))) {
+        /* SAFETY: `readRowRef` returns only text, numbers and booleans. */
+        out[key] = inertValue(bound.value) as JxDocumentValue;
+      }
+    } else if (isTemplateString(value)) {
+      const row = evaluateMapTemplate(value, scope);
+      if (!row.absent && !(nested && String(row.value).includes("<"))) {
+        /* SAFETY: template evaluation yields a substituted scalar for the declaration it was
+           written as, and the style compilers interpolate declaration values into CSS text. */
+        out[key] = (inertValue(row.value) as JxDocumentValue | null) ?? value;
+      }
+    } else if (isNonNullObject(value) && !isRef(value) && !Array.isArray(value)) {
+      /* SAFETY: a non-ref object inside a style is a nested selector or at-rule block. */
+      out[key] = expandRowStyle(value as JxStyle, scope, true) as JxDocumentValue;
+    } else {
+      out[key] = value;
+    }
+  }
+  /* SAFETY: every key is `style`'s own, and each value is the authored one or its substitution. */
+  return out as JxStyle;
 }
 
 /** What one row template came to: its value, and whether the row lacks what it reads. */
@@ -3756,23 +3779,24 @@ function expandComponents(
     }
 
     /*
-     * Resolve template-string host styles against the instance (per-instance values like
-     * background-image). The page's style pass gives the result a class rule; a nested instance
-     * gets the same values inline, from the same resolver (`renderComponentInstance` in shared.ts).
+     * The values this instance gives the definition's reactive host style (per-instance values like
+     * a mask image). The component sheet reads each through a custom property (spec.md §9.1), so
+     * they are declarations of those properties: the page's style pass puts them in the rule for
+     * the instance's handle, and a nested instance sets the same ones inline, from the same
+     * resolver (`renderComponentInstance` in shared.ts). They come first, so the instance's own
+     * declarations win where the two collide (spec.md §9.6).
      *
-     * Resolved whether or not the instance passes props: a template declaration is a reactive one
-     * and `pushStyleRules` drops it from the component stylesheet, so the value resolved here is
-     * the ONLY place it reaches a static page. This used to be guarded on `$props`, which left an
-     * instance that took the definition's defaults with no host style at all — no size, no mask —
-     * while the same instance one level down had them.
+     * Resolved whether or not the instance passes props: the sheet reads the property either way,
+     * so an instance that takes the definition's defaults gets the defaults.
      */
     const instanceScope = buildInstanceScope(def, props);
-    const resolvedStyle = resolveHostStyle(def.style, instanceScope);
-    if (Object.keys(resolvedStyle).length > 0) {
-      /* SAFETY: every value in `resolvedStyle` replaces a template-string declaration of
-         `def.style`, and the page style pass interpolates declaration values into CSS text, so the
-         merged object is a style in every way the build reads one. */
-      node.style = { ...node.style, ...resolvedStyle } as JxStyle;
+    const hostVars = Object.entries(resolveHostStyle(def.style, tagName, instanceScope));
+    if (hostVars.length > 0) {
+      // A resolved value is data: the page's style pass must not read a `${` in it as a template.
+      node.style = {
+        ...Object.fromEntries(hostVars.map(([name, value]) => [name, inertValue(value)])),
+        ...node.style,
+      };
     }
 
     /* The definition's root attributes, resolved against the instance and written over the

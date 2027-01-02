@@ -9,6 +9,7 @@ import {
   observedAttrHelperSource,
   observedDefaultsSource,
   propSupplyHelperSource,
+  styleVariable,
   takeDroppedReactiveStyles,
 } from "../src/shared";
 import { emitElementModule } from "../src/targets/compile-element";
@@ -382,7 +383,19 @@ describe("compileElement — templates", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(content).toContain("color: ${s.active ? 'red' : 'gray'}");
+    const name = styleVariable("test-dyn-style-0", "${state.active ? 'red' : 'gray'}");
+    expect(content).toContain(`style="${name}: \${s.active ? 'red' : 'gray'}"`);
+  });
+
+  test("a child's $ref style value is a variable in its style attribute", async () => {
+    const result = await compileElement({
+      children: [{ style: { ":hover": { color: { $ref: "#/state/ink" } } }, tagName: "div" }],
+      state: { ink: "red" },
+      tagName: "test-ref-style",
+    });
+
+    const name = styleVariable("test-ref-style-0", { $ref: "#/state/ink" });
+    expect(result.files[0]!.content).toContain(`style="${name}: \${s.ink}"`);
   });
 
   test("event handlers from $ref", async () => {
@@ -502,7 +515,10 @@ describe("compileElement — templates", () => {
     });
 
     const { content } = result.files[0]!;
-    expect(unguarded(content)).toContain('style="color: ${$map.item}"');
+    // Every row shares the template's one rule and sets its own value.
+    const name = styleVariable("test-map-style-0", "${$map.item}");
+    expect(unguarded(content)).toContain(`style="${name}: \${$map.item}"`);
+    expect(content).not.toContain('style="color:');
   });
 
   test("mapped array as a member among sibling children (wrapper-less)", async () => {
@@ -821,22 +837,72 @@ describe("compileElement — $src imports", () => {
 // ─── Dynamic styles on host element ─────────────────────────────────────────
 
 describe("compileElement — dynamic host styles", () => {
-  test("template strings in host style emit effect", async () => {
+  test("a reactive host value sets its variable", () => {
     const content = emitElementModule(
       {
         children: [],
         state: { theme: "blue" },
-        style: { color: "${state.theme}", display: "flex" },
+        style: { ":hover": { color: "${state.theme}" }, display: "flex" },
         tagName: "test-dyn-host",
       },
       "TestDynHost",
       [],
     );
 
+    const name = styleVariable("test-dyn-host", "${state.theme}");
     expect(content).toContain("effect(() => {");
-    expect(content).toContain("this.style['color'] = `${this.state.theme}`");
-    // Static 'display: flex' should NOT be in the dynamic effect
-    expect(content).not.toContain("this.style['display']");
+    expect(content).toContain(
+      `this.style.setProperty("${name}", String((this.state.theme) ?? ""));`,
+    );
+    // Every declaration is the component sheet's: the module writes none on the host.
+    expect(content).not.toContain("this.style['");
+  });
+
+  test("a host custom property goes through a variable an instance's rule can outrank", () => {
+    const content = emitElementModule(
+      {
+        state: { face: "serif" },
+        style: { "--rowFace": "${state.face}" },
+        tagName: "test-prop-host",
+      },
+      "TestPropHost",
+      [],
+    );
+    expect(content).toContain(
+      `this.style.setProperty("${styleVariable("test-prop-host", "${state.face}")}", String((this.state.face) ?? ""));`,
+    );
+    expect(content).not.toContain('setProperty("--rowFace"');
+  });
+
+  test("a host $ref, and a template mixing text, are set", () => {
+    const content = emitElementModule(
+      {
+        state: { face: "serif", size: 4 },
+        style: { fontFamily: { $ref: "#/state/face" }, height: "${state.size}px" },
+        tagName: "test-ref-host",
+      },
+      "TestRefHost",
+      [],
+    );
+    const face = styleVariable("test-ref-host", { $ref: "#/state/face" });
+    const height = styleVariable("test-ref-host", "${state.size}px");
+    expect(content).toContain(`this.style.setProperty("${face}", String(this.state.face ?? ""));`);
+    expect(content).toContain(
+      `this.style.setProperty("${height}", String(\`\${this.state.size}px\` ?? ""));`,
+    );
+  });
+
+  test("a host template that hands state to a helper binds it", () => {
+    const content = emitElementModule(
+      {
+        state: { size: 4 },
+        style: { height: "${String(Object.keys(state).length)}px" },
+        tagName: "test-bare-host",
+      },
+      "TestBareHost",
+      [],
+    );
+    expect(content).toContain("const state = this.state;");
   });
 });
 
@@ -2475,7 +2541,7 @@ describe("compileElement — the binding table (compiler.md §4.3)", () => {
     expect(module).toContain('.items="${s.items}"');
     expect(module).toContain('.hidden="${s.loading}"');
     expect(module).toContain('class="${s.cls}"');
-    expect(module).toContain('style="color: ${s.c}"');
+    expect(module).toMatch(/style="--jx-s[0-9a-z]+: \$\{s\.c\}"/);
     expect(module).toContain(
       "aria-expanded=\"${__jxAttrText('aria-expanded', s.open) ?? nothing}\"",
     );
@@ -2797,7 +2863,7 @@ describe("compileElement — style handles (spec.md §9.2)", () => {
 
   test("a dropped reactive declaration is recorded once", () => {
     const doc: JsonObject = {
-      children: [{ style: { ":hover": { color: "${state.c}" } }, tagName: "p" }],
+      children: [{ style: { "@property --x": { "initial-value": "${state.c}" } }, tagName: "p" }],
       state: { c: "red" },
       tagName: "x-el",
     };

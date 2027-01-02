@@ -31,7 +31,7 @@ import {
   enumeratedAttrNames,
   COOKIE_HOST_PREFIX,
   COOKIE_SECURE_PREFIX,
-  camelToKebab,
+  hashCss,
   isSingleExpression,
   mappedListItems,
 } from "@jxsuite/runtime";
@@ -2220,37 +2220,27 @@ export function cloneValue<T>(value: T): T {
 // ─── HTML building ────────────────────────────────────────────────────────────
 
 /**
- * The inline `style` declarations of one node: its template-string entries, resolved against
- * `scope`. Everything else in a `style` object is a stylesheet rule (`collectStyles` gives it a
- * class handle), so only a per-instance value is written on the element.
+ * The inline `style` declarations of one node: the custom properties its rules read their reactive
+ * values through, resolved against `scope`. Custom properties, never a declaration: every
+ * declaration is a stylesheet rule (`collectStyles` gives it a class handle).
  *
  * @param {JxStyle | null | undefined} style
  * @param {JxScope | null} scope
- * @returns {string} `prop: value; prop: value`, or "" when nothing resolves
+ * @param {string | undefined} key - The element's style handle ({@link styleHandleOf})
+ * @param {boolean} [literal] - The node is spliced data, whose values are written as they stand
+ * @returns {string} `--name: value; --name: value`, or "" when nothing resolves
  */
 export function inlineStyleDeclarations(
   style: JxStyle | null | undefined,
   scope: JxScope | null,
+  key: string | undefined,
   literal = false,
 ): string {
-  if (!style || !scope) {
+  if (!scope) {
     return "";
   }
-  return Object.entries(style)
-    .filter(
-      ([k, v]) =>
-        !k.startsWith(":") &&
-        !k.startsWith(".") &&
-        !k.startsWith("&") &&
-        !k.startsWith("[") &&
-        !k.startsWith("@") &&
-        isTemplateString(v),
-    )
-    .map(([k, v]) => {
-      const value = literal ? v : resolveStaticValue(v, scope);
-      return value == null ? null : `${camelToKebab(k)}: ${value}`;
-    })
-    .filter(Boolean)
+  return resolveInlineStyle(style, key, scope, {}, literal)
+    .map(([name, value]) => `${name}: ${value}`)
     .join("; ");
 }
 
@@ -2431,10 +2421,10 @@ function serializeAttr(name: string, text: string, bare: boolean): string {
  *
  * @param {JxElement | JxMutableNode} def
  * @param {JxScope | null} scope
- * @param {string} [hostStyle] - Declarations resolved by the caller against ANOTHER scope, folded
- *   into the same `style` attribute after the node's own. A nested component instance is the one
- *   caller: its own `style` resolves against the parent's scope, while the definition's host style
- *   resolves against the instance's, and an element cannot carry two `style` attributes.
+ * @param {string} [hostStyle] - Custom properties resolved by the caller against ANOTHER scope,
+ *   folded into the same `style` attribute after the node's own. A nested component instance is the
+ *   one caller: its own `style` resolves against the parent's scope, while the definition's host
+ *   style resolves against the instance's, and an element cannot carry two `style` attributes.
  * @returns {string}
  * @docs framework/concepts/elements
  */
@@ -2517,6 +2507,18 @@ export function buildAttrs(def: JxElement | JxMutableNode, scope: JxScope | null
     writeProperty(key, members[key]);
   }
 
+  /* The variables the element's rules read, then the ones a nested instance's host is given: one
+     element carries them in a single `style` attribute. */
+  const variables = [
+    inlineStyleDeclarations(def.style, scope, styleHandleOf(def), literal),
+    hostStyle,
+  ]
+    .filter(Boolean)
+    .join("; ");
+  /* An author's own `attributes.style` joins them, after them. A second `style` attribute is one the
+     parser discards, and the author's is literal text at inline precedence (spec.md §9.1). */
+  let authorStyle = "";
+
   let rest = "";
   if (def.attributes) {
     for (const [k, v] of Object.entries(def.attributes)) {
@@ -2525,6 +2527,10 @@ export function buildAttrs(def: JxElement | JxMutableNode, scope: JxScope | null
         continue;
       }
       const value = resolve(v);
+      if (variables && k.toLowerCase() === "style") {
+        authorStyle = isString(value) ? value : "";
+        continue;
+      }
       /**
        * A boolean is the attribute's PRESENCE or its text, depending on which family HTML puts the
        * attribute in — `booleanAttrValue` owns that judgement, and the runtime asks it the same
@@ -2572,16 +2578,11 @@ export function buildAttrs(def: JxElement | JxMutableNode, scope: JxScope | null
     out += serialized;
   }
 
-  // The host declarations go last: in one `style` attribute the later declaration of a property
-  // Wins, and the page walk gives the definition's resolved host style the same precedence over an
-  // Instance's own (`{ ...node.style, ...resolvedStyle }`), so the two paths agree.
-  const inline = [inlineStyleDeclarations(def.style, scope, literal), hostStyle]
-    .filter(Boolean)
-    .join("; ");
+  const inline = [variables, authorStyle].filter(Boolean).join("; ");
   if (inline) {
     /*
-     * Escaped like every other attribute. Both halves carry values a template string resolved
-     * from data — a `background-image: url("…")` host style reads its target from a prop — and a
+     * Escaped like every other attribute. The variables carry values a template string resolved
+     * from data — a host's `mask-image: url("…")` reads its target from a prop — and a
      * `"` in that data would otherwise end the attribute and hand the rest of the value to the
      * parser as attributes. The HTML parser decodes `&quot;` before the CSS parser sees the
      * declaration, so `url(&quot;…&quot;)` renders exactly as `url("…")`, and `rewriteHtmlBase`
@@ -2756,6 +2757,126 @@ export function colorSchemePrePaintScript(): string {
  */
 export type StyleTreeOptions = Pick<CssBuildOptions, "host" | "shadowTree">;
 
+// ─── Style variables (spec.md §9.1) ───────────────────────────────────────────
+
+/** One custom property an element sets inline: its name, and the value it is set from. */
+export interface InlineStyleSource {
+  name: string;
+  value: string | JxRef;
+}
+
+/**
+ * The custom property a reactive value is read through. The name depends only on the element's
+ * style handle (a component host's is its tag name) and the value's source, so the component sheet,
+ * the prerender, the element module and the page module agree on it without sharing any state, and
+ * neither call order nor `$media` can shift it.
+ *
+ * @param {string} key - The element's handle, or the host's tag name
+ * @param {string | JxRef} value - A `${…}` template, or a `$ref`
+ * @returns {string}
+ * @docs framework/concepts/styling
+ */
+export function styleVariable(key: string, value: string | JxRef): string {
+  return `--jx-s${hashCss(`${key}\u0000${isString(value) ? value : value.$ref}`)}`;
+}
+
+/** Whether a style object holds a reactive value at any depth. Most hold none. */
+function holdsReactiveValue(value: JxStyle | JxStyle[keyof JxStyle] | null): boolean {
+  return (
+    isTemplateString(value) ||
+    isRef(value) ||
+    (isNonNullObject(value) && Object.values(value).some((member) => holdsReactiveValue(member)))
+  );
+}
+
+/**
+ * The builder's answer for a reactive value, the static form of the runtime's indirection (spec.md
+ * §9.6): the rule reads a custom property, and `sink` lists what the element must set. A custom
+ * property in a rule targeting the element itself is set under the author's own name and adds no
+ * declaration, except on a component's `host`, where an inline value would outrank the rule an
+ * instance writes. A declaration-body at-rule has no element to set anything on, so `onDrop` is
+ * told.
+ */
+function styleVariableResolver(
+  key: string,
+  sink: InlineStyleSource[],
+  onDrop: (property: string, value: string | JxRef, path: readonly string[]) => void,
+  host: boolean,
+): NonNullable<CssBuildOptions["resolveValue"]> {
+  return (property, value, target, site) => {
+    if (target === "unscoped") {
+      onDrop(property, value, site.path);
+      return null;
+    }
+    // A component's host keeps the indirection: an instance's rule has to be able to outrank it.
+    const own = !host && target === "self" && property.startsWith("--");
+    const name = own ? property : styleVariable(key, value);
+    // A name is set once. The last value written under it wins, as the runtime's later effect does.
+    const at = sink.findIndex((source) => source.name === name);
+    sink.splice(at === -1 ? sink.length : at, 1, { name, value });
+    if (own) {
+      return null;
+    }
+    // A host's custom property with no value still inherits, as it does where nothing declares it.
+    const fallback = host && target === "self" && property.startsWith("--") ? ", inherit" : "";
+    return `var(${name}${fallback})`;
+  };
+}
+
+/**
+ * What an element sets for its `style` object: every custom property its rules read, and every
+ * reactive custom property of its own. These are the only way an emitter learns what to write.
+ *
+ * @param {JxStyle | null | undefined} style
+ * @param {string | null | undefined} key - The element's handle, or the host's tag name
+ * @param {Pick<CssBuildOptions, "host">} [tree] - Set for a component's host, whose keys the sheet
+ *   resolves against the host (spec.md §16.6)
+ * @returns {InlineStyleSource[]}
+ */
+export function inlineStyleSources(
+  style: JxStyle | null | undefined,
+  key: string | null | undefined,
+  tree: Pick<CssBuildOptions, "host"> = {},
+): InlineStyleSource[] {
+  const sink: InlineStyleSource[] = [];
+  if (style && key && holdsReactiveValue(style)) {
+    buildStyleRules(style, {
+      ...tree,
+      resolveValue: styleVariableResolver(key, sink, () => null, tree.host !== undefined),
+      scope: key,
+    });
+  }
+  return sink;
+}
+
+/**
+ * {@link inlineStyleSources} with each value resolved against a build-time scope. A value the scope
+ * cannot resolve is left out, so the declaration reads an unset property.
+ *
+ * @param {JxStyle | null | undefined} style
+ * @param {string | null | undefined} key
+ * @param {JxScope | null} scope
+ * @param {Pick<CssBuildOptions, "host">} [tree]
+ * @param {boolean} [literal] - The style is spliced data: a string is written as it stands and
+ *   never evaluated (spec.md §8.4)
+ * @returns {[name: string, value: string][]}
+ */
+export function resolveInlineStyle(
+  style: JxStyle | null | undefined,
+  key: string | null | undefined,
+  scope: JxScope | null,
+  tree: Pick<CssBuildOptions, "host"> = {},
+  literal = false,
+): [name: string, value: string][] {
+  return inlineStyleSources(style, key, tree).flatMap(({ name, value }): [string, string][] => {
+    let resolved: unknown = isString(value) ? value : null;
+    if (!literal) {
+      resolved = resolveStaticValue(value, scope);
+    }
+    return resolved === null || resolved === undefined ? [] : [[name, String(resolved)]];
+  });
+}
+
 /**
  * Push the rules one style object becomes, scoped to `selector`: each rule's text, and above it the
  * comment a static build writes for a block that carries a `$description` (spec.md §9.2).
@@ -2766,46 +2887,43 @@ export type StyleTreeOptions = Pick<CssBuildOptions, "host" | "shadowTree">;
  * one emitted `selector → @media` but only ever ONE selector level inside an at-rule group, so
  * `@media → .card → :hover` was silently lost, while the runtime dropped the opposite order.
  *
- * Template-string and `$ref` values are omitted rather than resolved: a compiled page's CSS is
- * static by construction, and the runtime writes those declarations at render time.
+ * A template-string or `$ref` value is never resolved into the sheet: the rule reads it through a
+ * custom property ({@link styleVariable}) that whatever writes the element sets, so the sheet stays
+ * static and a state block or a breakpoint can still override it (spec.md §9.1).
  *
  * @param {string[]} rules
  * @param {JxStyle} style
  * @param {string | null} selector - The scope, or null for a bare declaration-body at-rule
  * @param {Record<string, string>} mediaQueries
- * @param {StyleTreeOptions & { origin?: "element" | "slot" | null }} [options] - Which tree the
- *   rules are written into, and whose drops are recorded: `origin` defaults to `"element"`, and
- *   `null` records nothing (a pass that only stamps classes and discards its rules)
+ * @param {StyleTreeOptions & { key?: string }} [options] - Which tree the rules are written into,
+ *   and what the variables are named for (`key`, the selector unless given)
  */
 function pushStyleRules(
   rules: string[],
   style: JxStyle,
   selector: string | null,
   mediaQueries: Record<string, string>,
-  options: StyleTreeOptions & { origin?: "element" | "slot" | null } = {},
+  options: StyleTreeOptions & { key?: string } = {},
 ) {
-  const { origin = "element", ...tree } = options;
+  const { key = selector ?? "", ...tree } = options;
   for (const rule of buildStyleRules(style, {
     ...tree,
     mediaQueries,
-    /* Records what a STATIC build drops, and returns `null` so it drops exactly as before. A base
-       `${…}` string on an element or a component host is CARRIED, not dropped: the build resolves
-       it where a build-time scope exists (`resolveDocTemplates`, `inlineStyleDeclarations`,
-       `resolveHostStyle`) and otherwise the compiled element binds it (the `:style.` binding and
-       `emitStyleString`). Every other reactive value, a base `{ $ref }` included, reaches no
-       target, which is what this reports. */
-    resolveValue: (property, value, _target, site) => {
-      if (origin === null || (origin === "element" && site.path.length === 0 && isString(value))) {
-        return null;
-      }
-      return recordDroppedReactive({
-        origin,
-        path: site.path,
-        property,
-        selector,
-        source: isString(value) ? value : value.$ref,
-      });
-    },
+    // Only a value no element can carry is recorded: the warning the build prints (spec.md §9.3).
+    resolveValue: styleVariableResolver(
+      key,
+      [],
+      (property, value, path) => {
+        recordDroppedReactive({
+          origin: "element",
+          path,
+          property,
+          selector,
+          source: isString(value) ? value : value.$ref,
+        });
+      },
+      tree.host !== undefined,
+    ),
     scope: selector,
   })) {
     rules.push(commentedRuleText(rule));
@@ -2813,7 +2931,7 @@ function pushStyleRules(
 }
 
 /** Where a dropped reactive declaration was authored. */
-export type DroppedStyleOrigin = "element" | "slot" | "project";
+export type DroppedStyleOrigin = "element" | "project";
 
 /** One reactive style declaration a built page lacks. */
 export interface DroppedReactiveStyle {
@@ -2877,14 +2995,12 @@ export function droppedReactiveStyleMessage(
   const rest = files.length > 3 ? ` and ${files.length - 3} more` : "";
   const remedy = {
     element:
-      "A built page carries a reactive style value only as a `${…}` template in an element's own " +
-      "base style, so give this one a static value or move it there.",
+      "A declaration-body at-rule (`@font-face`, `@property`, `@counter-style`, `@position-try`) " +
+      "belongs to the whole document, so it has no element to carry a value that changes. Give it " +
+      "a static value.",
     project:
       "The project's style block becomes the site stylesheet with no state to read, so it takes " +
       "static values only, and `jx validate` refuses this one.",
-    slot:
-      "Content passed into a component's slot is rendered once, at build time, and this value " +
-      "could not be resolved then.",
   }[entry.origin];
   return (
     `The built page lacks the reactive style declaration \`${entry.property}: ${entry.source}\`` +
@@ -4215,9 +4331,8 @@ export function authorClassValue(def: JxElement | JxMutableNode): JxDocumentValu
  * @param {{ n: number }} [counterArg]
  * @param {string} [prefix] - Names the sheet that holds the rules: `jx`, `jxs`, or a component's
  *   tag
- * @param {{ shadowTree?: boolean; origin?: "element" | "slot" | null }} [options] - Set
- *   `shadowTree` for nodes inside a shadow root; `origin` names whose drops are recorded (default
- *   `"element"`, `null` records none)
+ * @param {Pick<StyleTreeOptions, "shadowTree">} [options] - Set `shadowTree` for nodes inside a
+ *   shadow root
  */
 export function collectStyles(
   def: StyleScopeNode | string,
@@ -4226,18 +4341,13 @@ export function collectStyles(
   _parentSel = "",
   counterArg?: { n: number },
   prefix = "jx",
-  options: Pick<StyleTreeOptions, "shadowTree"> & { origin?: "element" | "slot" | null } = {},
+  options: Pick<StyleTreeOptions, "shadowTree"> = {},
 ) {
   const counter = counterArg ?? { n: 0 };
   walkStyleScopes(def, (node) => {
     if (node.style) {
-      pushStyleRules(
-        rules,
-        node.style,
-        `.${handleFor(node, counter, prefix)}`,
-        mediaQueries,
-        options,
-      );
+      const handle = handleFor(node, counter, prefix);
+      pushStyleRules(rules, node.style, `.${handle}`, mediaQueries, { ...options, key: handle });
     }
   });
 }
@@ -4697,26 +4807,14 @@ export function observedAttributeProps(
 }
 
 /**
- * Resolved host declarations by (camelCase) property: each is what its template read from the
- * instance's scope.
+ * What an instance's host is given, by custom property: each value is what its template or `$ref`
+ * read from the instance's scope.
  */
-export type ResolvedHostStyle = Record<string, JxScope[string]>;
+export type ResolvedHostStyle = Record<string, string>;
 
 /** A definition's root attributes, resolved against one instance. */
 export type ResolvedHostAttributes = Record<string, JxAttributeValue>;
 
-/**
- * The definition's host `style` entries that depend on the instance, resolved against it.
- *
- * Only template-string values are per-instance (`maskImage: "${'var(--icon-' + state.name +
- * ')'}"`); a literal declaration is in the component's stylesheet already. This is the resolution
- * the page walk performs for a page-level instance, extracted so a nested instance gets the same
- * one.
- *
- * @param {JxStyle | null | undefined} style - The definition's `style`
- * @param {JxScope} scope - The instance's scope (`buildInstanceScope`)
- * @returns {ResolvedHostStyle}
- */
 /**
  * A definition's root `attributes` as an instance's host carries them at build time (spec.md
  * §16.1): each value resolved against the instance's scope, so the prerendered host already holds
@@ -4747,19 +4845,24 @@ export function resolveHostAttributes(attributes: JxElement["attributes"], scope
   return resolved;
 }
 
+/**
+ * The custom properties one instance's host sets so the component sheet's rules read the
+ * definition's reactive values (spec.md §9.1), resolved against the instance. A literal declaration
+ * is in the component's stylesheet already. This is the resolution the page walk performs for a
+ * page-level instance, shared so a nested instance gets the same one.
+ *
+ * @param {JxStyle | null | undefined} style - The definition's `style`
+ * @param {string} tagName - The definition's tag, which names the host's variables in either shadow
+ *   mode
+ * @param {JxScope} scope - The instance's scope (`buildInstanceScope`)
+ * @returns {ResolvedHostStyle}
+ */
 export function resolveHostStyle(
   style: JxStyle | null | undefined,
+  tagName: string,
   scope: JxScope,
 ): ResolvedHostStyle {
-  return Object.fromEntries(
-    Object.entries(style ?? {}).flatMap(([prop, value]) => {
-      if (!isTemplateString(value)) {
-        return [];
-      }
-      const val = resolveStaticValue(value, scope);
-      return val == null ? [] : [[prop, val] as const];
-    }),
-  );
+  return Object.fromEntries(resolveInlineStyle(style, tagName, scope, { host: "light" }));
 }
 
 /**
@@ -5063,9 +5166,9 @@ export function renderStaticNode(
  *   whose definition has a slot carries `data-jx-slots` and brackets each group, so its element
  *   recovers what it was given when it upgrades (`captureSlotted` in the runtime).
  * - Shadow mode: a declarative shadow root with the stylesheet link inside it (spec.md §16.6).
- * - Host style: the definition's template-string entries resolved against the INSTANCE, written on
- *   the element — the page walk's `resolvedStyle` in inline form, since there is no page stylesheet
- *   to append a class rule to from here.
+ * - Host style: the definition's reactive values resolved against the INSTANCE and set on the
+ *   element as custom properties the component sheet reads — the page walk's `hostVars` in inline
+ *   form, since there is no page stylesheet to append a class rule to from here.
  * - `data-jx-props` when the instance is not static, so the props survive the element's re-render
  *   on upgrade (compiler.md §4.4); `data-jx-static` / `data-jx-prerendered` by the same predicate.
  *
@@ -5152,8 +5255,8 @@ function renderComponentInstance(
     innerHTML = renderInner(def, instanceScope, fill, nested);
   }
 
-  const hostStyle = Object.entries(resolveHostStyle(def.style, instanceScope))
-    .map(([prop, value]) => `${camelToKebab(prop)}: ${value}`)
+  const hostStyle = Object.entries(resolveHostStyle(def.style, tag, instanceScope))
+    .map(([name, value]) => `${name}: ${value}`)
     .join("; ");
 
   // The element as the page walk would leave it: props consumed, children rendered, stamped. A
@@ -5536,7 +5639,8 @@ export function buildComponentCSS(
     "display" in own ? own : { display: "block", ...own },
     scope,
     mediaQueries,
-    tree,
+    // The host's variables are named for its tag in either mode, never for `:host`.
+    { ...tree, key: tagName },
   );
 
   if (doc) {

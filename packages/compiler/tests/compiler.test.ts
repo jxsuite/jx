@@ -450,6 +450,17 @@ describe("compile — dynamic documents (custom element tagName → element targ
     expect(html).toContain('src="./my-counter.js"');
   });
 
+  test("a reactive host style gets a rule keyed on the tag, which the module's variable feeds", async () => {
+    const { files, html } = await compile({
+      state: { c: "red" },
+      style: { color: "${state.c}" },
+      tagName: "my-tint",
+    });
+    // The page's host element carries no handle, so a rule on one could never reach it.
+    const [, name] = /my-tint \{ display: block; color: var\((--jx-s[0-9a-z]+)\) \}/.exec(html)!;
+    expect(files[0]!.content).toContain(`this.style.setProperty("${name}",`);
+  });
+
   test("custom element module contains class definition", async () => {
     const { files } = await compile({
       state: { x: { default: 1, type: "integer" } },
@@ -763,7 +774,10 @@ describe("runCli", () => {
     const srcPath = join(fixDir, "page.json");
     writeFileSync(
       srcPath,
-      JSON.stringify({ style: { ":hover": { color: "${state.c}" } }, tagName: "p" }),
+      JSON.stringify({
+        style: { "@property --x": { "initial-value": "${state.c}" } },
+        tagName: "p",
+      }),
     );
     const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
     const writeSpy = spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -771,7 +785,7 @@ describe("runCli", () => {
       await runCli(srcPath);
       expect(warnSpy.mock.calls).toHaveLength(1);
       const message = String(warnSpy.mock.calls[0]![0]);
-      expect(message).toContain("`color: ${state.c}`");
+      expect(message).toContain("`initial-value: ${state.c}`");
       expect(message).toContain(srcPath);
     } finally {
       warnSpy.mockRestore();
