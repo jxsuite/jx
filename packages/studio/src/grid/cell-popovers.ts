@@ -103,7 +103,7 @@ export async function openCellValuePopover(args: CellPopoverArgs): Promise<void>
       const draw = (shown: string) => {
         mountMediaPicker(host, column.field, shown, (picked) => {
           pick(picked);
-          draw(picked.trim());
+          draw(picked);
         });
       };
       draw(current);

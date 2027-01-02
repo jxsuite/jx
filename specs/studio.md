@@ -2330,7 +2330,7 @@ The slot is still free, and change review did not take it. A comparison's own ch
 
 > **Status: Implemented.**
 
-Any long operation opens an Activity entry: a title, a status line, an ordered step list, a streaming log, and **Cancel** when the caller supplies one. An entry outlives the operation, so a failure is inspectable after the fact instead of only while a modal is up. An operation that is usually instant opens its entry only once it has run long enough to be noticed (a Library scan, a grid save), so the finished entries the list keeps are not spent on work nobody waited for; one that ends sooner leaves no entry, and its failure is the same Problem the entry would have raised.
+Any long operation opens an Activity entry: a title, a status line, an ordered step list, a streaming log, and **Cancel** when the caller supplies one. An entry outlives the operation, so a failure is inspectable after the fact instead of only while a modal is up. An operation that is usually instant opens its entry only once it has run long enough to be noticed (a Library scan, a grid save), so the finished entries the list keeps are not spent on work nobody waited for; one that ends sooner leaves no entry, and its failure is the same Problem the entry would have raised. A grid save's Problem comes down when that grid next saves with nothing refused, and when the grid closes.
 
 `fail()` does not render an error view of its own — it raises a Problem carrying the log as detail. This is the inversion the section exists for: the progress modal used to be the **only** surface in Studio with a real error view, and it was reachable from four call sites.
 

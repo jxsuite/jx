@@ -168,7 +168,12 @@ function pageRange(controller: GridController): string {
 }
 
 /** "4 rows", or "1 of 4 rows" while a filter box is holding some back. */
-function countLabel({ shown, total }: GridController["state"]): string {
+function countLabel(controller: GridController): string {
+  const { shown } = controller.state;
+  // Unsaved new rows are on screen and can be filtered, so they count. A server page is not the table.
+  const total = controller.source.capabilities.remotePaging
+    ? controller.state.total
+    : controller.effectiveRows().length;
   const rows = `row${total === 1 ? "" : "s"}`;
   return shown !== null && shown < total ? `${shown} of ${total} ${rows}` : `${total} ${rows}`;
 }
@@ -185,7 +190,7 @@ function projectPanel(controller: GridController): GridPanelView {
   return {
     canDelete: controller.source.capabilities.delete === true,
     canInsert: controller.source.capabilities.insert === true,
-    countLabel: countLabel(state),
+    countLabel: countLabel(controller),
     countState: state.loading ? "loading" : state.error ? "error" : "total",
     editDisabled: state.saving,
     error: state.error ?? "",

@@ -466,6 +466,34 @@ describe("save", () => {
     expect(problems.filter((p) => p.key === "grid.save")).toEqual([]);
   });
 
+  test("undoing the refused edit and saving takes its problem down", async () => {
+    installMockPlatform();
+    const { problems } = await import("../src/services/notify");
+    const source = stubSource({
+      commit: (batch) => ({
+        cells: batch.cells.map((c) => ({ field: c.field, ok: false, rowKey: c.rowKey })),
+        deletes: [],
+        inserts: [],
+      }),
+    });
+    const controller = createGridController(openGridTab(), source);
+    await controller.load();
+    controller.buffer.setCell("a", "title", "X");
+    await controller.save();
+    problems.push({
+      at: 0,
+      id: "p",
+      key: "grid.save",
+      message: "x",
+      severity: "error",
+      tier: "problem",
+    });
+
+    controller.buffer.undo();
+    await controller.save();
+    expect(problems.filter((p) => p.key === "grid.save")).toEqual([]);
+  });
+
   describe("a save that runs long", () => {
     /** A stand-in clock, typed as the global it replaces. */
     const stubSetTimeout = (

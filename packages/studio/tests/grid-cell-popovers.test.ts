@@ -14,11 +14,11 @@ import { initLayers } from "../src/ui/layers";
 import type { StudioFormat } from "../src/format/format-host";
 import type { GridColumn } from "../src/grid/grid-source";
 
+/** Every value the picker was asked to show, in order. */
+const shown: string[] = [];
 /* The real media picker drags in caches/timers — a stub input keeps the contract observable. It is
    MOUNTED into the island host now rather than returned as a template, which is the seam the picker
    gained when it became a document; the double is what proves this module reaches that seam. */
-/** Every value the picker was asked to show, in order. */
-const shown: string[] = [];
 void mock.module("../src/ui/media-picker.js", () => ({
   mountMediaPicker: (
     host: HTMLElement,
@@ -211,7 +211,8 @@ describe("openCellValuePopover — image", () => {
     shown.length = 0;
     input.value = " /img/b.png ";
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(shown).toEqual(["/img/b.png"]);
+    // As typed: a redraw that trimmed it would eat the space in a half-typed file name.
+    expect(shown).toEqual([" /img/b.png "]);
   });
 
   test("the media picker is mounted into the island the document drew", async () => {
