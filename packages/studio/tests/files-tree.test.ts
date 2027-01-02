@@ -1332,6 +1332,25 @@ describe("rename flow", () => {
     expect(problems.map((problem) => problem.message)).toEqual([]);
   });
 
+  test("a rename that could not carry the component's tag says so", async () => {
+    await seededTree({ "pages/index.json": "{}" });
+    const platform = getPlatform();
+    const rename = platform.renameFile.bind(platform);
+    platform.renameFile = async (from, to) => ({
+      ...(await rename(from, to)),
+      tagSkipped: 'Tag "my-card" left unchanged',
+    });
+
+    const { field, wrapper } = await openRenameDialog("pages/index.json");
+    field.value = "home.json";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    resetNotifications();
+    wrapper.dispatchEvent(new Event("confirm"));
+    await flush();
+
+    expect(toasts.at(-1)?.message).toEndWith('. Tag "my-card" left unchanged');
+  });
+
   test("renaming a folder takes the tabs and the selection inside it along", async () => {
     const { handle } = await seededTree({
       "assets/deep.json": "{}",

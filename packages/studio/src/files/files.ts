@@ -83,6 +83,7 @@ import { runActiveReported, runReported } from "../commands/run-reported";
 import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
 import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
+import { componentTagClash } from "./components";
 import { closeDeletedTabs } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
@@ -2209,7 +2210,7 @@ async function showRenameFileDialog(
   const promptOptions: PromptDialogOptions = {
     confirmLabel: "Rename",
     select: "stem",
-    validate: (v) => renameRefusal(path, v, taken),
+    validate: (v) => renameRefusal(path, v, taken) || componentTagClash(path, v),
     value: currentName,
   };
   if (message !== undefined) {
@@ -2253,6 +2254,12 @@ export function renameStatus(newName: string, report: RenameResult): string {
  */
 export function notifyMoveOutcome(headline: string, report: RenameResult, path: string): void {
   const stuck = report.errors ?? [];
+  // A rename that could not carry the tag leaves the component under its old name: say so.
+  if (stuck.length === 0 && report.tagSkipped !== undefined) {
+    // In the message itself: a toast shows no detail line.
+    notify.warn(`${headline}. ${report.tagSkipped}`, { path, source: "Files" });
+    return;
+  }
   if (stuck.length === 0) {
     notify.success(headline);
     return;
@@ -2805,11 +2812,8 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
       } catch (error) {
         /* A rename or a delete ends the path's collaboration room, and rejoining re-reads it before
            the tab is re-keyed or closed. This window took the file away: nothing to report. */
-        if (
-          tab.documentPath !== path ||
-          ![...workspace.tabs.values()].includes(tab) ||
-          isLeaving(path)
-        ) {
+        const gone = tab.documentPath !== path || ![...workspace.tabs.values()].includes(tab);
+        if (diskText === "" && (gone || isLeaving(path))) {
           return;
         }
         // A tab that never read takes the file's new text: there is no document to keep.

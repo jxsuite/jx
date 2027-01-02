@@ -38,7 +38,7 @@
  */
 
 import { openMenu } from "../surfaces/menu";
-import type { MenuRowProjection } from "../surfaces/menu";
+import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import { nothing } from "lit-html";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
@@ -526,6 +526,8 @@ function openPath(path: string): void {
   void import("../files/files").then(({ openFileInTab }) => openFileInTab(path));
 }
 
+let _componentMenu: MenuHandle | null = null;
+
 /**
  * A component card's menu. A package component has no file here, so it has no menu either.
  *
@@ -556,8 +558,16 @@ function openComponentMenu(tagName: string, x: number, y: number): void {
   const files = (act: "renameFile" | "deleteFile") => {
     void import("../files/files").then((module) => module[act](entry, repaint));
   };
-  openMenu({
+  /* Closed by this module first: every menu of a region shares one layer slot, so a second right
+     click would otherwise let the first menu's dismissal clear the new one too. */
+  _componentMenu?.close();
+  _componentMenu = openMenu({
     label: "Component actions",
+    onClosed: (handle) => {
+      if (_componentMenu === handle) {
+        _componentMenu = null;
+      }
+    },
     origin: { x, y },
     region: "site",
     rows: [

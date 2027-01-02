@@ -21,7 +21,9 @@ import type { CommandArgValues } from "../src/commands/command-args";
 import type { PreviewSnapshot } from "../src/preview-realm/host";
 
 const openFileInTab = mock(async (_path: string) => {});
-void mock.module("../src/files/files", () => ({ openFileInTab }));
+const renameFile = mock(async (_entry: { path: string }) => {});
+const deleteFile = mock(async (_entry: { path: string }) => {});
+void mock.module("../src/files/files", () => ({ deleteFile, openFileInTab, renameFile }));
 
 /** The doubled render: a fresh snapshot per call, so a re-render is a different one. */
 async function renderPreview(path: string): Promise<PreviewSnapshot | undefined> {
@@ -523,6 +525,27 @@ describe("Components", () => {
 
     expect(await rightClick(card!)).toBe(true);
     expect(rows().map((row) => row.dataset.commandId)).toEqual(["open", "rename", "delete"]);
+
+    // A second right click replaces the menu: both share the layer slot.
+    await rightClick(card!);
+    expect(rows().map((row) => row.dataset.commandId)).toEqual(["open", "rename", "delete"]);
+
+    const entry = { name: "site-card.json", path: "components/site-card.json", type: "file" };
+    const choose = async (id: string) => {
+      await rightClick(card!);
+      rows()
+        .find((row) => row.dataset.commandId === id)!
+        .click();
+      await flush(4);
+    };
+    openFileInTab.mockClear();
+    await choose("open");
+    expect(openFileInTab).toHaveBeenCalledWith("components/site-card.json");
+    await choose("rename");
+    expect(renameFile.mock.calls[0]?.[0]).toEqual(entry);
+    expect(deleteFile).not.toHaveBeenCalled();
+    await choose("delete");
+    expect(deleteFile.mock.calls[0]?.[0]).toEqual(entry);
     layers.remove();
   });
 });

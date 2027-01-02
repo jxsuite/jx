@@ -43,6 +43,7 @@ import { openMenu } from "../surfaces/menu";
 import { getPlatform } from "../platform";
 import { projectState } from "../store";
 import { invalidateUsages } from "../services/references";
+import { componentTagClash } from "../files/components";
 import { confirmFileDelete, renamePromptMessage } from "../files/file-ops";
 import { closeDeletedTabs, unsavedLostLine } from "../files/deleted-tabs";
 import { duplicateAsset } from "../files/media-upload";
@@ -886,7 +887,7 @@ async function renameLibraryFile(file: LibraryFile) {
   const prompt: PromptDialogOptions = {
     confirmLabel: "Rename",
     select: "stem",
-    validate: (value) => renameRefusal(path, value, taken),
+    validate: (value) => renameRefusal(path, value, taken) || componentTagClash(path, value),
     value: file.name,
   };
   if (message !== undefined) {
