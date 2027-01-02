@@ -286,6 +286,27 @@ describe("startFsSync beside a project state subscription", () => {
     stop();
   });
 
+  test("a snapshot after a restart names the file it no longer holds as removed", async () => {
+    const host = fakeHost();
+    installMockPlatform({
+      subscribeFileEvents: () => () => {},
+      subscribeProjectState: host.subscribe,
+    });
+    resetStudioState();
+    await host.file("a.json", "d1", "A");
+    const removed: string[] = [];
+    const stop = startFsSync({
+      onFileRemoved: (path) => removed.push(path),
+      renderLeftPanel: () => {},
+    });
+    await settle();
+    host.drop("a.json");
+    host.restart();
+    await settle();
+    expect(removed).toEqual(["a.json"]);
+    stop();
+  });
+
   test("a snapshot after a restart reloads the files it changed, and no directory", async () => {
     const host = fakeHost();
     installMockPlatform({
