@@ -7,7 +7,8 @@
  * and a skip when the file is open in a dirty tab (a clean open tab reloads after the write).
  * Frontmatter re-serializes through the format's roundtrip capability — the same lossy-YAML
  * semantics as saving a single tab. Inserts write a new file from the required Path cell; deletes
- * remove files (never while a tab is open on them).
+ * remove files (never while a tab is open on them). A `.json` file holding an array is many entries,
+ * so it is no row.
  *
  * Collections type their columns from the content-type schema (plus inferred extras found in the
  * data); the pages grid is fully inference-driven.
@@ -249,7 +250,8 @@ export function collectionInfo(typeName: string): CollectionInfo | null {
         ".json");
   // With no format the build reads each file by its own extension (site-architecture.md §6). A
   // Format that cannot write a document holds many records in a file (CSV): deleting its row would
-  // Delete them all, so those files are not rows here.
+  // Delete them all, so those files are not rows here. A `.json` array holds many too, which its
+  // Extension cannot show, so the load drops it.
   const documents = documentExtensions("content").filter((e) => formatByExtension(e, "serialize"));
   const exts = def.format ? [ext] : [...new Set([ext, ".json", ...documents])];
   return { def, dir, ext, exts, name: typeName };
@@ -599,7 +601,10 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
       const failed: UnreadableEntry[] = [];
       const loaded = await mapLimit(files, 32, async (path): Promise<EntryRecord | null> => {
         try {
-          return await readEntryRecord(path, await platform.readFile(path));
+          const record = await readEntryRecord(path, await platform.readFile(path));
+          // The build makes each item of a JSON array its own entry, so a row for the file would
+          // Delete or rewrite them all. It read correctly, so it is not reported either.
+          return Array.isArray(record.document) ? null : record;
         } catch (error) {
           // An unparseable entry is left out rather than failing the whole grid, and SAID: a
           // Collection that lists fewer entries than it holds, silently, is the lie §16 ends.

@@ -113,7 +113,7 @@ A collection grid shows one row per entry file and one column per field of the c
 Saving a collection or pages row keeps the order of the fields, and the exact text of the ones you did not change, comments included. A field you changed is written fresh, so a comment on its line is lost. Clearing a field also removes the comment lines just below it. All of this needs frontmatter written one key per line. If the block is written in braces, saving rewrites all of it, and comments inside it are lost.
 :::
 
-A collection whose entries are JSON files (`format: "json"`) opens here too: each entry's fields are the document's own properties, and a save writes the file back in the layout it was read in, with no frontmatter to rewrite. An entry the grid cannot read is left out of the rows and named in Problems, never dropped silently.
+A collection whose entries are JSON files (`format: "json"`) opens here too: each entry's fields are the document's own properties, and a save writes the file back in the layout it was read in, with no frontmatter to rewrite. An entry the grid cannot read is left out of the rows and named in Problems, never dropped silently. A JSON file that holds an array of entries is not listed either, because one row would stand for all of them. Nothing is wrong with such a file, so Problems does not name it: edit it as a file instead.
 
 ## CSV grids
 
