@@ -84,7 +84,7 @@ import {
   collectFunctionImports,
   emitSrcImports,
   templateValueSource,
-  textValue,
+  blankUnreadableDate,
   bindRow,
   bindingGuardSource,
   guardRowHoles,
@@ -565,7 +565,7 @@ function buildClientNode(
     // One whole expression keeps its type, so a value that is not there writes nothing.
     bindings.set(key, `() => ${textValueSource(def)}`);
     const value = resolveStaticValue(def, context.scope);
-    const text = value == null ? "" : escapeHtml(String(textValue(value)));
+    const text = value == null ? "" : escapeHtml(String(blankUnreadableDate(value)));
     return `<!--jx-text:${key}-->${text}<!--/jx-text-->`;
   }
   if (isNumber(def) || isBoolean(def)) {
@@ -862,10 +862,10 @@ function buildClientElement(
   const contentText = contentPropertyText(source, tag, nextContext.scope);
   if (source.textContent !== undefined && !needsBind) {
     const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeTextContent(tag, String(value));
+    inner = value == null ? "" : escapeTextContent(tag, String(blankUnreadableDate(value)));
   } else if (source.textContent !== undefined && needsBind) {
     const value = scriptCode(source) ?? resolveStaticValue(source.textContent, nextContext.scope);
-    inner = value == null ? "" : escapeTextContent(tag, String(value));
+    inner = value == null ? "" : escapeTextContent(tag, String(blankUnreadableDate(value)));
   } else if (source.innerHTML) {
     // ResolveStaticValue may return null if innerHTML contains `${` from rendered content
     // (e.g., code examples) that isn't an actual template expression. Fall back to raw value.

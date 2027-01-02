@@ -20,7 +20,8 @@
  * **No state is resolved and no translation set is known.** The build evaluates a templated `title`
  * or description against the page's state before a layout reads `$page`, and derives
  * `$page.alternates` from every route of the site. This composes one page from one URL, so a
- * templated title reads as written and `$page.alternates` is absent (site-architecture.md §5.5).
+ * templated title reads as written in `$page.title`, and `$page.alternates` is absent
+ * (site-architecture.md §5.5). The browser tab is the exception: the shell binds it after mount.
  *
  * **`imports` are not rebased.** The build rewrites a project-level relative import onto the page's
  * own directory because the output tree has a different shape from the source tree. This serves the

@@ -3161,3 +3161,18 @@ describe("compileElement — external $switch cases", () => {
     );
   });
 });
+
+describe("a date in a component's text", () => {
+  test("writes nothing when it cannot be read", () => {
+    const source = emitElementModule(
+      {
+        children: [{ tagName: "time", textContent: "${new Date(state.date)}" }],
+        state: { date: { default: "" } },
+        tagName: "x-when",
+      },
+      "XWhen",
+      [],
+    );
+    expect(source).toContain('?? "").replace(/^Invalid Date$/, "")');
+  });
+});

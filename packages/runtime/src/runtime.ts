@@ -1602,6 +1602,24 @@ function evaluateValueTemplate(str: string, state: JxScope): JxScopeValue {
 }
 
 /**
+ * Keep the tab's title on a page's templated `title`, for a host that serves a page without
+ * building it (site-architecture.md §5.5). It follows state that arrives after the mount, and
+ * writes nothing while the template cannot be read.
+ */
+export function bindDocumentTitle(template: string, scope: JxScope): void {
+  bindTemplate(
+    template,
+    () => {
+      const title = shownText(evaluateValueTemplate(template, scope));
+      if (title) {
+        document.title = title;
+      }
+    },
+    () => {},
+  );
+}
+
+/**
  * Evaluate a template against a scope, for editor tooling: the value a binding would write.
  *
  * It is the runtime's own reading, so a tool that shows a template's live value cannot disagree
@@ -2897,7 +2915,7 @@ function bindProperty(
         written = false;
         return;
       }
-      write(asAsset(resolved));
+      write(TEXT_PROPERTIES.has(key) ? shownText(resolved) : asAsset(resolved));
     });
     return;
   }

@@ -2140,7 +2140,7 @@ function readsMarkedState(source: string, runtimeOnly: ReadonlySet<string>): boo
 }
 
 /** A bound text's value as it is written: a date that could not be read is no value (§8.1). */
-export function textValue<T>(value: T): T | "" {
+export function blankUnreadableDate<T>(value: T): T | "" {
   const unreadable =
     value instanceof Date ? Number.isNaN(value.getTime()) : value === "Invalid Date";
   return unreadable ? "" : value;
@@ -4916,7 +4916,7 @@ function renderInner(
         ? node.textContent
         : resolveStaticValue(node.textContent, scope);
     const tag = resolveStaticTagName(node.tagName, scope);
-    return val != null ? escapeTextContent(tag, String(val)) : "";
+    return val != null ? escapeTextContent(tag, String(blankUnreadableDate(val))) : "";
   }
   if (node.innerHTML) {
     const val = literal ? node.innerHTML : resolveStaticValue(node.innerHTML, scope);
@@ -5073,7 +5073,7 @@ export function renderStaticNode(
     if (isTemplateString(node) && scope) {
       const val = evaluateStaticTemplate(node, scope);
       if (val != null) {
-        return escapeHtml(String(val));
+        return escapeHtml(String(blankUnreadableDate(val)));
       }
       /* Inside a component a text child that resolves to nothing renders nothing, as the module's
          first render does and as `textContent` does: the module owns the binding, and its source

@@ -155,7 +155,7 @@ import {
   keepsSlotBrackets,
   escapeStyleText,
   evaluateStaticTemplate,
-  textValue,
+  blankUnreadableDate,
   inheritProjectFormulas,
   isLiteralNode,
   scriptCode,
@@ -3327,7 +3327,10 @@ function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
       isNonNullObject(frame) && "index" in frame ? frame.index : undefined,
       isNonNullObject(frame) && "item" in frame ? frame.item : undefined,
     );
-    return { absent: (value === null || value === undefined) && namesRow(body), value };
+    return {
+      absent: (value === null || value === undefined) && namesRow(body),
+      value: blankUnreadableDate(value),
+    };
   } catch {
     return { absent: false, value: null };
   }
@@ -3395,7 +3398,7 @@ function resolveDocTemplates(
     delete node.innerHTML;
   }
   if (isTemplateString(node.innerHTML)) {
-    const resolved = textValue(evaluateStaticTemplate(node.innerHTML, scope));
+    const resolved = blankUnreadableDate(evaluateStaticTemplate(node.innerHTML, scope));
     if (resolved != null) {
       // Encode any remaining `${` as HTML entities so the compile phase won't
       // Re-interpret them as template expressions. After resolution, any `${` in the
@@ -3418,7 +3421,7 @@ function resolveDocTemplates(
   const text = node.textContent;
   // A script's code is not a template (spec.md §23.2): its `${` is JavaScript's.
   if (isTemplateString(text) && scriptCode(node) === null) {
-    const resolved = textValue(evaluateStaticTemplate(text, scope));
+    const resolved = blankUnreadableDate(evaluateStaticTemplate(text, scope));
     if (isString(resolved) && resolved.includes("${")) {
       // The resolved value is data (an excerpt, a heading, a title) that happens to contain `${`, not
       // A template. Left as `textContent` the compile phase would read it as one again and bind it
@@ -3502,7 +3505,7 @@ function resolveDocTemplates(
         continue;
       }
       if (isTemplateString(child)) {
-        const resolved = textValue(evaluateStaticTemplate(child, scope));
+        const resolved = blankUnreadableDate(evaluateStaticTemplate(child, scope));
         if (Array.isArray(resolved)) {
           /* SAFETY: a child template that yields an array stands for the children it splices in,
              which are content: `markLiteral` keeps every template in them text. */

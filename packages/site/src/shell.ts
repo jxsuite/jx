@@ -110,9 +110,9 @@ export function pageShell(page: ComposedPage, options: ShellOptions): string {
   /* A templated title reads the page's state, which only exists once the page is mounted. */
   let mount = `await Jx(JSON.parse(source), document.body, { base: ${JSON.stringify(options.base)} });`;
   if (page.titleTemplate !== undefined) {
-    names.push("evaluateTemplateValue");
+    names.push("bindDocumentTitle");
     const template = JSON.stringify(page.titleTemplate).replaceAll("<", String.raw`\u003c`);
-    mount = `const scope = ${mount}\ntry {\n  const title = evaluateTemplateValue(${template}, scope);\n  if (title) document.title = title;\n} catch {}`;
+    mount = `const scope = ${mount}\nbindDocumentTitle(${template}, scope);`;
   }
   const imports = names.join(", ");
   const style = options.styleUrl

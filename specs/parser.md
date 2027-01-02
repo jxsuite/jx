@@ -164,7 +164,7 @@ Coercion per the content-type schema: `number` strips currency symbols/commas (`
 
 **`load` says what it reads past**, naming the file and line. A quote that never closes puts every later row inside one cell, so it is an error. A column named twice, a row with more or fewer values than the header, a value in a `number` column that is not a number, and a value in a `boolean` column other than `true` or `false` are warnings (the first ten of a file, then a count), and the rows load as `parse` reads them. A blank line is not a row problem. The source file is never changed.
 
-**Other content files are named the same way.** A JSON syntax error and a YAML front matter error name their line, both in a build and where Studio parses the file. A JSON file, or an item of a JSON list, that is not an object is an error. A Markdown file that opens front matter and never closes it is a warning, because its fields are read as body text.
+**Other content files are named the same way.** A JSON syntax error and a YAML front matter error name their line in a build. Studio names the line of a front matter error too. A JSON file, or an item of a JSON list, that is not an object is an error. A Markdown file that opens front matter and never closes it is a warning, because its fields are read as body text.
 
 ---
 

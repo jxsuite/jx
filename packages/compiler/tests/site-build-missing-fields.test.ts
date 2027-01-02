@@ -94,6 +94,15 @@ function scaffold() {
           textContent: "${new Date(state.entry.data.date).toLocaleDateString('en-US')}",
         },
         { children: ["${new Date(state.entry.data.date)}"], id: "posted-child", tagName: "span" },
+        {
+          children: {
+            $prototype: "Array",
+            items: [{ name: "undated" }],
+            map: { tagName: "li", textContent: "${new Date(item.date).toLocaleDateString()}" },
+          },
+          id: "rows",
+          tagName: "ul",
+        },
         { tagName: "h1", textContent: "${state.entry.data.title}" },
         { id: "author", tagName: "span", textContent: "${state.entry.data.author}" },
         { children: ["${state.entry.data.date}"], id: "date", tagName: "time" },
@@ -221,6 +230,7 @@ describe("a built entry page with fields missing", () => {
     const { document, html } = await open("work/bare");
     expect(document.querySelector("#posted")!.textContent).toBe("");
     expect(document.querySelector("#posted-child")!.textContent).toBe("");
+    expect(document.querySelector("#rows li")!.textContent).toBe("");
     expect(html).not.toContain("Invalid Date");
   });
 
