@@ -22,7 +22,7 @@ code:
 
 `bunx jx build` turns a project into an ordinary folder of web files. The output is standard static HTML, CSS, and JS, deployable anywhere, and an optional adapter adds the platform-specific pieces for hosts that run a server.
 
-Run it from the project root (or pass the root as an argument). `--verbose` prints per-route progress; `--no-clean` skips wiping the output directory first. The other CLI commands are covered in [the jx CLI](/docs/framework/build/cli).
+Run it from the project root (or pass the root as an argument). A build of more than 100 pages says how many there are and how far it has got, every 100 pages. `--verbose` prints per-route progress; `--no-clean` skips wiping the output directory first. The other CLI commands are covered in [the jx CLI](/docs/framework/build/cli).
 
 ## The dist/ contract
 

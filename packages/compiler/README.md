@@ -14,9 +14,15 @@ bun add @jxsuite/compiler
 
 ## CLI
 
+The [CLI reference](https://jxsuite.com/docs/framework/build/cli) describes each command.
+
 ```bash
-# Build a site from project.json
-jx build [project-root] [--verbose] [--no-clean]
+jx build [root]          # Build the site to dist/
+jx dev [root]            # Build, serve and reload on save
+jx preview [root]        # Serve the built dist/
+jx schema [root]         # Write project.schema.json and document.schema.json
+jx validate [root]       # Check the whole project
+jx --help                # Every command and option
 ```
 
 ## API
