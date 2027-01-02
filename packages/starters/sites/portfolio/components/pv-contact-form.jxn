@@ -13,7 +13,6 @@ pv-contact-form {
             borderRadius "0"
             fontSize "1rem"
             fontFamily inherit
-            outline none
         }
         "& input:focus" borderColor="var(--color-primary)"
         "& textarea:focus" borderColor="var(--color-primary)"
@@ -47,7 +46,6 @@ pv-contact-form {
                 borderRadius "0"
                 fontSize "1rem"
                 fontFamily inherit
-                outline none
             }
         }
         button type=submit "Send Inquiry →" {

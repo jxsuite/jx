@@ -108,7 +108,7 @@ hs-reservation {
         }
         button type=submit "Request My Free Quote →" {
             style {
-                backgroundColor "var(--color-primary)"
+                backgroundColor "var(--color-primary-text)"
                 color "var(--color-text-white)"
                 padding "0.95rem 1.5rem"
                 border none

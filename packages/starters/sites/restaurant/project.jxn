@@ -23,8 +23,8 @@ $media {
 }
 
 style {
-    --color-primary "#bd5a34"
-    --color-primary-hover "#a44827"
+    --color-primary "#a14c2c"
+    --color-primary-hover "#924023"
     --color-amber "#c98a3c"
     --color-ink "#241b14"
     --color-espresso "#1e150f"
@@ -34,10 +34,10 @@ style {
     --color-bg-white "#fffaf2"
     --color-text-primary "#2a1f17"
     --color-text-white "#f6ecdb"
-    --color-text-muted "#7c6a58"
+    --color-text-muted "#726251"
     --color-border "#e2d5bf"
     --color-border-strong "#cbb99d"
-    --color-accent "#bd5a34"
+    --color-accent "#a14c2c"
     --font-heading "'Playfair Display', Georgia, 'Times New Roman', serif"
     --font-body "'Mulish', system-ui, -apple-system, 'Segoe UI', sans-serif"
     --max-width "1200px"

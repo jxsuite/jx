@@ -2,9 +2,22 @@
 $elements (ref)"../components/pv-nav.jxn" (ref)"../components/pv-footer.jxn"
 
 div {
+    a href="#main" "Skip to content" {
+        style {
+            position absolute
+            insetBlockStart "0.5rem"
+            insetInlineStart "0.5rem"
+            zIndex "100"
+            backgroundColor "#111111"
+            color "#ffffff"
+            padding "0.6rem 1rem"
+            transform "translateY(-250%)"
+            :focus transform="translateY(0)"
+        }
+    }
     style minHeight="100vh" display=flex flexDirection=column backgroundColor="var(--color-bg)"
     pv-nav
-    main {
+    main id=main {
         style flex="1"
         slot
     }

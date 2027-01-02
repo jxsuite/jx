@@ -17,7 +17,7 @@ hs-footer {
         color "var(--color-text-white)"
         paddingBottom "2rem"
     }
-    div {
+    footer {
         style height="6px" background="var(--hazard)"
     }
     div {

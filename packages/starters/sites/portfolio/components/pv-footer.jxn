@@ -13,7 +13,7 @@ pv-footer {
         borderTop "1px solid var(--color-line)"
         padding "clamp(3.5rem, 8vw, 5.5rem) clamp(1.5rem, 4vw, 4rem) 2.5rem"
     }
-    div {
+    footer {
         style {
             maxWidth "var(--max-width)"
             margin "0 auto"

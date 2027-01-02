@@ -61,7 +61,6 @@ fs-modality {
                     inset "0"
                     backgroundColor "${state.color}"
                     mixBlendMode multiply
-                    opacity "0.82"
                 }
             }
             div {

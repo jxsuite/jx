@@ -38,7 +38,7 @@ sa-cta {
             a href="${state.ctaHref}" "${state.cta}" {
                 style {
                     display inline-block
-                    backgroundColor "var(--color-primary)"
+                    backgroundColor "var(--color-primary-fill)"
                     color "var(--color-text-white)"
                     padding "0.9rem 2.25rem"
                     borderRadius "var(--radius)"

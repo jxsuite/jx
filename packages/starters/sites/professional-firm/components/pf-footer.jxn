@@ -15,7 +15,7 @@ pf-footer {
         color "var(--color-text-white)"
         borderTop "3px solid var(--color-accent)"
     }
-    div {
+    footer {
         style {
             maxWidth "var(--max-width)"
             margin "0 auto"

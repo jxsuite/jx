@@ -26,7 +26,7 @@ mu-footer {
         color "var(--color-chalk)"
         borderBlockStart "2px solid var(--color-ink)"
     }
-    div {
+    footer {
         style {
             maxWidth "var(--max-width)"
             marginInline auto
@@ -80,7 +80,7 @@ mu-footer {
                     fontSize "0.64rem"
                     letterSpacing "var(--label-tracking)"
                     textTransform "var(--label-case)"
-                    color "rgba(231, 227, 218, 0.55)"
+                    color "rgba(231, 227, 218, 0.62)"
                 }
             }
             p "${state.address}" {
@@ -110,7 +110,7 @@ mu-footer {
                     fontSize "0.64rem"
                     letterSpacing "var(--label-tracking)"
                     textTransform "var(--label-case)"
-                    color "rgba(231, 227, 218, 0.55)"
+                    color "rgba(231, 227, 218, 0.62)"
                 }
             }
             a href="${state.exhibitionsHref}" "${state.exhibitionsLink}" {
@@ -156,7 +156,7 @@ mu-footer {
                     fontSize "0.64rem"
                     letterSpacing "var(--label-tracking)"
                     textTransform "var(--label-case)"
-                    color "rgba(231, 227, 218, 0.55)"
+                    color "rgba(231, 227, 218, 0.62)"
                 }
             }
             p {
@@ -194,7 +194,7 @@ mu-footer {
             fontSize "0.64rem"
             letterSpacing "var(--label-tracking)"
             textTransform "var(--label-case)"
-            color "rgba(231, 227, 218, 0.5)"
+            color "rgba(231, 227, 218, 0.62)"
         }
         p "${state.legal}" {
             style margin="0"

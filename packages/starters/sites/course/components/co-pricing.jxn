@@ -108,7 +108,7 @@ co-pricing {
                     position absolute
                     left "0"
                     top "0"
-                    color "#65a30d"
+                    color "#51820a"
                     fontWeight "700"
                     fontFamily "var(--font-mono)"
                 }
