@@ -3194,13 +3194,15 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
  * the row's scope exists only while the build expands the list, so no later stage could resolve
  * one. A value the row lacks is removed and one that does not resolve keeps its source. A
  * declaration-body at-rule and `@keyframes` are left as written, as the style pass reads neither
- * from an element (spec.md §9.2).
+ * from an element (spec.md §9.2). Inside a nested block, a resolved value holding `<` is left out:
+ * it is not text a declaration block carries.
  *
  * @param {JxStyle} style
  * @param {JxScope} scope - The row's scope
+ * @param {boolean} [nested] - Inside a selector or at-rule block
  * @returns {JxStyle}
  */
-function expandRowStyle(style: JxStyle, scope: JxScope): JxStyle {
+function expandRowStyle(style: JxStyle, scope: JxScope, nested = false): JxStyle {
   /* SAFETY: a row template is authored JSON, so each member of its style is a document value. */
   const members = style as Record<string, JxDocumentValue>;
   const out: Record<string, JxDocumentValue> = {};
@@ -3211,20 +3213,20 @@ function expandRowStyle(style: JxStyle, scope: JxScope): JxStyle {
     }
     const bound = readRowRef(value, scope);
     if (!bound.kept) {
-      if (bound.value !== undefined) {
+      if (bound.value !== undefined && !(nested && String(bound.value).includes("<"))) {
         /* SAFETY: `readRowRef` returns only text, numbers and booleans. */
         out[key] = inertValue(bound.value) as JxDocumentValue;
       }
     } else if (isTemplateString(value)) {
       const row = evaluateMapTemplate(value, scope);
-      if (!row.absent) {
+      if (!row.absent && !(nested && String(row.value).includes("<"))) {
         /* SAFETY: template evaluation yields a substituted scalar for the declaration it was
            written as, and the style compilers interpolate declaration values into CSS text. */
         out[key] = (inertValue(row.value) as JxDocumentValue | null) ?? value;
       }
     } else if (isNonNullObject(value) && !isRef(value) && !Array.isArray(value)) {
       /* SAFETY: a non-ref object inside a style is a nested selector or at-rule block. */
-      out[key] = expandRowStyle(value as JxStyle, scope) as JxDocumentValue;
+      out[key] = expandRowStyle(value as JxStyle, scope, true) as JxDocumentValue;
     } else {
       out[key] = value;
     }

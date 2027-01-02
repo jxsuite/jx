@@ -3953,12 +3953,13 @@ describe("buildSite — rich map template expansion", () => {
         children: {
           $prototype: "Array",
           items: [
-            { c: "red", face: "serif" },
-            { c: "blue", face: "mono" },
+            { c: "red", face: "serif", mark: "a<b" },
+            { c: "blue", face: "mono", mark: "ok" },
           ],
           map: {
             style: {
               "--rowFace": { $ref: "$map/item/face" },
+              ":focus": { "--mark": { $ref: "$map/item/mark" }, content: "${$map.item.mark}" },
               ":hover": { color: "${$map.item.c}" },
               "@property --x": { syntax: '"*"' },
             },
@@ -3977,6 +3978,9 @@ describe("buildSite — rich map template expansion", () => {
     expect(html).toContain(".jx-0:hover { color: red }");
     expect(html).toContain(".jx-1 { --rowFace: mono }");
     expect(html).toContain(".jx-1:hover { color: blue }");
+    // A nested value holding `<` is left out of the rule; the row beside it keeps its own.
+    expect(html).not.toContain("a<b");
+    expect(html).toContain("--mark: ok");
     expect(html).not.toContain("$map");
   });
 });
