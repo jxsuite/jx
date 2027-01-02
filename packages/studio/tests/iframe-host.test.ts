@@ -3344,7 +3344,6 @@ describe("iframe canvas inline-edit bridge", () => {
       try {
         channels[0]!.deliver({
           children: ["Typed"],
-          gen: 1,
           kind: "editCommit",
           path: ["children", 0],
           textContent: null,
