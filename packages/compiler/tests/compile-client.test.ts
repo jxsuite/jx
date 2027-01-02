@@ -2501,4 +2501,28 @@ describe("compileClient: a lit template writes one style attribute", () => {
     expect(content.match(/ style="/g)).toHaveLength(2);
     expect(content.match(/ style="--jx-s[^"]*; margin-(top|left): /g)).toHaveLength(2);
   });
+
+  test("a bound author style keeps the variables when it resolves to nothing", () => {
+    const row = (style: string | { $ref: string }) => ({
+      attributes: { style },
+      style: { color: "${$map.item}" },
+      tagName: "li",
+    });
+    for (const bound of [{ $ref: "$map/item" }, "${$map.item}"]) {
+      const { files } = compileClient(
+        {
+          children: {
+            $prototype: "Array",
+            items: { $ref: "#/state/rows" },
+            map: row(bound),
+          },
+          state: { rows: ["red"] },
+          tagName: "ul",
+        },
+        { title: "T" },
+      );
+      // Lit drops a whole attribute for `nothing`, so the author's part falls back to "".
+      expect(files[0]!.content).toMatch(/ style="--jx-s[^\n]*\?\? ""/);
+    }
+  });
 });
