@@ -3,7 +3,7 @@ title: "Bistro & Café — Seasonal plates & small-batch coffee"
 state:
   popular:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: menu
     sort:
       field: order

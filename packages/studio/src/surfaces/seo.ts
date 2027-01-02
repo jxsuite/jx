@@ -35,7 +35,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import seoDoc from "./seo.json";
+import seoDoc from "./seo.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("seo", seoDoc);

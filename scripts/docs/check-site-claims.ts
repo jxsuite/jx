@@ -91,7 +91,7 @@ export function targetFiles(): string[] {
       const full = join(dir, entry);
       if (statSync(full).isDirectory()) {
         walk(full);
-      } else if (full.endsWith(".md") || full.endsWith(".json")) {
+      } else if (/\.(?:md|json|jxn)$/.test(full)) {
         out.push(full);
       }
     }

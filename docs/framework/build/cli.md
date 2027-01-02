@@ -1,10 +1,11 @@
 ---
 title: "CLI commands"
-description: "Reference for bun create @jxsuite and the jx CLI: build, schema, validate, convert, format, db push and storage, with every flag."
+description: "Reference for bun create @jxsuite and the jx CLI: build, schema, validate, convert, migrate, format, db push and storage, with every flag."
 spec:
   - extensions.md#5.2 # generated entry documents (jx schema)
   - extensions.md#5.4 # validation (jx validate)
-  - compiler.md#2.3 # jx convert, jx format
+  - compiler.md#2.3 # jx convert, jx migrate, jx format
+  - extensions.md#4.1 # moved paths (jx migrate)
   - extensions.md#11.1 # section-owner push steps (jx db push)
   - storage.md#6.2 # jx storage optimize
   - storage.md#6.3 # jx storage prune
@@ -22,6 +23,8 @@ code:
   - packages/compiler/src/site/storage-command.ts
   - packages/compiler/src/site/convert-command.ts
   - packages/server/src/convert.ts
+  - packages/compiler/src/site/migrate-command.ts
+  - packages/server/src/migrate.ts
   - packages/compiler/src/site/server-command.ts
   - packages/compiler/src/site/format-command.ts
   - packages/server/src/format.ts
@@ -168,6 +171,25 @@ The project file is written in its canonical form, as [Jx Notation](/docs/framew
 | `--drop-comments` | Convert a `.jxn` file to `.json` even though it has comments |
 
 It leaves a file alone, says why, and exits `1` when the file is already in the target format, belongs to a content collection, has a target name that already exists, or does not read. Converting a `.jxn` file with comments to `.json` is refused and gives the count, because `.json` has nowhere to keep them.
+
+## `jx migrate`
+
+Update a project after an extension renames a path. An extension lists the paths it has renamed, and this command rewrites every `$src`, `$ref` and `imports` entry that still uses an old one. It runs under Bun and needs `@jxsuite/server` in the project, as `jx dev` does.
+
+```bash
+jx migrate [root] [--dry-run]
+```
+
+Update and install your packages first, because the command reads the versions you have installed:
+
+```bash
+npm install @jxsuite/parser@latest
+npx jx migrate
+```
+
+It prints each file with the paths it changed, and changes nothing else in the file. `--dry-run` prints the same and writes nothing. Running it again is safe. It exits `1` if a file still names an old path, for example because the file does not read.
+
+Imports in your own scripts are not rewritten. Studio does the same update for you when it installs or updates a project's packages.
 
 ## `jx format`
 

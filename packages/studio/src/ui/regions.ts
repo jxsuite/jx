@@ -141,11 +141,11 @@ function regionRoot(root?: RegionRoot): RegionRoot {
  *
  * `data-prop=${prop}` has been on every inspector row since the rows landed — first from
  * `ui/field-row.ts`, and, now that both cascades are documents, from
- * `surfaces/properties-panel.json` and `surfaces/style-panel.json`. The screenshot manifest has
- * been addressing `#right-panel [data-prop='href']` through it for as long. Restamping several
- * hundred rows with a second attribute saying the same thing would be pure duplication, so the
- * grammar reads the existing one — `inspector/field:href` is the id, and the precedent is the
- * reason that part of the grammar was specified the way it was.
+ * `surfaces/properties-panel.jxn` and `surfaces/style-panel.jxn`. The screenshot manifest has been
+ * addressing `#right-panel [data-prop='href']` through it for as long. Restamping several hundred
+ * rows with a second attribute saying the same thing would be pure duplication, so the grammar
+ * reads the existing one — `inspector/field:href` is the id, and the precedent is the reason that
+ * part of the grammar was specified the way it was.
  */
 const DERIVED_RESOLVERS: readonly {
   pattern: RegExp;
@@ -156,7 +156,7 @@ const DERIVED_RESOLVERS: readonly {
    * which would otherwise claim `image/browse` as a prop named "image/browse".
    *
    * The handle is the control's `part`. It was `.media-picker-browse` until the picker became a
-   * document (`surfaces/media-field.json`), and a document emits no class — `part` is the one
+   * document (`surfaces/media-field.jxn`), and a document emits no class — `part` is the one
    * external hook it has (`ui.md` §3.1), which is exactly what a derived region wants.
    *
    * `ui/media-picker.ts` used to STAMP this id on the button itself, and the id was a lie about

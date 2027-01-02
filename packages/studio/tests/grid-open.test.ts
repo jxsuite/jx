@@ -139,7 +139,7 @@ describe("virtual grid openers", () => {
     expect(workspace.tabs.size).toBe(2);
   });
 
-  /* The picker is a document (`surfaces/grid-open.json`) inside the confirm dialog `ui/layers.ts`
+  /* The picker is a document (`surfaces/grid-open.jxn`) inside the confirm dialog `ui/layers.ts`
      already owns, so there is no `.jx-grid-picker` and no `sp-menu-item` to find. A row is
      `[part="source"]`, and its `data-source` is the grid tab id it opens — which is what makes each
      row addressable by what it does rather than by the label somebody typed. */

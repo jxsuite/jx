@@ -5,7 +5,7 @@
  * drag region only receives the press when it declares `no-drag` itself. A regression guard for
  * commandbar.ts must encode that ancestry rule rather than check that some CSS rule exists, so this
  * walks up from the target and lets the nearest `app-region-drag` / `app-region-no-drag` class (the
- * literals shell-frame.json maps onto the property) decide.
+ * literals shell-frame.jxn maps onto the property) decide.
  */
 
 const DRAG_CLASS = "app-region-drag";

@@ -1,0 +1,151 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioEntryInspector
+$description "The Inspector's Entry tab (specs/studio.md §6, §22.5): one collection entry's own settings while it is written on the canvas, the Content-Entry board's sidebar. Its status (a hold rule's label, or Published), its fields as the collection's schema types them, the URL its collection page publishes it at, and the file it is stored in. `content/entry-inspector.ts` keeps every decision; the field form is an island it fills, `ui/schema-form.ts`'s, the same form the form-only entry editor draws."
+
+div part=entry data-jx-region="${state.region}" {
+    style {
+        $description "A column of sections, each a small uppercase heading over its rows, like the Page tab beside it."
+        display flex
+        flexDirection column
+        gap "var(--jx-space-4)"
+        padding "var(--jx-space-3)"
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--fg)"
+        "& [part=\"section\"]" display=flex flexDirection=column gap="var(--jx-space-2)"
+        "& [part=\"section-title\"]" {
+            margin "0"
+            fontSize "var(--jx-heading-size)"
+            fontWeight "var(--jx-heading-weight)"
+            letterSpacing "var(--jx-heading-tracking)"
+            textTransform uppercase
+            color "var(--jx-heading-color)"
+        }
+        "& [part=\"head\"]" {
+            display flex
+            alignItems baseline
+            justifyContent space-between
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"kind\"]" fontWeight="600"
+        "& [part=\"status\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"status\"][data-held=\"true\"]" color="var(--warning)"
+        "& [part=\"note\"]" {
+            margin "0"
+            fontSize "var(--jx-text-sm)"
+            lineHeight "1.5"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"url\"]" {
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+            wordBreak break-all
+        }
+        "& [part=\"path\"]" {
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg)"
+            wordBreak break-all
+        }
+        "& [part=\"fields-head\"]" display=flex alignItems=center justifyContent=space-between
+    }
+    section part=section aria-labelledby=entry-inspector-entry {
+        div part=head {
+            h3 part=section-title id=entry-inspector-entry Entry
+            span part=status data-held="${state.held ? 'true' : 'false'}" "${state.status}"
+        }
+        span part=kind "${state.kind}"
+        div part=hold-slot role=none $switch=(ref)"#/state/holdSwitch" {
+            style display=contents
+            .cases {
+                shown {
+                    jx-switch $description="The entry's hold switch, on a collection whose rules offer one: the one field every such collection has in common. The state this shares (site-architecture.md §7.6). A setter: the switch names the state it reaches." part=hold {
+                        $props checked=(ref)"#/state/holdOn" hint="${state.holdHint}" size=sm
+                        (fn)onchange {
+                            - {
+                                operator call
+                                target (ref)"#/state/setHold"
+                                value {
+                                    - (ref)"event#/target/checked"
+                                }
+                            }
+                        }
+                        span "${state.holdLabel}"
+                    }
+                }
+            }
+        }
+    }
+    section part=section aria-labelledby=entry-inspector-fields {
+        div part=fields-head {
+            h3 part=section-title id=entry-inspector-fields Fields
+            jx-action-button part=edit-fields {
+                $props size=sm quiet=#true hint="Edit this collection's fields in Project Settings"
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/openFields"
+                        (array)value
+                    }
+                }
+                span Edit
+            }
+        }
+        div part=fields-slot role=none $switch=(ref)"#/state/fieldsState" {
+            style display=contents
+            .cases {
+                form {
+                    div part=fields
+                }
+                none {
+                    p part=note "This collection declares no fields. Edit adds some in Project Settings."
+                }
+            }
+        }
+    }
+    section part=section aria-labelledby=entry-inspector-page {
+        div part=fields-head {
+            h3 part=section-title id=entry-inspector-page Page
+            jx-action-button $description="The door to Search appearance, the same `document.openSeo` the Page tab's button runs: an entry's search title, description and social image are its frontmatter too (studio.md §4.2)." part=seo-button {
+                $props {
+                    size sm
+                    quiet #true
+                    label "Search appearance"
+                    hint "Preview how this entry appears in search and when shared"
+                    haspopup dialog
+                }
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/openSeo"
+                        (array)value
+                    }
+                }
+                span "Search appearance…"
+            }
+        }
+        div part=url-slot role=none $switch=(ref)"#/state/urlState" {
+            style display=contents
+            .cases {
+                shown {
+                    code part=url "${state.url}"
+                }
+                none {
+                    p part=note "Entries of this collection have no page of their own."
+                }
+                unlisted {
+                    p $description="The collection has a page, but the page lists the ids it publishes (`$paths.values`) and this entry is not one of them: naming a URL the build never writes would be a link to nothing." part=note "Not published: this collection's page lists the entries it publishes, and this is not one of them."
+                }
+                loading {
+                    p part=note "Finding the page this entry is published at…"
+                }
+            }
+        }
+        p part=note {
+            span "Stored as "
+            code part=path "${state.path}"
+            span "${state.storage}"
+        }
+    }
+}

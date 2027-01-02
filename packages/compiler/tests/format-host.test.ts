@@ -138,9 +138,9 @@ describe("createNodeFormatIO", () => {
       const io = createNodeFormatIO(root);
       const resolved = io.resolvePath(
         join(root, "project.json"),
-        "@jxsuite/parser/Markdown.class.json",
+        "@jxsuite/parser/Markdown.class.jxn",
       );
-      expect(resolved.endsWith("Markdown.class.json")).toBe(true);
+      expect(resolved.endsWith("Markdown.class.jxn")).toBe(true);
     } finally {
       rmSync(root, { force: true, recursive: true });
     }
@@ -152,7 +152,7 @@ describe("createNodeFormatIO", () => {
     try {
       const io = createNodeFormatIO(root);
       expect(() =>
-        io.resolvePath(join(root, "project.json"), "@jxsuite/parser/Markdown.class.json"),
+        io.resolvePath(join(root, "project.json"), "@jxsuite/parser/Markdown.class.jxn"),
       ).toThrow();
     } finally {
       rmSync(root, { force: true, recursive: true });
@@ -314,7 +314,7 @@ describe("buildExtensionsPayload", () => {
       expect(parser!.title).toBe("Content & Markdown");
       // Additive classes list: every manifest class with its resolved descriptor path.
       const collection = parser!.classes.find((cls) => cls.name === "ContentCollection");
-      expect(collection?.path.endsWith("ContentCollection.class.json")).toBe(true);
+      expect(collection?.path.endsWith("ContentCollection.class.jxn")).toBe(true);
       expect(parser!.classes.length).toBeGreaterThanOrEqual(6);
       expect(parser!.contributions).toHaveLength(1);
       const [content] = parser!.contributions;
@@ -849,6 +849,49 @@ describe("a package.json the resolver accepts", () => {
       );
     } finally {
       rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
+
+describe("a path the installed extension has moved (specs/extensions.md §4.1)", () => {
+  /** A project with one installed extension whose manifest is `manifest`; the message of asking. */
+  function messageFor(manifest: string, specifier = "@acme/maps/Map.class.json"): string {
+    const root = mkdtempSync(join(tmpdir(), "jx-moved-"));
+    try {
+      const dir = join(root, "node_modules", "@acme", "maps");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(root, "package.json"), "{}");
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({
+          exports: { "./jx-extension.json": "./jx-extension.json" },
+          name: "@acme/maps",
+        }),
+      );
+      writeFileSync(join(dir, "jx-extension.json"), manifest);
+      resolveFromProject(root, specifier);
+      return "resolved";
+    } catch (error) {
+      return error instanceof Error ? error.message : "not an Error";
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  }
+
+  test("the error names the new path and the command that repairs the project", () => {
+    const moved = { "./Map.class.json": "./Map.class.jxn" };
+    const message = messageFor(JSON.stringify({ classes: {}, moved, name: "@acme/maps" }));
+    expect(message).toContain('@acme/maps moved it to "@acme/maps/Map.class.jxn"');
+    expect(message).toContain('Run "jx migrate"');
+  });
+
+  test("a manifest that says nothing about the path adds nothing", () => {
+    for (const manifest of [
+      JSON.stringify({ name: "@acme/maps" }),
+      JSON.stringify({ moved: { "./Other.json": "./Other.jxn" }, name: "@acme/maps" }),
+      "{ not json",
+    ]) {
+      expect(messageFor(manifest)).toMatch(/^Cannot find module "[^"]+" from "[^"]+"$/u);
     }
   });
 });

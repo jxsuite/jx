@@ -5,7 +5,7 @@
  * This is the adapter. `panels/activity-panel.ts` keeps the record — what an operation is, what its
  * log holds, what Cancel does to it and when a finished one retires — and hands this module a
  * projection plus the three things a click can ask for. The document
- * (`surfaces/panel-activity.json`) renders that and decides nothing.
+ * (`surfaces/panel-activity.jxn`) renders that and decides nothing.
  *
  * **The projection is flattened on the panel's side**, for the reason
  * `surfaces/settings-overview.ts` gives: a document's only conditional is `$switch` over a value,
@@ -29,7 +29,7 @@
 
 import { effect, effectScope, reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import activityDoc from "./panel-activity.json";
+import activityDoc from "./panel-activity.jxn?document";
 import type { EffectScope } from "@vue/reactivity";
 import type { SurfaceHandle } from "../ui/surface";
 

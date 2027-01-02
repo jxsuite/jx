@@ -28,7 +28,7 @@ initLayers();
 
 const RECT = { bottom: 60, height: 20, left: 30, top: 40, width: 120 };
 
-/** The slash menu's rows. It is a listbox, not a menu — see `surfaces/slash-menu.json`. */
+/** The slash menu's rows. It is a listbox, not a menu — see `surfaces/slash-menu.jxn`. */
 const slashRows = () => [
   ...document.querySelectorAll<HTMLElement>('#layer-popover [part="option"]'),
 ];

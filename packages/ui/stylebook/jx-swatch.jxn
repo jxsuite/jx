@@ -1,0 +1,99 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookSwatch
+$elements {
+    - (ref)"../components/jx-swatch.jxn"
+}
+
+main {
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems center
+            flexWrap wrap
+            gap "var(--jx-space-3)"
+            margin "0 0 var(--jx-space-4)"
+        }
+    }
+    h1 jx-swatch
+    p "A colour chip that is a real button. Its name is the label rather than the colour, because a hex code read one character at a time is not a name. The chip's boundary and its tick are drawn in whichever of black or white can be seen on the colour, which the element works out from its own colour with no host involved."
+    h2 Sizes
+    div role=group aria-label=Sizes {
+        jx-swatch {
+            $props size=sm color="#3b82f6" label=Blue
+        }
+        jx-swatch {
+            $props color="#3b82f6" label=Blue
+        }
+        jx-swatch {
+            $props size=lg color="#3b82f6" label=Blue
+        }
+    }
+    h2 "Ink against the colour"
+    div role=group aria-label="Chosen swatches across the range" {
+        jx-swatch {
+            $props color="#ffffff" label=Paper selected=#true
+        }
+        jx-swatch {
+            $props color="#f5d90a" label=Lemon selected=#true
+        }
+        jx-swatch {
+            $props color="#8b8b8b" label=Slate selected=#true
+        }
+        jx-swatch {
+            $props color="#1d4ed8" label=Ink selected=#true
+        }
+        jx-swatch {
+            $props color="#000000" label=Black selected=#true
+        }
+    }
+    h2 States
+    div role=group aria-label=States {
+        jx-swatch {
+            $props color="#22c55e" label=Green
+        }
+        jx-swatch {
+            $props color="#22c55e" label="Green, chosen" checked="true"
+        }
+        jx-swatch {
+            $props color="#22c55e" label="Green, one of a set" checked="false"
+        }
+        jx-swatch {
+            $props color="#22c55e" label="Green, not yours to choose" disabled=#true
+        }
+        jx-swatch {
+            $props label="No colour"
+        }
+        jx-swatch {
+            $props color="rgb(59 130 246 / 35%)" label="Blue, a third opaque"
+        }
+        jx-swatch {
+            $props color="var(--jx-accent-solid)" value=accent label="Accent token"
+        }
+    }
+    h2 "With a caption"
+    p "Slotted text sits beside the chip. The label still names the swatch, so the two must agree: aria-label wins over anything slotted, and a caption that said something else would be a name nobody can see."
+    div role=group aria-label=Captioned {
+        jx-swatch {
+            $props color="#f97316" value=brand.warm label=Warm
+            span Warm
+        }
+        jx-swatch {
+            $props color="#0ea5e9" value=brand.cool label=Cool checked="true"
+            span Cool
+        }
+    }
+}

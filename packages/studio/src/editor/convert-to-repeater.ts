@@ -6,7 +6,7 @@
  * This is the flow only. It decides which state definitions can be an items source (including the
  * plugin ones, whose schema has to be fetched to find out), keeps the answer the reader is
  * assembling, refuses a name it cannot mint, and replaces the element in place. The dialog is
- * `src/surfaces/convert-repeater.json`, a `jx-dialog` over the kit, mounted by
+ * `src/surfaces/convert-repeater.jxn`, a `jx-dialog` over the kit, mounted by
  * `src/surfaces/convert-repeater.ts` — so the markup, the labels, the keyboard and the styling are
  * the document's, and nothing here re-renders anything: a refusal changes the one string it names.
  *

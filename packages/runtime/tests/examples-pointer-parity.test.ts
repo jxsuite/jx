@@ -21,6 +21,7 @@ import { basename, join, resolve } from "node:path";
 import { mount, resetDocumentStyles, setModuleLoader, setRootMedia } from "../src/runtime";
 import type { DocumentResolver, JxMount, JxScopeValue } from "../src/types";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { JxDocument } from "@jxsuite/schema/types";
 
 try {
@@ -41,12 +42,7 @@ const TEMPLATE_FORM = resolve(import.meta.dir, "examples-template-form");
  * The documents the pointer migration changed. Every other component is read from `examples/` in
  * both forms.
  */
-const MIGRATED = new Set([
-  "task-item.json",
-  "user-card.json",
-  "dynamic-list.json",
-  "fetch-demo.json",
-]);
+const MIGRATED = new Set(["task-item.jxn", "user-card.jxn", "dynamic-list.jxn", "fetch-demo.jxn"]);
 
 /** Every custom-element tag the examples name, so each form can rename its own copy. */
 const TAGS = ["task-item", "task-stats", "task-manager", "user-card", "dynamic-list", "fetch-demo"];
@@ -83,10 +79,13 @@ function renameTags(node: Json, suffix: string): Json {
 
 /** The document a form reads for `file`, with its tags renamed to `suffix`. */
 function load(form: Form, file: string, suffix: string): JxDocument {
-  const dir = form === "template" && MIGRATED.has(file) ? TEMPLATE_FORM : EXAMPLES;
-  /* SAFETY: each file is a JSON document the examples check in, read whole and handed to the
-     runtime as the document it is; the runtime validates what it reads. */
-  const source = JSON.parse(readFileSync(join(dir, file), "utf8")) as Json;
+  // The copies are verbatim, so they are still the JSON the examples were before the migration.
+  const path =
+    form === "template" && MIGRATED.has(file)
+      ? join(TEMPLATE_FORM, file.replace(/\.jxn$/u, ".json"))
+      : join(EXAMPLES, file);
+  /* SAFETY: a document read from its file is JSON by construction. */
+  const source = parseNativeDocument(readFileSync(path, "utf8"), path) as Json;
   /* SAFETY: renaming changes only `tagName` strings, so the result is still a document. */
   return renameTags(source, suffix) as JxDocument;
 }
@@ -232,7 +231,7 @@ type Drive = (m: JxMount, frame: () => void, target: HTMLElement) => Promise<voi
 
 const scenarios = {
   "user-card": {
-    file: "user-card.json",
+    file: "user-card.jxn",
     async drive(m, frame) {
       frame();
       m.scope.score = 45;
@@ -244,7 +243,7 @@ const scenarios = {
     },
   },
   "dynamic-list": {
-    file: "dynamic-list.json",
+    file: "dynamic-list.jxn",
     async drive(m, frame) {
       frame();
       void listOf(m, "items").splice(0, 2);
@@ -256,7 +255,7 @@ const scenarios = {
     },
   },
   "fetch-demo": {
-    file: "fetch-demo.json",
+    file: "fetch-demo.jxn",
     async drive(m, frame, target) {
       await settle(() => target.querySelectorAll("option").length > USERS.length);
       await settle(() => target.textContent.includes("post 1 dolor"));
@@ -274,7 +273,7 @@ const scenarios = {
     },
   },
   "task-item": {
-    file: "task-item.json",
+    file: "task-item.jxn",
     async drive(m, frame) {
       const task = { id: 1, text: "Read the spec", done: false };
       m.scope.tasks = [task];
@@ -290,7 +289,7 @@ const scenarios = {
     },
   },
   "task-manager": {
-    file: "task-manager.json",
+    file: "task-manager.jxn",
     async drive(_m, frame, target) {
       frame();
       button(target, "Active").click();
@@ -319,7 +318,7 @@ describe("migrated examples render the template form's DOM", () => {
   test("user-card: the attribute and the style bindings follow the score", async () => {
     const [start, low, high] = await record(
       "pointer",
-      "user-card.json",
+      "user-card.jxn",
       scenarios["user-card"].drive,
     );
     expect(start).toContain('data-level="advanced"');
@@ -333,7 +332,7 @@ describe("migrated examples render the template form's DOM", () => {
   test("dynamic-list: the plural and singular label come from the same expression", async () => {
     const [start, one, two] = await record(
       "pointer",
-      "dynamic-list.json",
+      "dynamic-list.jxn",
       scenarios["dynamic-list"].drive,
     );
     expect(start).toContain("3 items");
@@ -345,7 +344,7 @@ describe("migrated examples render the template form's DOM", () => {
   test("task-item: a done task is checked, struck through and greyed", async () => {
     const [open, done, reopened] = await record(
       "pointer",
-      "task-item.json",
+      "task-item.jxn",
       scenarios["task-item"].drive,
     );
     expect(open).not.toContain("checked");
@@ -360,7 +359,7 @@ describe("migrated examples render the template form's DOM", () => {
   test("task-manager: the active filter takes the highlight", async () => {
     const [all, active] = await record(
       "pointer",
-      "task-manager.json",
+      "task-manager.jxn",
       scenarios["task-manager"].drive,
     );
     expect(all).toContain("#e7f1ff");

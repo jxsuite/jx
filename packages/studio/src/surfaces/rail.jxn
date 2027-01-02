@@ -1,0 +1,67 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioRail
+$description "The Navigator rail: a rendering of the panel registry. The adapter hands in `groups`, every rail-able panel grouped by level with its selected state and badge. Nothing here is a list of panels. Each button prints its record's short `railLabel` under the glyph, falling back to `title`, and carries the full `title` as its accessible name and tooltip: the visible words lead the name a reader hears (WCAG 2.5.3), and the tooltip restores what a short label leaves out. The rail has no foot: the gear lives in the top bar, because the rail is drawn only in the Design workspace, and the Library button left with the Content workspace that replaces it."
+
+div part=rail {
+    style display=flex flexDirection=column height="100%" {
+        "& > [part=\"groups\"]" display=flex flexDirection=column padding="var(--jx-space-2) 0"
+        "& [role=\"group\"]" display=flex flexDirection=column
+        "& jx-divider" {
+            $description "The element draws the hairline and announces it; what the rail owns is where it sits. The rule outranks `jx-divider`'s own margin by one element in the selector, which is the sanctioned way a host retunes a kit element (ui.md §3.2) and the reason the divider's spacing is on its HOST rather than on the rule inside it."
+            margin "var(--jx-space-3) var(--jx-space-4)"
+        }
+        "& jx-action-button" width="100%"
+        "& jx-action-button > [part=\"control\"]" borderLeft="2px solid transparent"
+        "& jx-action-button[data-selected] > [part=\"control\"]" {
+            borderLeftColor "var(--jx-accent)"
+            background transparent
+            color "var(--jx-fg)"
+        }
+        "& [part=\"tip\"][data-anchored]" {
+            $description "Beside the rail: below, as the kit places a tip by default, it covers the next button and takes its clicks."
+            positionArea "inline-end span-block-end"
+            positionTryFallbacks flip-block
+            marginBlockStart "0"
+            marginInlineStart "6px"
+        }
+    }
+    nav part=groups aria-label="Navigator panels" {
+        $array items=(ref)"#/state/groups" key=(ref)"$map/item/level" {
+            div role=none {
+                div role=none $switch=(ref)"$map/item/dividerAbove" {
+                    .cases {
+                        "true" {
+                            jx-divider
+                        }
+                    }
+                }
+                div role=group aria-label="${$map.item.label}" {
+                    $array items=(ref)"$map/item/panels" key=(ref)"$map/item/id" {
+                        jx-action-button data-panel="${$map.item.id}" {
+                            $props {
+                                label (ref)"$map/item/title"
+                                hint (ref)"$map/item/title"
+                                icon (ref)"$map/item/icon"
+                                stacked #true
+                                toggles #true
+                                selected (ref)"$map/item/selected"
+                                badge (ref)"$map/item/badge"
+                            }
+                            (fn)onchange {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/toggle"
+                                    value {
+                                        - (ref)"$map/item/id"
+                                    }
+                                }
+                            }
+                            span "${$map.item.railLabel}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -136,7 +136,7 @@ describe("the entry editor's way out of a document with no schema", () => {
     });
     const el = host();
     renderEntryMode(surfaceOf(el), tab);
-    /* The editor is a mounted document (`src/surfaces/entry-editor.json`): `mountSurface` settles
+    /* The editor is a mounted document (`src/surfaces/entry-editor.jxn`): `mountSurface` settles
        when it has rendered, and `jx-action-button` settles its own template one
        `connectedCallback` after that. */
     await flush(6);

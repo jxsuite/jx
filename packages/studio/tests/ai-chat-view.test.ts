@@ -4,7 +4,7 @@
  * tail), the tool-chip outcomes, the changed-files summary, the question card, the import log, and
  * the moved helper functions.
  *
- * The markup is `surfaces/ai-chat.json` now, so these assertions read the DATA the surface is
+ * The markup is `surfaces/ai-chat.jxn` now, so these assertions read the DATA the surface is
  * handed; that the document draws it, and that a click on it does what it says, is
  * `tests/ai-panel.test.ts`'s subject, against the mounted document.
  *

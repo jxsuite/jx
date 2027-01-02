@@ -441,7 +441,7 @@ describe("plugin-schema — format: json-schema", () => {
   });
 });
 
-// ─── plugin-schema — sibling .class.json auto-discovery ─────────────────────
+// ─── plugin-schema — sibling class file auto-discovery ──────────────────────
 
 describe("plugin-schema — sibling auto-discovery", () => {
   test("discovers .class.json next to .js module", async () => {
@@ -451,6 +451,19 @@ describe("plugin-schema — sibling auto-discovery", () => {
     expect(schema).not.toBeNull();
     expect(schema.description).toBe("Sibling auto-discovered schema");
     expect(schema.properties.input).toBeDefined();
+  });
+
+  test("a .class.jxn beside the module is found the same way", async () => {
+    writeFileSync(join(FIXTURES, "reader.js"), "export class Reader {}\n", "utf8");
+    writeFileSync(
+      join(FIXTURES, "Reader.class.jxn"),
+      'class Reader\n\ndescription "Found in Jx Notation"\n',
+      "utf8",
+    );
+    const { req, url } = schemaRequest(`./_studio_fixtures/reader.js`, "Reader");
+    const res = await callApi(req, url, import.meta.dir);
+    const { schema } = await res.json();
+    expect(schema?.description).toBe("Found in Jx Notation");
   });
 });
 
@@ -2016,7 +2029,7 @@ describe("format endpoints", () => {
 
   test("plugin-schema surfaces format, $studio, and capabilities", async () => {
     const url = new URL(
-      "http://localhost/__studio/plugin-schema?src=@jxsuite/parser/Markdown.class.json&prototype=Markdown",
+      "http://localhost/__studio/plugin-schema?src=@jxsuite/parser/Markdown.class.jxn&prototype=Markdown",
     );
     const req = new Request(url, { method: "GET" });
     const res = await callApi(req, url, FMT_DIR);

@@ -89,7 +89,7 @@ const fire = (el: EventTarget, type: string) => {
 /** A fresh, unattached `jx-tooltip`, typed with the state its document declares. */
 function createTip(): TipEl {
   /* SAFETY: `registerUi()` in `beforeAll` defined `jx-tooltip` from its document before any test
-     runs, so `createElement` constructs that class synchronously, and jx-tooltip.json declares
+     runs, so `createElement` constructs that class synchronously, and jx-tooltip.jxn declares
      every TipEl member (open, x, y, delay, arrow, placement, anchored, flipped) as state the class
      exposes as a property. */
   return document.createElement("jx-tooltip") as TipEl;

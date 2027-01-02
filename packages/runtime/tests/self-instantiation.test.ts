@@ -80,7 +80,7 @@ describe("self-instantiating definitions (spec.md §16.9)", () => {
   test("a definition that renders its own tag with the same props is refused, and the page finishes", async () => {
     arm();
     const tag = uniqueTag();
-    // The shape `examples/components/user-card.json` had before #317: the card wraps itself in
+    // The shape `examples/components/user-card.jxn` had before #317: the card wraps itself in
     // Its own tag as a styled block, forwarding the one prop it has.
     await defineElement({
       children: [

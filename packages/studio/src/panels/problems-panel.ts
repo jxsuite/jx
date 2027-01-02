@@ -23,7 +23,7 @@
  * callback could carry none of, and the reason `NotifyOptions.action` is a command id. A row whose
  * command the registry does not have renders no button at all, rather than a dead one.
  *
- * **The body is a Jx document** (`surfaces/panel-problems.json`, mounted by
+ * **The body is a Jx document** (`surfaces/panel-problems.jxn`, mounted by
  * `surfaces/panel-problems.ts`), so this module no longer draws markup: it projects. Two
  * consequences worth knowing before editing it.
  *

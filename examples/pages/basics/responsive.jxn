@@ -1,0 +1,9 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+$elements {
+    - (ref)"../../components/responsive-card.jxn"
+}
+
+$element .title="Responsive — Jx Examples" {
+    responsive-card
+}

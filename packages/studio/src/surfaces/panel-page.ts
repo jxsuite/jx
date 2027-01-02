@@ -26,7 +26,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import pagePanelDoc from "./panel-page.json";
+import pagePanelDoc from "./panel-page.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";

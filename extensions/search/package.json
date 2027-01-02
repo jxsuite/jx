@@ -18,18 +18,17 @@
   "exports": {
     ".": "./src/search-index.ts",
     "./client": "./src/client.ts",
-    "./search-state": "./src/search-state.ts",
     "./shared": "./src/shared.ts",
     "./jx-extension.json": "./jx-extension.json",
     "./schemas/project.fragment.schema.json": "./schemas/project.fragment.schema.json",
-    "./SearchIndex.class.json": "./src/SearchIndex.class.json",
-    "./Search.class.json": "./src/Search.class.json"
+    "./SearchIndex.class.jxn": "./src/SearchIndex.class.jxn",
+    "./Search.class.jxn": "./src/Search.class.jxn"
   },
   "publishConfig": {
     "provenance": true
   },
   "scripts": {
-    "prepare": "bun build src/search-index.ts src/search-state.ts --outdir=dist --format=esm --target=node",
+    "prepare": "bun build src/search-index.ts --outdir=dist --format=esm --target=node",
     "build": "bun run prepare",
     "test": "bun test --isolate",
     "test:coverage": "bun test --isolate --coverage",

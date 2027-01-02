@@ -5,7 +5,7 @@
 import { flush, installMockPlatform, resetStudioState, topDialog } from "./harness";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { confirmCloseAll, mount, unmount } from "../src/panels/tab-strip";
-import doc from "../src/surfaces/tab-strip.json";
+import doc from "../src/surfaces/tab-strip.jxn?document";
 import * as collabSession from "../src/collab/collab-session";
 import { collabState } from "../src/collab/collab-state";
 import {
@@ -34,6 +34,7 @@ import type { Tab } from "../src/tabs/tab";
 import { surfaceForPane } from "../src/canvas/surface-registry";
 import { installWorkspaceFollow } from "../src/workspace/workspace-switch";
 import { shell } from "../src/shell";
+import { getNestedStyle } from "@jxsuite/schema/guards";
 
 let host: HTMLElement;
 /* The app's follow: activating a tab enters its workspace, so a content entry opened here is drawn
@@ -1701,21 +1702,21 @@ describe("a derivation chip sits on the tab row's baseline grid", () => {
      declarations agree, and a 19px strip against a 28px one is left to the screenshot lane. The
      numbers: `4px` top and bottom on each, plus the 2px underline the tab reserves, so a lens's
      one-chip row is the same height as the tab row in the pane beside it. */
-  const { style } = doc;
+  const style = doc.style ?? {};
 
   test("its block padding is a tab chip's, and it reserves the same underline", () => {
-    const chip = style['& [part="derivation"]']!;
-    const tab = style['& [part="tab"]']!;
-    expect(chip.padding!.split(" ")[0]).toBe(tab.padding!.split(" ")[0]);
-    expect(chip.borderBottom).toBe("2px solid transparent");
+    const chip = getNestedStyle(style, '& [part="derivation"]');
+    const tab = getNestedStyle(style, '& [part="tab"]');
+    expect(String(chip?.["padding"]).split(" ")[0]).toBe(String(tab?.["padding"]).split(" ")[0]);
+    expect(chip?.["borderBottom"]).toBe("2px solid transparent");
   });
 
   /* Horizontally it is 10px rather than a chip's 8px, and that is deliberate: this row is one chip
      wide with nothing to sit beside, and a chip's tighter inset exists so several of them read as
      a series. Asserted so the difference reads as a decision rather than as drift. */
   test("its inline padding is wider than a chip's, because it has no siblings", () => {
-    expect(style['& [part="derivation"]']!.padding).toBe("4px 10px");
-    expect(style['& [part="tab"]']!.padding).toBe("4px var(--jx-space-2)");
+    expect(getNestedStyle(style, '& [part="derivation"]')?.["padding"]).toBe("4px 10px");
+    expect(getNestedStyle(style, '& [part="tab"]')?.["padding"]).toBe("4px var(--jx-space-2)");
   });
 });
 
@@ -1725,13 +1726,16 @@ describe("a chip that does not show its pin keeps no box for one", () => {
   /* Read from the document for the same reason as above: happy-dom does no hit testing. The defect
      was a pin at `opacity: 0` on every inactive chip, still 16px wide and still taking clicks, so the
      centre of a short chip toggled an invisible pin instead of activating the tab. */
-  const { style } = doc;
+  const style = doc.style ?? {};
 
   test("an inactive, unpinned chip's pin is not drawn at all, and no rule hides one by opacity", () => {
     expect(
-      style['& [part="tab"]:not([aria-selected="true"]):not([data-pinned]) [part="pin"]']!.display,
+      getNestedStyle(
+        style,
+        '& [part="tab"]:not([aria-selected="true"]):not([data-pinned]) [part="pin"]',
+      )?.["display"],
     ).toBe("none");
-    expect("opacity" in style['& [part="pin"]']!).toBe(false);
+    expect("opacity" in (getNestedStyle(style, '& [part="pin"]') ?? { opacity: "" })).toBe(false);
     const revealedOnHover = Object.keys(style).filter((selector) =>
       selector.includes(':hover [part="pin"]'),
     );

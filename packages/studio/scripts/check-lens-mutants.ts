@@ -1739,12 +1739,12 @@ const MUTANTS: Mutant[] = [
   {
     edits: [
       {
-        find: `"padding": "4px 10px",\n      "borderBottom": "2px solid transparent",`,
-        replace: `"padding": "0",\n      "borderBottom": "2px solid transparent",`,
+        find: `            padding "4px 10px"\n            borderBottom "2px solid transparent"`,
+        replace: `            padding "0"\n            borderBottom "2px solid transparent"`,
       },
     ],
-    file: "src/surfaces/tab-strip.json",
-    id: "tab-strip.json · a derivation chip's row keeps the tab row's vertical box",
+    file: "src/surfaces/tab-strip.jxn",
+    id: "tab-strip.jxn · a derivation chip's row keeps the tab row's vertical box",
     means: "the derived pane's strip collapses against the tab row in the pane beside it",
     test: "tests/tab-strip.test.ts",
   },

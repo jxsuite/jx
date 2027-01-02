@@ -31,7 +31,7 @@ import { reactive } from "../reactivity";
 import { REGION_ATTR } from "../ui/regions";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { keepOpen } from "./keep-open";
-import statementsDoc from "./statements.json";
+import statementsDoc from "./statements.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";

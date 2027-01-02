@@ -1,0 +1,237 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioStatusbar
+$description "The status bar: ambient state in the shell's level order, PROJECT then DOCUMENT then SELECTION, and the focused pane's ZOOM at the far right. The adapter hands in the fields either side of the DOCUMENT field (`leading` and `trailing`), each with its region and its items; an item with a command is a button that runs it through `run`, and an item without one is a readout. The DOCUMENT field between them is the `trail` slot, an empty box `panels/jump-bar.ts` mounts the breadcrumb trail into. The ZOOM field is the one field that is not a list of items: a Fit select, a stepper, a slider and the percentage, each of which hands its gesture to the adapter, which runs the matching command. Nothing here decides what the bar says."
+
+div part=bar {
+    style display=flex alignItems=stretch flex="1" minWidth="0" {
+        "& > [part=\"field\"]" {
+            display flex
+            alignItems center
+            gap "2px"
+            minWidth "0"
+            padding "0 var(--jx-space-3)"
+        }
+        "& > :not([hidden]) ~ :not([hidden])" {
+            $description #"A rule between fields rather than a run of "|" characters: the boundary between PROJECT, DOCUMENT and SELECTION is structural. Every visible field after a visible field draws one, so a hidden DOCUMENT slot leaves no doubled rule behind."#
+            borderLeft "1px solid var(--jx-border)"
+        }
+        "& > [part=\"trail\"]" {
+            $description "The DOCUMENT field, filled by `panels/jump-bar.ts`. It takes the width the other two fields leave, so a deep trail scrolls inside it instead of pushing the SELECTION field off the bar."
+            display flex
+            flex "1"
+            minWidth "0"
+        }
+        "& > [part=\"trail\"][hidden]" display=none
+        "& [part=\"item\"], & [part=\"state\"]" {
+            maxWidth "32ch"
+            overflow hidden
+            margin "0"
+            padding "0 var(--jx-space-2)"
+            border none
+            borderRadius "var(--jx-radius-xs)"
+            background transparent
+            color inherit
+            font inherit
+            lineHeight "1"
+            whiteSpace nowrap
+            textOverflow ellipsis
+        }
+        "& [part=\"item\"]" cursor=pointer {
+            ":hover:not(:disabled)" color="var(--jx-fg)" background="var(--jx-hover-bg)"
+            :disabled cursor=default opacity="0.6"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        }
+        "& [part=\"state\"]" cursor=default
+        "& > [part=\"trail\"] ~ [part=\"field\"]" {
+            $description "The fields after the trail (SELECTION) shrink and clip rather than push the ZOOM field off the bar. The trail itself takes the width the fields leave, so it gives way first."
+            overflow hidden
+        }
+        "& [part=\"zoom\"]" {
+            $description #"The ZOOM field, at the far right. `flex: none` keeps it whole: the trail (flex 1, min-width 0) is what gives way when the window narrows, never the slider. It carries its own rule because the wrapper it sits in is `display: contents`, so the bar's `> [part="field"]` selectors cannot reach it. `aria-live="off"` is stamped in the document: the bar is the app's polite status region, and a percentage that changes on every wheel tick would be read aloud on every tick."#
+            display flex
+            flex none
+            alignItems center
+            gap "var(--jx-space-2)"
+            padding "0 var(--jx-space-3)"
+            borderLeft "1px solid var(--jx-border)"
+        }
+        "& [part=\"zoom-controls\"]" display=flex alignItems=center gap="2px"
+        "& [part=\"zoom-fit\"]" {
+            $description #"The Fit select keeps its kit frame at the small size and a ceiling, so the longest choice ("Actual size") does not widen the field."#
+            maxWidth "120px"
+        }
+        "& [part=\"zoom-slider\"]" {
+            $description "A fixed track. The kit slider fills its container, so the width is the host's to give; 96px keeps a pointer drag usable and the field under about 330px with the Fit select drawn."
+            flex none
+            inlineSize "96px"
+        }
+        "& [part=\"zoom-label\"]" {
+            $description "A floor under the percentage so the field does not shift as the value changes length."
+            minWidth "44px"
+        }
+        "& [part=\"zoom-label\"] > [part=\"control\"]" {
+            $description "Mono face with tabular digits, so a changing value does not jitter."
+            flex "1"
+            fontFamily "var(--font-mono)"
+            fontVariantNumeric tabular-nums
+        }
+    }
+    $array items=(ref)"#/state/leading" key=(ref)"$map/item/id" {
+        div part=field data-jx-region="${$map.item.region}" {
+            $array items=(ref)"$map/item/items" key=(ref)"$map/item/key" {
+                span part=slot $switch=(ref)"$map/item/kind" {
+                    style display=contents
+                    .cases {
+                        button {
+                            button part=item type=button title="${$map.item.title}" disabled=(ref)"$map/item/disabled" "${$map.item.label}" {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/run"
+                                        value {
+                                            - (ref)"$map/item/key"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        state {
+                            span part=state title="${$map.item.title}" "${$map.item.label}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    div $description=#"The DOCUMENT field's slot. Empty by design: the jump bar is handed this box and mounts its own document into it, so nothing here may ever render a child. `aria-live="off"` because the bar's host is the app's polite status region, and a trail that changes on every click in the canvas would be read aloud on every click; the trail is a `nav` a reader visits, not news."# part=trail aria-live=off hidden="${state.hasDocument ? null : ''}"
+    $array items=(ref)"#/state/trailing" key=(ref)"$map/item/id" {
+        div part=field data-jx-region="${$map.item.region}" {
+            $array items=(ref)"$map/item/items" key=(ref)"$map/item/key" {
+                span part=slot $switch=(ref)"$map/item/kind" {
+                    style display=contents
+                    .cases {
+                        button {
+                            button part=item type=button title="${$map.item.title}" disabled=(ref)"$map/item/disabled" "${$map.item.label}" {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/run"
+                                        value {
+                                            - (ref)"$map/item/key"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        state {
+                            span part=state title="${$map.item.title}" "${$map.item.label}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    span part=zoom-slot $switch=(ref)"#/state/zoom/state" {
+        style display=contents
+        .cases {
+            shown {
+                div part=zoom data-jx-region="statusbar/zoom" aria-live=off {
+                    span part=zoom-fit-slot $switch=(ref)"#/state/zoom/fitState" {
+                        style display=contents
+                        .cases {
+                            shown {
+                                jx-select part=zoom-fit {
+                                    $props {
+                                        label Fit
+                                        size sm
+                                        options (ref)"#/state/zoom/fitOptions"
+                                        value (ref)"#/state/zoom/fitValue"
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/chooseFit"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=zoom-controls role=group aria-label=Zoom {
+                        jx-action-button part=zoom-out {
+                            $props {
+                                size sm
+                                icon minus
+                                label "Zoom out"
+                                hint (ref)"#/state/zoom/zoomOutHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/zoomOut"
+                                    (array)value
+                                }
+                            }
+                        }
+                        jx-slider part=zoom-slider title="${state.zoom.sliderHint}" {
+                            $props {
+                                label Zoom
+                                min (ref)"#/state/zoom/min"
+                                max (ref)"#/state/zoom/max"
+                                step (ref)"#/state/zoom/step"
+                                value (ref)"#/state/zoom/position"
+                                valuetext (ref)"#/state/zoom/valuetext"
+                            }
+                            (fn)oninput {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/zoomSlide"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                            (fn)ondblclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/zoomReset"
+                                    (array)value
+                                }
+                            }
+                        }
+                        jx-action-button part=zoom-in {
+                            $props {
+                                size sm
+                                icon plus
+                                label "Zoom in"
+                                hint (ref)"#/state/zoom/zoomInHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/zoomIn"
+                                    (array)value
+                                }
+                            }
+                        }
+                        jx-action-button part=zoom-label {
+                            $props size=sm label="Reset zoom" hint=(ref)"#/state/zoom/resetHint"
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/zoomReset"
+                                    (array)value
+                                }
+                            }
+                            span "${state.zoom.label}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

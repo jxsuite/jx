@@ -260,7 +260,10 @@ describe("writing a class file", () => {
 });
 
 describe("the corpus", () => {
-  const files = execFileSync("git", ["ls-files", "*.class.json"], { cwd: ROOT, encoding: "utf8" })
+  const files = execFileSync("git", ["ls-files", "*.class.json", "*.class.jxn"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
     .split("\n")
     .filter((file) => file !== "");
 
@@ -269,12 +272,9 @@ describe("the corpus", () => {
   });
 
   test.each(files)("%s reads back the same written as .class.jxn", (file) => {
-    const json: unknown = JSON.parse(readFileSync(join(ROOT, file), "utf8"));
-    if (!isJsonObject(json)) {
-      throw new TypeError(`${file} is not an object`);
-    }
-    const back = parseJxn(serializeJxn(asClass(json)));
-    expect(sorted(back)).toEqual(sorted({ $prototype: "Class", ...json }));
+    const def = parseClassFile(readFileSync(join(ROOT, file), "utf8"), file);
+    const back = parseJxn(serializeJxn(def));
+    expect(sorted(back)).toEqual(sorted({ ...def, $prototype: "Class" }));
   });
 });
 

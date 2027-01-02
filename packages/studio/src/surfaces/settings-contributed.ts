@@ -29,7 +29,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import contributedDoc from "./settings-contributed.json";
+import contributedDoc from "./settings-contributed.jxn?document";
 
 import type { SurfaceHandle } from "../ui/surface";
 import type { JxElement } from "@jxsuite/schema/types";

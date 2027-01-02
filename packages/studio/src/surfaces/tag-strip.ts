@@ -13,7 +13,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import tagStripDoc from "./tag-strip.json";
+import tagStripDoc from "./tag-strip.jxn?document";
 
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";

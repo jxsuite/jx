@@ -1,0 +1,9 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+$elements {
+    - (ref)"../../components/todo-app.md"
+}
+
+$element .title="Markdown Todo — Jx Examples" {
+    markdown-todo-app
+}

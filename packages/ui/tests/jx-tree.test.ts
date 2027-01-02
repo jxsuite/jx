@@ -17,14 +17,14 @@ import {
   onTreeMount,
   onTreeToggle,
   syncTree,
-} from "../src/behaviors/tree.ts";
+} from "../components/jx-tree.jxn";
 import type {
   TreeExpandDetail,
   TreeMoveDetail,
   TreeSelectDetail,
   TreeState,
   TreeTypeaheadDetail,
-} from "../src/behaviors/tree.ts";
+} from "../components/jx-tree.jxn";
 
 /** Let the runtime's queued `onMount` settle. */
 const flush = () =>
@@ -164,7 +164,7 @@ async function render(doc: JxDocument): Promise<Mounted> {
   ({ dispose } = await mount(doc, host));
   await flush();
   /* SAFETY: every document treeDoc() builds renders exactly one jx-tree, which registerUi() in
-     beforeAll defined, and jx-tree.json declares every prop TreeEl names. */
+     beforeAll defined, and jx-tree.jxn declares every prop TreeEl names. */
   const tree = host.querySelector("jx-tree") as TreeEl;
   const changes: { detail: string; current: string }[] = [];
   const selects: { value: string; mode: string; anchor: string }[] = [];

@@ -11,7 +11,7 @@
  * way past. This module is what that scaffolding was standing in for, and the handover is deleted
  * with it.
  *
- * **The document owns the frame; this module owns the decisions.** `surfaces/pane-grid.json` is the
+ * **The document owns the frame; this module owns the decisions.** `surfaces/pane-grid.jxn` is the
  * cells, the four boxes inside each one, the splitter between two of them and every rule that lays
  * them out; `surfaces/pane-grid.ts` is the mount. What is left here is the flow: which panes there
  * are, what a cell's stage is furnished with, in what ORDER a departing cell is taken apart, and

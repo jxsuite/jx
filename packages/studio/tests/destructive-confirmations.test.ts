@@ -75,7 +75,7 @@ async function tick(turns = 3): Promise<void> {
  *
  * It used to be a `TemplateResult` this helper rendered into a detached node. The dialog is a
  * document now, so `message` is a string the surface puts in its own `<p>` — the markup belongs to
- * `surfaces/dialog.json` and the copy belongs here, which is the whole point of the seam. An absent
+ * `surfaces/dialog.jxn` and the copy belongs here, which is the whole point of the seam. An absent
  * message is the empty string, exactly as the "nothing to say" case means.
  */
 function textOf(message: string | undefined): string {

@@ -165,7 +165,7 @@ describe("report", () => {
   test("fails on a mis-stacked overlay layer, naming it and what it is under", () => {
     /* Its predecessor reported a modal card left under an `<sp-underlay>`. That element cannot be
        constructed any more, so the same guarantee is asked of the layer ORDER — which is why those
-       four z-indices are classes in `styles/shell-frame.json` rather than inline attributes. */
+       four z-indices are classes in `styles/shell-frame.jxn` rather than inline attributes. */
     const overlayOrder = [
       {
         file: "styles/shell-frame.css",
@@ -219,10 +219,10 @@ describe("iconProblems", () => {
        is a document naming a tag nothing will define. */
     const [problem, ...rest] = iconProblems({
       ...base,
-      tags: new Map([["jx-ghost", ["surfaces/rail.json"]]]),
+      tags: new Map([["jx-ghost", ["surfaces/rail.jxn"]]]),
     });
     expect(rest).toEqual([]);
-    expect(problem).toContain("<jx-ghost> is declared by surfaces/rail.json");
+    expect(problem).toContain("<jx-ghost> is declared by surfaces/rail.jxn");
     expect(problem).toContain("empty box");
     expect(problem).toContain("packages/ui/components/");
   });
@@ -232,7 +232,7 @@ describe("iconProblems", () => {
       iconProblems({
         ...base,
         registered: new Set(["jx-ghost"]),
-        tags: new Map([["jx-ghost", ["surfaces/rail.json"]]]),
+        tags: new Map([["jx-ghost", ["surfaces/rail.jxn"]]]),
       }),
     ).toEqual([]);
   });

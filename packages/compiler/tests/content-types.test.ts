@@ -204,7 +204,7 @@ WIDGET-3,Green Widget,14.99,widgets`,
     state: {
       posts: {
         $prototype: "ContentCollection",
-        $src: "@jxsuite/parser/ContentCollection.class.json",
+        $src: "@jxsuite/parser/ContentCollection.class.jxn",
         contentType: "blog",
         filter: { draft: false },
         sort: { field: "pubDate", order: "desc" },
@@ -224,7 +224,7 @@ WIDGET-3,Green Widget,14.99,widgets`,
     state: {
       post: {
         $prototype: "ContentEntry",
-        $src: "@jxsuite/parser/ContentEntry.class.json",
+        $src: "@jxsuite/parser/ContentEntry.class.jxn",
         contentType: "blog",
         id: { $ref: "#/$params/slug" },
       },
@@ -411,7 +411,7 @@ describe("$prototype resolution against _project sections", () => {
       state: {
         posts: {
           $prototype: "ContentCollection",
-          $src: "@jxsuite/parser/ContentCollection.class.json",
+          $src: "@jxsuite/parser/ContentCollection.class.jxn",
           contentType: "blog",
           filter: { draft: false },
           sort: { field: "pubDate", order: "desc" },
@@ -438,7 +438,7 @@ describe("$prototype resolution against _project sections", () => {
       state: {
         post: {
           $prototype: "ContentEntry",
-          $src: "@jxsuite/parser/ContentEntry.class.json",
+          $src: "@jxsuite/parser/ContentEntry.class.jxn",
           contentType: "blog",
           id: { $ref: "#/$params/slug" },
         },
@@ -467,7 +467,7 @@ describe("$prototype resolution against _project sections", () => {
       state: {
         post: {
           $prototype: "ContentEntry",
-          $src: "@jxsuite/parser/ContentEntry.class.json",
+          $src: "@jxsuite/parser/ContentEntry.class.jxn",
           contentType: "blog",
           id: "nonexistent",
         },
@@ -490,7 +490,7 @@ describe("$prototype resolution against _project sections", () => {
       state: {
         items: {
           $prototype: "ContentCollection",
-          $src: "@jxsuite/parser/ContentCollection.class.json",
+          $src: "@jxsuite/parser/ContentCollection.class.jxn",
           contentType: "nonexistent",
         },
       },

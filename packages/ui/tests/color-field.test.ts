@@ -139,7 +139,7 @@ const swatch = (el: Element) =>
 const textInput = (el: Element) =>
   el.querySelector<HTMLInputElement>('jx-textfield input[part="input"]')!;
 const above = (el: Element) => el.parentElement!;
-/** The native colour well, jx-color-field.json's `system` part: an `<input type="color">`. */
+/** The native colour well, jx-color-field.jxn's `system` part: an `<input type="color">`. */
 const systemWell = (el: Element) => el.querySelector<HTMLInputElement>('[part="system"]')!;
 
 /** The picker's square, typed by the jx-color-area props the field writes and reads on it. */
@@ -150,14 +150,14 @@ type TrackControl = HTMLElement & { value: number };
 
 /** The field's square. */
 function areaOf(el: Element): AreaControl {
-  /* SAFETY: jx-color-field.json renders its `area` part as a jx-color-area, registered in
+  /* SAFETY: jx-color-field.jxn renders its `area` part as a jx-color-area, registered in
      beforeAll, whose document declares numeric `hue`, `saturation` and `brightness` props. */
   return part(el, "area") as AreaControl;
 }
 
 /** One of the field's tracks. */
 function trackOf(el: Element, name: "hue" | "opacity"): TrackControl {
-  /* SAFETY: jx-color-field.json renders its `hue` and `opacity` parts as jx-color-slider elements,
+  /* SAFETY: jx-color-field.jxn renders its `hue` and `opacity` parts as jx-color-slider elements,
      registered in beforeAll, whose document declares a numeric `value` prop. */
   return part(el, name) as TrackControl;
 }
@@ -596,7 +596,7 @@ describe("jx-color-field", () => {
 
   test("the swatch opens the picker, positions it, and closes it again", async () => {
     const el = await field({ value: "#3b82f6" });
-    /* SAFETY: jx-color-field.json renders its `picker` part as a jx-popover, registered in
+    /* SAFETY: jx-color-field.jxn renders its `picker` part as a jx-popover, registered in
        beforeAll, whose document declares the numeric `x` and `y` props the field writes. */
     const panel = part(el, "picker") as HTMLElement & { x: number; y: number };
     el.getBoundingClientRect = () => new DOMRect(12, 16, 88, 24);

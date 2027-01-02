@@ -2,7 +2,7 @@
 /**
  * Style panel — the FLOW behind the Inspector's Style tab (§6).
  *
- * The tab itself is a Jx document over the kit (`surfaces/style-panel.json`, mounted by
+ * The tab itself is a Jx document over the kit (`surfaces/style-panel.jxn`, mounted by
  * `surfaces/style-panel.ts`), so this module draws no markup: it projects. What stays here is
  * everything that is a DECISION — which compound coordinate the tab is editing, what css-meta says
  * a property is, where a value came from, what a commit writes and into how many elements, and

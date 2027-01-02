@@ -16,7 +16,7 @@
  * answer, and a second definition of it here would be wrong for a fork.
  *
  * **The markup left.** The section is the `settings-extensions` surface
- * (`surfaces/settings-extensions.json`), mounted by `surfaces/settings-extensions.ts`; what is here
+ * (`surfaces/settings-extensions.jxn`), mounted by `surfaces/settings-extensions.ts`; what is here
  * is what was always this module's — what the three sources add up to, which sentence a row's state
  * deserves, why a control cannot be used, and what a failed operation says.
  * `renderExtensionsSection` is unchanged as a contract: the registry hands a container to a

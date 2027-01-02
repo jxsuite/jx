@@ -20,7 +20,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import pickDoc from "./media-pick-dialog.json";
+import pickDoc from "./media-pick-dialog.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { DialogLayerHandle, SurfaceHandle } from "../ui/surface";
 import { isString } from "@jxsuite/schema/guards";

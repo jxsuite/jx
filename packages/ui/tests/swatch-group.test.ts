@@ -6,7 +6,7 @@ import {
   onSwatchGroupKeydown,
   onSwatchGroupMount,
   onSwatchGroupSelect,
-} from "../src/behaviors/swatch-group.ts";
+} from "../components/jx-swatch-group.jxn";
 import { registerUi } from "../src/index.ts";
 
 const tick = () =>

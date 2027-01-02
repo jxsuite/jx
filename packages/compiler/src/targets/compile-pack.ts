@@ -16,6 +16,7 @@
 
 import { cemManifest, cemManifestText } from "@jxsuite/schema/cem-manifest";
 import type { CemDefinition, CemPackageOut } from "@jxsuite/schema/cem-manifest";
+import { withoutModuleScripts } from "@jxsuite/schema/document-scripts";
 import { isString } from "@jxsuite/schema/guards";
 import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { JxDocument, ProjectConfig } from "@jxsuite/schema/types";
@@ -44,6 +45,13 @@ export interface ElementPackOptions {
    * must then be reachable from the pack's directory as written.
    */
   rewriteSrc?: (specifier: string, docDir: string | null) => string;
+  /**
+   * The directory a component's own script is named from. With it, an entry naming its document's
+   * script (`$src: "#client"`, spec.md §23.2) reaches `rewriteSrc` as `jx-script:<path>#client`,
+   * `<path>` relative to this directory, for the caller to import the component file by. Without it
+   * such an entry is emitted as written, which nothing can import.
+   */
+  projectRoot?: string;
   /** Named media queries every definition resolves its `@--name` blocks against. */
   $media?: Record<string, string>;
   /** Project `defaults`, read for `defaults.shadow` (spec.md §16.6). */
@@ -94,7 +102,8 @@ async function readComponent(path: string) {
       `compileElementPack: ${path} is not a .json or .jxn document, the two a pack compiles`,
     );
   }
-  return parseNativeDocument(readFileSync(path, "utf8"), path);
+  // A module script is code the pack imports, and no part of what a definition draws (spec.md §23.2).
+  return withoutModuleScripts(parseNativeDocument(readFileSync(path, "utf8"), path));
 }
 
 /**
@@ -151,6 +160,9 @@ export async function compileElementPack(options: ElementPackOptions): Promise<E
   };
   if (options.rewriteSrc) {
     elementOptions.rewriteSrc = options.rewriteSrc;
+  }
+  if (options.projectRoot !== undefined) {
+    elementOptions.projectRoot = options.projectRoot;
   }
   if (options.$media) {
     elementOptions.$media = options.$media;

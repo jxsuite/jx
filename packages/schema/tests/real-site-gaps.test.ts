@@ -126,7 +126,7 @@ describe("an extension class's own filter", () => {
   const state = (filter: JsonValue) => ({
     projects: {
       $prototype: "ContentCollection",
-      $src: "@jxsuite/parser/ContentCollection.class.json",
+      $src: "@jxsuite/parser/ContentCollection.class.jxn",
       contentType: "projects",
       filter,
     },

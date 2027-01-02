@@ -16,11 +16,10 @@
  * holding a pasted API token (desktop, dev server) keeps its own local account field and this
  * resolves null without opening anything.
  *
- * The dialog itself is `src/surfaces/cf-account-picker.json`, a `jx-dialog`; this module is the
- * flow around it. It used to be a lit template rendered through `showDialog`, with its own
- * `repaint()` re-rendering the whole body into the slot's parent whenever anything landed — the
- * surface is reactive now, so a listing that arrives late, or a refusal, changes only what it
- * names.
+ * The dialog itself is `src/surfaces/cf-account-picker.jxn`, a `jx-dialog`; this module is the flow
+ * around it. It used to be a lit template rendered through `showDialog`, with its own `repaint()`
+ * re-rendering the whole body into the slot's parent whenever anything landed — the surface is
+ * reactive now, so a listing that arrives late, or a refusal, changes only what it names.
  *
  * @license MIT
  * @docs studio/ai

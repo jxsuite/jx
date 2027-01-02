@@ -1,7 +1,7 @@
 // oxlint-disable unicorn/no-thenable -- `then` is the JSON Schema conditional keyword (spec.md §20), not a promise
 /**
  * Tests for the statement editor (spec.md §20): `src/panels/statement-editor.ts`, the flow, and
- * `src/surfaces/statements.json`, the document it mounts.
+ * `src/surfaces/statements.jxn`, the document it mounts.
  *
  * Everything is addressed by `part`, by `data-prop`, by `data-stmt-*` and by region, because the
  * editor is a document: there is no `.statement-card`, no `sp-picker.statement-add` and no

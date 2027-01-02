@@ -4,7 +4,7 @@
 
 ## Overview
 
-`@jxsuite/feed` is the Jx extension that turns a content collection into something readers subscribe to. It contributes one class (`Feed`) and one project.json section, both reached through `jx-extension.json`, which names the class descriptor (`src/Feed.class.json`, whose `project` block declares the section key) and the schema fragment that gives the section its shape:
+`@jxsuite/feed` is the Jx extension that turns a content collection into something readers subscribe to. It contributes one class (`Feed`) and one project.json section, both reached through `jx-extension.json`, which names the class descriptor (`src/Feed.class.jxn`, whose `project` block declares the section key) and the schema fragment that gives the section its shape:
 
 - **`feed`**: a map of feed name → feed object. Each entry names its `collection`, the `basePath` its entries are served under, and optional metadata (`title`, `description`, `author`), output shape (`formats`, `output`, `pageSize`, `archive`, `contentMode`), frontmatter field names (`dateField`, `updatedField`) and `language`. The schema (`schemas/project.fragment.schema.json`, `$id` `https://jxsuite.com/schema/ext/feed/project/v1`) declares the same defaults `normalizeFeedConfig` applies at runtime (`DEFAULTS` in `src/shared.ts`), two lists kept in step by hand; it requires at least one feed and rejects unknown keys.
 
@@ -38,7 +38,7 @@ The behavior is specified in specs/site-architecture.md §6.7 (`Status: Implemen
 
 ## The `Feed` class
 
-`src/Feed.class.json` declares three capabilities, all implemented by the plain object exported as `Feed` from `src/feed.ts`:
+`src/Feed.class.jxn` declares three capabilities, all implemented by the plain object the file's own script exports as `Feed`:
 
 - **`projectData(sectionValue, ctx?)`**: timing `["compiler", "server"]`, the only one that also runs on the server. Normalizes the section (defaults applied) into `_project.feed`.
 - **`head(sectionValue, ctx)`**: timing `["compiler"]`. Returns one `<link rel="alternate">` per configured format (one per format _and_ locale when the collection is localized), typed `application/atom+xml` / `application/feed+json` and titled with the feed's `title` (or `"Feed"`). Both links survive `<head>` dedup because the merger keys a link on `rel` plus `href` plus whichever of `hreflang`, `type`, `media` or `sizes` is present (specs/site-architecture.md §8.3). For two formats that qualifier is `type`; for a localized feed it is `hreflang`, and the links differ by `href` anyway.

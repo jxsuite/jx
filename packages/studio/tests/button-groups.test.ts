@@ -10,14 +10,14 @@
  *
  * - A member of a compact group that says `quiet: true` is framed anyway, so the author meant a row
  *   of quiet tools and got a segmented control. That row is `compact: false`.
- * - A `selects: "single"` group whose members do not bind `checked` is a radiogroup with no radio in
- *   it, and a member that `toggles` would flip itself against the host that owns the value.
+ * - A `selects: "single"` group whose members do not bind `checked` is a radiogroup with no radio
+ *   in it, and a member that `toggles` would flip itself against the host that owns the value.
  * - A `span` or `div` with a group role over two or more action buttons that carry a selected or
  *   checked state is a HAND-ROLLED button group: it gets no frame, no roving caret, and announces
  *   no choice. The Signals panel's Body switch was one until this suite existed.
- * - A button that `toggles` and ALSO acts in its own `onclick` has two writers for one state. The kit
- *   flips `selected` in a click listener on the same host, registered after the surface's, and a
- *   real click flushes microtasks between listeners, so the host's projection draws the committed
+ * - A button that `toggles` and ALSO acts in its own `onclick` has two writers for one state. The
+ *   kit flips `selected` in a click listener on the same host, registered after the surface's, and
+ *   a real click flushes microtasks between listeners, so the host's projection draws the committed
  *   state and the flip then inverts it: the Style panel's Display row read unset after pressing
  *   Flex and set after pressing it again, and Preview drew off while it was on. A toggle acts on
  *   the kit's `change`, which follows the flip; a choice the host owns is a `checked` radio
@@ -29,12 +29,12 @@
 import { isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { readDocument, surfaceFiles } from "./surface-files";
 
 /** A surface document read off disk: its root is a JSON object, or the file is not a document. */
 function readSurface(path: string): JsonObject {
-  const doc = JSON.parse(readFileSync(path, "utf8"));
+  const doc = readDocument(path);
   if (!isJsonObject(doc)) {
     throw new TypeError(`${path} is not a JSON object`);
   }
@@ -43,10 +43,7 @@ function readSurface(path: string): JsonObject {
 
 const dir = resolve(import.meta.dir, "../src/surfaces");
 // Sorted: `readdirSync` answers in the filesystem's order, which moves when a file is rewritten.
-const surfaces = readdirSync(dir)
-  .filter((name) => name.endsWith(".json"))
-  .toSorted()
-  .map((name) => ({ doc: readSurface(join(dir, name)), name }));
+const surfaces = surfaceFiles().map((name) => ({ doc: readSurface(join(dir, name)), name }));
 
 /** A member of a node that is itself an object (`$props`, `attributes`, `style`, `onclick`). */
 function objectAt(node: JsonObject, key: string): JsonObject | undefined {
@@ -136,11 +133,11 @@ const groups = surfaces.flatMap(({ doc, name }) =>
  */
 const NOT_SEGMENTED = new Map<string, string>([
   [
-    "commandbar.json docks",
+    "commandbar.jxn docks",
     "Three independent dock toggles, each a quiet tool in the command bar: not a choice among them.",
   ],
   [
-    "rail.json ",
+    "rail.jxn ",
     "A rail section of stacked navigation buttons, drawn as the rail and not as a segmented control.",
   ],
 ]);
@@ -208,7 +205,7 @@ describe("Studio's button groups", () => {
   });
 
   test("the Style panel's rows are radios: the document owns the value, the button only draws it", () => {
-    const style = surfaces.find(({ name }) => name === "style-panel.json")!.doc;
+    const style = surfaces.find(({ name }) => name === "style-panel.jxn")!.doc;
     const row = elements(style).find(
       (node) =>
         node["tagName"] === "jx-action-group" && members(node).some((m) => partOf(m) === "button"),
@@ -252,8 +249,8 @@ describe("Studio's button groups", () => {
       const row = groups.find(({ name, node }) => name === doc && partOf(node) === part)?.node;
       return row && propOf(row, "compact");
     };
-    expect(compactOf("files-panel.json", "toolbar-actions")).toBe(false);
-    expect(compactOf("publish-workspace.json", "sync-actions")).toBe(false);
+    expect(compactOf("files-panel.jxn", "toolbar-actions")).toBe(false);
+    expect(compactOf("publish-workspace.jxn", "sync-actions")).toBe(false);
   });
 
   test("a group that WRAPS is not compact, and its members frame themselves", () => {
@@ -283,11 +280,11 @@ describe("Studio's button groups", () => {
       }
     }
     expect(wrapping).toEqual([
-      "add-new.json start-from",
-      "add-new.json presets",
-      "add-new.json wrap-in",
-      "add-new.json component-start",
-      "pane-context.json features",
+      "add-new.jxn start-from",
+      "add-new.jxn presets",
+      "add-new.jxn wrap-in",
+      "add-new.jxn component-start",
+      "pane-context.jxn features",
     ]);
   });
 
@@ -296,7 +293,7 @@ describe("Studio's button groups", () => {
        segmented control that roves only jx-action-button. The field keeps the lesson by not using a
        group at all: the slider is not a segment, so the steppers, the slider and the percentage
        are a plain row (`zoom-controls`), and the select is the field's first control, outside it. */
-    const bar = surfaces.find(({ name }) => name === "statusbar.json")!.doc;
+    const bar = surfaces.find(({ name }) => name === "statusbar.jxn")!.doc;
     const all = elements(bar);
     const field = all.find((node) => partOf(node) === "zoom")!;
     const shown = all.find((node) => partOf(node) === "zoom-fit-slot")!;
@@ -320,7 +317,7 @@ describe("Studio's button groups", () => {
   test("the zoom label's face is its control's, and its host only holds a floor", () => {
     /* A mono face set on the HOST is not inherited by the kit's control (it sets its own), so the
        face is on the control, where the tabular digits keep a changing percentage from jittering. */
-    const bar = surfaces.find(({ name }) => name === "statusbar.json")!.doc;
+    const bar = surfaces.find(({ name }) => name === "statusbar.jxn")!.doc;
     const host = ruleOf(bar, '& [part="zoom-label"]');
     const control = ruleOf(bar, '& [part="zoom-label"] > [part="control"]');
     expect(host["minWidth"]).toBe("44px");

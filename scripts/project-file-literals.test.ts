@@ -11,13 +11,8 @@ import { join, relative } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
 
-/**
- * The files allowed the literal, each for a reason. This list only shrinks.
- *
- * - The module itself.
- * - The kit's theme imports its own project file statically at build time, and the kit stays JSON.
- */
-const ALLOWED = new Set(["packages/schema/src/project-file.ts", "packages/ui/src/theme.ts"]);
+/** The files allowed the literal: the module itself. */
+const ALLOWED = new Set(["packages/schema/src/project-file.ts"]);
 
 /** The name as a value: alone in double quotes, or ending a path built in a template or a string. */
 const LITERAL = /"(?:[^"\n]*\/)?project\.json"|`[^`\n]*\/project\.json`/u;

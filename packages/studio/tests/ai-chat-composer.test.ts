@@ -3,7 +3,7 @@
  * streaming guards, clear-after-send, the Send↔Stop projection, context-attach chips
  * (page/selection) and the model picker it mounts into the surface's slot.
  *
- * There is no markup in this module any more — `surfaces/ai-chat.json` draws the composer — so the
+ * There is no markup in this module any more — `surfaces/ai-chat.jxn` draws the composer — so the
  * assertions read the projection the surface is handed. What a KEY does (Enter sends, Shift+Enter
  * opens a line) is a property of the document, and it is asserted against the mounted one in
  * `tests/ai-panel.test.ts`.

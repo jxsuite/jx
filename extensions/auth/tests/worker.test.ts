@@ -13,10 +13,15 @@ import { resolve } from "node:path";
 import { Sqlite } from "@jxsuite/connector";
 import { Data } from "@jxsuite/connector/worker";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
-import { Auth, createAuthMountState, getAuthForEnv, handleAuthRequest } from "../src/worker";
+import {
+  Auth,
+  createAuthMountState,
+  getAuthForEnv,
+  handleAuthRequest,
+} from "../src/Auth.class.jxn";
 import type { JxServerContext, TableDef } from "@jxsuite/connector/types";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
-import type { AuthMountOptions } from "../src/worker";
+import type { AuthMountOptions } from "../src/Auth.class.jxn";
 
 const TMP = resolve(import.meta.dir, "__test-auth-worker__");
 

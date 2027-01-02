@@ -1,0 +1,195 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioTargetLine
+$description "The Style tab's edit target, as one sentence (§6.2): element · breakpoint · scheme variant · selector, then the chip that states how wide the blast radius is. Every word of the sentence is a control, because a sentence you cannot act on is a caption and the panel already had one of those. The breakpoint and scheme segments ROUTE to where those axes are defined rather than offering a third list to pick from — the Style tab owns the selector axis and nothing else — so the selector is the one segment with a menu, and that menu is the kit's. The project-scope warning band is not decoration: entering Stylebook converts every edit from `this element` to `every element of this tag`, and the band states that before the first keystroke."
+
+div part=target {
+    style {
+        $description "The `.target-line` / `.tl-*` rules the line used to take from `styles/inspector.css`, brought here and re-valued onto the kit's own layer. Every segment is a button with the chrome taken off: the row must read as a sentence, not as a toolbar, which is exactly what the three widgets it replaced failed to do."
+        display block
+        fontSize "var(--jx-text-xs)"
+        "& [part=\"line\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            padding "5px var(--jx-space-3)"
+            borderBottom "1px solid var(--jx-border)"
+            lineHeight "1.4"
+        }
+        "& [part=\"glyph\"]" flexShrink="0" color="var(--jx-accent)"
+        "& [part=\"segments\"]" {
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "1px"
+            minWidth "0"
+            flex "1"
+        }
+        "& [part=\"separator\"]" color="var(--jx-fg-dim)" opacity="0.6"
+        "& [part=\"segment\"]" {
+            padding "1px 3px"
+            border none
+            borderRadius "var(--jx-radius-sm)"
+            background none
+            color "var(--jx-fg)"
+            font inherit
+            fontFamily "var(--jx-font-mono)"
+        }
+        "& button[part=\"segment\"]" cursor=pointer {
+            :hover background="var(--jx-hover-bg)" color="var(--jx-accent)"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-1px"
+        }
+        "& [data-seg=\"element\"]" color="var(--jx-tag)"
+        "& [data-seg=\"media\"], & [data-seg=\"scheme\"]" color="var(--jx-fg-dim)"
+        "& [data-seg=\"selector\"]" color="var(--jx-signal)"
+        "& [part=\"scope\"]" {
+            $description "Element scope is ambient and reads as ambient; the two tag-wide scopes are the ones a reader has to notice BEFORE typing, so they carry weight."
+            flexShrink "0"
+            padding "1px var(--jx-space-3)"
+            border "1px solid var(--jx-border)"
+            borderRadius "999px"
+            color "var(--jx-fg-dim)"
+            whiteSpace nowrap
+        }
+        "& [part=\"scope\"][data-scope=\"document\"]" {
+            borderColor "var(--jx-accent-50)"
+            color "var(--jx-accent)"
+        }
+        "& [part=\"scope\"][data-scope=\"project\"]" {
+            borderColor "var(--jx-warning)"
+            color "var(--jx-warning)"
+        }
+        "& [part=\"warning\"]" {
+            padding "var(--jx-space-3)"
+            borderBottom "1px solid var(--jx-border)"
+            borderLeft "2px solid var(--jx-warning)"
+            background "var(--jx-bg-panel)"
+        }
+        "& [part=\"warning-text\"]" margin="0" color="var(--jx-warning)"
+        "& [part=\"warning-action\"]" {
+            marginTop "var(--jx-space-2)"
+            padding "0"
+            border none
+            background none
+            color "var(--jx-accent)"
+            font inherit
+            cursor pointer
+            textDecoration underline
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="1px"
+        }
+        "& [part=\"affected\"]" {
+            margin "var(--jx-space-2) 0 0"
+            padding "0"
+            maxHeight "140px"
+            overflowY auto
+            listStyle none
+        }
+        "& [part=\"affected-row\"]" {
+            display flex
+            justifyContent space-between
+            gap "var(--jx-space-4)"
+            padding "1px 0"
+            color "var(--jx-fg-dim)"
+        }
+        "& [part=\"affected-path\"]" {
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontFamily "var(--jx-font-mono)"
+        }
+        "& [part=\"affected-count\"]" flexShrink="0" fontFamily="var(--jx-font-mono)"
+        "& [part=\"affected-empty\"]" margin="var(--jx-space-2) 0 0" color="var(--jx-fg-dim)"
+    }
+    div part=line data-jx-region="${state.region}" {
+        span part=glyph aria-hidden="true" ⌖
+        div part=segments {
+            $array items=(ref)"#/state/segments" key=(ref)"$map/item/key" {
+                span part=segment-slot role=none {
+                    style display=contents
+                    span part=separator-slot role=none $switch=(ref)"$map/item/leading" {
+                        style display=contents
+                        .cases {
+                            "false" {
+                                span part=separator aria-hidden="true" ·
+                            }
+                        }
+                    }
+                    span part=control-slot role=none $switch=(ref)"$map/item/control" {
+                        style display=contents
+                        .cases {
+                            button {
+                                button part=segment type=button data-seg="${$map.item.key}" title="${$map.item.title}" "${$map.item.label}" {
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/activate"
+                                            value {
+                                                - (ref)"$map/item/key"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            readout {
+                                span part=segment data-seg="${$map.item.key}" title="${$map.item.title}" "${$map.item.label}"
+                            }
+                        }
+                    }
+                }
+            }
+            span part=separator aria-hidden="true" ·
+            button part=segment type=button data-seg=selector aria-haspopup=menu aria-expanded="${state.selectorOpen}" title="The state or nested rule these edits land in — click to choose another" "${state.selectorLabel} ⌄" {
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/openSelector"
+                        (array)value
+                    }
+                }
+            }
+        }
+        span part=scope data-scope="${state.scopeKind}" title="${state.scopeTitle}" "${state.scopeLabel}"
+    }
+    div part=warning-slot role=none $switch=(ref)"#/state/warn" {
+        .cases {
+            "true" {
+                div part=warning role=status {
+                    p part=warning-text "${state.warningText}"
+                    span part=warning-action-slot role=none $switch=(ref)"#/state/hasToggle" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                button part=warning-action type=button aria-expanded="${state.showAffected ? 'true' : 'false'}" "${state.toggleLabel}" {
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/toggleAffected"
+                                            (array)value
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=affected-slot role=none $switch=(ref)"#/state/affectedState" {
+                        .cases {
+                            list {
+                                ul part=affected {
+                                    $array items=(ref)"#/state/affectedFiles" key=(ref)"$map/item/path" {
+                                        li part=affected-row {
+                                            span part=affected-path "${$map.item.path}"
+                                            span part=affected-count "${$map.item.count}"
+                                        }
+                                    }
+                                }
+                            }
+                            empty {
+                                p part=affected-empty "No file list — the project could not be searched."
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

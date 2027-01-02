@@ -1,0 +1,1301 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioMediaLibrary
+$description "The Media workspace's library (`specs/studio.md` §22.6): the project's media as filters, a grid and the selected file's detail. ONE document in two modes. In `manage` it is the Media home tab, with Replace, Open in viewer, Rename, Duplicate and Delete under the detail; in `pick` it is the full-size picker inside a `jx-dialog` (`media-pick-dialog.json`), and the dialog's own footer answers Cancel or Use <file>. `media/media-library.ts` keeps every decision (which files a filter keeps, the sort, what a count may claim, where an arrow lands, what Replace writes) and hands this document strings and discriminants. **Unused is drawn with no number until the usage sweep has settled**, and Missing alt text and tags are not drawn at all: each needs a store that does not exist, and a filter that cannot be answered is not shipped as one that always answers nothing."
+
+div part=media-library data-jx-region="${state.region}" data-mode="${state.mode}" data-drop="${state.dropActive}" {
+    style {
+        $description "Three columns over the whole stage: the filters, the grid with its toolbar, and the selected file's detail. Fills the pane's stage by its own geometry, as the workspace home does: the stage is `position: relative` (`pane-grid.json`). In pick mode the same columns fill the dialog's body instead, so the root's box is the only thing that differs between the two modes."
+        position absolute
+        inset "0"
+        display grid
+        gridTemplateColumns "200px minmax(0, 1fr) 300px"
+        boxSizing border-box
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--fg)"
+        background "var(--bg)"
+        "&[data-mode=\"pick\"]" {
+            $description "Inside a dialog there is no stage to fill: the box is the dialog body's, at a height the dialog can scroll within."
+            position relative
+            inset auto
+            height "min(70vh, 620px)"
+            gridTemplateColumns "150px minmax(0, 1fr) 210px"
+        }
+        "&[data-drop=\"true\"]" {
+            $description "The drop affordance is a STATE the flow holds, not a class a handler adds and forgets to take off."
+            outline "2px dashed var(--accent)"
+            outlineOffset "-4px"
+        }
+        "& [part=\"filters\"]" {
+            display flex
+            flexDirection column
+            gap "2px"
+            padding "var(--jx-space-3) var(--jx-space-2)"
+            borderRight "1px solid var(--border)"
+            background "var(--bg-panel)"
+            overflowY auto
+        }
+        "& [part=\"filters-heading\"]" {
+            margin "0"
+            padding "var(--jx-space-2) var(--jx-space-2) var(--jx-space-1)"
+            fontSize "var(--jx-heading-size)"
+            fontWeight "var(--jx-heading-weight)"
+            letterSpacing "var(--jx-heading-tracking)"
+            textTransform uppercase
+            color "var(--jx-heading-color)"
+        }
+        "& [part=\"filter\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            height "30px"
+            padding "0 var(--jx-space-2)"
+            border none
+            borderRadius "var(--radius)"
+            background none
+            color "var(--fg)"
+            font inherit
+            textAlign left
+            cursor pointer
+        }
+        "& [part=\"filter\"]:hover" background="var(--hover-bg)"
+        "& [part=\"filter\"][aria-pressed=\"true\"]" {
+            background "color-mix(in srgb, var(--accent) 16%, transparent)"
+            color "var(--fg)"
+            fontWeight "600"
+        }
+        "& [part=\"filter\"]:focus-visible" outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        "& [part=\"filter-count\"]" {
+            marginLeft auto
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+            fontWeight "400"
+        }
+        "& [part=\"tag-filters\"]" display=flex flexDirection=column marginTop="var(--jx-space-3)"
+        "& [part=\"main\"]" display=flex flexDirection=column minWidth="0" minHeight="0"
+        "& [part=\"toolbar\"]" {
+            display flex
+            alignItems center
+            flexWrap wrap
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-3) var(--jx-space-4)"
+            borderBottom "1px solid var(--border)"
+        }
+        "& [part=\"title\"]" margin="0 auto 0 0" fontSize="var(--jx-text-lg)" fontWeight="600"
+        "& [part=\"search\"]" width="220px"
+        "& [part=\"crumbs\"]" {
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "var(--jx-space-1)"
+            padding "var(--jx-space-2) var(--jx-space-4) 0"
+        }
+        "& [part=\"crumb\"]" {
+            border none
+            background none
+            padding "2px var(--jx-space-1)"
+            borderRadius "var(--radius)"
+            color "var(--fg-dim)"
+            font inherit
+            cursor pointer
+        }
+        "& [part=\"crumb\"]:hover" background="var(--hover-bg)"
+        "& [part=\"crumb\"]:focus-visible" outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        "& [part=\"crumb\"][aria-current=\"page\"]" color="var(--fg)" fontWeight="600"
+        "& [part=\"crumb\"]:not(:first-of-type)::before" {
+            content #""/""#
+            marginRight "var(--jx-space-2)"
+            color "var(--fg-dim)"
+            fontWeight "400"
+        }
+        "& [part=\"locations\"]" display=flex flexDirection=column gap="2px"
+        "& [part=\"more-row\"]" {
+            display flex
+            alignItems center
+            justifyContent space-between
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-2) var(--jx-space-4)"
+            borderTop "1px solid var(--border)"
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-xs)"
+        }
+        "& [part=\"sort\"]" width="130px"
+        "& [part=\"upload\"], & [part=\"empty-upload\"]" {
+            $description "A LABEL around the file picker, not a button that clicks a hidden one: the picker is the control, so it takes focus, Enter opens it and a screen reader announces a file upload. A plain element because a label forwards a click to the input it contains and a custom element between the two would break that."
+            position relative
+            display inline-flex
+            alignItems center
+            gap "6px"
+            height "28px"
+            padding "0 var(--jx-space-3)"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            background "var(--bg-panel)"
+            color "var(--fg)"
+            font inherit
+            cursor pointer
+            :hover background="var(--hover-bg)"
+            ":has(:focus-visible)" outline="var(--jx-focus-ring)" outlineOffset="2px"
+        }
+        "& [part=\"upload-input\"], & [part=\"replace-input\"]" {
+            $description "Out of the way but still FOCUSABLE: `display: none` would take the control out of the tab order, and the label around it draws the focus ring for it."
+            position absolute
+            width "1px"
+            height "1px"
+            opacity "0"
+            pointerEvents none
+        }
+        "& [part=\"upload-glyph\"]" --jx-icon-size="16px"
+        "& [part=\"body\"]" flex="1" minHeight="0" overflowY=auto padding="var(--jx-space-4)"
+        "& [part=\"grid\"]" {
+            $description "auto-fill over a minimum tile width; `media/media-library-model.ts` `gridColumns` does the same arithmetic, so ArrowDown lands on the tile drawn under the current one. Keep the two numbers in step."
+            display grid
+            gridTemplateColumns "repeat(auto-fill, minmax(132px, 1fr))"
+            gap "12px"
+            alignContent start
+        }
+        "& [part=\"tile\"]" {
+            display flex
+            flexDirection column
+            gap "4px"
+            padding "4px"
+            borderRadius "var(--jx-radius-md, 6px)"
+            border "2px solid transparent"
+            cursor pointer
+            minWidth "0"
+            outline none
+        }
+        "& [part=\"tile\"]:hover" background="var(--hover-bg)"
+        "& [part=\"tile\"][aria-selected=\"true\"]" borderColor="var(--accent)"
+        "& [part=\"tile\"]:focus-visible" outline="var(--jx-focus-ring)" outlineOffset="2px"
+        "& [part=\"thumb\"]" {
+            display flex
+            alignItems center
+            justifyContent center
+            aspectRatio "4 / 3"
+            borderRadius "var(--radius)"
+            background "var(--bg-input)"
+            overflow hidden
+            color "var(--fg-dim)"
+            --jx-icon-size "28px"
+        }
+        "& [part=\"thumb-img\"]" width="100%" height="100%" objectFit=cover
+        "& [part=\"thumb-font\"]" {
+            fontFamily "var(--jx-specimen-family, system-ui), system-ui, sans-serif"
+            fontSize "32px"
+            lineHeight "1"
+            color "var(--fg)"
+            whiteSpace nowrap
+        }
+        "& [part=\"tile-name\"]" {
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"tile-caption\"]" {
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+            minHeight "1em"
+        }
+        "& [part=\"empty\"]" {
+            display flex
+            flexDirection column
+            alignItems center
+            gap "var(--jx-space-3)"
+            padding "48px var(--jx-space-6)"
+            textAlign center
+            color "var(--fg-dim)"
+            --jx-icon-size "40px"
+        }
+        "& [part=\"empty-title\"]" {
+            margin "0"
+            fontSize "var(--jx-text-lg)"
+            fontWeight "600"
+            color "var(--fg)"
+        }
+        "& [part=\"empty-detail\"]" margin="0" maxWidth="42ch" lineHeight="1.5"
+        "& [part=\"detail\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-4)"
+            borderLeft "1px solid var(--border)"
+            background "var(--bg-panel)"
+            overflowY auto
+            minWidth "0"
+        }
+        "& [part=\"detail-hint\"]" margin="auto 0" textAlign=center color="var(--fg-dim)"
+        "& [part=\"detail-preview\"]" {
+            display flex
+            alignItems center
+            justifyContent center
+            minHeight "140px"
+            maxHeight "220px"
+            borderRadius "var(--radius)"
+            background "var(--bg-input)"
+            overflow hidden
+            color "var(--fg-dim)"
+            --jx-icon-size "40px"
+        }
+        "& [part=\"preview-img\"], & [part=\"preview-video\"]" {
+            maxWidth "100%"
+            maxHeight "220px"
+            objectFit contain
+        }
+        "& [part=\"preview-audio\"]" width="100%"
+        "& [part=\"preview-specimen\"]" {
+            $description "The viewer's specimen at a side pane's size. The face arrives as the `@font-face` the flow writes under a family name generated from the path (`media/media-pane.ts` `specimenOf`); the element carries only that name, as a custom property, and the fallback stack is a rule, here."
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-4)"
+            maxWidth "100%"
+            color "var(--fg)"
+            fontFamily "var(--jx-specimen-family, system-ui), system-ui, sans-serif"
+        }
+        "& [part=\"specimen-line\"]" margin="0" lineHeight="1.3" overflowWrap=anywhere
+        "& [part=\"specimen-line\"][data-size=\"32\"]" fontSize="32px"
+        "& [part=\"specimen-line\"][data-size=\"14\"]" fontSize="var(--jx-text-md)"
+        "& [part=\"detail-name\"]" {
+            margin "0"
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            overflowWrap anywhere
+        }
+        "& [part=\"detail-file\"]" {
+            margin "0"
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-xs)"
+            overflowWrap anywhere
+        }
+        "& [part=\"detail-file\"]:empty" display=none
+        "& [part=\"facts\"]" margin="0" color="var(--fg-dim)" fontSize="var(--jx-text-sm)"
+        "& [part=\"record\"]" display=flex flexDirection=column gap="var(--jx-space-3)"
+        "& [part=\"record-note\"]" margin="0" color="var(--fg-dim)" fontSize="var(--jx-text-sm)"
+        "& [part=\"alt-group\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"tags-group\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"tag-list\"]" {
+            display flex
+            flexWrap wrap
+            gap "var(--jx-space-1)"
+            margin "0"
+            padding "0"
+            listStyle none
+        }
+        "& [part=\"tag-chip\"]" {
+            display inline-flex
+            alignItems center
+            gap "2px"
+            paddingLeft "var(--jx-space-2)"
+            borderRadius "999px"
+            background "var(--bg-hover)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"group-title\"]" {
+            margin "0"
+            fontSize "var(--jx-text-xs)"
+            fontWeight "600"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"url\"]" display=flex alignItems=center gap="var(--jx-space-2)" minWidth="0"
+        "& [part=\"url-value\"]" {
+            flex "1"
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontFamily "var(--jx-font-mono)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"usage\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"usage-headline\"]" margin="0" fontSize="var(--jx-text-sm)"
+        "& [part=\"usage-list\"]" {
+            margin "0"
+            padding "0"
+            listStyle none
+            display flex
+            flexDirection column
+            gap "2px"
+        }
+        "& [part=\"usage-row\"]" display=flex alignItems=center gap="var(--jx-space-2)"
+        "& [part=\"usage-link\"]" {
+            flex "1"
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            border none
+            background none
+            padding "0"
+            color "var(--accent)"
+            font inherit
+            fontSize "var(--jx-text-sm)"
+            textAlign left
+            cursor pointer
+            :hover textDecoration=underline
+            :focus-visible outline="var(--jx-focus-ring)"
+        }
+        "& [part=\"usage-count\"]" fontSize="var(--jx-text-xs)" color="var(--fg-dim)"
+        "& [part=\"actions\"]" {
+            display flex
+            flexWrap wrap
+            gap "var(--jx-space-2)"
+            marginTop "var(--jx-space-2)"
+        }
+        "& [part=\"replace\"]" {
+            position relative
+            display inline-flex
+            alignItems center
+            height "28px"
+            padding "0 var(--jx-space-3)"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            background "var(--bg)"
+            color "var(--fg)"
+            font inherit
+            cursor pointer
+            :hover background="var(--hover-bg)"
+            ":has(:focus-visible)" outline="var(--jx-focus-ring)" outlineOffset="2px"
+        }
+        --jx-focus-left "${state.focusLeft}"
+        --jx-focus-top "${state.focusTop}"
+        "& [part=\"focus-group\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"focus-frame\"]" {
+            position relative
+            alignSelf flex-start
+            maxWidth "100%"
+            cursor crosshair
+            lineHeight "0"
+        }
+        "& [part=\"focus-img\"]" {
+            display block
+            maxWidth "100%"
+            maxHeight "160px"
+            borderRadius "var(--radius)"
+            pointerEvents none
+        }
+        "& [part=\"focus-marker\"]" {
+            position absolute
+            left "var(--jx-focus-left)"
+            top "var(--jx-focus-top)"
+            width "14px"
+            height "14px"
+            marginLeft "-7px"
+            marginTop "-7px"
+            borderRadius "50%"
+            border "2px solid var(--fg)"
+            boxShadow "0 0 0 2px rgba(0, 0, 0, 0.6)"
+            pointerEvents none
+            display none
+        }
+        "& [part=\"focus-frame\"][data-focus-set=\"yes\"] [part=\"focus-marker\"]" display=block
+        "& [part=\"focus-fields\"]" {
+            display flex
+            alignItems flex-end
+            gap "var(--jx-space-2)"
+            flexWrap wrap
+        }
+        "& [part=\"focus-x\"], & [part=\"focus-y\"]" width="72px"
+    }
+    (fn)ondragover description="A file dropped ANYWHERE on the library uploads, to the destination the Upload label names before the drop: public/media/." {
+        - preventDefault=#true
+        - {
+            operator call
+            target (ref)"#/state/dragOver"
+            (array)value
+        }
+    }
+    (fn)ondragleave {
+        - {
+            operator call
+            target (ref)"#/state/dragOut"
+            (array)value
+        }
+    }
+    (fn)ondrop {
+        - preventDefault=#true
+        - {
+            operator call
+            target (ref)"#/state/drop"
+            value {
+                - (ref)"event#/dataTransfer/files"
+            }
+        }
+    }
+    nav part=filters aria-label="Media filters" {
+        div $description="Where the library looks: the project, or an external store it declares (`specs/storage.md` §9). Not drawn for a project with no store, whose media has one place to be." part=locations-slot role=none $switch=(ref)"#/state/locationsState" {
+            style display=contents
+            .cases {
+                shown {
+                    div part=locations role=group aria-labelledby="${state.titleId}-locations" {
+                        h2 part=filters-heading id="${state.titleId}-locations" Location
+                        $array items=(ref)"#/state/locations" key=(ref)"$map/item/key" {
+                            button part=filter type=button aria-pressed="${$map.item.pressed}" data-location="${$map.item.key}" {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openLocation"
+                                        value {
+                                            - (ref)"$map/item/key"
+                                        }
+                                    }
+                                }
+                                span part=filter-label "${$map.item.label}"
+                            }
+                        }
+                    }
+                }
+                hidden {
+                    span hidden=""
+                }
+            }
+        }
+        h2 part=filters-heading Library
+        $array items=(ref)"#/state/filters" key=(ref)"$map/item/key" {
+            button part=filter type=button aria-pressed="${$map.item.pressed}" data-filter="${$map.item.key}" {
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/setFilter"
+                        value {
+                            - (ref)"$map/item/key"
+                        }
+                    }
+                }
+                span part=filter-label "${$map.item.label}"
+                span part=filter-count "${$map.item.count}"
+            }
+        }
+        div part=tags-slot role=none $switch=(ref)"#/state/tagsState" {
+            style display=contents
+            .cases {
+                shown {
+                    div part=tag-filters role=group aria-labelledby="${state.titleId}-tags" {
+                        h2 part=filters-heading id="${state.titleId}-tags" Tags
+                        $array items=(ref)"#/state/tagFilters" key=(ref)"$map/item/key" {
+                            button part=filter type=button aria-pressed="${$map.item.pressed}" data-filter="${$map.item.key}" {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/setFilter"
+                                        value {
+                                            - (ref)"$map/item/key"
+                                        }
+                                    }
+                                }
+                                span part=filter-label "${$map.item.label}"
+                                span part=filter-count "${$map.item.count}"
+                            }
+                        }
+                    }
+                }
+                hidden {
+                    span hidden=""
+                }
+            }
+        }
+    }
+    section part=main aria-labelledby="${state.titleId}" {
+        header part=toolbar {
+            h2 part=title id="${state.titleId}" "${state.title}"
+            jx-textfield part=search {
+                $props {
+                    type search
+                    size sm
+                    label "Search media"
+                    placeholder (ref)"#/state/searchPlaceholder"
+                    autocomplete off
+                    value (ref)"#/state/query"
+                }
+                (fn)oninput {
+                    - {
+                        operator call
+                        target (ref)"#/state/setQuery"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+            }
+            jx-select part=sort {
+                $props {
+                    label Sort
+                    size sm
+                    options (ref)"#/state/sortOptions"
+                    value (ref)"#/state/sort"
+                }
+                (fn)onchange {
+                    - {
+                        operator call
+                        target (ref)"#/state/setSort"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+            }
+            div part=upload-slot role=none $switch=(ref)"#/state/uploadState" {
+                style display=contents
+                .cases {
+                    shown {
+                        label part=upload title="${state.uploadHint}" {
+                            input part=upload-input type=file multiple=#true accept="${state.uploadAccept}" {
+                                (fn)onchange description="The picker itself, so the destination in the label's tooltip is visible BEFORE the files are chosen. The flow takes the element rather than the file list because a file input that is not cleared refuses the same file twice." {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/upload"
+                                        value {
+                                            - (ref)"event#/target"
+                                        }
+                                    }
+                                }
+                            }
+                            jx-icon part=upload-glyph aria-hidden="true" {
+                                $props name=upload-simple
+                            }
+                            span Upload
+                        }
+                    }
+                    hidden {
+                        span hidden=""
+                    }
+                }
+            }
+        }
+        div part=crumbs-slot role=none $switch=(ref)"#/state/crumbsState" {
+            style display=contents
+            .cases {
+                shown {
+                    nav part=crumbs aria-label=Folder {
+                        $array items=(ref)"#/state/crumbs" key=(ref)"$map/item/dir" {
+                            button part=crumb type=button aria-current="${$map.item.current}" data-dir="${$map.item.dir}" "${$map.item.label}" {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openCrumb"
+                                        value {
+                                            - (ref)"$map/item/dir"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                hidden {
+                    span hidden=""
+                }
+            }
+        }
+        div part=body {
+            div part=grid-slot role=none $switch=(ref)"#/state/gridState" {
+                style display=contents
+                .cases {
+                    loading {
+                        p part=empty role=status "Reading media…"
+                    }
+                    counting {
+                        p part=empty role=status "${state.countingLabel}"
+                    }
+                    empty {
+                        div part=empty {
+                            jx-icon part=empty-glyph aria-hidden="true" {
+                                $props name=image
+                            }
+                            p part=empty-title "${state.emptyTitle}"
+                            p part=empty-detail "${state.emptyDetail}"
+                            label part=empty-upload title="${state.uploadHint}" {
+                                input part=upload-input type=file multiple=#true accept="${state.uploadAccept}" {
+                                    (fn)onchange description="The picker itself, so the destination in the label's tooltip is visible BEFORE the files are chosen. The flow takes the element rather than the file list because a file input that is not cleared refuses the same file twice." {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/upload"
+                                            value {
+                                                - (ref)"event#/target"
+                                            }
+                                        }
+                                    }
+                                }
+                                jx-icon part=upload-glyph aria-hidden="true" {
+                                    $props name=upload-simple
+                                }
+                                span Upload
+                            }
+                        }
+                    }
+                    note {
+                        div part=empty {
+                            jx-icon part=empty-glyph aria-hidden="true" {
+                                $props name=image
+                            }
+                            p part=empty-title "${state.emptyTitle}"
+                            p part=empty-detail "${state.emptyDetail}"
+                        }
+                    }
+                    failed {
+                        div part=empty {
+                            jx-icon part=empty-glyph aria-hidden="true" {
+                                $props name=image
+                            }
+                            p part=empty-title "${state.emptyTitle}"
+                            p part=empty-detail "${state.emptyDetail}"
+                            jx-button part=retry {
+                                $props size=sm variant=secondary
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/retryFolder"
+                                        (array)value
+                                    }
+                                }
+                                span "Try again"
+                            }
+                        }
+                    }
+                    nomatch {
+                        div part=empty {
+                            jx-icon part=empty-glyph aria-hidden="true" {
+                                $props name=image
+                            }
+                            p part=empty-title "${state.emptyTitle}"
+                            p part=empty-detail "${state.emptyDetail}"
+                            jx-button part=reset {
+                                $props size=sm variant=secondary
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/reset"
+                                        (array)value
+                                    }
+                                }
+                                span "Show all media"
+                            }
+                        }
+                    }
+                    listed {
+                        div part=grid role=listbox aria-labelledby="${state.titleId}" {
+                            (fn)onkeydown description="The grid pattern: arrows move one tile, Home and End to the ends of the row, Ctrl+Home and Ctrl+End to the ends of the grid, and Enter opens the selected file (in pick mode, uses it). The flow computes where the move lands; the tile that receives it takes focus, so the roving tabindex follows the selection." {
+                                - {
+                                    $switch (ref)"event#/key"
+                                    cases {
+                                        ArrowRight {
+                                            - preventDefault=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/key"
+                                                value (ref)"event#/key" (ref)"event#/ctrlKey"
+                                            }
+                                        }
+                                        ArrowLeft {
+                                            - preventDefault=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/key"
+                                                value (ref)"event#/key" (ref)"event#/ctrlKey"
+                                            }
+                                        }
+                                        ArrowDown {
+                                            - preventDefault=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/key"
+                                                value (ref)"event#/key" (ref)"event#/ctrlKey"
+                                            }
+                                        }
+                                        ArrowUp {
+                                            - preventDefault=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/key"
+                                                value (ref)"event#/key" (ref)"event#/ctrlKey"
+                                            }
+                                        }
+                                        Home {
+                                            - preventDefault=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/key"
+                                                value (ref)"event#/key" (ref)"event#/ctrlKey"
+                                            }
+                                        }
+                                        End {
+                                            - preventDefault=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/key"
+                                                value (ref)"event#/key" (ref)"event#/ctrlKey"
+                                            }
+                                        }
+                                        Enter {
+                                            - preventDefault=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/activateSelected"
+                                                (array)value
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            $array items=(ref)"#/state/tiles" key=(ref)"$map/item/key" {
+                                div part=tile role=option aria-selected="${$map.item.selected}" tabindex="${$map.item.tabindex}" data-file="${$map.item.file}" title="${$map.item.hint}" {
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/select"
+                                            value {
+                                                - (ref)"$map/item/file"
+                                            }
+                                        }
+                                    }
+                                    (fn)onfocus description="Selection follows focus, the listbox pattern: a Tab onto the grid lands on the roving stop and selects it, so the first Enter opens (in pick mode, uses) the tile the focus ring is on rather than nothing." {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/focusTile"
+                                            value {
+                                                - (ref)"$map/item/file"
+                                            }
+                                        }
+                                    }
+                                    (fn)ondblclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/activate"
+                                            value {
+                                                - (ref)"$map/item/file"
+                                            }
+                                        }
+                                    }
+                                    (fn)oncontextmenu description="Manage mode only: the detail pane's actions at the pointer. Pick mode's dialog is modal, and a menu in the popover layer outside it would be inert, so its right-click is left to the platform." {
+                                        - {
+                                            $switch (ref)"#/state/mode"
+                                            cases {
+                                                manage {
+                                                    - preventDefault=#true
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/contextMenu"
+                                                        value {
+                                                            - (ref)"$map/item/file"
+                                                            - (ref)"event#/clientX"
+                                                            - (ref)"event#/clientY"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div part=thumb {
+                                        div part=thumb-slot role=none $switch=(ref)"$map/item/thumbState" $description="The thumbnail is asked for when the tile scrolls into view, not when the grid is built: `pending` until the flow's observer reports the tile, then the picture. A file the browser draws no picture of shows its kind's glyph." {
+                                            style display=contents
+                                            .cases {
+                                                image {
+                                                    img part=thumb-img src="${$map.item.thumbSrc}" alt="" draggable="false" {
+                                                        (fn)onload {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/measure"
+                                                                value {
+                                                                    - (ref)"$map/item/file"
+                                                                    - (ref)"event#/target/naturalWidth"
+                                                                    - (ref)"event#/target/naturalHeight"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                font {
+                                                    div part=thumb-font aria-hidden="true" style="${$map.item.fontFamily}" {
+                                                        $element "style" "${$map.item.fontFace}"
+                                                        span "${$map.item.fontSample}"
+                                                    }
+                                                }
+                                                pending {
+                                                    span part=thumb-pending aria-hidden="true"
+                                                }
+                                                glyph {
+                                                    jx-icon part=thumb-glyph aria-hidden="true" {
+                                                        $props name=(ref)"$map/item/glyph"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    span part=tile-name "${$map.item.name}"
+                                    span part=tile-caption "${$map.item.caption}"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div $description="A store is read a page at a time. The row is under the scrolling grid rather than at its end, so a folder whose first page holds no media still offers the next." part=more-slot role=none $switch=(ref)"#/state/moreState" {
+            style display=contents
+            .cases {
+                shown {
+                    div part=more-row {
+                        span part=more-note role=status "${state.moreNote}"
+                        jx-button part=more {
+                            $props size=sm variant=secondary loading=(ref)"#/state/moreBusy"
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/showMore"
+                                    (array)value
+                                }
+                            }
+                            span "${state.moreLabel}"
+                        }
+                    }
+                }
+                hidden {
+                    span hidden=""
+                }
+            }
+        }
+    }
+    aside part=detail aria-label=Details {
+        div part=detail-slot role=none $switch=(ref)"#/state/detailState" {
+            style display=contents
+            .cases {
+                none {
+                    p part=detail-hint "${state.detailHint}"
+                }
+                shown {
+                    div part=detail-body role=none {
+                        style display=contents
+                        div part=detail-preview {
+                            div part=preview-slot role=none $switch=(ref)"#/state/previewKind" {
+                                style display=contents
+                                .cases {
+                                    image {
+                                        img part=preview-img src="${state.previewSrc}" alt="" {
+                                            (fn)onload {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/measurePreview"
+                                                    value {
+                                                        - (ref)"#/state/selectedFile"
+                                                        - (ref)"event#/target/naturalWidth"
+                                                        - (ref)"event#/target/naturalHeight"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    video {
+                                        video part=preview-video src="${state.previewSrc}" controls=#true
+                                    }
+                                    audio {
+                                        audio part=preview-audio src="${state.previewSrc}" controls=#true
+                                    }
+                                    font {
+                                        div part=preview-specimen style="${state.previewSpecimenFamily}" {
+                                            $element "style" "${state.previewFontFace}"
+                                            p part=specimen-line data-size="32" "${state.previewSample}"
+                                            p part=specimen-line data-size="14" "${state.previewSpecimen}"
+                                        }
+                                    }
+                                    glyph {
+                                        jx-icon part=preview-glyph aria-hidden="true" {
+                                            $props name=(ref)"#/state/previewGlyph"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        h3 part=detail-name "${state.detailName}"
+                        p part=detail-file "${state.detailFile}"
+                        p part=facts "${state.detailFacts}"
+                        div $description="The file's own record (alt text and tags), read from and written into the file (studio.md §22.6). `hidden` for a file that is not a picture; `unsupported`, `reading` and `failed` say why there are no fields, in `recordNote`." part=record-slot role=none $switch=(ref)"#/state/recordState" {
+                            style display=contents
+                            .cases {
+                                ready {
+                                    div part=record {
+                                        div part=alt-group {
+                                            h4 part=group-title id="${state.titleId}-alt" "Alt text"
+                                            jx-textfield $description="The file's own alt text, kept in the file (IPTC `AltTextAccessibility`). Committed on `change` (blur or Enter), never per keystroke: each commit rewrites the file's bytes. The handler reads the ELEMENT's value, as every kit field here does." part=alt-field {
+                                                $props {
+                                                    size sm
+                                                    multiline #true
+                                                    grows #true
+                                                    rows 2
+                                                    value (ref)"#/state/altText"
+                                                    placeholder "Describe the picture for someone who can't see it"
+                                                    disabled (ref)"#/state/recordBusy"
+                                                    help (ref)"#/state/recordHint"
+                                                    labelledby "${state.titleId}-alt"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/setAlt"
+                                                        value {
+                                                            - (ref)"event#/currentTarget/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div part=tags-group {
+                                            h4 part=group-title id="${state.titleId}-file-tags" Tags
+                                            div part=tag-list-slot role=none $switch=(ref)"#/state/hasTags" {
+                                                style display=contents
+                                                .cases {
+                                                    "true" {
+                                                        ul part=tag-list aria-labelledby="${state.titleId}-file-tags" {
+                                                            $array items=(ref)"#/state/tags" key=(ref)"$map/item/tag" {
+                                                                li part=tag-chip {
+                                                                    span part=tag-chip-label "${$map.item.tag}"
+                                                                    jx-action-button part=tag-remove {
+                                                                        $props {
+                                                                            size sm
+                                                                            quiet #true
+                                                                            icon x
+                                                                            label "${$map.item.removeLabel}"
+                                                                            hint "${$map.item.removeHint}"
+                                                                            disabled (ref)"#/state/recordBusy"
+                                                                        }
+                                                                        (fn)onclick {
+                                                                            - {
+                                                                                operator call
+                                                                                target (ref)"#/state/removeTag"
+                                                                                value {
+                                                                                    - (ref)"$map/item/tag"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    "false" {
+                                                        span hidden=""
+                                                    }
+                                                }
+                                            }
+                                            jx-combobox $description="Adds one tag per commit. `allows-custom-value`, because a tag is whatever the reader types; the rows are the tags other files already carry, so one spelling spreads instead of three. The adapter empties the field after a commit." part=tag-add {
+                                                $props {
+                                                    size sm
+                                                    label "Add a tag"
+                                                    placeholder "Add a tag"
+                                                    allowsCustomValue #true
+                                                    value ""
+                                                    options (ref)"#/state/tagOptions"
+                                                    disabled (ref)"#/state/recordBusy"
+                                                    help (ref)"#/state/recordHint"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/addTag"
+                                                        value {
+                                                            - (ref)"event#/currentTarget"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div $description="The picture's focal point, kept in the file as an IPTC Image Region (a one-vertex polygon whose role is the area of interest). A press on the picture sets it; the two fields set it from the keyboard, as percentages across and down; Clear removes it. The marker's position travels as custom properties bound to state in this document's style block." part=focus-group {
+                                            h4 part=group-title id="${state.titleId}-focus" "Focal point"
+                                            p part=record-note "Pages that crop this picture keep this point in view. Click the picture to set it."
+                                            div part=focus-frame data-focus-set="${state.focusSet}" {
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/setFocusAt"
+                                                        value {
+                                                            - (ref)"event#/offsetX"
+                                                            - (ref)"event#/currentTarget/clientWidth"
+                                                            - (ref)"event#/offsetY"
+                                                            - (ref)"event#/currentTarget/clientHeight"
+                                                        }
+                                                    }
+                                                }
+                                                img part=focus-img src="${state.previewSrc}" alt=""
+                                                span part=focus-marker aria-hidden="true"
+                                            }
+                                            div part=focus-fields {
+                                                jx-field part=focus-x-row {
+                                                    $props label="Across (%)"
+                                                    jx-number-field part=focus-x {
+                                                        $props {
+                                                            size sm
+                                                            label "Across (%)"
+                                                            min "0"
+                                                            max "100"
+                                                            placeholder "50"
+                                                            value (ref)"#/state/focusX"
+                                                            disabled (ref)"#/state/recordBusy"
+                                                            hint (ref)"#/state/recordHint"
+                                                        }
+                                                        (fn)onchange {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/setFocusAxis"
+                                                                value {
+                                                                    - x
+                                                                    - (ref)"event#/currentTarget/value"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                jx-field part=focus-y-row {
+                                                    $props label="Down (%)"
+                                                    jx-number-field part=focus-y {
+                                                        $props {
+                                                            size sm
+                                                            label "Down (%)"
+                                                            min "0"
+                                                            max "100"
+                                                            placeholder "50"
+                                                            value (ref)"#/state/focusY"
+                                                            disabled (ref)"#/state/recordBusy"
+                                                            hint (ref)"#/state/recordHint"
+                                                        }
+                                                        (fn)onchange {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/setFocusAxis"
+                                                                value {
+                                                                    - y
+                                                                    - (ref)"event#/currentTarget/value"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                jx-button part=focus-clear Clear {
+                                                    $props {
+                                                        variant secondary
+                                                        size sm
+                                                        disabled (ref)"#/state/focusCleared"
+                                                        hint (ref)"#/state/focusClearHint"
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/clearFocus"
+                                                            (array)value
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                reading {
+                                    div part=record {
+                                        p part=record-note "${state.recordNote}"
+                                    }
+                                }
+                                unsupported {
+                                    div part=record {
+                                        p part=record-note "${state.recordNote}"
+                                    }
+                                }
+                                failed {
+                                    div part=record {
+                                        p part=record-note "${state.recordNote}"
+                                    }
+                                }
+                                hidden {
+                                    span hidden=""
+                                }
+                            }
+                        }
+                        div part=url-group {
+                            h4 part=group-title "Site URL"
+                            div part=url {
+                                code part=url-value "${state.detailRef}"
+                                jx-action-button part=copy {
+                                    $props size=sm quiet=#true hint="Copy the site URL"
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/copyRef"
+                                            (array)value
+                                        }
+                                    }
+                                    span Copy
+                                }
+                            }
+                        }
+                        div part=usage-slot role=none $switch=(ref)"#/state/usageState" $description=#"Hidden on a host with no reference index, which is a different fact from "nothing uses it": a confident zero is the one answer this pane must never invent."# {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    div part=usage {
+                                        h4 part=group-title "Used on"
+                                        p part=usage-headline "${state.usageHeadline}"
+                                        div part=usage-list-slot role=none $switch=(ref)"#/state/hasUsageFiles" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    ul part=usage-list {
+                                                        $array items=(ref)"#/state/usageFiles" key=(ref)"$map/item/path" {
+                                                            li part=usage-row data-usage="${$map.item.path}" {
+                                                                button part=usage-link type=button title="Open ${$map.item.path}" "${$map.item.path}" {
+                                                                    (fn)onclick {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/openDocument"
+                                                                            value {
+                                                                                - (ref)"$map/item/path"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                                span part=usage-count "${$map.item.count}"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=actions-slot role=none $switch=(ref)"#/state/mode" $description="Manage mode's actions. Pick mode has none here: its answer is the dialog's own footer, Cancel and Use <file>." {
+                            style display=contents
+                            .cases {
+                                manage {
+                                    div part=actions {
+                                        div part=replace-slot role=none $switch=(ref)"#/state/writable" {
+                                            style display=contents
+                                            .cases {
+                                                yes {
+                                                    label part=replace title="Replace ${state.detailName} everywhere it is used" {
+                                                        input part=replace-input type=file accept="${state.replaceAccept}" {
+                                                            (fn)onchange description="Replace writes the chosen file over this one's path, so every reference keeps resolving and now shows the new bytes (studio.md §9.3). The element rather than the list, so the input can be cleared." {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/replace"
+                                                                    value {
+                                                                        - (ref)"event#/target"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        span Replace
+                                                    }
+                                                }
+                                                no {
+                                                    span hidden=""
+                                                }
+                                            }
+                                        }
+                                        jx-button part=open-viewer {
+                                            $props size=sm variant=secondary
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/openViewer"
+                                                    (array)value
+                                                }
+                                            }
+                                            span "Open in viewer"
+                                        }
+                                        div part=edit-slot role=none $switch=(ref)"#/state/editable" {
+                                            style display=contents
+                                            .cases {
+                                                yes {
+                                                    jx-button part=edit-image {
+                                                        $props size=sm variant=secondary
+                                                        (fn)onclick description="Withheld, not disabled, for a file the editor cannot write: a refused format is not offered rather than offered and then refused (studio.md §9.5)." {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/editImage"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        span "Edit image"
+                                                    }
+                                                }
+                                                no {
+                                                    span hidden=#true
+                                                }
+                                            }
+                                        }
+                                        div part=rename-slot role=none $switch=(ref)"#/state/renamable" {
+                                            style display=contents
+                                            .cases {
+                                                yes {
+                                                    jx-button part=rename {
+                                                        $props size=sm variant=secondary
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/rename"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        span Rename
+                                                    }
+                                                }
+                                                no {
+                                                    span hidden=""
+                                                }
+                                            }
+                                        }
+                                        div part=duplicate-slot role=none $switch=(ref)"#/state/duplicable" {
+                                            style display=contents
+                                            .cases {
+                                                yes {
+                                                    jx-button part=duplicate {
+                                                        $props size=sm variant=secondary
+                                                        (fn)onclick description="Withheld, not disabled, on a backend that cannot read a file's raw bytes: a copy read as text would be a broken file (studio.md §9.3)." {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/duplicate"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        span Duplicate
+                                                    }
+                                                }
+                                                no {
+                                                    span hidden=#true
+                                                }
+                                            }
+                                        }
+                                        div part=delete-slot role=none $switch=(ref)"#/state/writable" {
+                                            style display=contents
+                                            .cases {
+                                                yes {
+                                                    jx-button part=delete {
+                                                        $props size=sm variant=negative
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/remove"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        span Delete
+                                                    }
+                                                }
+                                                no {
+                                                    span hidden=""
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -198,12 +198,12 @@ describe("injectContext", () => {
     };
     const project = {
       ...baseProject,
-      imports: { Parser: "@jxsuite/parser/Parser.class.json" },
+      imports: { Parser: "@jxsuite/parser/Parser.class.jxn" },
     };
     injectContext(doc, project, baseRoute);
     expect(doc.imports).toEqual({
       MyClass: "./local.class.json",
-      Parser: "@jxsuite/parser/Parser.class.json",
+      Parser: "@jxsuite/parser/Parser.class.jxn",
     });
   });
 
@@ -211,7 +211,7 @@ describe("injectContext", () => {
     const doc: JxDocument = { imports: { Parser: "./my-parser.class.json" } };
     const project = {
       ...baseProject,
-      imports: { Parser: "@jxsuite/parser/Parser.class.json" },
+      imports: { Parser: "@jxsuite/parser/Parser.class.jxn" },
     };
     injectContext(doc, project, baseRoute);
     expect(doc.imports).toEqual({ Parser: "./my-parser.class.json" });

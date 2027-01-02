@@ -28,7 +28,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import credentialsDoc from "./ai-credentials-form.json";
+import credentialsDoc from "./ai-credentials-form.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("ai-credentials-form", credentialsDoc);

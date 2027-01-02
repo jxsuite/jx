@@ -22,7 +22,7 @@ code:
   - packages/studio/src/content/collection-match.ts
   - packages/studio/src/browse/library-model.ts
   - packages/studio/src/browse/library-pane.ts
-  - extensions/parser/src/Content.class.json
+  - extensions/parser/src/Content.class.jxn
 ---
 
 # Content types

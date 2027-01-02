@@ -8,7 +8,7 @@ import type { JxDocument, JxElement } from "@jxsuite/schema/types";
 
 import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
-import stylebookTabs from "../stylebook/jx-tabs.json";
+import stylebookTabs from "../stylebook/jx-tabs.jxn?document";
 import {
   applySelection,
   focusTab,
@@ -17,8 +17,8 @@ import {
   onTabsSelect,
   syncTabs,
   tabsOf,
-} from "../src/behaviors/tabs.ts";
-import type { TabsState } from "../src/behaviors/tabs.ts";
+} from "../components/jx-tabs.jxn";
+import type { TabsState } from "../components/jx-tabs.jxn";
 
 /** Let the runtime's queued `onMount` settle. */
 const flush = () =>
@@ -28,7 +28,7 @@ const flush = () =>
 
 /** The shipped stylebook page, as the document `mount` takes. */
 function stylebookPage(): JxDocument {
-  /* SAFETY: stylebook/jx-tabs.json is a Jx page document, and conformance.test.ts runs every
+  /* SAFETY: stylebook/jx-tabs.jxn is a Jx page document, and conformance.test.ts runs every
      stylebook page through validateDocument, so a page that is not a JxDocument fails there by
      name; the JSON import only infers the literal shape of its keys. */
   return stylebookTabs as JxDocument;
@@ -112,7 +112,7 @@ function stripAt(root: ParentNode, index = 0): TabsEl {
   if (!found) {
     throw new Error(`no jx-tabs #${index} was rendered`);
   }
-  /* SAFETY: registerUi() in beforeAll defined jx-tabs from jx-tabs.json, whose state declares
+  /* SAFETY: registerUi() in beforeAll defined jx-tabs from jx-tabs.jxn, whose state declares
      `selected`, `label` and `activation` as props, so every jx-tabs element is that class. */
   return found as TabsEl;
 }
@@ -120,7 +120,7 @@ function stripAt(root: ParentNode, index = 0): TabsEl {
 /** A strip's own tabs, typed with the props their document declares. */
 function rowsOf(tabs: HTMLElement): TabEl[] {
   /* SAFETY: tabsOf() returns only `jx-tab` elements whose nearest strip is `tabs`, and
-     registerUi() in beforeAll defined jx-tab from jx-tab.json, which declares `value`, `label` and
+     registerUi() in beforeAll defined jx-tab from jx-tab.jxn, which declares `value`, `label` and
      `selected` as props. */
   return tabsOf(tabs) as TabEl[];
 }
@@ -128,11 +128,11 @@ function rowsOf(tabs: HTMLElement): TabEl[] {
 /** Every `jx-tab-panel` under `root`, typed with the `active` prop its document declares. */
 function panelsIn(root: ParentNode): PanelEl[] {
   /* SAFETY: the selector matches only jx-tab-panel elements, and registerUi() in beforeAll defined
-     jx-tab-panel from jx-tab-panel.json, which declares `active` as a prop. */
+     jx-tab-panel from jx-tab-panel.jxn, which declares `active` as a prop. */
   return [...root.querySelectorAll("jx-tab-panel")] as PanelEl[];
 }
 
-/** A tab's close button, which jx-tab.json renders as a native `<button part="close">`. */
+/** A tab's close button, which jx-tab.jxn renders as a native `<button part="close">`. */
 function closeOf(row: Element): HTMLButtonElement {
   const close = row.querySelector('[part="close"]');
   if (!(close instanceof HTMLButtonElement)) {

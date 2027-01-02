@@ -225,7 +225,7 @@ describe("the grid's own tracks", () => {
   });
 
   test("the tracks are written on the HOST, which is outside the document", () => {
-    /* Where they are is the whole of defect S2's fix. `#pane-grid` is `surfaces/shell.json`'s cell,
+    /* Where they are is the whole of defect S2's fix. `#pane-grid` is `surfaces/shell.jxn`'s cell,
        not anything this grid draws, so the one property a `pointermove` writes cannot be part of a
        projection and can never move a node. */
     expect(grid().id).toBe("pane-grid");

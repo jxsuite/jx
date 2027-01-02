@@ -4,7 +4,7 @@
  *
  * There is no markup here any more, and that is the point. This module was the shared FIELD CARD
  * for the content-types builder and the `$defs` editor, in lit over Spectrum; both draw the same
- * card as a Jx document now (`surfaces/schema-builder.json` and `surfaces/settings-defs.json`, one
+ * card as a Jx document now (`surfaces/schema-builder.jxn` and `surfaces/settings-defs.jxn`, one
  * vocabulary), and what neither of them could take with it is the dispatch below — which type a
  * property has, which format it carries, and what a chosen type writes back. Three surfaces agree
  * on that by importing it rather than by each reading `type`, `items.format` and `$ref` their own

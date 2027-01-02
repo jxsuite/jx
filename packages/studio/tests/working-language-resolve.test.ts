@@ -100,7 +100,7 @@ const LAYOUT: JxMutableNode = {
   state: {
     videos: {
       $prototype: "ContentCollection",
-      $src: "@jxsuite/parser/ContentCollection.class.json",
+      $src: "@jxsuite/parser/ContentCollection.class.jxn",
       contentType: "videos",
     },
   },
@@ -116,7 +116,7 @@ describe("the canvas's repeater bake", () => {
         $base: "/layouts/base.json",
         $locale: "es",
         $prototype: "ContentCollection",
-        $src: "@jxsuite/parser/ContentCollection.class.json",
+        $src: "@jxsuite/parser/ContentCollection.class.jxn",
         contentType: "videos",
       },
     ]);

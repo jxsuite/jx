@@ -7,9 +7,9 @@ spec:
   - extensions.md#9
 code:
   - extensions/search/jx-extension.json
-  - extensions/search/src/SearchIndex.class.json
+  - extensions/search/src/SearchIndex.class.jxn
   - extensions/search/src/search-index.ts
-  - extensions/search/src/search-state.ts
+  - extensions/search/src/Search.class.jxn
   - extensions/search/src/shared.ts
   - extensions/search/src/client.ts
 ---
@@ -26,8 +26,8 @@ If you want to _add search to a site_ rather than study the extension, start wit
 {
   "name": "@jxsuite/search",
   "classes": {
-    "SearchIndex": "./src/SearchIndex.class.json",
-    "Search": "./src/Search.class.json"
+    "SearchIndex": "./src/SearchIndex.class.jxn",
+    "Search": "./src/Search.class.jxn"
   },
   "schemas": { "project": "./schemas/project.fragment.schema.json" }
 }

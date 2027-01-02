@@ -1,6 +1,6 @@
 /**
  * The Navigator's Page panel — `src/panels/head-panel.ts`, the flow, and
- * `src/surfaces/panel-page.json`, the document it mounts — plus the merged-`$head` preview model
+ * `src/surfaces/panel-page.jxn`, the document it mounts — plus the merged-`$head` preview model
  * that has no surface at all.
  *
  * **Everything visual is addressed by `part`, `role` or `data-prop`**, because the panel is a

@@ -7,7 +7,7 @@
  *
  * **This module draws nothing, and that is the conversion.** It used to be four lit templates over
  * an inline `style=` string, which is one drawing — and the strip has two surfaces now: the Logic
- * dock is a Jx document (`surfaces/logic-workspace.json`) and the expression editor is still a lit
+ * dock is a Jx document (`surfaces/logic-workspace.jxn`) and the expression editor is still a lit
  * template over Spectrum. A shared control cannot be both (studio-ui-guidelines.md §1), so what is
  * shared is the ANSWER — {@link formulaChipStrip} — and each surface draws it in its own element
  * set. The lit drawing lives beside its one remaining caller in `ui/expression-editor.ts` and dies

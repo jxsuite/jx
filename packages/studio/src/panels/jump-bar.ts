@@ -20,13 +20,13 @@
  * **The two half-breadcrumbs this replaced.** Studio grew two trails, neither of which could say
  * where you were:
  *
- * 1. `panels/pane-context.ts`'s `navTpl()` (the old `#tab-bar` breadcrumb, `tab-bar.ts:129-185`) — a
- *    `Back` button plus one span per `session.documentStack` frame. It appeared ONLY while you were
- *    inside a sub-document and knew nothing about the selection below it. It is deleted, and so is
- *    the stack it walked: nothing ever pushed a frame, so it could only ever draw its empty
+ * 1. `panels/pane-context.ts`'s `navTpl()` (the old `#tab-bar` breadcrumb, `tab-bar.ts:129-185`) —
+ *    a `Back` button plus one span per `session.documentStack` frame. It appeared ONLY while you
+ *    were inside a sub-document and knew nothing about the selection below it. It is deleted, and
+ *    so is the stack it walked: nothing ever pushed a frame, so it could only ever draw its empty
  *    branch.
- * 2. `surfaces/statusbar.ts`'s selection field — a clickable ancestor trail that appeared ONLY while
- *    something was selected and knew nothing about the document it was inside.
+ * 2. `surfaces/statusbar.ts`'s selection field — a clickable ancestor trail that appeared ONLY
+ *    while something was selected and knew nothing about the document it was inside.
  *
  * This bar is the whole chain, always:
  *
@@ -52,7 +52,7 @@
  * unavailable item vanishes. An address with a hole in it is a lie about containment; a readout is
  * merely a step you cannot take.
  *
- * **This file is the FLOW; the markup is a document.** `surfaces/jump-bar.json` owns the bar's
+ * **This file is the FLOW; the markup is a document.** `surfaces/jump-bar.jxn` owns the bar's
  * structure, its ARIA and every value in its style, and `surfaces/jump-bar.ts` mounts it into the
  * host the status bar's document leaves for it (studio-ui-guidelines.md §6, §9.3). What stays here
  * is the part that is a decision: which pane this bar is about, what its address is, which of its

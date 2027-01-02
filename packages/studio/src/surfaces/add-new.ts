@@ -26,7 +26,7 @@ import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { focusField, selectValue } from "@jxsuite/ui/behaviors/textfield";
 import { whenReady } from "./dialog";
-import addNewDoc from "./add-new.json";
+import addNewDoc from "./add-new.jxn?document";
 import type { CreationKind } from "../create/add-new";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { AriaBoolean } from "../ui/surface-states";

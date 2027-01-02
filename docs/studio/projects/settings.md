@@ -29,21 +29,21 @@ code:
   - packages/studio/src/settings/extension-commands.ts
   - packages/studio/src/panels/settings-pane.ts
   - packages/studio/src/surfaces/settings-pane.ts
-  - packages/studio/src/surfaces/settings-overview.json
+  - packages/studio/src/surfaces/settings-overview.jxn
   - packages/studio/src/surfaces/settings-overview.ts
-  - packages/studio/src/surfaces/settings-contexts.json
+  - packages/studio/src/surfaces/settings-contexts.jxn
   - packages/studio/src/surfaces/settings-contexts.ts
-  - packages/studio/src/surfaces/settings-head.json
+  - packages/studio/src/surfaces/settings-head.jxn
   - packages/studio/src/surfaces/settings-head.ts
-  - packages/studio/src/surfaces/settings-locales.json
+  - packages/studio/src/surfaces/settings-locales.jxn
   - packages/studio/src/surfaces/settings-locales.ts
-  - packages/studio/src/surfaces/settings-rawjson.json
+  - packages/studio/src/surfaces/settings-rawjson.jxn
   - packages/studio/src/surfaces/settings-rawjson.ts
-  - packages/studio/src/surfaces/settings-extensions.json
+  - packages/studio/src/surfaces/settings-extensions.jxn
   - packages/studio/src/surfaces/settings-extensions.ts
-  - packages/studio/src/surfaces/settings-packages.json
+  - packages/studio/src/surfaces/settings-packages.jxn
   - packages/studio/src/surfaces/settings-packages.ts
-  - packages/studio/src/surfaces/settings-defs.json
+  - packages/studio/src/surfaces/settings-defs.jxn
   - packages/studio/src/surfaces/settings-defs.ts
 ---
 

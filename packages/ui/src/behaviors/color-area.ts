@@ -147,7 +147,7 @@ export function onAreaAxisInput(state: ColorAreaState, event: Event): void {
     return;
   }
   event.stopPropagation();
-  /* SAFETY: axisOf answers only for a node whose part is `x` or `y`, and jx-color-area.json renders
+  /* SAFETY: axisOf answers only for a node whose part is `x` or `y`, and jx-color-area.jxn renders
      exactly those two parts, each as a native `<input type="range">`. */
   writeAxis(state, axis, Number((event.target as HTMLInputElement).value));
   announce(host, "input");
@@ -166,7 +166,7 @@ export function onAreaAxisChange(state: ColorAreaState, event: Event): void {
     return;
   }
   event.stopPropagation();
-  /* SAFETY: axisOf answers only for a node whose part is `x` or `y`, and jx-color-area.json renders
+  /* SAFETY: axisOf answers only for a node whose part is `x` or `y`, and jx-color-area.jxn renders
      exactly those two parts, each as a native `<input type="range">`. */
   writeAxis(state, axis, Number((event.target as HTMLInputElement).value));
   announce(host, "change");

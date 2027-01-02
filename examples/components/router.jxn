@@ -1,0 +1,112 @@
+/- kdl-version 2
+$schema "../document.schema.json"
+$id RouterDemo
+
+router-demo {
+    state {
+        currentRoute {
+            type string
+            default home
+            description "Active route key. Drives the $switch below."
+        }
+        (fn)navigate description="Set currentRoute to the given route key" event #"""
+            const route = event.currentTarget?.dataset?.route ?? event.target?.dataset?.route;
+            if (route) state.currentRoute = route;
+            """#
+    }
+    style display=block maxWidth="600px" margin="2rem auto" fontFamily="system-ui, sans-serif"
+    nav {
+        style {
+            display flex
+            gap "0.5em"
+            borderBottom "2px solid #dee2e6"
+            marginBottom "1.5em"
+            paddingBottom "0.5em"
+        }
+        button onclick=(ref)"#/state/navigate" data-route=home Home {
+            style {
+                padding "0.4em 1em"
+                border none
+                borderRadius "4px"
+                backgroundColor "#007bff"
+                color white
+                cursor pointer
+                fontSize "0.9em"
+                :hover opacity="0.9"
+            }
+        }
+        button onclick=(ref)"#/state/navigate" data-route=about About {
+            style {
+                padding "0.4em 1em"
+                border "1px solid #dee2e6"
+                borderRadius "4px"
+                backgroundColor white
+                color "#333"
+                cursor pointer
+                fontSize "0.9em"
+                :hover backgroundColor="#f8f9fa"
+            }
+        }
+        button onclick=(ref)"#/state/navigate" data-route=contact Contact {
+            style {
+                padding "0.4em 1em"
+                border "1px solid #dee2e6"
+                borderRadius "4px"
+                backgroundColor white
+                color "#333"
+                cursor pointer
+                fontSize "0.9em"
+                :hover backgroundColor="#f8f9fa"
+            }
+        }
+    }
+    main {
+        div $switch=(ref)"#/state/currentRoute" {
+            .cases {
+                home {
+                    section {
+                        h2 "Welcome Home" {
+                            style margin="0 0 0.75em" color="#333"
+                        }
+                        p "This is the home view, rendered by a $switch node that reacts to the currentRoute signal." {
+                            style color="#555" lineHeight="1.6"
+                        }
+                        p "Switch the active route using the nav buttons above. The $switch replaces the DOM subtree instantly — no page load." {
+                            style color="#555" lineHeight="1.6"
+                        }
+                    }
+                }
+                about {
+                    section {
+                        h2 "About Jx" {
+                            style margin="0 0 0.75em" color="#333"
+                        }
+                        p "Jx is a schema and runtime for building reactive web applications using plain JSON." {
+                            style color="#555" lineHeight="1.6"
+                        }
+                        ul {
+                            style color="#555" lineHeight="2"
+                            li "JSON is the authoritative format"
+                            li "TC39 Signals provide reactivity"
+                            li "JS sidecars carry behavior only"
+                            li "JSON Schema validates documents"
+                        }
+                    }
+                }
+                contact {
+                    section {
+                        h2 Contact {
+                            style margin="0 0 0.75em" color="#333"
+                        }
+                        p "This view was swapped in declaratively — the $switch node evaluated currentRoute === 'contact' and rendered this case." {
+                            style color="#555" lineHeight="1.6"
+                        }
+                        p "All cases are statically known at build time, enabling the compiler to pre-bundle every route." {
+                            style color="#6c757d" fontSize="0.875em"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

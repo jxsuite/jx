@@ -13,8 +13,8 @@
  *   and status (`content/entry-summaries.ts`), under **‹ <Collection>** to go back, with **+ New
  *   <item>** at the foot. Choosing one opens it where it is written (`content/entry-open.ts`).
  *
- * The markup is `surfaces/collections-panel.json`; this module is the flow. It is registered with
- * no rail button: Content has no rail, and the workspace's frame opens the Navigator on it
+ * The markup is `surfaces/collections-panel.jxn`; this module is the flow. It is registered with no
+ * rail button: Content has no rail, and the workspace's frame opens the Navigator on it
  * (`shell.ts`'s `WORKSPACE_PRESETS`).
  *
  * @docs studio/projects/browse

@@ -25,7 +25,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import extensionsDoc from "./settings-extensions.json";
+import extensionsDoc from "./settings-extensions.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("settings-extensions", extensionsDoc);

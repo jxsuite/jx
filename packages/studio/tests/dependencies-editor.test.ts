@@ -1,6 +1,6 @@
 /**
  * Tests for the Packages settings section — `src/settings/dependencies-editor.ts`, the flow, and
- * `src/surfaces/settings-packages.json`, the document it mounts.
+ * `src/surfaces/settings-packages.jxn`, the document it mounts.
  *
  * The Latest column is the registry's answer for EVERY row. The `../src/version` mock below is
  * deliberately a version no package in these fixtures is at: it is what the `@jxsuite/*` rows used

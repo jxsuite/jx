@@ -343,7 +343,7 @@ export function scrollerFor(list: HTMLElement): HTMLElement | null {
  * The attribute a host stamps on the element it KNOWS scrolls the lists drawn inside it.
  *
  * `#left-panel` is the one scroller every Navigator panel draws in (its dock's root is `display:
- * contents`), and the shell says so in `surfaces/shell.json`.
+ * contents`), and the shell says so in `surfaces/shell.jxn`.
  */
 export const SCROLLER_ATTR = "data-jx-scroller";
 

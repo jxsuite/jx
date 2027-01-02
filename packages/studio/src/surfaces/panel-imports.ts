@@ -32,7 +32,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import importsDoc from "./panel-imports.json";
+import importsDoc from "./panel-imports.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { Listed } from "../ui/surface-states";
 import { listedWhen } from "../ui/surface-states";

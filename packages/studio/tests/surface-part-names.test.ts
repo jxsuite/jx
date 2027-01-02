@@ -35,12 +35,12 @@
  * **And a name can collide across two documents, not just with the kit.** A surface that draws an
  * ISLAND hosts a whole other document in its own light DOM, so a descendant part selector the host
  * writes reaches the guest's nodes as well as its own. That is how renaming the managed-connect
- * refusal to the conventional `failure` walked it into `new-project.json`'s footer-banner rules.
- * The hosts are derived (a part named `island` or `*-island`); their guests cannot be, because the
+ * refusal to the conventional `failure` walked it into `new-project.jxn`'s footer-banner rules. The
+ * hosts are derived (a part named `island` or `*-island`); their guests cannot be, because the
  * wiring is a closure per island, so {@link ISLAND_GUESTS} names them and the test proves each
  * named host really draws the island it claims.
  *
- * **What this does NOT reach.** A host is only found by name, and `preferences.json` calls its two
+ * **What this does NOT reach.** A host is only found by name, and `preferences.jxn` calls its two
  * boxes `managed-slot` and `creds-slot` — it is in the list because a rule of its own was reaching
  * the credentials form's `[part="key"]` field and `[part="title"]`, not because anything derived
  * it. Further out there is a whole family of boxes that code fills with something OTHER than a
@@ -56,6 +56,7 @@ import { resolveNestedSelector, splitSelectorList } from "@jxsuite/runtime/css";
 import { documents } from "@jxsuite/ui/documents";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue, JxDocument } from "@jxsuite/schema/types";
+import { documentsIn, readDocument, surfaceFiles } from "./surface-files";
 
 /**
  * The element nodes under `value`, depth first, never descending into a `style` block.
@@ -216,12 +217,8 @@ const HOLDERS = regionHolders(documents, RESERVED);
 
 const STUDIO = resolve(import.meta.dir, "..");
 const SOURCES = [
-  ...readdirSync(join(STUDIO, "src/surfaces"))
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => `src/surfaces/${name}`),
-  ...readdirSync(join(STUDIO, "styles"))
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => `styles/${name}`),
+  ...surfaceFiles().map((name) => `src/surfaces/${name}`),
+  ...documentsIn(join(STUDIO, "styles")).map((name) => `styles/${name}`),
 ].toSorted();
 
 const SHEETS = readdirSync(join(STUDIO, "styles"))
@@ -231,7 +228,7 @@ const SHEETS = readdirSync(join(STUDIO, "styles"))
 
 /** A Studio JSON source, refused unless its top level is a JSON object. */
 function read(path: string): JsonObject {
-  const parsed: JsonValue = JSON.parse(readFileSync(join(STUDIO, path), "utf8"));
+  const parsed: unknown = readDocument(join(STUDIO, path));
   if (!isJsonObject(parsed)) {
     throw new Error(`${path} is not a JSON object`);
   }
@@ -267,26 +264,18 @@ function* sheetSelectors(css: string): Generator<string> {
  * stops drawing the island it is listed for, so it cannot rot into a no-op.
  */
 const ISLAND_GUESTS = {
-  "dialog.json": ["grid-open.json", "push-plan.json"],
-  "new-project.json": [
-    "ai-credentials-form.json",
-    "ai-managed-connect.json",
-    "ai-model-picker.json",
-  ],
-  "preferences.json": [
-    "ai-credentials-form.json",
-    "ai-managed-connect.json",
-    "ai-model-picker.json",
-  ],
+  "dialog.jxn": ["grid-open.jxn", "push-plan.jxn"],
+  "new-project.jxn": ["ai-credentials-form.jxn", "ai-managed-connect.jxn", "ai-model-picker.jxn"],
+  "preferences.jxn": ["ai-credentials-form.jxn", "ai-managed-connect.jxn", "ai-model-picker.jxn"],
   // Publish › Hosting's build adapter is the Deploy section that moved out of Project Settings.
-  "publish-workspace.json": ["settings-deploy.json"],
+  "publish-workspace.jxn": ["settings-deploy.jxn"],
 } satisfies Readonly<Record<string, readonly string[]>>;
 
 /**
  * The parts of every box a document draws and never fills: a mount point.
  *
  * Two shapes, because the naming convention is not universal. `island`/`*-island` is what
- * studio-ui-guidelines §9.4 calls one, and `preferences.json` calls its two `managed-slot` and
+ * studio-ui-guidelines §9.4 calls one, and `preferences.jxn` calls its two `managed-slot` and
  * `creds-slot` — so a box is also read as a mount when it is a LEAF with `role="none"`: no
  * children, no `$switch`, no `$map`, no text. That is the document saying "somebody else puts
  * something here".
@@ -568,7 +557,7 @@ describe("a surface that hosts an island does not style its guest's parts", () =
   /* An island is a box in the host's own light DOM, so every descendant part selector the host
      writes reaches the mounted document too. A guest therefore qualifies its part names — the
      managed-connect refusal is `connect-failure`, not the `failure` every panel banner uses,
-     because `new-project.json` styles `[part="failure"]` with a border and padding of its own. */
+     because `new-project.jxn` styles `[part="failure"]` with a border and padding of its own. */
   test.each(Object.entries(ISLAND_GUESTS))("%s", (host, guests) => {
     const doc = read(`src/surfaces/${host}`);
     expect(mountBoxes(doc).length, `${host} draws no island`).toBeGreaterThan(0);
@@ -593,7 +582,7 @@ describe("a surface that hosts an island does not style its guest's parts", () =
     /* One direction only, and it is the direction that cannot rot: a document that names a box
        `island` has to appear above. The other direction is the test before this one, which fails
        when a listed host stops drawing a mount box at all. Equality would be the wrong shape now
-       that `preferences.json` is listed for two boxes it calls `-slot`. */
+       that `preferences.jxn` is listed for two boxes it calls `-slot`. */
     const named = SOURCES.filter((path) => path.startsWith("src/surfaces/")).filter((path) =>
       [...elementsUnder(read(path))]
         .flatMap((node) => partsOf(node))
@@ -611,14 +600,14 @@ describe("a surface that hosts an island does not style its guest's parts", () =
        Both of Preferences' rules are here, in the two shapes — before and after — because it is
        the only reason the sheet may keep `title` for its heading and `key` for a binding row. */
     const field: GuestNode = {
-      file: "ai-credentials-form.json",
+      file: "ai-credentials-form.jxn",
       node: { attributes: { part: "key" }, tagName: "jx-textfield" },
       parentParts: ["ai-creds-form"],
     };
     expect(memberCouldMatch('SCOPE [part="key"]', "key", field)).toBe(true);
     expect(memberCouldMatch('SCOPE [part="key"][data-command]', "key", field)).toBe(false);
     const title: GuestNode = {
-      file: "ai-credentials-form.json",
+      file: "ai-credentials-form.jxn",
       node: { attributes: { part: "title" }, tagName: "div" },
       parentParts: ["ai-creds-form"],
     };
@@ -631,7 +620,7 @@ describe("a surface that hosts an island does not style its guest's parts", () =
     expect(memberCouldMatch('SCOPE [part="title"].sheet-heading', "title", title)).toBe(false);
     // The guest's ROOT is the one node whose parent IS the host's box, so a child rule stands.
     const root: GuestNode = {
-      file: "ai-credentials-form.json",
+      file: "ai-credentials-form.jxn",
       node: { attributes: { part: "ai-creds-form" }, tagName: "div" },
       parentParts: undefined,
     };

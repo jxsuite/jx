@@ -1312,7 +1312,7 @@ describe("resolving with", () => {
     resetStudioState({ projectConfig: { name: "Jx Studio", url: STUDIO_PROJECT_URL } });
     const tab = resetWorkspaceWithTab(
       { children: [], tagName: "div" },
-      { documentPath: "src/surfaces/statusbar.json", id: "surface-tab" },
+      { documentPath: "src/surfaces/statusbar.jxn", id: "surface-tab" },
     );
     await mountBar();
     await flush(4);
@@ -1353,7 +1353,7 @@ describe("resolving with", () => {
     resetStudioState({ projectConfig: { name: "Site", url: "https://example.com" } });
     resetWorkspaceWithTab(
       { children: [], tagName: "div" },
-      { documentPath: "src/surfaces/statusbar.json", id: "not-a-surface" },
+      { documentPath: "src/surfaces/statusbar.jxn", id: "not-a-surface" },
     );
     await mountBar();
     await flush(4);

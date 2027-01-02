@@ -1,0 +1,1634 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioPublishWorkspace
+$description "The Publish workspace's home (studio.md §22.8): four sub-tabs over one body. Review changes is the change list grouped the way the site is organised (Pages, each content collection, Components, Layouts, Styles, Media, Other), each file's checkbox including it in the next publish (staging it), its Before and after opening the comparison (§21), then the checks, the destination, the summary and the one primary button. Deploys is the live site, any deploy running now with its steps, the history the host returns and the branch previews. Branches is the branch list with switch and create. Hosting is where the project is saved, where the site is hosted, the build adapter (an island: the Deploy section that moved here from Project Settings) and the address, with the deploy checklist under them. `publish/publish-workspace.ts` keeps every decision and hands this document strings and booleans, and every source-control button prints the label, the tooltip and the disabled state of its command record (`controls`), so none offers what a record refuses (studio-ui-guidelines.md §12.5); nothing here knows what a status letter means, which destination a host allows or what a deployment's stage is called."
+$switch (ref)"#/state/layout"
+
+div part=publish-region {
+    style {
+        $description "Fills the pane's stage by its own geometry, as the Media home does: the stage is `position: relative`, so the workspace takes the whole of it and scrolls its own body. The status colours are the theme's semantic tokens, so a check, a badge and a deployment's state follow light and dark without a hex anywhere."
+        boxSizing border-box
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--fg)"
+        "& > [part=\"publish\"]" {
+            $description "The home: the whole pane, its heading, sub-tabs and body. Every other region is mounted into a box the canvas stage draws, and takes that box's size."
+            position absolute
+            inset "0"
+            display flex
+            flexDirection column
+            background "var(--bg)"
+        }
+        "& [part=\"head\"]" {
+            display flex
+            alignItems baseline
+            flexWrap wrap
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-4) var(--jx-space-5) 0"
+        }
+        "& [part=\"heading\"]" margin="0" fontSize="var(--jx-text-lg)" fontWeight="600"
+        "& [part=\"headline\"]" color="var(--fg-dim)" fontSize="var(--jx-text-sm)"
+        "& [part=\"tabs\"]" padding="0 var(--jx-space-5)" flexShrink="0"
+        "& [part=\"body\"]" {
+            flex "1"
+            minHeight "0"
+            overflowY auto
+            padding "var(--jx-space-4) var(--jx-space-5) var(--jx-space-6)"
+            containerType inline-size
+            containerName publish-body
+        }
+        "& [part=\"review\"]" {
+            $description "Two columns as the board draws them, the changes on the left and the publish card on the right; below 760px of pane the card drops under the list rather than squeezing it."
+            display grid
+            gridTemplateColumns "minmax(0, 1fr) minmax(260px, 340px)"
+            gap "var(--jx-space-5)"
+            alignItems start
+        }
+        "@container publish-body (max-width: 760px)" {
+            "& [part=\"review\"]" gridTemplateColumns="minmax(0, 1fr)"
+        }
+        "& [part=\"changes-column\"], & [part=\"publish-column\"], & [part=\"deploys\"], & [part=\"branches\"], & [part=\"hosting\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-5)"
+            minWidth "0"
+        }
+        "& [part=\"deploys\"], & [part=\"branches\"], & [part=\"hosting\"]" maxWidth="760px"
+        "& [part=\"branches\"][hidden]" display=none
+        "& section" display=flex flexDirection=column gap="var(--jx-space-3)" minWidth="0"
+        "& [part=\"section-head\"]" display=flex alignItems=center gap="var(--jx-space-3)"
+        "& [part=\"section-heading\"]" {
+            margin "0"
+            fontSize "var(--jx-heading-size)"
+            fontWeight "var(--jx-heading-weight)"
+            color "var(--jx-heading-color)"
+            textTransform uppercase
+            letterSpacing "var(--jx-heading-tracking)"
+        }
+        "& [part=\"publish-column\"] > section" {
+            padding "var(--jx-space-4)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-md)"
+            background "var(--bg-panel)"
+        }
+        "& [part=\"sync-bar\"]" {
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "var(--jx-space-3)"
+            paddingBottom "var(--jx-space-3)"
+            borderBottom "1px solid var(--border)"
+        }
+        "& [part=\"sync-text\"]" display=flex flex="1 1 auto" flexDirection=column minWidth="0"
+        "& [part=\"sync-label\"]" fontWeight="600"
+        "& [part=\"sync-time\"], & [part=\"included\"], & [part=\"file-dir\"], & [part=\"history-meta\"], & [part=\"choice-note\"], & [part=\"live-summary\"], & [part=\"hosting-summary\"], & [part=\"branch-sync\"], & [part=\"branch-summary\"], & [part=\"deployment-when\"]" {
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"changes-bar\"]" {
+            display flex
+            alignItems center
+            justifyContent space-between
+            gap "var(--jx-space-3)"
+        }
+        "& [part=\"groups\"]" display=flex flexDirection=column gap="var(--jx-space-3)"
+        "& [part=\"group-name\"]" {
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+            fontFamily "var(--font-mono)"
+        }
+        "& [part=\"file-row\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            padding "2px var(--jx-space-2)"
+            borderRadius "var(--jx-radius-sm)"
+        }
+        "& [part=\"file-row\"]:hover, & [part=\"file-row\"]:focus-within" {
+            background "var(--hover-bg)"
+        }
+        "& [part=\"file-text\"]" {
+            display flex
+            flex "1"
+            alignItems baseline
+            gap "var(--jx-space-2)"
+            minWidth "0"
+            overflow hidden
+            whiteSpace nowrap
+            textOverflow ellipsis
+        }
+        "& [part=\"file-dir\"]" overflow=hidden textOverflow=ellipsis
+        "& [part=\"badge\"]" {
+            $description "One letter and a colour, which is why the checkbox and the row's buttons carry the status in words as well."
+            flex none
+            width "16px"
+            color "var(--signal)"
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-xs)"
+            fontWeight "700"
+            textAlign center
+        }
+        "& [part=\"badge\"][data-status=\"A\"], & [part=\"badge\"][data-status=\"U\"]" {
+            color "var(--success)"
+        }
+        "& [part=\"badge\"][data-status=\"D\"]" color="var(--danger)"
+        "& [part=\"badge\"][data-status=\"R\"]" color="var(--tag)"
+        "& [part=\"empty-message\"], & [part=\"status\"], & [part=\"live-none\"]" {
+            margin "0"
+            color "var(--fg-dim)"
+            lineHeight "1.5"
+        }
+        "& [part=\"empty\"]" {
+            display flex
+            flexDirection column
+            alignItems center
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-6)"
+            textAlign center
+        }
+        "& [part=\"empty\"] > [part=\"empty-message\"]" maxWidth="48ch"
+        "& [part=\"empty-actions\"], & [part=\"command-row\"], & [part=\"publish-actions\"]" {
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"history-list\"], & [part=\"check-list\"], & [part=\"deployment-list\"], & [part=\"branch-list\"], & [part=\"checklist-steps\"], & [part=\"activity-steps\"]" {
+            margin "0"
+            padding "0"
+            listStyle none
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+        }
+        "& [part=\"history-entry\"]" {
+            display flex
+            flexWrap wrap
+            gap "var(--jx-space-2)"
+            alignItems baseline
+        }
+        "& [part=\"history-hash\"]" {
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"history-message\"]" flex="1" minWidth="0"
+        "& [part=\"checklist-step\"], & [part=\"activity-step\"]" {
+            display flex
+            alignItems baseline
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"check\"]" {
+            $description "Centred, not baseline-aligned: the row can hold a small kit button, and a small kit control is layout-contained, so it has no baseline to align on."
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"check-text\"]" flex="1" minWidth="0" lineHeight="1.4"
+        "& [part=\"check-icon\"], & [part=\"step-icon\"]" {
+            $description "A kit icon for a check or a checklist link, sized by the kit's own property so it stays square; the activity feed's steps still draw a one-character glyph, which `minWidth` keeps on the same column."
+            flex none
+            minWidth "1em"
+            textAlign center
+            --jx-icon-size "1em"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"checklist-step\"] > [part=\"step-icon\"]" {
+            $description "A baseline-aligned row places a kit icon's bottom edge on the text baseline, which draws it high; the negative end margin lowers it onto the line's middle."
+            marginBlockEnd "-0.15em"
+        }
+        "& [data-state=\"done\"] > [part=\"check-icon\"], & [data-state=\"done\"] > [part=\"step-icon\"]" {
+            color "var(--success)"
+        }
+        "& [data-state=\"failed\"] > [part=\"check-icon\"], & [data-state=\"failed\"] > [part=\"step-icon\"]" {
+            color "var(--danger)"
+        }
+        "& [data-state=\"todo\"] > [part=\"check-icon\"]" color="var(--warning)"
+        "& [part=\"destinations\"]" display=flex flexDirection=column gap="var(--jx-space-2)"
+        "& [part=\"destination-card\"] > [part=\"control\"]" {
+            $description "A destination is a card with a name and a sentence saying what it does, inside one radio, as Add new's choice cards are: the reader hears one name and sees both lines."
+            width "100%"
+            height auto
+            flexDirection column
+            alignItems flex-start
+            textAlign start
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            gap "2px"
+            whiteSpace normal
+        }
+        "& [part=\"choice-name\"]" display=block fontWeight="600"
+        "& [part=\"choice-note\"]" display=block
+        "& [part=\"refusal\"], & [part=\"blocker\"]" {
+            margin "0"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"review-line\"], & [part=\"live-site\"]" {
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "var(--jx-space-2)"
+            margin "0"
+        }
+        "& [part=\"live-url\"]" fontWeight="600" wordBreak=break-all
+        "& [part=\"live-summary\"], & [part=\"hosting-summary\"], & [part=\"host-name\"], & [part=\"branch-note\"]" {
+            margin "0"
+            lineHeight "1.5"
+        }
+        "& [part=\"host-name\"]" fontWeight="600"
+        "& [part=\"activity\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-3)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-md)"
+        }
+        "& [part=\"activity-head\"]" {
+            display flex
+            justifyContent space-between
+            gap "var(--jx-space-3)"
+        }
+        "& [part=\"activity-title\"]" fontWeight="600"
+        "& [part=\"activity-status\"]" color="var(--fg-dim)" fontSize="var(--jx-text-sm)"
+        "& [part=\"deployment\"]" {
+            display grid
+            gridTemplateColumns "minmax(64px, auto) minmax(0, 1fr) auto auto"
+            alignItems center
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-1) 0"
+            borderBottom "1px solid var(--border)"
+        }
+        "& [part=\"deployment-label\"]" {
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"deployment-status\"]" fontSize="var(--jx-text-sm)"
+        "& [part=\"deployment-status\"][data-status=\"success\"]" color="var(--success)"
+        "& [part=\"deployment-status\"][data-status=\"failure\"]" color="var(--danger)"
+        "& [part=\"branch\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-1) var(--jx-space-2)"
+            borderRadius "var(--jx-radius-sm)"
+            --jx-icon-size "16px"
+        }
+        "& [part=\"branch\"]:hover" background="var(--hover-bg)"
+        "& [part=\"branch-icon\"]" color="var(--fg-dim)"
+        "& [part=\"branch-name\"]" {
+            flex "1"
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            fontFamily "var(--font-mono)"
+        }
+        "& [part=\"current\"]" display=inline-flex gap="var(--jx-space-2)" alignItems=baseline
+        "& [part=\"current-tag\"]" {
+            padding "0 6px"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--hover-bg)"
+            fontSize "var(--jx-text-xs)"
+        }
+        "& [part=\"hosting\"] > section" {
+            padding "var(--jx-space-4)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-md)"
+        }
+        "& [part=\"busy\"]" {
+            margin "0"
+            padding "var(--jx-space-2) var(--jx-space-5)"
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"failure\"]" {
+            $description "`failure`, not `error`: a kit text field keeps a permanent live region named `error`, and a rule on that name would reach the summary field's (surface-part-names.test.ts)."
+            margin "0"
+            padding "var(--jx-space-2) var(--jx-space-5)"
+            color "var(--danger)"
+            borderTop "1px solid var(--border)"
+            fontSize "var(--jx-text-sm)"
+        }
+        display contents
+        "& [part=\"review-heading\"]" {
+            $description "Review changes' heading row, drawn across the stage's three columns: the workspace's name, its sub-tabs and the branch line."
+            display flex
+            alignItems center
+            gap "var(--jx-space-4)"
+            padding "var(--jx-space-2) var(--jx-space-5) 0"
+            minWidth "0"
+        }
+        "& [part=\"review-heading\"] > [part=\"tabs\"]" padding="0" flex="1 1 auto" minWidth="0"
+        "& [part=\"review-heading\"] > [part=\"headline\"]" {
+            flex none
+            paddingBottom "var(--jx-space-1)"
+        }
+        "& [part=\"review-list\"]" {
+            $description "The left column: the changes, then the checks and the remote's controls at its foot, as the design lays them out."
+            display flex
+            flexDirection column
+            minHeight "100%"
+            boxSizing border-box
+            padding "var(--jx-space-3) var(--jx-space-2)"
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"list-head\"]" {
+            display flex
+            alignItems center
+            flexWrap wrap
+            gap "var(--jx-space-2)"
+            padding "0 var(--jx-space-2)"
+        }
+        "& [part=\"list-head\"] > [part=\"included\"]" marginInlineStart=auto
+        "& [part=\"change-list\"]" display=flex flexDirection=column gap="2px"
+        "& [part=\"change-row\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-1)"
+            padding "0 var(--jx-space-1) 0 var(--jx-space-2)"
+            borderRadius "var(--jx-radius-md)"
+            :hover background="var(--hover-bg)"
+        }
+        "& [part=\"change-row\"][data-selected=\"true\"]" background="var(--accent-15)"
+        "& [part=\"change-pick\"]" {
+            $description "The row's main control: picking it shows the change in the centre. A native button, as the Site panel's rows are, holding the tag and the two lines."
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            flex "1 1 auto"
+            minWidth "0"
+            minHeight "40px"
+            padding "var(--jx-space-1) 0"
+            border none
+            background transparent
+            color inherit
+            font inherit
+            textAlign start
+            cursor pointer
+            :focus-visible {
+                outline "var(--jx-focus-ring)"
+                outlineOffset "2px"
+                borderRadius "var(--jx-radius-sm)"
+            }
+        }
+        "& [part=\"change-text\"]" display=flex flexDirection=column minWidth="0"
+        "& [part=\"change-label\"], & [part=\"change-kind\"]" {
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"change-kind\"]" color="var(--fg-dim)" fontSize="var(--jx-text-xs)"
+        "& [part=\"change-tag\"]" {
+            $description "What happened, as a word on a tint: colour is never its only cue, because the word is the tag."
+            flex none
+            padding "1px 6px"
+            borderRadius "var(--jx-radius-sm)"
+            fontSize "var(--jx-text-xs)"
+            fontWeight "600"
+            letterSpacing "0.02em"
+            color "var(--signal)"
+            background "color-mix(in srgb, var(--signal) 16%, transparent)"
+        }
+        "& [part=\"change-tag\"][data-tag=\"new\"]" {
+            color "var(--success)"
+            background "color-mix(in srgb, var(--success) 16%, transparent)"
+        }
+        "& [part=\"change-tag\"][data-tag=\"delete\"]" {
+            color "var(--danger)"
+            background "color-mix(in srgb, var(--danger) 16%, transparent)"
+        }
+        "& [part=\"change-tag\"][data-tag=\"rename\"]" {
+            color "var(--tag)"
+            background "color-mix(in srgb, var(--tag) 16%, transparent)"
+        }
+        "& [part=\"change-row\"] > [part=\"discard\"]" opacity="0"
+        "& [part=\"change-row\"]:hover > [part=\"discard\"], & [part=\"change-row\"]:focus-within > [part=\"discard\"]" {
+            opacity "1"
+        }
+        "& [part=\"list-foot\"]" {
+            marginTop auto
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-3) var(--jx-space-2) 0"
+            borderTop "1px solid var(--border)"
+        }
+        "& [part=\"list-foot\"] > [part=\"sync-bar\"]" borderBottom=none paddingBottom="0"
+        "& [part=\"change-heading\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            minWidth "0"
+        }
+        "& [part=\"change-title-row\"]" {
+            display flex
+            alignItems baseline
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+        "& [part=\"change-title\"]" {
+            fontSize "var(--jx-text-lg)"
+            fontWeight "600"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"change-url\"]" {
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            whiteSpace nowrap
+        }
+        "& [part=\"change-summary\"]" color="var(--fg-dim)" fontSize="var(--jx-text-sm)"
+        "& [part=\"change-notice\"]" {
+            $description "The centre when there is nothing to compare: the image itself for an image, and a sentence saying why."
+            display flex
+            flexDirection column
+            alignItems center
+            justifyContent center
+            gap "var(--jx-space-4)"
+            minHeight "100%"
+            boxSizing border-box
+            padding "var(--jx-space-6)"
+            textAlign center
+        }
+        "& [part=\"notice-image\"]" {
+            maxWidth "min(100%, 720px)"
+            maxHeight "60vh"
+            objectFit contain
+            borderRadius "var(--jx-radius-md)"
+            border "1px solid var(--border)"
+            background "var(--bg-panel)"
+        }
+        "& [part=\"notice-text\"]" margin="0" maxWidth="52ch" color="var(--fg-dim)"
+        "& [part=\"review-side-column\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-4)"
+            minHeight "100%"
+            boxSizing border-box
+            padding "var(--jx-space-4)"
+        }
+        "& [part=\"review-side-column\"] > section" gap="var(--jx-space-3)"
+        "& [part=\"review-empty\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-5)"
+            maxWidth "720px"
+        }
+        "& [part=\"list-foot\"] [part=\"check\"]" {
+            $description "In the narrow list column a check's button goes under its sentence rather than squeezing it to a word a line."
+            flexWrap wrap
+        }
+        "& [part=\"list-foot\"] [part=\"check-text\"]" flex="1 1 160px"
+        "& [part=\"host-card\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            padding "var(--jx-space-3)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-md)"
+        }
+        "& [part=\"host-card-name\"]" fontSize="var(--jx-text-md)" fontWeight="600"
+        "& [part=\"host-card-text\"]" margin="0" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"setup-intro\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"setup-title\"]" margin="0" fontSize="var(--jx-text-xl, 18px)" fontWeight="600"
+        "& [part=\"setup-text\"]" margin="0" fontSize="var(--jx-text-md)" color="var(--fg-dim)"
+        "& [part=\"step-head\"]" display=flex alignItems=center gap="var(--jx-space-2)"
+        "& [part=\"step-head\"] > [part=\"section-heading\"]" margin="0"
+        "& [part=\"step-number\"]" {
+            display inline-flex
+            alignItems center
+            justifyContent center
+            width "20px"
+            height "20px"
+            borderRadius "50%"
+            background "var(--bg-input)"
+            fontSize "var(--jx-text-sm)"
+            fontWeight "600"
+        }
+        "& [part=\"step-state\"]" marginLeft=auto fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"step-state\"][data-state=\"done\"]" color="var(--success)"
+        "& [part=\"incoming\"]" {
+            display flex
+            flexWrap wrap
+            alignItems center
+            justifyContent space-between
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-3)"
+            border "1px solid var(--jx-accent)"
+            borderRadius "var(--jx-radius-md)"
+        }
+        "& [part=\"incoming-text\"]" fontWeight="600" flex="1 1 auto"
+    }
+    .cases {
+        home {
+            div part=publish data-jx-region="${state.region}" data-tab="${state.tab}" aria-labelledby="${state.titleId}" role=region {
+                header part=head {
+                    h2 part=heading id="${state.titleId}" Publish
+                    span part=headline "${state.headline}"
+                }
+                jx-tabs part=tabs selected="${state.tab}" {
+                    $props label="Publish views"
+                    (fn)onchange {
+                        - {
+                            operator call
+                            target (ref)"#/state/selectTab"
+                            value {
+                                - (ref)"event#/detail"
+                            }
+                        }
+                    }
+                    $array items=(ref)"#/state/tabs" key=(ref)"$map/item/value" {
+                        jx-tab part=tab value="${$map.item.value}" label="${$map.item.label}" panel="${state.panelId}" data-tab="${$map.item.value}"
+                    }
+                }
+                div part=body id="${state.panelId}" role=tabpanel data-tab="${state.tab}" aria-label="${state.tabTitle}" {
+                    div part=tab-slot role=none $switch=(ref)"#/state/tab" {
+                        style display=contents
+                        .cases {
+                            review {
+                                div part=review-slot-mood role=none $switch=(ref)"#/state/mood" {
+                                    style display=contents
+                                    .cases {
+                                        no-project {
+                                            div part=empty {
+                                                p part=empty-message "Open a project to publish it. Publishing reviews your saved changes and sends them to your site."
+                                                div part=clone-slot role=none $switch=(ref)"#/state/controls/clone/visible" {
+                                                    style display=contents
+                                                    .cases {
+                                                        "true" {
+                                                            jx-button part=clone {
+                                                                $props {
+                                                                    size sm
+                                                                    disabled (ref)"#/state/controls/clone/disabled"
+                                                                    hint (ref)"#/state/controls/clone/hint"
+                                                                    loading (ref)"#/state/controls/clone/loading"
+                                                                }
+                                                                (fn)onclick {
+                                                                    - {
+                                                                        operator call
+                                                                        target (ref)"#/state/clone"
+                                                                        (array)value
+                                                                    }
+                                                                }
+                                                                jx-icon {
+                                                                    $props name=download-simple
+                                                                }
+                                                                span "${state.controls.clone.label}"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        loading {
+                                            p part=status Loading…
+                                        }
+                                        no-repo {
+                                            div part=empty {
+                                                p part=empty-message "This project is not tracked by git yet. Publishing starts with a repository, which keeps every version you publish."
+                                                div part=empty-actions {
+                                                    jx-button part=init {
+                                                        $props {
+                                                            size sm
+                                                            variant accent
+                                                            disabled (ref)"#/state/controls/init/disabled"
+                                                            hint (ref)"#/state/controls/init/hint"
+                                                            loading (ref)"#/state/controls/init/loading"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/initRepository"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        jx-icon {
+                                                            $props name=plus
+                                                        }
+                                                        span "${state.controls.init.label}"
+                                                    }
+                                                    jx-button part=create-repository {
+                                                        $props {
+                                                            size sm
+                                                            disabled (ref)"#/state/controls/createRepository/disabled"
+                                                            hint (ref)"#/state/controls/createRepository/hint"
+                                                            loading (ref)"#/state/controls/createRepository/loading"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/createRepository"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        jx-icon {
+                                                            $props name=share-network
+                                                        }
+                                                        span "${state.controls.createRepository.label}"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        repo {
+                                            div part=review-empty {
+                                                div part=sync-bar {
+                                                    jx-action-button part=refresh {
+                                                        $props {
+                                                            icon arrows-clockwise
+                                                            size sm
+                                                            quiet #true
+                                                            label (ref)"#/state/controls/refresh/label"
+                                                            hint (ref)"#/state/controls/refresh/hint"
+                                                            disabled (ref)"#/state/controls/refresh/disabled"
+                                                            loading (ref)"#/state/controls/refresh/loading"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/refresh"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                    }
+                                                    div part=sync-text {
+                                                        span part=sync-label "${state.syncLabel}"
+                                                        span part=updated-slot role=none $switch=(ref)"#/state/hasLastUpdated" {
+                                                            style display=contents
+                                                            .cases {
+                                                                "true" {
+                                                                    span part=sync-time "${state.lastUpdated}"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    div part=remote-slot role=none $switch=(ref)"#/state/remoteState" {
+                                                        style display=contents
+                                                        .cases {
+                                                            remote {
+                                                                jx-action-group part=sync-actions {
+                                                                    $props {
+                                                                        label "Sync with the remote"
+                                                                        compact #false
+                                                                    }
+                                                                    jx-action-button part=push {
+                                                                        $props {
+                                                                            icon arrow-up
+                                                                            size sm
+                                                                            quiet #true
+                                                                            label (ref)"#/state/controls/push/label"
+                                                                            hint (ref)"#/state/controls/push/hint"
+                                                                            disabled (ref)"#/state/controls/push/disabled"
+                                                                            loading (ref)"#/state/controls/push/loading"
+                                                                        }
+                                                                        (fn)onclick {
+                                                                            - {
+                                                                                operator call
+                                                                                target (ref)"#/state/push"
+                                                                                (array)value
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            local {
+                                                                jx-button part=create-repository {
+                                                                    $props {
+                                                                        size sm
+                                                                        disabled (ref)"#/state/controls/createRepository/disabled"
+                                                                        hint (ref)"#/state/controls/createRepository/hint"
+                                                                        loading (ref)"#/state/controls/createRepository/loading"
+                                                                    }
+                                                                    (fn)onclick {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/createRepository"
+                                                                            (array)value
+                                                                        }
+                                                                    }
+                                                                    jx-icon {
+                                                                        $props name=share-network
+                                                                    }
+                                                                    span "${state.controls.createRepository.label}"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                section part=changes {
+                                                    h3 part=section-heading Changes
+                                                    p part=empty-message "Nothing to publish. Pages, posts and media you edit and save show up here for review, and publishing them puts them live."
+                                                }
+                                                section part=history {
+                                                    h3 part=section-heading "Recent commits"
+                                                    div part=history-slot role=none $switch=(ref)"#/state/commitsState" {
+                                                        style display=contents
+                                                        .cases {
+                                                            listed {
+                                                                ul part=history-list {
+                                                                    $array items=(ref)"#/state/commits" key=(ref)"$map/item/key" {
+                                                                        li part=history-entry {
+                                                                            span part=history-hash "${$map.item.hash}"
+                                                                            span part=history-message "${$map.item.message}"
+                                                                            span part=history-meta "${$map.item.meta}"
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            empty {
+                                                                p part=empty-message "No commits yet. Each change set you publish becomes a version you can come back to."
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            deploys {
+                                div part=deploys {
+                                    section part=live {
+                                        h3 part=section-heading Live
+                                        div part=live-slot role=none $switch=(ref)"#/state/hasLiveUrl" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    div part=live-site {
+                                                        span part=live-url "${state.liveUrl}"
+                                                        jx-button part=visit {
+                                                            $props size=sm
+                                                            (fn)onclick {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/openUrl"
+                                                                    value {
+                                                                        - (ref)"#/state/liveUrl"
+                                                                    }
+                                                                }
+                                                            }
+                                                            jx-icon {
+                                                                $props name=globe
+                                                            }
+                                                            span "Visit site"
+                                                        }
+                                                    }
+                                                }
+                                                "false" {
+                                                    p part=live-none "${state.liveNone}"
+                                                }
+                                            }
+                                        }
+                                        p part=live-summary "${state.liveSummary}"
+                                        div part=command-row {
+                                            $array items=(ref)"#/state/deployCommands" key=(ref)"$map/item/id" {
+                                                jx-button part=command data-command="${$map.item.id}" title="${$map.item.title}" {
+                                                    $props {
+                                                        size sm
+                                                        disabled (ref)"$map/item/disabled"
+                                                        hint (ref)"$map/item/hint"
+                                                        quiet #false
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/run"
+                                                            value {
+                                                                - (ref)"$map/item/id"
+                                                            }
+                                                        }
+                                                    }
+                                                    span "${$map.item.label}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div part=running-slot role=none $switch=(ref)"#/state/runningState" {
+                                        style display=contents
+                                        .cases {
+                                            running {
+                                                section part=running {
+                                                    h3 part=section-heading "Publishing now"
+                                                    $array items=(ref)"#/state/running" key=(ref)"$map/item/id" {
+                                                        div part=activity {
+                                                            div part=activity-head {
+                                                                span part=activity-title "${$map.item.title}"
+                                                                span part=activity-status "${$map.item.status}"
+                                                            }
+                                                            ol part=activity-steps {
+                                                                $array items=(ref)"$map/item/steps" key=(ref)"$map/item/key" {
+                                                                    li part=activity-step data-state="${$map.item.state}" {
+                                                                        span part=step-icon aria-hidden="true" "${$map.item.icon}"
+                                                                        span part=step-label "${$map.item.label}"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    section part=deploy-history {
+                                        div part=section-head {
+                                            h3 part=section-heading History
+                                            jx-action-button part=reload-deploys {
+                                                $props {
+                                                    icon arrows-clockwise
+                                                    size sm
+                                                    quiet #true
+                                                    label "Refresh deployments"
+                                                    hint "Ask the host again"
+                                                    loading (ref)"#/state/deploysBusy"
+                                                }
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/reloadDeployments"
+                                                        (array)value
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div part=deploys-slot role=none $switch=(ref)"#/state/deploysState" {
+                                            style display=contents
+                                            .cases {
+                                                listed {
+                                                    div part=history-rows role=none $switch=(ref)"#/state/historyState" {
+                                                        style display=contents
+                                                        .cases {
+                                                            listed {
+                                                                ol part=deployment-list {
+                                                                    $array items=(ref)"#/state/history" key=(ref)"$map/item/key" {
+                                                                        li part=deployment data-environment="${$map.item.environment}" {
+                                                                            span part=deployment-when "${$map.item.when}"
+                                                                            span part=deployment-label "${$map.item.label}"
+                                                                            span part=deployment-status data-status="${$map.item.statusKey}" title="${$map.item.statusDetail}" "${$map.item.status}"
+                                                                            jx-action-button part=open-deployment {
+                                                                                $props {
+                                                                                    icon arrow-square-out
+                                                                                    size sm
+                                                                                    quiet #true
+                                                                                    label (ref)"$map/item/openLabel"
+                                                                                    hint (ref)"$map/item/url"
+                                                                                }
+                                                                                (fn)onclick {
+                                                                                    - {
+                                                                                        operator call
+                                                                                        target (ref)"#/state/openUrl"
+                                                                                        value {
+                                                                                            - (ref)"$map/item/url"
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            empty {
+                                                                p part=empty-message "The host reports no deployments of this project yet."
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                loading {
+                                                    p part=status "Asking the host for its deployments…"
+                                                }
+                                                note {
+                                                    p part=empty-message "${state.deploysNote}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    section part=previews {
+                                        h3 part=section-heading "Branch previews"
+                                        div part=previews-slot role=none $switch=(ref)"#/state/previewsState" {
+                                            style display=contents
+                                            .cases {
+                                                listed {
+                                                    ol part=deployment-list {
+                                                        $array items=(ref)"#/state/previews" key=(ref)"$map/item/key" {
+                                                            li part=deployment data-environment="${$map.item.environment}" {
+                                                                span part=deployment-when "${$map.item.when}"
+                                                                span part=deployment-label "${$map.item.label}"
+                                                                span part=deployment-status data-status="${$map.item.statusKey}" title="${$map.item.statusDetail}" "${$map.item.status}"
+                                                                jx-action-button part=open-deployment {
+                                                                    $props {
+                                                                        icon arrow-square-out
+                                                                        size sm
+                                                                        quiet #true
+                                                                        label (ref)"$map/item/openLabel"
+                                                                        hint (ref)"$map/item/url"
+                                                                    }
+                                                                    (fn)onclick {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/openUrl"
+                                                                            value {
+                                                                                - (ref)"$map/item/url"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                empty {
+                                                    p part=empty-message "No previews. A branch pushed to the remote is deployed as a preview of its own, with its own address."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            hosting {
+                                div part=hosting {
+                                    div $description="Hosting as the Publish-Setup board frames it (studio.md §22.8): three steps, made once and changeable later, each saying whether it is done, with how the site is built after the second and the checklist after them." part=setup-intro {
+                                        h2 part=setup-title "Set up publishing"
+                                        p part=setup-text "Three steps, made once. You can change any of them later."
+                                    }
+                                    section part=source {
+                                        div part=step-head {
+                                            span part=step-number aria-hidden="true" "1"
+                                            h3 part=section-heading "Where your project is saved"
+                                            span part=step-state data-state="${state.stepSaved.state}" "${state.stepSaved.label}"
+                                        }
+                                        p part=hosting-summary "${state.sourceSummary}"
+                                        div part=command-row {
+                                            $array items=(ref)"#/state/sourceCommands" key=(ref)"$map/item/id" {
+                                                jx-button part=command data-command="${$map.item.id}" title="${$map.item.title}" {
+                                                    $props {
+                                                        size sm
+                                                        disabled (ref)"$map/item/disabled"
+                                                        hint (ref)"$map/item/hint"
+                                                        quiet #false
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/run"
+                                                            value {
+                                                                - (ref)"$map/item/id"
+                                                            }
+                                                        }
+                                                    }
+                                                    span "${$map.item.label}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    section part=host {
+                                        div part=step-head {
+                                            span part=step-number aria-hidden="true" "2"
+                                            h3 part=section-heading "Where your site is hosted"
+                                            span part=step-state data-state="${state.stepHosted.state}" "${state.stepHosted.label}"
+                                        }
+                                        p part=host-name "${state.hostTitle}"
+                                        p part=hosting-summary "${state.hostSummary}"
+                                        div part=command-row {
+                                            $array items=(ref)"#/state/hostCommands" key=(ref)"$map/item/id" {
+                                                jx-button part=command data-command="${$map.item.id}" title="${$map.item.title}" {
+                                                    $props {
+                                                        size sm
+                                                        disabled (ref)"$map/item/disabled"
+                                                        hint (ref)"$map/item/hint"
+                                                        quiet #false
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/run"
+                                                            value {
+                                                                - (ref)"$map/item/id"
+                                                            }
+                                                        }
+                                                    }
+                                                    span "${$map.item.label}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    section part=build {
+                                        h3 part=section-heading "How it is built"
+                                        p part=hosting-summary "The build adapter decides what the build produces: static files, or a server for sign-in and data routes."
+                                        div $description="The mount box for the Deploy section (`settings/project-sections.ts` `renderDeploySection`, `surfaces/settings-deploy.jxn`), which moved here from Project Settings (studio.md §17.1). The flow is handed this node by `onNodeCreated` and mounts the section into it; nothing in this document styles what lands here." part=adapter-island role=none
+                                    }
+                                    section part=environment {
+                                        h3 part=section-heading Environment
+                                        p part=hosting-summary "The variables the site's server code reads. Values that are not secret are saved in the project and written into wrangler.jsonc; secrets are saved on this machine or pushed to Cloudflare, and never into the project."
+                                        div $description="The mount box for the Environment section (`settings/environment-section.ts`, `surfaces/settings-environment.jxn`, extensions.md §13.2). The flow is handed this node by `onNodeCreated` and mounts the section into it." part=environment-island role=none
+                                    }
+                                    section part=address {
+                                        div part=step-head {
+                                            span part=step-number aria-hidden="true" "3"
+                                            h3 part=section-heading "Your address"
+                                            span part=step-state data-state="${state.stepAddress.state}" "${state.stepAddress.label}"
+                                        }
+                                        div part=domain-slot role=none $switch=(ref)"#/state/domainState" {
+                                            style display=contents
+                                            .cases {
+                                                set {
+                                                    div part=live-site {
+                                                        span part=live-url "${state.domain}"
+                                                        jx-button part=visit {
+                                                            $props size=sm
+                                                            (fn)onclick {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/openUrl"
+                                                                    value {
+                                                                        - (ref)"#/state/domain"
+                                                                    }
+                                                                }
+                                                            }
+                                                            jx-icon {
+                                                                $props name=globe
+                                                            }
+                                                            span "Visit site"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        p part=hosting-summary "${state.domainNote}"
+                                    }
+                                    section part=checklist {
+                                        h3 part=section-heading "Deploy checklist"
+                                        p part=hosting-summary "${state.checklistSummary}"
+                                        ol part=checklist-steps {
+                                            $array items=(ref)"#/state/checklistSteps" key=(ref)"$map/item/id" {
+                                                li part=checklist-step data-step="${$map.item.id}" data-state="${$map.item.state}" {
+                                                    jx-icon part=step-icon {
+                                                        $props {
+                                                            name (ref)"$map/item/icon"
+                                                            label (ref)"$map/item/iconLabel"
+                                                        }
+                                                    }
+                                                    span part=step-label "${$map.item.text}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div $description="Branches is built when its tab is first opened and hidden on the others, not rebuilt on each visit: every row is several kit elements, and a repository can hold dozens of branches." part=branches-slot-kept role=none $switch=(ref)"#/state/branchesDrawn" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                div .hidden=(ref)"#/state/branchesHidden" part=branches {
+                                    section part=branch-list-section {
+                                        div part=section-head {
+                                            h3 part=section-heading Branches
+                                            jx-button part=new-branch {
+                                                $props {
+                                                    size sm
+                                                    disabled (ref)"#/state/controls/newBranch/disabled"
+                                                    hint (ref)"#/state/controls/newBranch/hint"
+                                                    loading (ref)"#/state/controls/newBranch/loading"
+                                                }
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/newBranch"
+                                                        (array)value
+                                                    }
+                                                }
+                                                jx-icon {
+                                                    $props name=plus
+                                                }
+                                                span "${state.controls.newBranch.label}"
+                                            }
+                                        }
+                                        p part=branch-summary "${state.branchSummary}"
+                                        div part=branch-note-slot role=none $switch=(ref)"#/state/hasBranchNote" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    p part=branch-note "${state.branchNote}"
+                                                }
+                                            }
+                                        }
+                                        div part=branches-slot role=none $switch=(ref)"#/state/branchesState" {
+                                            style display=contents
+                                            .cases {
+                                                listed {
+                                                    ul part=branch-list {
+                                                        $array items=(ref)"#/state/branches" key=(ref)"$map/item/key" {
+                                                            li part=branch data-branch="${$map.item.name}" data-current="${$map.item.current}" {
+                                                                jx-icon part=branch-icon {
+                                                                    $props name=git-branch
+                                                                }
+                                                                span part=branch-name "${$map.item.name}"
+                                                                span part=branch-state role=none $switch=(ref)"$map/item/current" {
+                                                                    style display=contents
+                                                                    .cases {
+                                                                        "true" {
+                                                                            span part=current {
+                                                                                span part=current-tag Current
+                                                                                span part=branch-sync "${$map.item.note}"
+                                                                            }
+                                                                        }
+                                                                        "false" {
+                                                                            jx-button part=switch data-branch="${$map.item.name}" {
+                                                                                $props {
+                                                                                    size sm
+                                                                                    label (ref)"$map/item/switchName"
+                                                                                    disabled (ref)"$map/item/switchDisabled"
+                                                                                    hint (ref)"$map/item/switchHint"
+                                                                                    loading (ref)"$map/item/switching"
+                                                                                }
+                                                                                (fn)onclick {
+                                                                                    - {
+                                                                                        operator call
+                                                                                        target (ref)"#/state/checkout"
+                                                                                        value {
+                                                                                            - (ref)"$map/item/name"
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                                span "${$map.item.switchLabel}"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                empty {
+                                                    p part=empty-message "${state.branchesEmpty}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                div part=busy-slot role=none $switch=(ref)"#/state/busy" {
+                    style display=contents
+                    .cases {
+                        "true" {
+                            p part=busy role=status Working…
+                        }
+                    }
+                }
+                div part=failure-slot role=none $switch=(ref)"#/state/hasError" {
+                    style display=contents
+                    .cases {
+                        "true" {
+                            p part=failure role=alert "${state.error}"
+                        }
+                    }
+                }
+                div part=incoming-slot role=none $switch=(ref)"#/state/incomingState" {
+                    style display=contents
+                    .cases {
+                        some {
+                            div part=incoming role=status {
+                                span part=incoming-text "${state.incomingLabel}"
+                                jx-button part=pull "Pull Updates" {
+                                    $props {
+                                        variant accent
+                                        loading (ref)"#/state/controls/pull/loading"
+                                        disabled (ref)"#/state/controls/pull/disabled"
+                                        hint (ref)"#/state/controls/pull/reason"
+                                    }
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/pull"
+                                            (array)value
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        head {
+            div part=review-heading {
+                h2 part=heading id="${state.titleId}" Publish
+                jx-tabs part=tabs selected="${state.tab}" {
+                    $props label="Publish views"
+                    (fn)onchange {
+                        - {
+                            operator call
+                            target (ref)"#/state/selectTab"
+                            value {
+                                - (ref)"event#/detail"
+                            }
+                        }
+                    }
+                    $array items=(ref)"#/state/tabs" key=(ref)"$map/item/value" {
+                        jx-tab part=tab value="${$map.item.value}" label="${$map.item.label}" panel="${state.panelId}" data-tab="${$map.item.value}"
+                    }
+                }
+                span part=headline "${state.headline}"
+                div part=incoming-slot role=none $switch=(ref)"#/state/incomingState" {
+                    style display=contents
+                    .cases {
+                        some {
+                            div part=incoming role=status {
+                                span part=incoming-text "${state.incomingLabel}"
+                                jx-button part=pull "Pull Updates" {
+                                    $props {
+                                        variant accent
+                                        loading (ref)"#/state/controls/pull/loading"
+                                        disabled (ref)"#/state/controls/pull/disabled"
+                                        hint (ref)"#/state/controls/pull/reason"
+                                    }
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/pull"
+                                            (array)value
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        changes {
+            div part=review-list {
+                div part=list-head {
+                    h3 part=section-heading Changes
+                    span part=included "${state.includedLabel}"
+                    div part=include-all-slot role=none $switch=(ref)"#/state/filesState" {
+                        style display=contents
+                        .cases {
+                            listed {
+                                jx-checkbox part=include-all {
+                                    $props {
+                                        checked (ref)"#/state/allIncluded"
+                                        indeterminate (ref)"#/state/someIncluded"
+                                        size sm
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/includeAll"
+                                            value {
+                                                - (ref)"event#/target/checked"
+                                            }
+                                        }
+                                    }
+                                    span "Include all"
+                                }
+                            }
+                        }
+                    }
+                }
+                div part=change-list role=list aria-label="Changes to publish" {
+                    $array items=(ref)"#/state/items" key=(ref)"$map/item/key" {
+                        div part=change-item role=listitem {
+                            div part=change-row data-path="${$map.item.path}" data-selected="${$map.item.selected}" data-included="${$map.item.included}" {
+                                jx-checkbox part=include data-path="${$map.item.path}" {
+                                    $props {
+                                        checked (ref)"$map/item/included"
+                                        label (ref)"$map/item/includeLabel"
+                                        size sm
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/include"
+                                            value (ref)"$map/item/path" (ref)"event#/target/checked"
+                                        }
+                                    }
+                                }
+                                button part=change-pick type=button data-path="${$map.item.path}" aria-current="${$map.item.selected === 'true' ? 'true' : null}" title="${$map.item.path}" {
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/pick"
+                                            value {
+                                                - (ref)"$map/item/path"
+                                            }
+                                        }
+                                    }
+                                    span part=change-tag data-tag="${$map.item.tag}" "${$map.item.tagLabel}"
+                                    span part=change-text {
+                                        span part=change-label "${$map.item.label}"
+                                        span part=change-kind "${$map.item.kind}"
+                                    }
+                                }
+                                jx-action-button part=discard data-path="${$map.item.path}" {
+                                    $props {
+                                        icon arrow-u-up-left
+                                        size sm
+                                        quiet #true
+                                        label (ref)"$map/item/discardLabel"
+                                        hint (ref)"$map/item/discardHint"
+                                        disabled (ref)"$map/item/cannotDiscard"
+                                    }
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/discard"
+                                            value {
+                                                - (ref)"$map/item/path"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                div part=list-foot {
+                    section part=checks {
+                        h3 part=section-heading Checks
+                        ul part=check-list {
+                            $array items=(ref)"#/state/checks" key=(ref)"$map/item/key" {
+                                li part=check data-check="${$map.item.key}" data-state="${$map.item.state}" {
+                                    jx-icon part=check-icon {
+                                        $props {
+                                            name (ref)"$map/item/icon"
+                                            label (ref)"$map/item/iconLabel"
+                                        }
+                                    }
+                                    span part=check-text "${$map.item.text}"
+                                    span part=check-action-slot role=none $switch=(ref)"$map/item/hasAction" {
+                                        style display=contents
+                                        .cases {
+                                            "true" {
+                                                jx-button part=check-action title="${$map.item.actionTitle}" data-check="${$map.item.key}" {
+                                                    $props {
+                                                        size sm
+                                                        disabled (ref)"$map/item/actionDisabled"
+                                                        hint (ref)"$map/item/actionHint"
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/runCheck"
+                                                            value {
+                                                                - (ref)"$map/item/key"
+                                                            }
+                                                        }
+                                                    }
+                                                    span "${$map.item.actionLabel}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=sync-bar {
+                        jx-action-button part=refresh {
+                            $props {
+                                icon arrows-clockwise
+                                size sm
+                                quiet #true
+                                label (ref)"#/state/controls/refresh/label"
+                                hint (ref)"#/state/controls/refresh/hint"
+                                disabled (ref)"#/state/controls/refresh/disabled"
+                                loading (ref)"#/state/controls/refresh/loading"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/refresh"
+                                    (array)value
+                                }
+                            }
+                        }
+                        div part=sync-text {
+                            span part=sync-label "${state.syncLabel}"
+                            span part=updated-slot role=none $switch=(ref)"#/state/hasLastUpdated" {
+                                style display=contents
+                                .cases {
+                                    "true" {
+                                        span part=sync-time "${state.lastUpdated}"
+                                    }
+                                }
+                            }
+                        }
+                        div part=remote-slot role=none $switch=(ref)"#/state/remoteState" {
+                            style display=contents
+                            .cases {
+                                remote {
+                                    jx-action-group part=sync-actions {
+                                        $props label="Sync with the remote" compact=#false
+                                        jx-action-button part=push {
+                                            $props {
+                                                icon arrow-up
+                                                size sm
+                                                quiet #true
+                                                label (ref)"#/state/controls/push/label"
+                                                hint (ref)"#/state/controls/push/hint"
+                                                disabled (ref)"#/state/controls/push/disabled"
+                                                loading (ref)"#/state/controls/push/loading"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/push"
+                                                    (array)value
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                local {
+                                    jx-button part=create-repository {
+                                        $props {
+                                            size sm
+                                            disabled (ref)"#/state/controls/createRepository/disabled"
+                                            hint (ref)"#/state/controls/createRepository/hint"
+                                            loading (ref)"#/state/controls/createRepository/loading"
+                                        }
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/createRepository"
+                                                (array)value
+                                            }
+                                        }
+                                        jx-icon {
+                                            $props name=share-network
+                                        }
+                                        span "${state.controls.createRepository.label}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        change {
+            div part=change-heading {
+                div part=change-title-row {
+                    span part=change-tag data-tag="${state.change.tag}" "${state.change.tagLabel}"
+                    strong part=change-title "${state.change.label}"
+                    span part=change-url "${state.change.url}"
+                }
+                span part=change-summary "${state.change.summary}"
+            }
+        }
+        notice {
+            div part=change-notice {
+                div part=notice-image-slot role=none $switch=(ref)"#/state/notice/hasImage" {
+                    style display=contents
+                    .cases {
+                        "true" {
+                            img part=notice-image src="${state.notice.image}" alt="${state.notice.imageAlt}"
+                        }
+                    }
+                }
+                p part=notice-text "${state.notice.text}"
+            }
+        }
+        side {
+            div part=review-side-column {
+                section part=destination data-jx-region="${state.commitRegion}" aria-labelledby="${state.destinationId}" {
+                    h3 part=section-heading id="${state.destinationId}" "Where should these changes go?"
+                    jx-action-group part=destinations {
+                        $props selects=single label=Destination compact=#false orientation=vertical
+                        $array items=(ref)"#/state/destinations" key=(ref)"$map/item/value" {
+                            jx-action-button part=destination-card data-destination="${$map.item.value}" {
+                                $props {
+                                    label (ref)"$map/item/label"
+                                    checked (ref)"$map/item/checked"
+                                    disabled (ref)"$map/item/disabled"
+                                    hint (ref)"$map/item/reason"
+                                    quiet #false
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/pickDestination"
+                                        value {
+                                            - (ref)"$map/item/value"
+                                        }
+                                    }
+                                }
+                                span part=choice-name "${$map.item.label}"
+                                span part=choice-note "${$map.item.note}"
+                            }
+                        }
+                    }
+                    div part=refusal-slot role=none $switch=(ref)"#/state/hasRefusal" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                p part=refusal "${state.refusal}"
+                            }
+                        }
+                    }
+                    jx-field part=summary-field {
+                        $props {
+                            label Summary
+                            span #true
+                            description "Saved with the change as its commit message."
+                        }
+                        jx-textfield part=summary {
+                            $props {
+                                multiline #true
+                                size sm
+                                placeholder "Describe what changed, e.g. Add a pricing page"
+                                value (ref)"#/state/summary"
+                            }
+                            (fn)oninput {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/editSummary"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    aside $description="Where a publish actually goes (the Publish-Review board's host card, studio.md §22.8): the host Hosting names, and what publishing there does, so the choice above is never made blind." part=host-card aria-label="Where your site is hosted" {
+                        strong part=host-card-name "${state.hostTitle}"
+                        p part=host-card-text "${state.hostSummary}"
+                    }
+                    div part=publish-actions {
+                        jx-button part=publish-button data-destination="${state.destination}" {
+                            $props {
+                                variant accent
+                                size md
+                                disabled (ref)"#/state/primaryDisabled"
+                                hint (ref)"#/state/primaryHint"
+                                loading (ref)"#/state/publishing"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/publish"
+                                    (array)value
+                                }
+                            }
+                            span "${state.primaryLabel}"
+                        }
+                        div part=blocker-slot role=none $switch=(ref)"#/state/hasBlocker" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    p part=blocker "${state.blocker}"
+                                }
+                            }
+                        }
+                    }
+                    div part=review-slot role=none $switch=(ref)"#/state/reviewState" {
+                        style display=contents
+                        .cases {
+                            opened {
+                                p part=review-line {
+                                    span part=review-text "${state.reviewLine}"
+                                    jx-button part=open-review {
+                                        $props size=sm quiet=#true
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/openUrl"
+                                                value {
+                                                    - (ref)"#/state/reviewUrl"
+                                                }
+                                            }
+                                        }
+                                        span "Open pull request"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                div part=busy-slot role=none $switch=(ref)"#/state/busy" {
+                    style display=contents
+                    .cases {
+                        "true" {
+                            p part=busy role=status Working…
+                        }
+                    }
+                }
+                div part=failure-slot role=none $switch=(ref)"#/state/hasError" {
+                    style display=contents
+                    .cases {
+                        "true" {
+                            p part=failure role=alert "${state.error}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

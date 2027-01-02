@@ -1,0 +1,598 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioPanelPage
+$description "The Inspector's Page tab (specs/studio.md §6), the former Navigator Page panel: everything the open document says about itself before anybody reads its body — its frontmatter, the layout it is poured into, its title, description, viewport and icon, its OpenGraph card, and the raw `$head` tags no structured control owns. ONE row vocabulary across the first four sections, told apart by `kind`, because a Title, a Layout picker and a schema-driven frontmatter field differ in what they COMMIT rather than in what they look like — and what they commit is `panels/head-panel.ts`'s decision, reached by the row's `key`. Nothing here knows what a `$head` entry is, which of them are managed, what a content collection is or that a page has a layout: the flow hands over sections whose every field is already a string and this draws them. The Custom Tags section is the one different shape — a read-only list plus the form that adds to it — because those rows are markup a reader is being SHOWN rather than a value they are editing."
+
+div part=page {
+    style {
+        $description #"The eleven `.imports-*` and four `.head-*` rules in `styles/panels.css` plus the row vocabulary the panel used to borrow from `styles/inspector.css` (`.style-row`, `.style-row-label`, `.set-dot`) and `styles/overlays.css` (`.media-picker`, `.media-picker-thumb`). The borrowed ones are TRANSCRIBED rather than shared, because a document emits no class, so a class cannot style it, and the rules it borrowed have since left `styles/inspector.css`, because nothing draws those classes any more. Four token repairs travel with them. `--spectrum-font-size-50` resolved only inside `<sp-theme>` and a document is mounted outside it, so every rule that read it would silently have taken its 11px fallback and stopped following the theme; each is `--jx-text-sm` here, and the two bare `11px` literals are `--jx-text-xs`. `.imports-count` read `--text-hint`, a name NO stylesheet in this package defines — an unresolvable custom property makes the whole declaration invalid at computed-value time, so the count has been inheriting its colour rather than taking the one written for it, and it says `--fg-dim`, which is what it was drawing anyway. And `.head-section-body .style-row > sp-textfield` reached INSIDE another component to widen it, which a part cannot do and no longer has to: `[part="widget"]` is the field itself. Two things changed on purpose. THE CLEAR DOT IS A BUTTON — it was a `<span>` with a click handler and no role, so a row's only route to clearing its value could not be reached from the keyboard at all. AND THE ADD FORM IS STATE, not three `ref()` handles read at submit time: a document binding writes only when the scope moves, so the flow states what each field holds and clearing one after a successful add is a real change the runtime carries back."#
+        display block
+        overflowY auto
+        padding "var(--jx-space-2)"
+        fontFamily "var(--jx-font-sans)"
+        color "var(--fg)"
+        "& [part=\"section\"]" marginBottom="var(--jx-space-4)"
+        "& [part=\"section-header\"]" {
+            $description #"The uppercase band every section opens with. It is the only thing that ever styled a section title, which is why `[part="title"]` carries no declaration of its own: the weight, the size, the colour and the letter-spacing are all inherited from here."#
+            display flex
+            alignItems center
+            gap "6px"
+            padding "6px 8px 2px"
+            fontSize "var(--jx-heading-size)"
+            fontWeight "var(--jx-heading-weight)"
+            color "var(--jx-heading-color)"
+            textTransform uppercase
+            letterSpacing "var(--jx-heading-tracking)"
+        }
+        "& [part=\"count\"]" fontWeight="400" color="var(--fg-dim)"
+        "& [part=\"seo-button\"]" {
+            $description "The door to Search appearance, pushed to the right edge of the band so the section still reads as a heading and the button as its affordance. The band's own uppercasing and tracking stop here: this is a sentence, not a heading."
+            marginLeft auto
+            textTransform none
+            letterSpacing normal
+        }
+        "& [part=\"body\"]" padding="0 var(--jx-space-2)"
+        "& [part=\"row\"]" {
+            $description "studio-ui-guidelines.md §4.1's standard form row, stacked: the label sits above a control that takes the whole width. `min-width: 0` is what keeps it honest in a 240px dock (studio-ui-guidelines.md §4.6) — a field refuses to shrink below its own min-content without it."
+            display flex
+            flexDirection column
+            alignItems stretch
+            gap "2px"
+            padding "2px 0"
+            minWidth "0"
+        }
+        "& [part=\"row-label\"]" {
+            display flex
+            alignItems center
+            gap "4px"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"chip\"]" {
+            $description "studio-ui-guidelines.md §4.2's set dot: a 6px accent dot, drawn only where the value is set on this document, that clears it when pressed. A real `button` — it is pressable, and it is the row's only keyboard route to clearing — stripped of the chrome a button brings so the row still reads as a label with a dot beside it."
+            width "6px"
+            height "6px"
+            padding "0"
+            border none
+            borderRadius "50%"
+            background "var(--accent)"
+            cursor pointer
+            flexShrink "0"
+        }
+        "& [part=\"chip\"]:hover" background="var(--danger)"
+        "& [part=\"chip\"]:focus-visible" outline="var(--jx-focus-ring)" outlineOffset="2px"
+        "& [part=\"row-name\"]" {
+            $description "The visible label, `aria-hidden` in the markup: every control in the row carries the same words as its own accessible name, so a label node in the tree as well would have each field announced twice. That is the trade the kit's naming makes — a control names itself — and it is also why this row needs no minted ids."
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"widget\"]" width="100%" minWidth="0"
+        "& [part=\"readout\"]" {
+            $description "A derived value set as text in the field's place, monospaced because a URL is read character by character."
+            display block
+            padding "2px 0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontFamily "var(--font-mono, monospace)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"row-action\"]" alignSelf=flex-start
+        "& [part=\"note\"]" {
+            $description "What the row could not find out — the entries of a referenced collection that is empty, or the reason listing it failed. A sentence under the control, in the row's own label size, so it reads as part of the field rather than as an error banner."
+            margin "0"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"media\"]" display=flex alignItems=center gap="4px" minWidth="0"
+        "& [part=\"media\"] [part=\"widget\"]" flex="1" minWidth="0"
+        "& [part=\"thumb\"]" {
+            width "24px"
+            height "24px"
+            objectFit cover
+            borderRadius "var(--radius)"
+            border "1px solid var(--border)"
+            flexShrink "0"
+        }
+        "& [part=\"list\"]" padding="0 var(--jx-space-2)"
+        "& [part=\"tag-row\"]" {
+            display flex
+            alignItems center
+            gap "4px"
+            padding "3px var(--jx-space-2)"
+            borderRadius "var(--radius)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"tag-row\"]:hover" background="var(--hover-bg)"
+        "& [part=\"tag-name\"]" fontWeight="500" whiteSpace=nowrap
+        "& [part=\"tag-value\"]" {
+            $description "What the tag says. It takes the row's slack and ellipses rather than wrapping, because a row is a line and a wrapped value would push the remove button off the one the eye is on. The `title` beside it is what makes the full text readable when it does."
+            flex "1"
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontFamily "var(--font-mono, monospace)"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"empty\"]" {
+            $description "The compact teaching state, drawn here rather than by `panels/empty-state.ts`: that helper is a lit template, and a surface is a document or a lit template and never a mix. It keeps the compact variant's shape — left-aligned, above the add form that IS its action, so it offers no button of its own (empty-state rule 2's stated exception)."
+            margin "0"
+            padding "var(--jx-space-3) var(--jx-space-4)"
+            maxWidth "34ch"
+            lineHeight "1.5"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"add\"]" display=flex alignItems=center gap="4px" padding="var(--jx-space-2)"
+        "& [part=\"add\"] [part=\"field\"]" flex="1" minWidth="0"
+        "& [part=\"tag-picker\"]" minWidth="70px"
+        "& [part=\"section-note\"]" {
+            margin "0"
+            padding "0 var(--jx-space-3) var(--jx-space-2)"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"field-chip\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            width "100%"
+            boxSizing border-box
+            padding "var(--jx-space-1) var(--jx-space-2)"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--bg-input)"
+            color "var(--fg)"
+            fontSize "var(--jx-text-sm)"
+            cursor grab
+            userSelect none
+        }
+        "& [part=\"field-grip\"]" flexShrink="0" color="var(--fg-dim)"
+        "& [part=\"field-kind\"]" marginLeft=auto color="var(--fg-dim)" fontSize="var(--jx-text-xs)"
+        "& [part=\"row\"]:has([part=\"field-chip\"]) [part=\"row-label\"]" display=none
+        "@(forced-colors: active)" {
+            $description "In forced colours the fill is replaced by a system colour, so the mark keeps a 1px `CanvasText` border: its whole meaning is its fill (studio-ui-guidelines.md §4.2)."
+            "& [part=\"chip\"]" border="1px solid CanvasText"
+        }
+    }
+    $array items=(ref)"#/state/sections" key=(ref)"$map/item/key" {
+        div part=section data-section="${$map.item.key}" {
+            div part=section-header {
+                span part=title "${$map.item.title}"
+                div part=seo-slot role=none $switch=(ref)"$map/item/hasSeo" {
+                    style display=contents
+                    .cases {
+                        "true" {
+                            jx-action-button part=seo-button {
+                                $props {
+                                    size sm
+                                    quiet #true
+                                    label "Search appearance"
+                                    hint "Preview how this page appears in search and when shared"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openSeo"
+                                        (array)value
+                                    }
+                                }
+                                span "Search appearance…"
+                            }
+                        }
+                    }
+                }
+            }
+            div part=body {
+                $array items=(ref)"$map/item/rows" key=(ref)"$map/item/key" {
+                    div part=row data-prop="${$map.item.prop}" {
+                        div part=row-label {
+                            div part=chip-slot role=none $switch=(ref)"$map/item/isSet" {
+                                style display=contents
+                                .cases {
+                                    "true" {
+                                        button part=chip type=button title="${$map.item.clearLabel}" data-state=set {
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/clear"
+                                                    value {
+                                                        - (ref)"$map/item/key"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            span part=row-name aria-hidden="true" "${$map.item.label}"
+                        }
+                        div part=widget-slot role=none $switch=(ref)"$map/item/kind" {
+                            style display=contents
+                            .cases {
+                                text {
+                                    jx-textfield part=widget {
+                                        $props {
+                                            size sm
+                                            label "${$map.item.label}"
+                                            placeholder (ref)"$map/item/placeholder"
+                                            value (ref)"$map/item/value"
+                                        }
+                                        (fn)oninput {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/editText"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commitText"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                textarea {
+                                    jx-textfield part=widget {
+                                        $props {
+                                            size sm
+                                            multiline #true
+                                            rows 3
+                                            label "${$map.item.label}"
+                                            placeholder (ref)"$map/item/placeholder"
+                                            value (ref)"$map/item/value"
+                                        }
+                                        (fn)oninput {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/editText"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commitText"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                number {
+                                    jx-number-field part=widget {
+                                        $props {
+                                            size sm
+                                            label "${$map.item.label}"
+                                            value (ref)"$map/item/value"
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/setNumber"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                    - (ref)"event#/target/value"
+                                                    - (ref)"event#/target/validity/badInput"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                boolean {
+                                    jx-checkbox part=widget {
+                                        $props {
+                                            size sm
+                                            label "${$map.item.label}"
+                                            checked (ref)"$map/item/checked"
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/setBoolean"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                    - (ref)"event#/target/checked"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                readout {
+                                    output $description="A value the document derives rather than stores, such as a page's URL, which is its file's place under `pages/`. Shown, never edited here: an editable URL would be a rename, and a rename is the file tree's." part=readout aria-label="${$map.item.label}" "${$map.item.value}"
+                                }
+                                field {
+                                    span $description="One field of a collection's entry, as a chip that drags an element showing it onto the page (§6): its name, and what it holds. The chip is a drag source the flow registers on it (`PagePanelIslands.fieldSource`), so the document only draws it. The row's own label is hidden for it, because the chip carries the name." part=field-chip data-field="${$map.item.prop}" title="Drag onto the page" {
+                                        jx-icon part=field-grip {
+                                            $props name=dots-three-vertical
+                                        }
+                                        span part=field-name "${$map.item.label}"
+                                        span part=field-kind "${$map.item.value}"
+                                    }
+                                }
+                                select {
+                                    jx-select part=widget {
+                                        $props {
+                                            size sm
+                                            label "${$map.item.label}"
+                                            options (ref)"$map/item/options"
+                                            value (ref)"$map/item/value"
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/setChoice"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                media {
+                                    div part=media {
+                                        div part=thumb-slot role=none $switch=(ref)"$map/item/hasThumb" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    img part=thumb src="${$map.item.thumb}" alt=""
+                                                }
+                                            }
+                                        }
+                                        jx-textfield part=widget {
+                                            $props {
+                                                size sm
+                                                label "${$map.item.label}"
+                                                placeholder "/image.jpg"
+                                                value (ref)"$map/item/value"
+                                            }
+                                            (fn)oninput {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/editText"
+                                                    value {
+                                                        - (ref)"$map/item/key"
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                            (fn)onchange {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/commitText"
+                                                    value {
+                                                        - (ref)"$map/item/key"
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=upload {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                icon upload-simple
+                                                label "Upload media"
+                                                hint "Upload media"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/upload"
+                                                    value {
+                                                        - (ref)"$map/item/key"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=browse {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                icon image
+                                                label "Browse media"
+                                                hint "Browse media"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/browse"
+                                                    value {
+                                                        - (ref)"$map/item/key"
+                                                        - (ref)"event#/currentTarget"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=action-slot role=none $switch=(ref)"$map/item/hasAction" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    jx-button $description="The row's one door elsewhere, named for what it opens: the Layout row's Edit template opens the layout in Design." part=row-action {
+                                        $props size=sm variant=secondary
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/runRowAction"
+                                                value {
+                                                    - (ref)"$map/item/key"
+                                                }
+                                            }
+                                        }
+                                        span "${$map.item.action}"
+                                    }
+                                }
+                            }
+                        }
+                        div part=note-slot role=none $switch=(ref)"$map/item/hasNote" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    p part=note "${$map.item.note}"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            div $description="A sentence under a band's rows, saying what they are for (Fields you can place says how to place one)." part=section-note-slot role=none $switch=(ref)"$map/item/hasNote" {
+                style display=contents
+                .cases {
+                    "true" {
+                        p part=section-note "${$map.item.note}"
+                    }
+                }
+            }
+        }
+    }
+    div part=section data-section=custom {
+        div part=section-header {
+            span part=title "Custom Tags"
+            span part=count "${state.customCount}"
+        }
+        div part=custom-slot role=none $switch=(ref)"#/state/customState" {
+            style display=contents
+            .cases {
+                empty {
+                    p part=empty "Custom tags add your own meta, link and script elements to this page — analytics, verification, a webfont. Add one below."
+                }
+                listed {
+                    div part=list {
+                        $array items=(ref)"#/state/customEntries" key=(ref)"$map/item/key" {
+                            div part=tag-row data-tag="${$map.item.key}" {
+                                span part=tag-name title="${$map.item.value}" "${$map.item.label}"
+                                span part=tag-value "${$map.item.value}"
+                                jx-action-button part=remove {
+                                    $props {
+                                        icon x
+                                        size sm
+                                        quiet #true
+                                        label "${$map.item.removeLabel}"
+                                        hint Remove
+                                    }
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/removeEntry"
+                                            value {
+                                                - (ref)"$map/item/key"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=add data-add=tag {
+            jx-select part=tag-picker data-field=tag {
+                $props {
+                    size sm
+                    label Tag
+                    options (ref)"#/state/tagOptions"
+                    value (ref)"#/state/addTag"
+                }
+                (fn)onchange {
+                    - {
+                        operator call
+                        target (ref)"#/state/editTag"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+            }
+            jx-textfield part=field data-field=attr {
+                $props {
+                    size sm
+                    label Attribute
+                    placeholder "Attribute (e.g. name)"
+                    value (ref)"#/state/addAttr"
+                }
+                (fn)oninput {
+                    - {
+                        operator call
+                        target (ref)"#/state/editAttr"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+                (fn)onkeydown {
+                    - {
+                        $switch (ref)"event#/key"
+                        cases {
+                            Enter {
+                                - preventDefault=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/addEntry"
+                                    (array)value
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            jx-textfield part=field data-field=value {
+                $props size=sm label=Value placeholder=Value value=(ref)"#/state/addValue"
+                (fn)oninput {
+                    - {
+                        operator call
+                        target (ref)"#/state/editValue"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+                (fn)onkeydown {
+                    - {
+                        $switch (ref)"event#/key"
+                        cases {
+                            Enter {
+                                - preventDefault=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/addEntry"
+                                    (array)value
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            jx-action-button part=add-button data-add=tag {
+                $props icon=plus size=sm quiet=#true label="Add tag" hint="Add tag"
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/addEntry"
+                        (array)value
+                    }
+                }
+            }
+        }
+    }
+}

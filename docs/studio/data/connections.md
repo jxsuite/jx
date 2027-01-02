@@ -2,7 +2,7 @@
 title: "Connections"
 description: "Add a database connection in Jx Studio (SQLite, Cloudflare D1, or Supabase): env-var names in project files, secret values kept out, Test Connection."
 code:
-  - extensions/connector/src/Connections.class.json
+  - extensions/connector/src/Connections.class.jxn
   - extensions/connector/schemas/project.fragment.schema.json
   - packages/studio/src/settings/contributed-section.ts
   - packages/studio/src/panels/data-grid.ts

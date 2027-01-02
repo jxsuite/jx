@@ -12,7 +12,7 @@ spec:
   - studio.md#18
   - project-state.md#11.2
 code:
-  - packages/studio/src/surfaces/commandbar.json
+  - packages/studio/src/surfaces/commandbar.jxn
   - packages/studio/src/surfaces/commandbar.ts
   - packages/studio/src/preview/browser-target.ts
   - packages/studio/src/preview/preview-overlay.ts
@@ -35,13 +35,13 @@ code:
   - packages/studio/src/browse/component-examples.ts
   - packages/studio/src/panels/site-model.ts
   - packages/studio/src/surfaces/site-panel.ts
-  - packages/studio/src/surfaces/site-panel.json
+  - packages/studio/src/surfaces/site-panel.jxn
   - packages/studio/src/settings/developer-panels.ts
   - packages/studio/src/surfaces/inspector-dock.ts
   - packages/studio/src/files/files.ts
   - packages/studio/src/files/file-move.ts
   - packages/studio/src/files/new-file-name.ts
-  - packages/studio/src/surfaces/files-panel.json
+  - packages/studio/src/surfaces/files-panel.jxn
   - packages/studio/src/surfaces/files-panel.ts
   - packages/studio/src/files/gitignore.ts
   - packages/studio/src/format/format-host.ts

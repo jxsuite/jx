@@ -27,7 +27,7 @@ function write(path: string, contents: string) {
 
 const COLLECTION: JsonObject = {
   $prototype: "ContentCollection",
-  $src: "@jxsuite/parser/ContentCollection.class.json",
+  $src: "@jxsuite/parser/ContentCollection.class.jxn",
   contentType: "videos",
   sort: { field: "title" },
 };
@@ -41,7 +41,7 @@ beforeAll(() => {
       content: { videos: { format: "Markdown", source: "./content/videos/{locale}/" } },
       extensions: ["@jxsuite/parser"],
       i18n: { defaultLocale: "en", locales: ["en", "es"], routing: "prefix-except-default" },
-      imports: { Markdown: "@jxsuite/parser/Markdown.class.json" },
+      imports: { Markdown: "@jxsuite/parser/Markdown.class.jxn" },
       name: "Listing",
     }),
   );

@@ -1,7 +1,7 @@
 /**
  * Tests for src/browse/library-layouts.ts — the geometry and the projections behind four views.
  *
- * The markup moved to `surfaces/library-pane.json` and the assertions moved with it: what is left
+ * The markup moved to `surfaces/library-pane.jxn` and the assertions moved with it: what is left
  * here is what a document cannot express. Two properties matter beyond "it projects": the grouped
  * layouts CAP what they draw and SAY what they left out (a silently truncated list is the same lie
  * as "No files found"), and the geometry table is the single place the window's row height comes

@@ -5,8 +5,8 @@ spec:
   - extensions.md#12
   - extensions.md#8
 code:
-  - extensions/connector/src/D1.class.json
-  - extensions/connector/src/Data.class.json
+  - extensions/connector/src/D1.class.jxn
+  - extensions/connector/src/Data.class.jxn
   - extensions/connector/src/worker.ts
   - extensions/connector/src/paths-access.ts
   - extensions/connector/src/dialects/bun-sqlite.ts
@@ -21,16 +21,16 @@ This page covers the declaration contract, then walks the `@jxsuite/connector` e
 
 ## The connector block
 
-The D1 provider class, `extensions/connector/src/D1.class.json`, declares:
+The D1 provider class, `extensions/connector/src/D1.class.jxn`, declares:
 
-```json
-"connector": {
-  "provider": "d1",
-  "kind": "sqlite",
-  "local": "sqlite",
-  "module": "@jxsuite/connector/d1",
-  "section": "connections",
-  "entrySchema": { "type": "object" }
+```kdl
+connector {
+    provider d1
+    kind sqlite
+    local sqlite
+    module "@jxsuite/connector/d1"
+    section connections
+    entrySchema type=object
 }
 ```
 
@@ -68,8 +68,8 @@ Three provider classes each carry a `connector` block plus the four capabilities
 
 The extension also owns two [project sections](/docs/extending/extensions/project-sections):
 
-- `connections`: named connections (`Connections.class.json`). Entries carry identifiers and env-var names only; the Studio settings form uses the `secret` control for values.
-- `data`: dynamic tables (`Data.class.json`). Each entry names its connection, a column `schema` (plain Jx field schemas plus relationship refs), an `id` strategy, `timestamps`, `indexes`, `permissions`, and an optional `ownerField`.
+- `connections`: named connections (`Connections.class.jxn`). Entries carry identifiers and env-var names only; the Studio settings form uses the `secret` control for values.
+- `data`: dynamic tables (`Data.class.jxn`). Each entry names its connection, a column `schema` (plain Jx field schemas plus relationship refs), an `id` strategy, `timestamps`, `indexes`, `permissions`, and an optional `ownerField`.
 
 ### Schema push
 
@@ -77,7 +77,7 @@ The extension also owns two [project sections](/docs/extending/extensions/projec
 
 ### The data mount
 
-`Data.class.json` also declares a [server mount](/docs/extending/extensions/server) at `/_jx/data`, order 20. Its handler (`extensions/connector/src/worker.ts`) serves the canonical wire contract (`GET/POST/PATCH/DELETE /_jx/data/:table[/:id]`). Permission rules are evaluated fail-closed against `ctx.auth` from the auth mount. A provider declares no mount of its own. The host hands this mount every provider class in `options.connectors`, and it opens each connection through that class's `dialect`.
+`Data.class.jxn` also declares a [server mount](/docs/extending/extensions/server) at `/_jx/data`, order 20. Its handler (`extensions/connector/src/worker.ts`) serves the canonical wire contract (`GET/POST/PATCH/DELETE /_jx/data/:table[/:id]`). Permission rules are evaluated fail-closed against `ctx.auth` from the auth mount. A provider declares no mount of its own. The host hands this mount every provider class in `options.connectors`, and it opens each connection through that class's `dialect`.
 
 ### State classes and lowering
 

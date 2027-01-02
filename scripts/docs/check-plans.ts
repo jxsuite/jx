@@ -777,6 +777,7 @@ const TEXT_EXTENSIONS = new Set([
   ".cjs",
   ".json",
   ".jsonc",
+  ".jxn",
   ".md",
   ".yml",
   ".yaml",

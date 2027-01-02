@@ -7,7 +7,7 @@ spec:
   - extensions.md#13
 code:
   - extensions/connector/src/worker.ts
-  - extensions/auth/src/worker.ts
+  - extensions/auth/src/Auth.class.jxn
   - packages/compiler/src/targets/compile-server.ts
   - packages/studio/src/services/trusted-types.ts
 ---

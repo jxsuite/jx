@@ -1,13 +1,12 @@
 /**
  * The copy rules of studio-ui-guidelines.md §11, held across every surface document.
  *
- * Reads `src/surfaces/*.json` as data and imports nothing from `src`. An empty block is a node
- * whose `part` is `empty` or ends in `-empty`; its first sentence is the first static string under
- * it. Copy a module writes into a template is held by that module's own suite instead.
+ * Reads `src/surfaces/*.jxn` as data and imports nothing from `src`. An empty block is a node whose
+ * `part` is `empty` or ends in `-empty`; its first sentence is the first static string under it.
+ * Copy a module writes into a template is held by that module's own suite instead.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readDocument, surfaceFiles } from "./surface-files";
 
 /** The slice of a surface document this sweep reads. */
 interface DocNode {
@@ -25,8 +24,6 @@ interface EmptyBlock {
   node: DocNode;
 }
 
-const SURFACES = join(import.meta.dir, "..", "src", "surfaces");
-
 /** What an absence reads like: the shape rule 1 forbids as an empty region's opening. */
 const ABSENCE = /^(?:No|Nothing)\b|\bthere is nothing\b|\b(?:has|have) no\b/i;
 
@@ -35,13 +32,13 @@ const ABSENCE = /^(?:No|Nothing)\b|\bthere is nothing\b|\b(?:has|have) no\b/i;
  * listing that came back empty, a failure, a verdict. Key: `<file>/<case path>`.
  */
 const RESULTS = {
-  "add-repo.json/empty-filter/empty": "a filter that matched nothing",
-  "library-pane.json/incomplete/empty": "a scan that did not finish, a failure",
-  "panel-elements.json/filtered/empty": "a filter that matched nothing",
-  "panel-problems.json/false/empty": "the verdict, nothing needs fixing",
-  "seo.json/none/empty": "the verdict, nothing to flag",
-  "slash-menu.json/true/empty": "a search that matched nothing",
-  "target-line.json/true/empty/affected-empty": "a failure to find what a change affects",
+  "add-repo.jxn/empty-filter/empty": "a filter that matched nothing",
+  "library-pane.jxn/incomplete/empty": "a scan that did not finish, a failure",
+  "panel-elements.jxn/filtered/empty": "a filter that matched nothing",
+  "panel-problems.jxn/false/empty": "the verdict, nothing needs fixing",
+  "seo.jxn/none/empty": "the verdict, nothing to flag",
+  "slash-menu.jxn/true/empty": "a search that matched nothing",
+  "target-line.jxn/true/empty/affected-empty": "a failure to find what a change affects",
 } satisfies Record<string, string>;
 
 const isResult = (key: string): boolean => key in RESULTS;
@@ -108,14 +105,12 @@ function disabledControls(root: DocNode): { tag: string; hinted: boolean }[] {
 }
 
 function documents(): { file: string; doc: DocNode }[] {
-  return readdirSync(SURFACES)
-    .filter((name) => name.endsWith(".json"))
-    .map((file) => ({
-      // SAFETY: the surface documents are JSON authored in this repository; this reads the few
-      // Fields `DocNode` names and ignores the rest.
-      doc: JSON.parse(readFileSync(join(SURFACES, file), "utf8")) as DocNode,
-      file,
-    }));
+  return surfaceFiles().map((file) => ({
+    // SAFETY: the surface documents are JSON authored in this repository; this reads the few
+    // Fields `DocNode` names and ignores the rest.
+    doc: readDocument(file) as DocNode,
+    file,
+  }));
 }
 
 /** Empty blocks whose opening sentence is an absence and that are not listed results. */

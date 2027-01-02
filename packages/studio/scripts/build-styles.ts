@@ -7,7 +7,7 @@
  * generator produces the bytes, and a reviewer reads the meaning.
  *
  * **The stylesheet survives on purpose, and that is the whole design.** Every declaration in
- * `tokens.json` is PRE-PAINT. The kit's own theme is adopted from JavaScript at boot, so the hex
+ * `tokens.jxn` is PRE-PAINT. The kit's own theme is adopted from JavaScript at boot, so the hex
  * fallbacks here — `var(--jx-bg, #111114)` — are what paints the shell before that lands, and the
  * `@font-face` rules are what keep the first frame from being drawn in a fallback face. Moving them
  * into the adopted sheet would delete the thing they exist to be. So the SOURCE moves into the
@@ -21,6 +21,7 @@
  */
 
 import { buildStyleRules, splitSelectorList } from "@jxsuite/runtime/css";
+import { parseJxn } from "@jxsuite/schema/jxn";
 import type { JxStyle } from "@jxsuite/schema/types";
 import { join } from "node:path";
 
@@ -45,20 +46,20 @@ interface Sheet {
 
 /** The header the generated file opens with, so nobody edits the wrong one of the pair. */
 const TOKENS_HEADER = `/* GENERATED FILE — do not edit.
-   Source: styles/tokens.json. Regenerate with \`bun run styles:sync\`.
+   Source: styles/tokens.jxn. Regenerate with \`bun run styles:sync\`.
 
    Studio's global base and semantic token layer. It is a linked stylesheet rather than part of the
    kit's adopted theme because every declaration here is PRE-PAINT: the kit's sheet is adopted from
    JavaScript at boot, so these hex fallbacks are what paints the shell before that lands, and the
    @font-face rules are what keep the first frame out of a fallback face.
 
-   Every --name here is an ALIAS of a kit token (packages/ui/project.json, specs/ui.md §4). The
+   Every --name here is an ALIAS of a kit token (packages/ui/project.jxn, specs/ui.md §4). The
    fallbacks are the kit's DARK values, because the app boots dark; check-styles.ts holds them to
    the table in specs/studio-ui-guidelines.md §1.1.
 
    The four --canvas-* steps are the exception and are meant to be: they colour surfaces that
    render as a light DOCUMENT in both chromes, so they are mixed from the black and white keywords
-   and do not follow the theme. See tokens.json for what else moved here out of styles/spectrum.css.
+   and do not follow the theme. See tokens.jxn for what else moved here out of styles/spectrum.css.
 
    user-select: none on :root is Studio's selection policy: the chrome is not text. Every surface
    inherits it, a modal dialog restates it below, and a part whose text the reader must copy opts
@@ -66,7 +67,7 @@ const TOKENS_HEADER = `/* GENERATED FILE — do not edit.
 `;
 
 const FORCED_COLORS_HEADER = `/* GENERATED FILE — do not edit.
-   Source: styles/forced-colors.json. Regenerate with \`bun run styles:sync\`.
+   Source: styles/forced-colors.jxn. Regenerate with \`bun run styles:sync\`.
 
    Forced colours (Windows High Contrast, and its equivalents). In that mode the browser replaces
    every author colour with one from the user's palette, and drops background-image and box-shadow
@@ -82,7 +83,7 @@ const FORCED_COLORS_HEADER = `/* GENERATED FILE — do not edit.
 `;
 
 const SHELL_FRAME_HEADER = `/* GENERATED FILE — do not edit.
-   Source: styles/shell-frame.json. Regenerate with \`bun run styles:sync\`.
+   Source: styles/shell-frame.jxn. Regenerate with \`bun run styles:sync\`.
 
    The application FRAME: the #app grid, the cells every surface mounts into, the resize handles
    and edges, the collapsed-dock variants, and the four overlay layers.
@@ -107,19 +108,19 @@ export const SHEETS: readonly Sheet[] = [
     header: TOKENS_HEADER,
     output: "styles/tokens.css",
     scope: ":root",
-    source: "styles/tokens.json",
+    source: "styles/tokens.jxn",
   },
   {
     header: SHELL_FRAME_HEADER,
     output: "styles/shell-frame.css",
     scope: "",
-    source: "styles/shell-frame.json",
+    source: "styles/shell-frame.jxn",
   },
   {
     header: FORCED_COLORS_HEADER,
     output: "styles/forced-colors.css",
     scope: "",
-    source: "styles/forced-colors.json",
+    source: "styles/forced-colors.jxn",
   },
 ];
 
@@ -303,17 +304,14 @@ export function sheetCSS(style: JxStyle, scope: string, header: string): string 
   return `${header}\n${rules.join("\n")}\n`;
 }
 
-/** The stylesheet `tokens.json` means, header and all. */
+/** The stylesheet `tokens.jxn` means, header and all. */
 export function tokensCSS(style: JxStyle): string {
   return sheetCSS(style, ":root", TOKENS_HEADER);
 }
 
 /** Read one authored block. Exported so a test can read it the way the generator does. */
-export async function readSource(root = ROOT, source = "styles/tokens.json"): Promise<JxStyle> {
-  /* SAFETY: `source` names one of the package's authored style blocks (styles/*.json), each a
-     document whose only member is a `style` object; nothing else is ever passed here. */
-  const doc = (await Bun.file(join(root, source)).json()) as { style?: JxStyle };
-  return doc.style ?? {};
+export async function readSource(root = ROOT, source = "styles/tokens.jxn"): Promise<JxStyle> {
+  return parseJxn(await Bun.file(join(root, source)).text(), source).style ?? {};
 }
 
 /**

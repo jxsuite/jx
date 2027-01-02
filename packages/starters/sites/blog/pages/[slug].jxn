@@ -12,7 +12,7 @@ $element .title="${state.entry.data.title} — The Long Field" {
             contentType posts
             field id
             id (ref)"#/$params/slug"
-            $src "@jxsuite/parser/ContentEntry.class.json"
+            $src "@jxsuite/parser/ContentEntry.class.jxn"
         }
     }
     a href="/" "← All writing" {

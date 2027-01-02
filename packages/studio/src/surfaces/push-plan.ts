@@ -12,7 +12,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import pushPlanDoc from "./push-plan.json";
+import pushPlanDoc from "./push-plan.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("push-plan", pushPlanDoc);

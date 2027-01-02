@@ -16,7 +16,7 @@
  * field, and a table field's rows and cells — and inside the innermost one `$map/item` is the cell,
  * so a control genuinely cannot see the entry it belongs to. Each record therefore carries the
  * entry name, the field key and (for a cell) its row and column, which the flow looks straight back
- * up. That is the same answer `surfaces/publish-workspace.json` gives for its nested file rows.
+ * up. That is the same answer `surfaces/publish-workspace.jxn` gives for its nested file rows.
  *
  * **Five islands, all through `onNodeCreated`** (specs/studio-ui-guidelines.md §9.4). The
  * expression editor, the statement-card editor and the media picker are lit surfaces of their own
@@ -35,7 +35,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import signalsDoc from "./panel-signals.json";
+import signalsDoc from "./panel-signals.jxn?document";
 import type { JsonObject, JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle, SurfaceOption, SurfaceOptionGroup } from "../ui/surface";

@@ -6,13 +6,13 @@ spec:
 code:
   - packages/studio/src/publish/publish-workspace.ts
   - packages/studio/src/surfaces/publish-workspace.ts
-  - packages/studio/src/surfaces/publish-workspace.json
+  - packages/studio/src/surfaces/publish-workspace.jxn
   - packages/studio/src/publish/publish-changes.ts
   - packages/studio/src/publish/build-report.ts
   - packages/studio/src/publish/protected-branch.ts
   - packages/studio/src/publish/publish-quick.ts
   - packages/studio/src/surfaces/publish-quick.ts
-  - packages/studio/src/surfaces/publish-quick.json
+  - packages/studio/src/surfaces/publish-quick.jxn
   - packages/studio/src/publish/publish-ids.ts
   - packages/studio/src/publish/publish-commands.ts
   - packages/studio/src/publish/deploy-checklist.ts

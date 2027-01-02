@@ -1,6 +1,6 @@
 /**
  * Tests for the CSS Variables settings section — `src/settings/css-vars-editor.ts`, the flow, and
- * `src/surfaces/settings-css-vars.json`, the document it mounts.
+ * `src/surfaces/settings-css-vars.jxn`, the document it mounts.
  *
  * Everything is addressed by `part`, because the section is a document: there is no
  * `.css-vars-group` or `.css-var-media-row` to find any more, and the class that only ever existed
@@ -1085,8 +1085,8 @@ describe("the section's style rules reach only its own nodes", () => {
     }
     // The picker is drawn, so the name that collided is among the kit's.
     expect(kitParts.has("preview")).toBe(true);
-    const { default: doc } = await import("../src/surfaces/settings-css-vars.json");
-    const ruled = Object.keys(doc.style).flatMap((selector) =>
+    const { default: doc } = await import("../src/surfaces/settings-css-vars.jxn?document");
+    const ruled = Object.keys(doc.style ?? {}).flatMap((selector) =>
       [...selector.matchAll(/\[part="([^"]+)"\]/g)].map((match) => match[1] ?? ""),
     );
     expect(ruled).toContain("well");

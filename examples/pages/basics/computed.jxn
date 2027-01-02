@@ -1,0 +1,9 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+$elements {
+    - (ref)"../../components/user-card.jxn"
+}
+
+$element .title="Computed — Jx Examples" {
+    user-card
+}

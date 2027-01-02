@@ -14,7 +14,7 @@
  * **A dock tab is not a reparented takeover.** The surface has to work at dock height, so the
  * header is one row, the chip pipeline and the result are single lines, and the data rail is a
  * narrow column that scrolls rather than a 280px slab. Every one of those measurements is in
- * `surfaces/logic-workspace.json`'s own style block now — the tab is a **Jx document over the UI
+ * `surfaces/logic-workspace.jxn`'s own style block now — the tab is a **Jx document over the UI
  * kit**, and this module is its flow: it decides which surface is open, what the expression at that
  * document position is, which sub-node the chips have selected, what the live preview says, and
  * what a commit writes. It draws nothing.

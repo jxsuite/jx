@@ -1,0 +1,7 @@
+/- kdl-version 2
+$schema "./project.schema.json"
+project "Jx Studio"
+
+url "https://jxsuite.com/studio"
+
+defaults lang=en

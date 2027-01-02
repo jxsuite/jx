@@ -1,0 +1,185 @@
+/- kdl-version 2
+$schema "../document.schema.json"
+$id ContactForm
+
+contact-form {
+    state {
+        name type=string default=""
+        email type=string default=""
+        message type=string default=""
+        submitted type=boolean default=#false
+        (fn)nameValid "return state.name.trim().length >= 2;"
+        (fn)emailValid #"""
+            const e = state.email;
+            return e.includes("@") && e.includes(".") && e.length > 5;
+            """#
+        (fn)messageValid "return state.message.trim().length >= 10;"
+        (fn)formValid "return state.nameValid && state.emailValid && state.messageValid;"
+        setName {
+            $expression operator="=" target=(ref)"#/state/name" value=(ref)"event#/target/value"
+        }
+        setEmail {
+            $expression operator="=" target=(ref)"#/state/email" value=(ref)"event#/target/value"
+        }
+        setMessage {
+            $expression operator="=" target=(ref)"#/state/message" value=(ref)"event#/target/value"
+        }
+        (fn)submit #"""
+            if (!state.formValid) return;
+            console.log("Form submitted:", { name: state.name, email: state.email, message: state.message });
+            state.submitted = true;
+            state.reset();
+            """#
+        (fn)reset #"""
+            state.name = "";
+            state.email = "";
+            state.message = "";
+            state.submitted = false;
+            """#
+    }
+    style {
+        display block
+        maxWidth "480px"
+        margin "2rem auto"
+        padding "2rem"
+        backgroundColor white
+        borderRadius "8px"
+        boxShadow "0 4px 16px rgba(0,0,0,0.1)"
+        fontFamily "system-ui, sans-serif"
+    }
+    h2 "Contact Us" {
+        style margin="0 0 1.5em" color="#333" fontSize="1.5em"
+    }
+    div {
+        style marginBottom="1.25em"
+        label Name {
+            style display=block fontWeight="600" marginBottom="0.35em" color="#555" fontSize="0.9em"
+        }
+        input .value=(ref)"#/state/name" oninput=(ref)"#/state/setName" type=text placeholder="Your full name" {
+            style {
+                width "100%"
+                boxSizing border-box
+                padding "0.6em 0.75em"
+                fontSize "1em"
+                border "1.5px solid #ced4da"
+                borderRadius "5px"
+                outline none
+                :focus borderColor="#007bff"
+            }
+        }
+        small .hidden=(ref)"#/state/nameValid" "Name must be at least 2 characters." {
+            style color="#dc3545" fontSize="0.8em"
+        }
+    }
+    div {
+        style marginBottom="1.25em"
+        label Email {
+            style display=block fontWeight="600" marginBottom="0.35em" color="#555" fontSize="0.9em"
+        }
+        input .value=(ref)"#/state/email" oninput=(ref)"#/state/setEmail" type=email placeholder=you@example.com {
+            style {
+                width "100%"
+                boxSizing border-box
+                padding "0.6em 0.75em"
+                fontSize "1em"
+                border "1.5px solid #ced4da"
+                borderRadius "5px"
+                outline none
+                :focus borderColor="#007bff"
+            }
+        }
+        small .hidden=(ref)"#/state/emailValid" "Enter a valid email address." {
+            style color="#dc3545" fontSize="0.8em"
+        }
+    }
+    div {
+        style marginBottom="1.5em"
+        label Message {
+            style display=block fontWeight="600" marginBottom="0.35em" color="#555" fontSize="0.9em"
+        }
+        textarea oninput=(ref)"#/state/setMessage" rows="4" placeholder="Your message (min 10 characters)…" (ref)"#/state/message" {
+            style {
+                width "100%"
+                boxSizing border-box
+                padding "0.6em 0.75em"
+                fontSize "1em"
+                border "1.5px solid #ced4da"
+                borderRadius "5px"
+                outline none
+                resize vertical
+                :focus borderColor="#007bff"
+            }
+        }
+        small .hidden=(ref)"#/state/messageValid" "Message must be at least 10 characters." {
+            style color="#dc3545" fontSize="0.8em"
+        }
+    }
+    div {
+        style display=flex gap="0.75em"
+        button onclick=(ref)"#/state/submit" "Send Message" {
+            style {
+                flex "1"
+                padding "0.7em 1em"
+                fontSize "1em"
+                backgroundColor "#28a745"
+                color white
+                border none
+                borderRadius "5px"
+                cursor pointer
+                fontWeight "600"
+                :hover backgroundColor="#218838"
+                :disabled backgroundColor="#adb5bd" cursor=not-allowed
+            }
+        }
+        button onclick=(ref)"#/state/reset" Reset {
+            style {
+                padding "0.7em 1.25em"
+                fontSize "1em"
+                backgroundColor white
+                color "#6c757d"
+                border "1px solid #ced4da"
+                borderRadius "5px"
+                cursor pointer
+                :hover backgroundColor="#f8f9fa"
+            }
+        }
+    }
+    div .hidden=(ref)"#/state/submitted" "Awaiting submission…" {
+        style {
+            marginTop "1.25em"
+            padding "0.85em 1em"
+            backgroundColor "#d4edda"
+            border "1px solid #c3e6cb"
+            borderRadius "5px"
+            color "#155724"
+            fontSize "0.9em"
+        }
+    }
+    details {
+        style {
+            marginTop "1.5em"
+            padding "0.75em 1em"
+            backgroundColor "#f8f9fa"
+            borderRadius "5px"
+            fontSize "0.8em"
+            color "#6c757d"
+        }
+        summary "Live form state" {
+            style cursor=pointer fontWeight="600" marginBottom="0.5em"
+        }
+        div {
+            div {
+                strong "name: "
+                span (ref)"#/state/name"
+            }
+            div {
+                strong "email: "
+                span (ref)"#/state/email"
+            }
+            div {
+                strong "valid: "
+                span (ref)"#/state/formValid"
+            }
+        }
+    }
+}

@@ -21,7 +21,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import mediaFieldDoc from "./media-field.json";
+import mediaFieldDoc from "./media-field.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Shown } from "../ui/surface-states";
 

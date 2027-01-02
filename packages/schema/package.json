@@ -12,11 +12,13 @@
     ".": "./src/schema.ts",
     "./asset-paths": "./src/asset-paths.ts",
     "./asset-store": "./src/asset-store.ts",
+    "./bun-plugin": "./src/bun-plugin.ts",
     "./body-analysis": "./src/body-analysis.ts",
     "./cem-manifest": "./src/cem-manifest.ts",
     "./component-meta": "./src/component-meta.ts",
     "./npm-components": "./src/npm-components.ts",
     "./content-query": "./src/content-query.ts",
+    "./extension-moves": "./src/extension-moves.ts",
     "./extension-registry": "./src/extension-registry.ts",
     "./format-registry": "./src/format-registry.ts",
     "./project-schemas": "./src/project-schemas.ts",
@@ -44,6 +46,9 @@
     "./jxn": "./src/jxn/index.ts",
     "./virtual-types": "./src/jxn/virtual-types.ts",
     "./virtual-document": "./src/jxn/virtual-document.ts",
+    "./jxn-document": {
+      "types": "./jxn-document.d.ts"
+    },
     "./jxn-completion": "./src/jxn/complete.ts",
     "./project-file": "./src/project-file.ts",
     "./project-file/node": "./src/project-file-node.ts",
@@ -64,6 +69,7 @@
     "defs/",
     "schemas/",
     "types.ts",
+    "jxn-document.d.ts",
     "*.json",
     "!package.json"
   ],

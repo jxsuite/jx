@@ -4,11 +4,11 @@
  * env name and persists only the env NAME to project.json (specs/extensions.md §13). Also covers
  * the ContributedSectionOptions.actions slot carrying the data-domain actions.
  *
- * The section around both is a Jx document (`src/surfaces/settings-contributed.json`), so the
+ * The section around both is a Jx document (`src/surfaces/settings-contributed.jxn`), so the
  * container is appended to the page and every render awaited — a kit element renders in its
  * `connectedCallback`. The secret control and the actions row are the two surfaces this section
- * renders empty host nodes for, and both are documents now (`surfaces/secret-field.json`,
- * `surfaces/data-actions.json`) — so both are reached by `part`, and the field's state is read off
+ * renders empty host nodes for, and both are documents now (`surfaces/secret-field.jxn`,
+ * `surfaces/data-actions.jxn`) — so both are reached by `part`, and the field's state is read off
  * the native input the kit wraps rather than off the element.
  */
 import { flush, installMockPlatform, pointer, resetStudioState } from "./harness";

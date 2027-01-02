@@ -184,7 +184,7 @@ describe("the Data panel the commands drive", () => {
     await flush();
     // ONE panel: the definition row, and what the canvas resolved it to. `state` and `data` were
     // Two tabs listing the same names, and the one holding the editor had no rail button.
-    // The panel is a document (`surfaces/panel-signals.json`), so it is addressed by `part`.
+    // The panel is a document (`surfaces/panel-signals.jxn`), so it is addressed by `part`.
     const row = document.querySelector<HTMLElement>('#left-panel [part="entry"]');
     expect(row?.dataset["signal"]).toBe("count");
     expect(row?.querySelector('[part="name"]')?.textContent).toBe("count");

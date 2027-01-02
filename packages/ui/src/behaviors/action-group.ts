@@ -82,7 +82,7 @@ function ownsNode(group: HTMLElement, node: EventTarget | null): boolean {
  *
  * A distributed child is a DIRECT child of the group — a `<slot>` leaves no node — but a surface
  * may still wrap one, so this walks descendants and keeps the ones whose nearest group is this one.
- * THE SEAM IS NARROWER: the segmented rules in `jx-action-group.json` are direct-child rules, so a
+ * THE SEAM IS NARROWER: the segmented rules in `jx-action-group.jxn` are direct-child rules, so a
  * button a surface has wrapped is roved but not joined, and a nested group's buttons are neither.
  *
  * @param group - The `jx-action-group` element.

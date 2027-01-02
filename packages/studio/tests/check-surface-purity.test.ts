@@ -11,6 +11,7 @@ import {
   runCli,
   surfacePurityFindings,
 } from "../scripts/check-surface-purity";
+import { jxnText } from "./surface-files";
 
 const KIT = ["jx-icon", "jx-menu"];
 
@@ -25,8 +26,8 @@ describe("surface purity", () => {
       surfacePurityFindings(
         [
           {
-            path: "src/surfaces/menu.json",
-            text: '{\n  "tagName": "div",\n  "children": [{ "tagName": "sp-menu" }]\n}',
+            path: "src/surfaces/menu.jxn",
+            text: "div {\n    sp-menu\n}\n",
           },
         ],
         KIT,
@@ -94,7 +95,7 @@ describe("surface purity", () => {
       surfacePurityFindings(
         [
           { path: "tests/x.test.ts", text: "html`<jx-icon>`" },
-          { path: "src/surfaces/clean.json", text: '{ "tagName": "jx-icon" }' },
+          { path: "src/surfaces/clean.jxn", text: "jx-icon\n" },
           { path: "src/surfaces/clean.ts", text: 'import { mountSurface } from "../ui/surface";' },
         ],
         KIT,
@@ -105,18 +106,18 @@ describe("surface purity", () => {
   test("a class in a surface document is a finding, and a platform contract is not", () => {
     const bad = surfacePurityFindings([
       {
-        path: "src/surfaces/x.json",
-        text: '{\n  "attributes": {\n    "class": "resize-handle"\n  }\n}',
+        path: "src/surfaces/x.jxn",
+        text: "div {\n    span\n    span class=resize-handle\n}\n",
       },
     ]);
     expect(bad).toHaveLength(1);
-    expect(bad[0]).toMatchObject({ file: "src/surfaces/x.json", line: 3 });
+    expect(bad[0]).toMatchObject({ file: "src/surfaces/x.jxn", line: 3 });
     expect(bad[0]!.text).toContain("writes the class `resize-handle`");
     expect(
       surfacePurityFindings([
         {
-          path: "src/surfaces/x.json",
-          text: '{ "attributes": { "class": "app-region-no-drag" } }',
+          path: "src/surfaces/x.jxn",
+          text: "div class=app-region-no-drag\n",
         },
       ]),
     ).toEqual([]);
@@ -124,12 +125,12 @@ describe("surface purity", () => {
 
   test("a computed class in a surface document is a finding", () => {
     const templated = surfacePurityFindings([
-      { path: "src/surfaces/x.json", text: '{ "attributes": { "class": "tab-${state.kind}" } }' },
+      { path: "src/surfaces/x.jxn", text: 'div class="tab-${state.kind}"\n' },
     ]);
     const bound = surfacePurityFindings([
       {
-        path: "src/surfaces/x.json",
-        text: '{ "attributes": { "class": { "$ref": "#/state/c" } } }',
+        path: "src/surfaces/x.jxn",
+        text: 'div class=(ref)"#/state/c"\n',
       },
     ]);
     expect(templated).toHaveLength(1);
@@ -156,11 +157,11 @@ describe("surface purity", () => {
   });
 
   test("a surface style that selects a class is a finding unless the markup is third-party or an island's", () => {
-    const style = (key: string, extra = "") =>
+    const style = (key: string) =>
       surfacePurityFindings([
         {
-          path: "src/surfaces/x.json",
-          text: `{ "style": { ${extra}"${key.replaceAll('"', String.raw`\"`)}": { "color": "red" } } }`,
+          path: "src/surfaces/x.jxn",
+          text: jxnText({ style: { [key]: { color: "red" } }, tagName: "div" }),
         },
       ]);
     for (const key of [
@@ -177,8 +178,11 @@ describe("surface purity", () => {
     expect(
       surfacePurityFindings([
         {
-          path: "src/surfaces/x.json",
-          text: '{ "style": { "$description": "the `.is-resizing` class", "color": "red" } }',
+          path: "src/surfaces/x.jxn",
+          text: jxnText({
+            style: { $description: "the `.is-resizing` class", color: "red" },
+            tagName: "div",
+          }),
         },
       ]),
     ).toEqual([]);
@@ -192,7 +196,7 @@ describe("surface purity", () => {
   test("the CLI returns 1 over a surface document that writes a class", () => {
     const dir = join(tmpdir(), `jx-purity-class-${process.pid}`);
     mkdirSync(join(dir, "src", "surfaces"), { recursive: true });
-    writeFileSync(join(dir, "src", "surfaces", "bad.json"), '{ "attributes": { "class": "x" } }');
+    writeFileSync(join(dir, "src", "surfaces", "bad.jxn"), "div class=x\n");
     const logs: string[] = [];
     const real = console.log;
     console.log = (...a: unknown[]) => logs.push(a.join(" "));

@@ -1,0 +1,78 @@
+/- kdl-version 2
+$schema "https://json-schema.org/draft/2020-12/schema"
+$id "https://jxsuite.com/schemas/connector/TableEntry.class.jxn"
+$implementation "./table-state.js"
+class TableEntry
+
+description "One row of a dynamic table by id — `#/$params/<name>` refs resolve against the route; lowered to a core Request def in compiled sites"
+extends Object
+
+$studio {
+    stateDefaults timing=client
+}
+
+$defs {
+    parameters {
+        table {
+            identifier table
+            type type=string
+            description "Name of a `data` section table"
+        }
+        id {
+            identifier id
+            type {
+                type string integer object
+            }
+            description ##"Row id: a literal, a ${...} template, or { "$ref": "#/$params/<name>" }"##
+        }
+        include {
+            identifier include
+            type {
+                type array string
+            }
+            description "Reference fields to expand: to-one table refs (the row), to-one content refs (the entry's id and data), and junction to-many fields"
+        }
+    }
+    constructor {
+        role constructor
+        parameters {
+            - (ref)"#/$defs/parameters/table"
+            - (ref)"#/$defs/parameters/id"
+            - (ref)"#/$defs/parameters/include"
+        }
+        body {
+            - "this.config = config;"
+        }
+    }
+    methods {
+        resolve {
+            role method
+            scope instance
+            identifier resolve
+            returnType type=object
+            description "The row, or null"
+        }
+        lower {
+            role lower
+            $prototype Function
+            access public
+            scope static
+            identifier lower
+            timing {
+                - compiler
+            }
+            parameters {
+                - {
+                    identifier def
+                    type type=object
+                }
+                - {
+                    identifier context
+                    type type=object
+                }
+            }
+            returnType type=object
+            description "Rewrite into a core Request def for one row (route params substituted at lower time)"
+        }
+    }
+}

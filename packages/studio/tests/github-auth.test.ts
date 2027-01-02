@@ -49,7 +49,7 @@ interface AuthDialogOptions {
 const authDialogs: AuthDialogOptions[] = [];
 
 /*
- * The waiting room is a document now (`src/surfaces/github-auth.json`), and this file is about the
+ * The waiting room is a document now (`src/surfaces/github-auth.jxn`), and this file is about the
  * FLOW: the two requests, the poll loop's budget and the three reports its outcomes raise. So the
  * surface is doubled with one that renders nothing and reports its own closure — which is what the
  * real handle does, and what the flow's cancel path settles on.

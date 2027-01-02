@@ -31,6 +31,7 @@ import { notify, resetNotifications } from "../src/services/notify";
 import { resolveRegion } from "../src/ui/regions";
 import { emptyContext } from "../src/commands/context";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
+import { readDocument } from "./surface-files";
 
 function host(): HTMLElement {
   const el = document.querySelector<HTMLElement>("#bottom-dock");
@@ -443,9 +444,7 @@ describe("the projection, without a host", () => {
    pixels high — which is what the committed screenshot of the code editor showed. */
 describe("a tab that fills the dock has a height to fill", () => {
   async function rules(surface: string): Promise<JsonObject> {
-    const doc: unknown = await Bun.file(
-      new URL(`../src/surfaces/${surface}.json`, import.meta.url),
-    ).json();
+    const doc: unknown = readDocument(`${surface}`);
     if (!isJsonObject(doc) || !isJsonObject(doc.style)) {
       throw new Error(`${surface}.json has no style block`);
     }

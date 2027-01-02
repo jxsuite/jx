@@ -7,9 +7,9 @@ spec:
   - extensions.md#9.1
   - extensions.md#8.5
 code:
-  - extensions/parser/src/Content.class.json
+  - extensions/parser/src/Content.class.jxn
   - extensions/parser/src/content-data.ts
-  - extensions/auth/src/Auth.class.json
+  - extensions/auth/src/Auth.class.jxn
   - packages/compiler/src/site/project-sections.ts
   - packages/schema/src/extension-registry.ts
 ---
@@ -20,14 +20,14 @@ A project section is a top-level key of the project file owned by an extension c
 
 ## The `project` block
 
-The parser's `Content.class.json` declares, verbatim:
+The parser's `Content.class.jxn` declares, verbatim:
 
-```json
-"project": {
-  "key": "content",
-  "title": "Content Types",
-  "description": "File-based content collections loaded at build and dev-serve time",
-  "referenceable": true
+```kdl
+project {
+    key content
+    title "Content Types"
+    description "File-based content collections loaded at build and dev-serve time"
+    referenceable #true
 }
 ```
 
@@ -116,20 +116,20 @@ The parser returns one mount per content type with a directory source. The site 
 
 The section class's `$studio` block may declare a settings section, rendered generically by Studio in its Project settings workspace. The auth extension's, verbatim:
 
-```json
-"$studio": {
-  "settings": {
-    "icon": "lock-simple",
-    "label": "Authentication",
-    "order": 58,
-    "layout": "form",
-    "entry": {
-      "ui": {
-        "connection": { "enum": { "$ref": "#/$context/connections" } },
-        "secretEnv": { "control": "secret" }
-      }
+```kdl
+$studio {
+    settings {
+        icon lock-simple
+        label Authentication
+        order 58
+        layout form
+        entry {
+            ui {
+                connection enum=(ref)"#/$context/connections"
+                secretEnv control=secret
+            }
+        }
     }
-  }
 }
 ```
 

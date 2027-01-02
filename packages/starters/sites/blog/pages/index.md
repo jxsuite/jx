@@ -3,7 +3,7 @@ title: "The Long Field — Essays on design, technology & craft"
 state:
   posts:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: posts
     sort:
       field: order

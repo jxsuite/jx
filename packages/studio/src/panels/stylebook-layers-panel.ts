@@ -9,7 +9,7 @@
  * properties too; the variables list this body used to draw beside the Variables view went there
  * with it.
  *
- * **The body is a Jx document** (`surfaces/panel-stylebook-layers.json`, mounted by
+ * **The body is a Jx document** (`surfaces/panel-stylebook-layers.jxn`, mounted by
  * `surfaces/panel-stylebook-layers.ts`), so this module renders nothing and projects everything.
  * What stays here is what is a DECISION: which tags the open file has already styled, and what each
  * row is called. The walk itself (how the catalogue's recursive `$sections` flatten into a list,

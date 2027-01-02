@@ -1,5 +1,5 @@
 /**
- * Quick publish, `src/publish/publish-quick.ts` over `src/surfaces/publish-quick.json` (studio.md
+ * Quick publish, `src/publish/publish-quick.ts` over `src/surfaces/publish-quick.jxn` (studio.md
  * §22.8): the popover the chevron beside the Publish workspace tab opens, hanging from it.
  *
  * It is mounted into the real popover layer and read by `part`. What it publishes is every change,

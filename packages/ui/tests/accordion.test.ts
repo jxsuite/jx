@@ -1,8 +1,6 @@
 import "./with-dom.ts";
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
 import { documentStyleText } from "@jxsuite/runtime";
 import { buildStyleRules } from "@jxsuite/runtime/css";
@@ -13,6 +11,7 @@ import type { JxElement } from "@jxsuite/schema/types";
 
 import { documents, INVOKER_TAGS, POPOVER_TAGS } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
+import { stylebookPage } from "./stylebook-page.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -39,11 +38,9 @@ const sheet = () => sheetOf("jx-accordion-item");
 
 /** A stylebook page, read off disk and checked to be a document object. */
 function readPage(name: string): JxElement {
-  const parsed: unknown = JSON.parse(
-    readFileSync(resolve(import.meta.dir, `../stylebook/${name}.json`), "utf8"),
-  );
+  const parsed: unknown = stylebookPage(name);
   if (!isNodeObject(parsed)) {
-    throw new TypeError(`stylebook/${name}.json is not a document object`);
+    throw new TypeError(`stylebook/${name}.jxn is not a document object`);
   }
   return parsed;
 }
@@ -760,7 +757,7 @@ describe("jx-accordion", () => {
        combinator here would have got wrong in both directions at once.
 
        The scope handle is a hash of the element's RULES, so two stacks share it only when neither
-       adds any: on the shipped `stylebook/jx-accordion.json` the two top-level stacks carry a
+       adds any: on the shipped `stylebook/jx-accordion.jxn` the two top-level stacks carry a
        usage-site frame and hash to `jx-twd8wa`, while the bare nested one hashes to `jx-1d50wn6`.
        Both stacks here are bare, so the handles match and one sheet answers for both — which this
        asserts rather than assumes, and which is why the question below is "does this node match",

@@ -75,7 +75,7 @@ const PROVENANCE_TITLES: Readonly<Record<ProvenanceState, string>> = {
  * The chip's own text. The dots say nothing; the two informative states name a donor.
  *
  * Exported because the drawing of the chip is no longer only this module's: the Style tab is a Jx
- * document (`surfaces/style-panel.json`) and projects the words rather than calling a lit helper. A
+ * document (`surfaces/style-panel.jxn`) and projects the words rather than calling a lit helper. A
  * second copy of them there is exactly the two-vocabularies-for-one-idea this module exists to
  * stop.
  */
@@ -123,7 +123,7 @@ export function provenanceTitle(prop: string, p: FieldProvenance): string {
  * branches nothing could reach.
  *
  * **What it stood for did not go with it.** The chip is drawn by the surfaces that own the fields:
- * `surfaces/style-panel.json` and `surfaces/properties-panel.json` each draw a
+ * `surfaces/style-panel.jxn` and `surfaces/properties-panel.jxn` each draw a
  * `[part="chip"]` in a `[part="chip-slot"]` (studio-ui-guidelines.md §4.2) from the words below,
  * which is why {@link provenanceText} and {@link provenanceTitle} are exported and why they are still the ONE place either sentence is
  * written. The two decisions the template carried are theirs now and are stated in their own

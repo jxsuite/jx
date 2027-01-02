@@ -9,7 +9,7 @@
  * level, its empty state, its drag registrations — is declared beside the state it writes (one
  * definition site per action, studio.md §13).
  *
- * **The box is `surfaces/navigator-dock.json` now, and the body is still lit.** A `PanelRecord`'s
+ * **The box is `surfaces/navigator-dock.jxn` now, and the body is still lit.** A `PanelRecord`'s
  * `render` returns a lit template, so the panel body cannot be a document; the dock draws the
  * header and one empty `[part="content"]`, and this paints into it (studio-ui-guidelines.md §9.4).
  * The content box is a keyed `$map` row whose key is the PANEL, so switching panels destroys the

@@ -888,7 +888,7 @@ export const STYLEBOOK_STYLE_ID = "jx-canvas-stylebook-css";
  * Card/section chrome for the stylebook specimen document, ported from the parent editor stylesheet
  * with self-contained fallback values (the parent theme vars don't exist in the iframe).
  * Deliberately OMITS the Insert palette's `pointer-events: none` on `[part="element-card-preview"]`
- * (`surfaces/panel-elements.json`) — the iframe owns hit-testing and needs real hits on the
+ * (`surfaces/panel-elements.jxn`) — the iframe owns hit-testing and needs real hits on the
  * specimens.
  */
 export const STYLEBOOK_CSS = `

@@ -3,7 +3,7 @@
  * and the project-level state hoisted out of `TabUi`.
  */
 import "./with-dom.js";
-import frameDoc from "../styles/shell-frame.json" with { type: "json" };
+import frameDoc from "../styles/shell-frame.jxn?document";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { effect, effectScope } from "../src/reactivity";
 import {
@@ -396,7 +396,9 @@ describe("retired storage keys", () => {
 
 describe("a window too narrow for both side docks", () => {
   test("counts the rail at the width the frame gives it", () => {
-    expect(frameDoc.style["#app"]["grid-template-columns"]).toContain(`[rail] ${RAIL_WIDTH}px`);
+    /* SAFETY: every top-level entry of the frame document's style is a rule block of plain values. */
+    const style = frameDoc.style as Record<string, Record<string, string>>;
+    expect(style["#app"]?.["grid-template-columns"]).toContain(`[rail] ${RAIL_WIDTH}px`);
   });
 
   // The rail (56), the Navigator (240), the Inspector (280) and a 320px canvas need 896px.

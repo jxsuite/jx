@@ -1,5 +1,5 @@
 /**
- * The Search panel (`src/panels/search-panel.ts`) and its document (`surfaces/panel-search.json`).
+ * The Search panel (`src/panels/search-panel.ts`) and its document (`surfaces/panel-search.jxn`).
  *
  * The body is painted the way `panels/left-panel.ts` paints one, a `.panel-body` with `nothing` in
  * its `.panel-content`, because the mounting contract is about what lit does to that node. The

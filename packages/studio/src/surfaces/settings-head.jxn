@@ -1,0 +1,383 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioSettingsHead
+$description "Project Settings › Site head: the project-level Google Fonts the site imports, and the raw `$head` tags it emits on every page. The adapter hands in one projection row per `$head` entry — which field set to draw, and the strings each field holds — so this document decides nothing about what an entry means, only what it looks like."
+
+div part=head-settings {
+    style {
+        $description "The section's own look. `.head-code-editor` is gone rather than moved: it drew a mono face, a padded box on `--bg-input`, a border, a radius and a vertical resize handle around a bare `<textarea>`, and a `jx-textfield` with `multiline`, `mono` and `rows` is all six — so the code boxes lost a rule and gained nothing. `.head-entry-fields`, `.head-entry-body`, `.head-entries` and `.head-add-actions` had no stylesheet rule at all; their layout was carried by inline `style=` attributes, which is what the parts below replace."
+        display block
+        "& [part=\"section\"] + [part=\"section\"]" {
+            $description "The gap between Google Fonts and Head. `.settings-section` was an orphan class with no rule anywhere, so the two sections ran together and only the add-row's inline `margin-top` kept them apart — the separation is drawn here instead of implied."
+            marginTop "var(--jx-space-6)"
+        }
+        "& [part=\"section-title\"]" {
+            margin "0 0 var(--jx-space-5)"
+            fontSize "16px"
+            fontWeight "600"
+            color "var(--fg)"
+        }
+        "& [part=\"section-desc\"]" {
+            margin "0 0 6px"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"entry\"], & [part=\"font-row\"]" {
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            padding "var(--jx-space-4)"
+            marginBottom "var(--jx-space-3)"
+        }
+        "& [part=\"font-row\"]" display=flex alignItems=center gap="var(--jx-space-3)"
+        "& [part=\"font-name\"]" {
+            flex "1"
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            color "var(--fg)"
+        }
+        "& [part=\"fonts\"]" marginBottom="var(--jx-space-4)"
+        "& [part=\"font-add\"]" display=flex alignItems=center gap="var(--jx-space-3)"
+        "& [part=\"font-input\"]" flex="1" minWidth="0"
+        "& [part=\"empty\"]" margin="0" fontSize="var(--jx-text-md)" color="var(--fg-dim)"
+        "& [part=\"entry-header\"]" {
+            display flex
+            alignItems center
+            justifyContent space-between
+            marginBottom "var(--jx-space-3)"
+        }
+        "& [part=\"entry-tag\"]" fontSize="var(--jx-text-md)" fontWeight="600" color="var(--fg)"
+        "& [part=\"entry-fields\"]" {
+            $description "One column, gapped. The rows used to space themselves with `margin-bottom` on each `.settings-field-row`, which left a trailing margin under the last one inside the entry's own padding."
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            minWidth "0"
+        }
+        "& [part=\"field-row\"]" display=flex alignItems=center gap="var(--jx-space-3)" minWidth="0"
+        "& [part=\"field-wide\"]" flex="1" minWidth="0"
+        "& [part=\"body-field\"]" width="100%"
+        "& [part=\"add-actions\"]" {
+            display flex
+            gap "var(--jx-space-3)"
+            marginTop "var(--jx-space-4)"
+        }
+    }
+    section part=section data-section=fonts {
+        h3 part=section-title "Google Fonts"
+        p part=section-desc "Manage Google Fonts imported across all pages in this project."
+        div part=fonts role=none $switch=(ref)"#/state/fontsState" {
+            .cases {
+                empty {
+                    p part=empty "Until a family is added below, every page uses the fonts its styles already name."
+                }
+                listed {
+                    div part=font-list role=none {
+                        $array items=(ref)"#/state/fonts" key=(ref)"$map/item/id" {
+                            div part=font-row {
+                                span part=font-name "${$map.item.family}"
+                                jx-action-button part=remove-font {
+                                    $props {
+                                        icon trash
+                                        size sm
+                                        label "Remove ${$map.item.family}"
+                                        hint "Remove ${$map.item.family}"
+                                    }
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/removeFont"
+                                            value {
+                                                - (ref)"$map/item/id"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=font-add {
+            jx-textfield part=font-input {
+                $props {
+                    size sm
+                    label "Font family name"
+                    placeholder "Font family name…"
+                    value (ref)"#/state/fontDraft"
+                }
+                (fn)oninput {
+                    - {
+                        operator call
+                        target (ref)"#/state/draftFont"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+                (fn)onkeydown {
+                    - {
+                        $switch (ref)"event#/key"
+                        cases {
+                            Enter {
+                                - preventDefault=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/addFont"
+                                    (array)value
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            jx-button part=add-font {
+                $props size=sm
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/addFont"
+                        (array)value
+                    }
+                }
+                span "+ Add"
+            }
+        }
+    }
+    section part=section data-section=head {
+        h3 part=section-title Head
+        p part=section-desc "Manage global <head> tags — stylesheets, meta tags, scripts, and inline styles."
+        div part=entries role=none {
+            $array items=(ref)"#/state/rows" key=(ref)"$map/item/id" {
+                div part=entry {
+                    div part=entry-header {
+                        span part=entry-tag "<${$map.item.tag}>"
+                        jx-action-button part=remove-entry {
+                            $props {
+                                icon trash
+                                size sm
+                                label "Remove the <${$map.item.tag}> tag"
+                                hint "Remove the <${$map.item.tag}> tag"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/remove"
+                                    value {
+                                        - (ref)"$map/item/id"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=entry-fields role=none $switch=(ref)"$map/item/kind" {
+                        .cases {
+                            link {
+                                div part=field-row {
+                                    jx-textfield part=field data-key=rel {
+                                        $props size=sm label=rel value="${$map.item.rel}"
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commit"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                    - rel
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    jx-textfield part=field-wide data-key=href {
+                                        $props size=sm label=href value="${$map.item.href}"
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commit"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                    - href
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            meta {
+                                div part=field-row {
+                                    jx-textfield part=field data-key=name {
+                                        $props size=sm label=name value="${$map.item.name}"
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commit"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                    - name
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    jx-textfield part=field-wide data-key=content {
+                                        $props size=sm label=content value="${$map.item.content}"
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commit"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                    - content
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            script {
+                                div part=field-row {
+                                    jx-textfield part=field-wide data-key=src {
+                                        $props {
+                                            size sm
+                                            label src
+                                            placeholder "URL or leave empty for inline"
+                                            value "${$map.item.src}"
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commit"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                    - src
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            script-inline {
+                                div part=field-group role=none {
+                                    style display=contents
+                                    div part=field-row {
+                                        jx-textfield part=field-wide data-key=src {
+                                            $props {
+                                                size sm
+                                                label src
+                                                placeholder "URL or leave empty for inline"
+                                                value "${$map.item.src}"
+                                            }
+                                            (fn)onchange {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/commit"
+                                                    value {
+                                                        - (ref)"$map/item/id"
+                                                        - src
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    jx-field part=body-row {
+                                        $props label="Script Body" span=#true
+                                        jx-textfield part=body-field data-key=content spellcheck="false" {
+                                            $props {
+                                                size sm
+                                                multiline #true
+                                                mono #true
+                                                rows "6"
+                                                value "${$map.item.body}"
+                                            }
+                                            (fn)oninput {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/edit"
+                                                    value {
+                                                        - (ref)"$map/item/id"
+                                                        - content
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                            (fn)onchange {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/commit"
+                                                    value {
+                                                        - (ref)"$map/item/id"
+                                                        - content
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            style {
+                                jx-field part=body-row {
+                                    $props label="Style Body" span=#true
+                                    jx-textfield part=body-field data-key=content spellcheck="false" {
+                                        $props {
+                                            size sm
+                                            multiline #true
+                                            mono #true
+                                            rows "8"
+                                            value "${$map.item.body}"
+                                        }
+                                        (fn)oninput {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/edit"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                    - content
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/commit"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                    - content
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=add-actions {
+            $array items=(ref)"#/state/tags" key=(ref)"$map/item/tag" {
+                jx-button part=add-entry data-tag="${$map.item.tag}" {
+                    $props size=sm
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/add"
+                            value {
+                                - (ref)"$map/item/tag"
+                            }
+                        }
+                    }
+                    span "${$map.item.label}"
+                }
+            }
+        }
+    }
+}

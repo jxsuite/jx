@@ -12,7 +12,7 @@ GlobalRegistrator.register();
 
 const { setAuthClient } = await import("../src/client");
 const { currentSession, resetSessionStore } = await import("../src/session");
-const { AuthActions } = await import("../src/actions");
+const { AuthActions } = await import("../src/AuthActions.class.jxn");
 
 const { afterEach, describe, expect, spyOn, test } = await import("bun:test");
 

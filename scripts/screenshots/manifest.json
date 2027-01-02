@@ -937,7 +937,7 @@
       "docs": ["studio/logic/statements"],
       "open": {
         "project": "scripts/screenshots/fixtures/statements",
-        "file": "components/rsvp-card.json",
+        "file": "components/rsvp-card.jxn",
         "view": "design",
         "viewport": {
           "width": 1920,
@@ -1067,7 +1067,7 @@
       "docs": ["studio/design/repeaters"],
       "open": {
         "project": "scripts/screenshots/fixtures/statements",
-        "file": "components/rsvp-card.json",
+        "file": "components/rsvp-card.jxn",
         "view": "design"
       },
       "steps": [
@@ -1201,7 +1201,7 @@
       "docs": ["start/first-component"],
       "open": {
         "project": "scripts/screenshots/fixtures/counter-elements",
-        "file": "components/counter-card.json",
+        "file": "components/counter-card.jxn",
         "view": "design"
       },
       "steps": [
@@ -1248,7 +1248,7 @@
       "docs": ["start/first-component"],
       "open": {
         "project": "scripts/screenshots/fixtures/counter",
-        "file": "components/counter-card.json",
+        "file": "components/counter-card.jxn",
         "view": "design",
         "viewport": {
           "width": 1920,
@@ -1299,7 +1299,7 @@
       "docs": ["start/first-component"],
       "open": {
         "project": "scripts/screenshots/fixtures/counter",
-        "file": "components/counter-card.json",
+        "file": "components/counter-card.jxn",
         "view": "design",
         "viewport": {
           "width": 1920,
@@ -1343,7 +1343,7 @@
       "docs": ["start/first-component"],
       "open": {
         "project": "scripts/screenshots/fixtures/counter-preview",
-        "file": "components/counter-card.json",
+        "file": "components/counter-card.jxn",
         "view": "design"
       },
       "steps": [
@@ -1377,7 +1377,7 @@
       "docs": ["start/first-component"],
       "open": {
         "project": "scripts/screenshots/fixtures/counter-preview",
-        "file": "components/counter-card.json",
+        "file": "components/counter-card.jxn",
         "view": "design",
         "viewport": {
           "width": 1920,
@@ -1415,7 +1415,7 @@
       "docs": ["start/first-component"],
       "open": {
         "project": "scripts/screenshots/fixtures/counter-preview",
-        "file": "components/counter-card.json",
+        "file": "components/counter-card.jxn",
         "view": "design",
         "viewport": {
           "width": 1920,
@@ -1459,7 +1459,7 @@
       "docs": ["start/first-component"],
       "open": {
         "project": "scripts/screenshots/fixtures/counter",
-        "file": "components/counter-card.json",
+        "file": "components/counter-card.jxn",
         "view": "design"
       },
       "steps": [
@@ -1618,7 +1618,7 @@
       "docs": ["start/first-collection"],
       "open": {
         "project": "scripts/screenshots/fixtures/first-collection-card",
-        "file": "pages/blog.json",
+        "file": "pages/blog.jxn",
         "view": "design"
       },
       "steps": [
@@ -1658,7 +1658,7 @@
       "docs": ["start/first-collection"],
       "open": {
         "project": "scripts/screenshots/fixtures/first-collection-state",
-        "file": "pages/blog.json",
+        "file": "pages/blog.jxn",
         "view": "design",
         "viewport": {
           "width": 1920,
@@ -1696,7 +1696,7 @@
       "docs": ["start/first-collection"],
       "open": {
         "project": "scripts/screenshots/fixtures/first-collection-state",
-        "file": "pages/blog.json",
+        "file": "pages/blog.jxn",
         "view": "design"
       },
       "steps": [
@@ -1727,7 +1727,7 @@
       "docs": ["start/first-collection"],
       "open": {
         "project": "scripts/screenshots/fixtures/first-collection-bind",
-        "file": "pages/blog.json",
+        "file": "pages/blog.jxn",
         "view": "design"
       },
       "steps": [
@@ -1762,7 +1762,7 @@
       "docs": ["start/first-collection"],
       "open": {
         "project": "scripts/screenshots/fixtures/first-collection",
-        "file": "pages/blog.json",
+        "file": "pages/blog.jxn",
         "view": "design"
       },
       "steps": [
@@ -1796,7 +1796,7 @@
       "docs": ["start/first-collection"],
       "open": {
         "project": "scripts/screenshots/fixtures/first-collection",
-        "file": "pages/blog.json",
+        "file": "pages/blog.jxn",
         "view": "design",
         "viewport": {
           "width": 1920,
@@ -2184,7 +2184,7 @@
       "docs": ["studio/logic/data-sources"],
       "open": {
         "project": "examples",
-        "file": "components/fetch-demo.json",
+        "file": "components/fetch-demo.jxn",
         "view": "design"
       },
       "steps": [
@@ -2369,7 +2369,7 @@
       "docs": ["studio/editing/dynamic-tags"],
       "open": {
         "project": "scripts/screenshots/fixtures/first-collection",
-        "file": "pages/blog.json",
+        "file": "pages/blog.jxn",
         "view": "edit"
       },
       "steps": [

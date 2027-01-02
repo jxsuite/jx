@@ -133,7 +133,7 @@ describe("saved", () => {
   test("leaves a kit component to the chrome lane, which posts to the frames itself", () => {
     h.workspace.projectRoot = "/w/jx/packages/ui";
     const lane = createLiveComponentLane(h.deps);
-    expect(lane.saved("components/jx-tree.json", { tagName: "jx-tree" })).toBeNull();
+    expect(lane.saved("components/jx-tree.jxn", { tagName: "jx-tree" })).toBeNull();
     expect(h.redefined).toHaveLength(0);
   });
 

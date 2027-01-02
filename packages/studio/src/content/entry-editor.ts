@@ -14,7 +14,7 @@
  * here for free, which is what makes `author: { "$ref": "#/content/authors" }` a picker instead of
  * a text field you have to type an id into.
  *
- * **This module is the FLOW; `surfaces/entry-editor.json` is the markup.** Everything below decides
+ * **This module is the FLOW; `surfaces/entry-editor.jxn` is the markup.** Everything below decides
  * something — which pane holds which tab, which collection a path belongs to, which record the
  * fields live in, which required keys are absent, what a hold switch commits into — and hands the
  * surface a projection with no decisions left in it. The form itself is an island the surface
@@ -142,7 +142,7 @@ export function setEntryHold(tab: Tab, on: boolean): void {
   }
 }
 
-/** What the tab chip's pill says. A value, drawn by `surfaces/tab-strip.json`. */
+/** What the tab chip's pill says. A value, drawn by `surfaces/tab-strip.jxn`. */
 export interface HoldPill {
   /** The word on the pill: the rule's label, or "Published". */
   text: string;

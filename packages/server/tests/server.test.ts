@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { resolveProjectNpmPath } from "../src/npm-path";
 import { resolveNpmPath } from "../src/server";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -89,6 +90,32 @@ describe("resolveNpmPath", () => {
 
     const result = resolveNpmPath(TMP, "/sub/node_modules/@jxsuite/parser");
     expect(result).toBe(join(TMP, "sub/node_modules/@jxsuite/parser/index.js"));
+  });
+
+  test("a project inside a workspace reaches the packages installed above it", () => {
+    const project = join(TMP, "packages/kit");
+    mkdirSync(project, { recursive: true });
+    const hoisted = join(TMP, "node_modules/@jxsuite/parser/transpile.js");
+    expect(resolveProjectNpmPath(project, "/node_modules/@jxsuite/parser/transpile")).toBe(hoisted);
+
+    // Its own copy is the one it pinned, so it wins.
+    const own = join(project, "node_modules/@jxsuite/parser");
+    mkdirSync(own, { recursive: true });
+    writeFileSync(
+      join(own, "package.json"),
+      JSON.stringify({ exports: { "./transpile": "./t.js" } }),
+    );
+    writeFileSync(join(own, "t.js"), "export {};");
+    expect(resolveProjectNpmPath(project, "/node_modules/@jxsuite/parser/transpile")).toBe(
+      join(own, "t.js"),
+    );
+  });
+
+  test("a path that names no node_modules never climbs out of the project", () => {
+    const project = join(TMP, "packages/plain");
+    mkdirSync(project, { recursive: true });
+    expect(resolveProjectNpmPath(project, "/pages/lit")).toBeNull();
+    expect(resolveProjectNpmPath(project, "/node_modules/nonexistent-pkg-xyz")).toBeNull();
   });
 
   test("strips leading directory segments for unscoped package", () => {

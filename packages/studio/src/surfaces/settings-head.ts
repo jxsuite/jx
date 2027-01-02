@@ -32,7 +32,7 @@ import {
 import { mountSurface, registerSurface } from "../ui/surface";
 import { fieldCommits } from "../ui/field-input";
 import { CODE_DEBOUNCE } from "../ui/timing";
-import headDoc from "./settings-head.json";
+import headDoc from "./settings-head.jxn?document";
 import type { JsonValue, JxHeadEntry, ProjectConfig } from "@jxsuite/schema/types";
 import type { SurfaceHandle, TaggedLabel } from "../ui/surface";
 import type { Listed } from "../ui/surface-states";

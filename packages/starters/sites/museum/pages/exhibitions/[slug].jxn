@@ -5,7 +5,7 @@ $element .title="${state.entry.data.title} — Atrium" .description="${state.ent
     state {
         entry {
             $prototype ContentEntry
-            $src "@jxsuite/parser/ContentEntry.class.json"
+            $src "@jxsuite/parser/ContentEntry.class.jxn"
             contentType exhibitions
             field enKey
             id (ref)"#/$params/slug"

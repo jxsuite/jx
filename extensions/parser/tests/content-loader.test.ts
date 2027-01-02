@@ -35,6 +35,7 @@ import type {
 } from "../src/content-loader.ts";
 import type { ContentNodes } from "../src/inert.ts";
 import type { ContentTypeDef } from "../src/types.ts";
+import { readClass } from "./class-file";
 
 const TMP = mkdtempSync(join(tmpdir(), "jx-parser-content-loader-"));
 
@@ -80,9 +81,9 @@ beforeAll(() => {
     resolve(TMP, "ext/jx-extension.json"),
     JSON.stringify({
       classes: {
-        Content: resolve(import.meta.dir, "../src/Content.class.json"),
-        Csv: resolve(import.meta.dir, "../src/Csv.class.json"),
-        Markdown: resolve(import.meta.dir, "../src/Markdown.class.json"),
+        Content: resolve(import.meta.dir, "../src/Content.class.jxn"),
+        Csv: resolve(import.meta.dir, "../src/Csv.class.jxn"),
+        Markdown: resolve(import.meta.dir, "../src/Markdown.class.jxn"),
       },
       name: "parser-fixture",
     }),
@@ -248,6 +249,7 @@ function makeNodeIO(): FormatHostIO {
         return await import(pathToFileURL(tsPath).href);
       }
     },
+    loadClass: (path) => Promise.resolve(readClass(path)),
     loadJson: (path) => {
       const parsed: JsonValue = JSON.parse(readFileSync(path, "utf8"));
       return Promise.resolve(parsed);
@@ -861,7 +863,7 @@ describe("Content.projectData", () => {
     expect(data.size).toBe(0);
   });
 
-  it("dispatches through the Content.class.json descriptor in the registry", async () => {
+  it("dispatches through the Content.class.jxn descriptor in the registry", async () => {
     const registry = await buildFixtureRegistry();
     const entry = registry.byProjectKey("content");
     expect(entry?.name).toBe("Content");

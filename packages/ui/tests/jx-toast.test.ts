@@ -36,7 +36,7 @@ async function toast(
 ): Promise<Raised> {
   const box = document.createElement("div");
   /* SAFETY: registerUi() in beforeAll defined jx-toast, so createElement returns the upgraded
-     element, and jx-toast.json declares the open, variant and timeout props ToastEl names. */
+     element, and jx-toast.jxn declares the open, variant and timeout props ToastEl names. */
   const el = document.createElement("jx-toast") as ToastEl;
   for (const [key, value] of Object.entries(attrs)) {
     el.setAttribute(key, value);
@@ -123,7 +123,7 @@ describe("jx-toast", () => {
     const seen: string[] = [];
     for (const variant of ["info", "positive", "negative", "warning"]) {
       const { el } = await toast({ open: "", variant });
-      /* SAFETY: jx-toast.json renders its `glyph` part as a jx-icon, registered by registerUi() in
+      /* SAFETY: jx-toast.jxn renders its `glyph` part as a jx-icon, registered by registerUi() in
          beforeAll, and jx-icon declares `name` as an element property. */
       const glyph = part(el, "glyph") as HTMLElement & { name: string };
       expect(ICON_NAMES, `${variant} draws ${glyph.name}`).toContain(glyph.name);

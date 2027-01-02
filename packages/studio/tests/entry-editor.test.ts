@@ -9,7 +9,7 @@
  * passed while the editor drew a blank form over a JSON entry full of data and discarded every edit
  * at save time. A test that invents the state under test can only ever agree with itself.
  *
- * **The editor is a document now** (`src/surfaces/entry-editor.json`), so everything inside it is
+ * **The editor is a document now** (`src/surfaces/entry-editor.jxn`), so everything inside it is
  * addressed by `part` or by REGION: there is no `.entry-editor-header`, `.entry-editor-note` or
  * `sp-action-button` left to find. The hold PILL was the one exception, a lit `<span>` because it
  * belongs to the tab chip rather than to this surface; the tab strip is a document too now, so the
@@ -473,8 +473,8 @@ describe("holds", () => {
    * The pill was the one fragment of this module that was still lit, because it is drawn on the tab
    * CHIP — `panels/tab-strip.ts` interpolated it into a `repeat()` that rebuilt on every strip
    * repaint — and it said it would convert when that surface did. It has: the strip is a Jx
-   * document, so this is a projection of two strings and a flag, and `surfaces/tab-strip.json`
-   * draws it in `jx-tab`'s `status` slot. The assertions moved with it, from a class and a rendered
+   * document, so this is a projection of two strings and a flag, and `surfaces/tab-strip.jxn` draws
+   * it in `jx-tab`'s `status` slot. The assertions moved with it, from a class and a rendered
    * `<span>` to the values that decide both. That it reaches the chip at all is
    * `tab-strip.test.ts`'s to say; that it says the right words is this one's.
    */

@@ -44,7 +44,7 @@ async function render(
   ({ dispose } = await mount(doc, host));
   await flush();
   /* SAFETY: the document mounted above renders exactly one jx-tree-item, which registerUi() in
-     beforeAll defined, and jx-tree-item.json declares every prop ItemEl names. */
+     beforeAll defined, and jx-tree-item.jxn declares every prop ItemEl names. */
   const item = host.querySelector("jx-tree-item") as ItemEl;
   return { host, item };
 }

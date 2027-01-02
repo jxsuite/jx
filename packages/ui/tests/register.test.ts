@@ -25,7 +25,7 @@ describe("registerUi", () => {
   test("preloads each document under its kit URL and each behaviour module", async () => {
     await registerUi({ theme: false });
     for (const tag of KIT_TAGS) {
-      const doc = await resolve(`${KIT_BASE}${tag}.json`);
+      const doc = await resolve(`${KIT_BASE}${tag}.jxn`);
       expect(doc.tagName).toBe(tag);
     }
     expect(Object.keys(KIT_MODULES)).toContain("jx-ui:/icons.ts");

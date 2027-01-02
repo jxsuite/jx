@@ -9,7 +9,7 @@ spec:
 code:
   - packages/studio/src/canvas/canvas-utils.ts
   - packages/studio/src/utils/edit-display.ts
-  - packages/studio/src/surfaces/commandbar.json
+  - packages/studio/src/surfaces/commandbar.jxn
   - packages/studio/src/surfaces/commandbar.ts
   - packages/studio/src/commands/context.ts
   - packages/studio/src/tabs/tab.ts

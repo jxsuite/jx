@@ -48,7 +48,7 @@ describe("defineKitFor", () => {
     expect(customElements.get("jx-dialog")).toBeUndefined();
     expect(customElements.get("x-not-the-kits")).toBeUndefined();
     // Preloaded under the URL a sibling `$ref` resolves to, so nothing is fetched for it.
-    const icon = await resolve("jx-ui:/components/jx-icon.json");
+    const icon = await resolve("jx-ui:/components/jx-icon.jxn");
     expect(icon.tagName).toBe("jx-icon");
   });
 
@@ -58,7 +58,7 @@ describe("defineKitFor", () => {
     expect(customElements.get("jx-button")).toBe(button);
     expect(customElements.get("jx-menu")).toBeDefined();
     // A kit document reached only through an `$elements` import is defined too.
-    await defineKitFor({ $elements: [{ $ref: "../components/jx-kbd.json" }], tagName: "div" });
+    await defineKitFor({ $elements: [{ $ref: "../components/jx-kbd.jxn" }], tagName: "div" });
     expect(customElements.get("jx-kbd")).toBeDefined();
   });
 });

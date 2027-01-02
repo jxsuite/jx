@@ -44,7 +44,7 @@ void mock.module("../src/ui/layers.js", () => ({
 }));
 
 /*
- * The dialog is a document now (`src/surfaces/github-publish.json`), and this file is about the
+ * The dialog is a document now (`src/surfaces/github-publish.jxn`), and this file is about the
  * FLOW: the token, the three requests and every failure they can raise. So the surface is doubled
  * with one that answers immediately — `repoAnswer` is what the reader would have typed, and `null`
  * is the reader cancelling. `tests/github-publish-gaps.test.ts` mounts the real one.

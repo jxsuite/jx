@@ -1,0 +1,134 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioDataActions
+$description "The actions row a settings section of connections grows: test one, for the data sections push the schema and open the rows as a grid, and for a store make the optimized sizes it lacks and remove the ones it no longer needs. It is an ISLAND inside `surfaces/settings-contributed.jxn` — the generic contributed-section renderer stays extension-agnostic and draws an empty host, and `panels/data-grid.ts` mounts this into it — which is the seam that lets the data surface contribute verbs without the settings machinery learning what a connection is."
+
+div part=data-actions {
+    style {
+        display flex
+        flexWrap wrap
+        alignItems center
+        gap "var(--jx-space-2)"
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        "& [part=\"result\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"result\"][data-ok=\"false\"]" color="var(--danger)"
+        "& [part=\"result\"][data-ok=\"true\"]" color="var(--success, var(--accent))"
+    }
+    span part=test-slot role=none $switch=(ref)"#/state/testState" {
+        style display=contents
+        .cases {
+            shown {
+                jx-button part=test {
+                    $props {
+                        variant secondary
+                        size sm
+                        disabled (ref)"#/state/testDisabled"
+                        loading (ref)"#/state/testBusy"
+                        hint (ref)"#/state/testHint"
+                    }
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/test"
+                            (array)value
+                        }
+                    }
+                    span "${state.testLabel}"
+                }
+            }
+        }
+    }
+    span part=push-slot role=none $switch=(ref)"#/state/dataState" {
+        style display=contents
+        .cases {
+            shown {
+                jx-button part=push {
+                    $props variant=secondary size=sm
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/push"
+                            (array)value
+                        }
+                    }
+                    span "Push Schema"
+                }
+            }
+        }
+    }
+    span part=grid-slot role=none $switch=(ref)"#/state/dataState" {
+        style display=contents
+        .cases {
+            shown {
+                jx-button part=grid {
+                    $props variant=secondary size=sm
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/openGrid"
+                            (array)value
+                        }
+                    }
+                    span "Open Data Grid"
+                }
+            }
+        }
+    }
+    span part=optimize-slot role=none $switch=(ref)"#/state/upkeepState" {
+        style display=contents
+        .cases {
+            shown {
+                jx-button part=optimize {
+                    $props {
+                        variant secondary
+                        size sm
+                        disabled (ref)"#/state/optimizeDisabled"
+                        loading (ref)"#/state/optimizeBusy"
+                        hint (ref)"#/state/optimizeHint"
+                    }
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/optimize"
+                            (array)value
+                        }
+                    }
+                    span "${state.optimizeLabel}"
+                }
+            }
+        }
+    }
+    span part=prune-slot role=none $switch=(ref)"#/state/upkeepState" {
+        style display=contents
+        .cases {
+            shown {
+                jx-button part=prune {
+                    $props {
+                        variant secondary
+                        size sm
+                        disabled (ref)"#/state/pruneDisabled"
+                        loading (ref)"#/state/pruneBusy"
+                        hint (ref)"#/state/pruneHint"
+                    }
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/prune"
+                            (array)value
+                        }
+                    }
+                    span "Remove unused sizes…"
+                }
+            }
+        }
+    }
+    span part=result-slot role=none $switch=(ref)"#/state/resultState" {
+        style display=contents
+        .cases {
+            shown {
+                span $description="The last test's verdict, and a live region because it arrives after the press that asked for it." part=result role=status data-ok="${state.resultOk}" title="${state.resultTitle}" "${state.resultText}"
+            }
+        }
+    }
+}

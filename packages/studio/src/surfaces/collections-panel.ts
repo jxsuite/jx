@@ -15,7 +15,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import collectionsPanelDoc from "./collections-panel.json";
+import collectionsPanelDoc from "./collections-panel.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { AriaBoolean, LoadableList } from "../ui/surface-states";
 

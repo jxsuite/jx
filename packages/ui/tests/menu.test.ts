@@ -131,7 +131,7 @@ async function open(
   ({ dispose } = await mount(doc, host));
   await flush();
   /* SAFETY: DOC renders exactly one root jx-menu (its submenu comes later in document order), which
-     registerUi() in beforeAll defined, and jx-menu.json declares every prop MenuEl names. */
+     registerUi() in beforeAll defined, and jx-menu.jxn declares every prop MenuEl names. */
   const menu = host.querySelector("jx-menu") as MenuEl;
   const selected: string[] = [];
   menu.addEventListener("select", (e) => {
@@ -149,7 +149,7 @@ function submenuIn(item: HTMLElement): MenuEl {
     throw new Error("the row hangs no submenu");
   }
   /* SAFETY: submenuOf() only answers a jx-menu element, which registerUi() in beforeAll defined,
-     and jx-menu.json declares every prop MenuEl names; MenuElement merely types them optional. */
+     and jx-menu.jxn declares every prop MenuEl names; MenuElement merely types them optional. */
   return sub as MenuEl;
 }
 
@@ -294,7 +294,7 @@ describe("jx-menu", () => {
        `disabled` for the same reason, which is what this asserts from both sides. */
     const { rows } = await open();
     /* SAFETY: every row DOC renders is a jx-menu-item, which registerUi() in beforeAll defined, and
-       jx-menu-item.json declares both the `disabled` and the `requires` prop. */
+       jx-menu-item.jxn declares both the `disabled` and the `requires` prop. */
     const [copy, paste] = rows as (RowEl & { disabled: boolean; requires: string })[];
     expect(copy!.getAttribute("title")).toBeNull();
     copy!.requires = "a reason it was never given";

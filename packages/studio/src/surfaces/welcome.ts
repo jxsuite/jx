@@ -11,10 +11,10 @@
  * Recents never render a raw absolute path: `recentLocations()` gives every row the shortest
  * trailing path that distinguishes it from the other rows sharing its name.
  *
- * The pane is the `welcome` surface (`surfaces/welcome.json`): this module is the projection —
- * which start actions the platform offers, the recents with their labels, the catalogue minus the
- * recents — and the four things a click can do. The scope is reactive, so a removed recent
- * reconciles in place.
+ * The pane is the `welcome` surface (`surfaces/welcome.jxn`): this module is the projection — which
+ * start actions the platform offers, the recents with their labels, the catalogue minus the recents
+ * — and the four things a click can do. The scope is reactive, so a removed recent reconciles in
+ * place.
  *
  * @docs studio/interface/welcome-screen
  */
@@ -29,7 +29,7 @@ import { effect, reactive } from "../reactivity";
 import { MINUTE, now } from "../services/clock";
 import { clearRecentProjects, getRecentProjects, removeRecentProject } from "../recent-projects";
 import { mountSurface, registerSurface } from "../ui/surface";
-import welcomeDoc from "./welcome.json";
+import welcomeDoc from "./welcome.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { AccountNotice, OfferedAction } from "../types";
 

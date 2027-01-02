@@ -23,6 +23,7 @@ import { documents } from "@jxsuite/ui/documents";
 import { REFUSAL, publishRefusing } from "./refusing-registry";
 import { problems, resetNotifications } from "../src/services/notify";
 import type { Tab } from "../src/tabs/tab";
+import { readDocument } from "./surface-files";
 
 const paneContext = await import("../src/panels/pane-context");
 const tabStrip = await import("../src/panels/tab-strip");
@@ -849,9 +850,8 @@ describe("the tab strip in a derived pane", () => {
      the chip names the side pane and its ✕ is a lens's only visible exit. happy-dom applies no
      stylesheet, so the rule is read from the frame sheet's source. */
   test("a workspace with no tab strip still draws a derived pane's chip row", async () => {
-    const source = await Bun.file(new URL("../styles/shell-frame.json", import.meta.url)).text();
-    const frame: { style: object } = JSON.parse(source);
-    const hiding = Object.keys(frame.style).filter((selector) =>
+    const frame = readDocument(new URL("../styles/shell-frame.jxn", import.meta.url));
+    const hiding = Object.keys(frame.style ?? {}).filter((selector) =>
       selector.startsWith("#app[data-tabs-hidden]"),
     );
     expect(hiding).toEqual([
@@ -1179,7 +1179,7 @@ describe("the tab strip in a derived pane", () => {
    against numbers copied out of a stylesheet, so letting them drift apart is a failure.
 
    It used to read `styles/shell.css` off disk. There is no rule for either box there now: the
-   chip's is `surfaces/tab-strip.json`'s and the tab's is `jx-tab`'s, and the runtime's own sheet is
+   chip's is `surfaces/tab-strip.jxn`'s and the tab's is `jx-tab`'s, and the runtime's own sheet is
    what `getComputedStyle` resolves. The underline is the one declaration that cannot be read back
    that way — the kit writes `border-block-end`, a LOGICAL property happy-dom does not map onto
    `borderBottomWidth` — so the 2px the chip reserves is checked against the 2px the kit's own

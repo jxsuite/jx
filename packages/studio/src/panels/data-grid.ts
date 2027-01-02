@@ -10,11 +10,11 @@
  * editing itself lives in the spreadsheet grid tabs (src/grid/), which replaced the old modal grid
  * at feature parity (paging, cell edit, add/delete row) and added batch save with undo.
  *
- * **The markup left.** The row is `surfaces/data-actions.json` and the push plan is
- * `surfaces/push-plan.json`, mounted into the confirm dialog `ui/layers.ts` already owns — a push
- * is a confirm, and a second answer to that question is a defect (studio-ui-guidelines.md §12.5).
- * The actions slot became a MOUNT rather than a template: the section redraws on every keystroke
- * its form takes, and re-rendering the row each time replaced the button the reader was pressing.
+ * **The markup left.** The row is `surfaces/data-actions.jxn` and the push plan is
+ * `surfaces/push-plan.jxn`, mounted into the confirm dialog `ui/layers.ts` already owns — a push is
+ * a confirm, and a second answer to that question is a defect (studio-ui-guidelines.md §12.5). The
+ * actions slot became a MOUNT rather than a template: the section redraws on every keystroke its
+ * form takes, and re-rendering the row each time replaced the button the reader was pressing.
  */
 
 import { layerHost } from "../ui/layers";

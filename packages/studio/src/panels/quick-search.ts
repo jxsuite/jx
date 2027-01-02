@@ -45,7 +45,7 @@ import { getRecentFiles, getRecentProjects, trackRecentFile } from "../recent-pr
 import { getLayerSlot } from "../ui/layers";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { reactive } from "../reactivity";
-import paletteDoc from "../surfaces/palette.json";
+import paletteDoc from "../surfaces/palette.jxn?document";
 import { activeTab } from "../workspace/workspace";
 import { activeRegistry } from "../commands/active-registry";
 import { runActiveReported, runReported } from "../commands/run-reported";
@@ -921,7 +921,7 @@ function emptyHint(mode: PaletteMode, query: string): string {
   }
 }
 
-/** One row, as `surfaces/palette.json` draws it. */
+/** One row, as `surfaces/palette.jxn` draws it. */
 export interface PaletteRowProjection {
   key: string;
   kind: PaletteRow["kind"];

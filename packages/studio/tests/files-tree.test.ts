@@ -1,7 +1,7 @@
 /**
  * Coverage for src/files/files.ts — the Navigator's Files tree as a Jx document.
  *
- * Everything is addressed by ROLE and by `part`, because the tree is `surfaces/files-panel.json`:
+ * Everything is addressed by ROLE and by `part`, because the tree is `surfaces/files-panel.jxn`:
  * there is no `.file-tree`, `.file-tree-item` or `.file-tree-name` to find any more, and the four
  * facts a row used to carry as classes — selected, dragging, under a drop, holding the tab stop —
  * are `data-` attributes bound against one scope field each.

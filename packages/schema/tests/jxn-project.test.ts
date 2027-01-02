@@ -543,9 +543,10 @@ function ordered(value: JsonValue | undefined): string {
 
 describe("the corpus", () => {
   test("every tracked project file comes back deep-equal, with style, $media and $head in order", () => {
-    const files = trackedProjectFiles().filter((file) => file.endsWith(".json"));
+    const files = trackedProjectFiles();
     for (const file of files) {
-      const parsed: unknown = JSON.parse(readFileSync(join(ROOT, file), "utf8"));
+      const source = readFileSync(join(ROOT, file), "utf8");
+      const parsed: unknown = file.endsWith(".jxn") ? read(source, file) : JSON.parse(source);
       if (!isJsonObject(parsed)) {
         throw new TypeError(`${file} is not an object`);
       }
@@ -557,8 +558,8 @@ describe("the corpus", () => {
       }
       expect([file, serializeProject(asConfig(back))]).toEqual([file, text]);
     }
-    // Enough that this cannot pass by finding nothing: the kit, Studio and one fixture stay JSON.
-    expect(files.length).toBeGreaterThan(2);
+    // Enough that this cannot pass by finding nothing: the starters, sites and fixtures.
+    expect(files.length).toBeGreaterThan(20);
   });
 
   test("every tracked project.jxn reads, saves unchanged, and its canonical form reads the same", () => {

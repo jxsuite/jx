@@ -1,0 +1,197 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioMediaBrowser
+$description #"The project's media, offered under whatever control asked for them. **Not the kit menu, and the difference is the thumbnails.** `surfaces/menu.jxn` is the settled answer to "a list of actions" and a `MenuRowProjection` carries a title, a chord and a gate — there is nowhere in it for a picture, nowhere for the size caption beside it, and a `jx-menu` is itself `popover=auto`, so a filter field cannot stand above one inside a panel. This is a browser: you pick an image by looking at it. **It is a `jx-popover`, so the PLATFORM owns dismissal** — light dismiss, Escape, the top layer and focus back to the invoker are the popover's contract, which is why nothing here binds a document listener and why the panel can paint over a modal `<dialog>` that the layer-div popover it replaces could not. The rows are plain buttons in a group, exactly as `grid-views.json`'s saved views are: a list of buttons is reachable by Tab, and a `role="listbox"` would be a keyboard contract nothing here implements."#
+$props label="Project media" x=(ref)"#/state/x" y=(ref)"#/state/y"
+
+jx-popover part=media-browser {
+    div part=body {
+        style {
+            $description "A search box that stays put and a list that scrolls under it. The panel itself never scrolls — `jx-popover` says why — so the box is here rather than on the host."
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-2)"
+            minWidth "260px"
+            maxHeight "360px"
+            fontFamily "var(--jx-font-sans)"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg)"
+            "& [part=\"rows\"]" {
+                display flex
+                flexDirection column
+                gap "2px"
+                overflowY auto
+                minHeight "0"
+            }
+            "& [part=\"row\"]" {
+                display flex
+                alignItems center
+                gap "var(--jx-space-2)"
+                textAlign left
+                background none
+                border none
+                color "var(--fg)"
+                font inherit
+                padding "var(--jx-space-1) var(--jx-space-2)"
+                borderRadius "var(--jx-radius-sm)"
+                cursor pointer
+                minWidth "0"
+            }
+            "& [part=\"row\"]:hover" background="var(--bg-hover)"
+            "& [part=\"row\"]:focus-visible" outline="var(--jx-focus-ring)" outlineOffset="-2px"
+            "& [part=\"row-thumb\"]" {
+                width "24px"
+                height "24px"
+                objectFit cover
+                borderRadius "var(--jx-radius-sm)"
+                flexShrink "0"
+            }
+            "& [part=\"row-text\"]" display=flex flexDirection=column minWidth="0"
+            "& [part=\"row-name\"]" overflow=hidden textOverflow=ellipsis whiteSpace=nowrap
+            "& [part=\"row-caption\"]" color="var(--fg-dim)" fontSize="var(--jx-text-xs)"
+            "& [part=\"empty\"]" margin="0" color="var(--fg-dim)" fontSize="var(--jx-text-xs)"
+            "& [part=\"more\"]" justifyContent=flex-start
+            "& [part=\"browse-all\"]" {
+                $description "The last row, set apart by a rule: it does not pick a file, it opens the picker that shows all of them."
+                marginTop "var(--jx-space-1)"
+                paddingTop "var(--jx-space-2)"
+                borderTop "1px solid var(--border)"
+                justifyContent flex-start
+            }
+        }
+        div $description="Where the panel looks: the project, or an external store (`specs/storage.md` §9). Not drawn for a project that declares none." part=location-slot role=none $switch=(ref)"#/state/locationsState" {
+            style display=contents
+            .cases {
+                shown {
+                    jx-select part=location {
+                        $props {
+                            label Location
+                            size sm
+                            options (ref)"#/state/locations"
+                            value (ref)"#/state/location"
+                        }
+                        (fn)onchange {
+                            - {
+                                operator call
+                                target (ref)"#/state/openLocation"
+                                value {
+                                    - (ref)"event#/target/value"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        jx-textfield part=filter {
+            $props {
+                type search
+                size sm
+                label "Search media"
+                placeholder "Search media…"
+                autocomplete off
+                value (ref)"#/state/filter"
+            }
+            (fn)oninput {
+                - {
+                    operator call
+                    target (ref)"#/state/setFilter"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+        div part=rows-slot role=none $switch=(ref)"#/state/rowsState" {
+            style display=contents
+            .cases {
+                empty {
+                    p part=empty "${state.emptyLabel}"
+                }
+                listed {
+                    div part=rows {
+                        $array items=(ref)"#/state/rows" key=(ref)"$map/item/key" {
+                            button $description="One file. The row hands back the value a pick writes — the site URL — rather than an index, so the list may be filtered under it without changing what any row means." part=row type=button data-path="${$map.item.path}" {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/pick"
+                                        value {
+                                            - (ref)"$map/item/path"
+                                        }
+                                    }
+                                }
+                                span part=row-thumb-slot role=none $switch=(ref)"$map/item/thumbState" {
+                                    style display=contents
+                                    .cases {
+                                        shown {
+                                            img $description="Decorative: the row's own text names the file. The load handler is the whole of the dimensions caption — measuring an image is a decode the `<img>` has finished by the time `load` fires, so the numbers are a read of work already done rather than a second fetch per row." part=row-thumb src="${$map.item.thumbSrc}" alt="" {
+                                                (fn)onload {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/measure"
+                                                        value {
+                                                            - (ref)"$map/item/file"
+                                                            - (ref)"event#/target/naturalWidth"
+                                                            - (ref)"event#/target/naturalHeight"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        folder {
+                                            jx-icon part=row-folder aria-hidden="true" {
+                                                $props name=folder
+                                            }
+                                        }
+                                    }
+                                }
+                                span part=row-text {
+                                    span part=row-name "${$map.item.name}"
+                                    span part=row-caption-slot role=none $switch=(ref)"$map/item/captionState" {
+                                        style display=contents
+                                        .cases {
+                                            shown {
+                                                span part=row-caption "${$map.item.caption}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=more-slot role=none $switch=(ref)"#/state/moreState" {
+            style display=contents
+            .cases {
+                shown {
+                    jx-button $description=#"A truncated list says so, and the marker is a control (the rule studio.md §5.6 states for every truncation marker): it raises the cap by fifty, so every file the Media workspace lists can be reached from here without a search. Inert "…21 more" text was the panel holding the answer and not showing it."# part=more {
+                        $props variant=secondary size=sm quiet=#true
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/showMore"
+                                (array)value
+                            }
+                        }
+                        span "${state.moreLabel}"
+                    }
+                }
+            }
+        }
+        jx-button part=browse-all {
+            $props variant=secondary size=sm quiet=#true
+            (fn)onclick {
+                - {
+                    operator call
+                    target (ref)"#/state/browseAll"
+                    (array)value
+                }
+            }
+            span "${state.browseAllLabel}"
+        }
+    }
+}

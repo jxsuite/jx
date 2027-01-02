@@ -26,7 +26,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { keepOpen } from "./keep-open";
-import stylePanelDoc from "./style-panel.json";
+import stylePanelDoc from "./style-panel.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
 import type { ColorTokenView } from "../ui/color-selector";

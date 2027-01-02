@@ -1,0 +1,48 @@
+/- kdl-version 2
+$layout "./layouts/base.jxn"
+$head {
+    title "Projects | Portfolio"
+    meta name=description content="Projects showcase."
+}
+
+$element {
+    section {
+        style padding="4rem 0" maxWidth="800px" margin="0 auto"
+        h2 Projects {
+            style fontSize="2rem" marginBottom="2em" textAlign=center
+        }
+        ul {
+            style {
+                display grid
+                gap "2rem"
+                gridTemplateColumns "1fr 1fr"
+                listStyle none
+                padding "0"
+                margin "0"
+                @--md gridTemplateColumns="1fr"
+            }
+            li {
+                h3 "Project One" {
+                    style margin="0 0 0.5em 0" fontSize="1.2rem"
+                }
+                p "Brief description of Project One." {
+                    style color="var(--color-text-secondary)"
+                }
+                a href="#" "Learn more →" {
+                    style color="var(--color-accent)" textDecoration=none fontWeight="500"
+                }
+            }
+            li {
+                h3 "Project Two" {
+                    style margin="0 0 0.5em 0" fontSize="1.2rem"
+                }
+                p "Brief description of Project Two." {
+                    style color="var(--color-text-secondary)"
+                }
+                a href="#" "Learn more →" {
+                    style color="var(--color-accent)" textDecoration=none fontWeight="500"
+                }
+            }
+        }
+    }
+}

@@ -4,7 +4,7 @@
  * with add/rename/delete, slugified keys, and newEntry templates), both persisting through
  * projectState.projectConfig + platform.writeFile("project.json", …).
  *
- * **The section is a Jx document now** (`src/surfaces/settings-contributed.json`), so four things
+ * **The section is a Jx document now** (`src/surfaces/settings-contributed.jxn`), so four things
  * about this file are deliberate rather than incidental:
  *
  * - The container is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a

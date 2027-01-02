@@ -30,8 +30,8 @@ import {
   onComboboxInput,
   openList,
   rowFor,
-} from "../src/behaviors/combobox.ts";
-import type { ComboboxRow, ComboboxState } from "../src/behaviors/combobox.ts";
+} from "../components/jx-combobox.jxn";
+import type { ComboboxRow, ComboboxState } from "../components/jx-combobox.jxn";
 import { expectInertWhileEmpty } from "./error-region.ts";
 
 /** Let the runtime's queued render and the popover shim's toggle microtask settle. */

@@ -6,7 +6,7 @@
  * Shift+Enter opens a line; the button morphs into Stop while a turn is in flight. Closure factory
  * (precedent: createAiCredentialsForm) so draft state never leaks between hosts.
  *
- * **There is no markup here.** `surfaces/ai-chat.json` draws the composer and this module says what
+ * **There is no markup here.** `surfaces/ai-chat.jxn` draws the composer and this module says what
  * it holds — which is what let the auto-grow go entirely: the textarea grows with `field-sizing:
  * content`, where this file used to write `scrollHeight` back into `style.height` on every
  * keystroke.

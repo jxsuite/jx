@@ -9,8 +9,8 @@
  * colour-scheme switch and feature toggles (rendering state), and Export (a mode action). The pane
  * context bar replaces them with three axes that each say what they are:
  *
- * - **Editor kind** — `Canvas ⌄`, offering only the kinds this document declares. A document with one
- *   kind renders the name as text rather than as a dropdown that cannot go anywhere.
+ * - **Editor kind** — `Canvas ⌄`, offering only the kinds this document declares. A document with
+ *   one kind renders the name as text rather than as a dropdown that cannot go anywhere.
  * - **Canvas view** — `Edit │ Design` as a radio ({@link canvasViewsFor}), and none at all for a
  *   document with no Canvas view.
  * - **Rendering context** — `md ⌄ Light ⌄`, folding the size breakpoint, the colour scheme, the
@@ -24,7 +24,7 @@
  *   because these are values you type and everything in the rendering-context popover is something
  *   you pick — and because a row of text fields is what made the 28px band unreadable.
  *
- * **This module is the FLOW; `surfaces/pane-context.json` is the markup.** Everything below decides
+ * **This module is the FLOW; `surfaces/pane-context.jxn` is the markup.** Everything below decides
  * — which kinds a document declares, what a lens may never write, what a route param's candidates
  * are, what a typed test prop parses as — and hands one projection of words and keyed rows to
  * `surfaces/pane-context.ts`, one mount per pane. Nothing here renders.

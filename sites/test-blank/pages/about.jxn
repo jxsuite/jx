@@ -1,0 +1,10 @@
+/- kdl-version 2
+
+div id=about-page {
+    h1 {
+        - "Meet the Team"
+    }
+    p {
+        - "We are a small team building great things."
+    }
+}

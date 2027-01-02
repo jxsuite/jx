@@ -792,6 +792,21 @@ export interface PackageOpResult {
   ok: boolean;
   /** Combined stdout/stderr from the bun invocation, surfaced to the user on failure. */
   log?: string;
+  /**
+   * What the operation did to references an installed extension's manifest says have moved
+   * (specs/extensions.md §4.1). Absent when no document named one.
+   */
+  migrated?: PackageMigration;
+}
+
+/** The project's references brought along with an updated extension. */
+export interface PackageMigration {
+  /** The documents rewritten, project-relative. */
+  files: string[];
+  /** Documents that still name an old path, and why. `path` is "" when the pass itself failed. */
+  problems: { error: string; path: string }[];
+  /** How many references were rewritten, across `files`. */
+  references: number;
 }
 
 // ─── App / code services ─────────────────────────────────────────────────────

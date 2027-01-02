@@ -4,9 +4,9 @@
  *
  * **It is two files, and the split is the conversion.** `src/ui/formula-chips.ts` is the MODEL —
  * {@link formulaChipStrip}, the chips one expression node reads as — because the strip has two
- * surfaces: the Logic dock draws it as a Jx document (`surfaces/logic-workspace.json`, covered by
+ * surfaces: the Logic dock draws it as a Jx document (`surfaces/logic-workspace.jxn`, covered by
  * `formula-workspace.test.ts`) and the expression editor draws it as another
- * (`surfaces/expression-editor.json`). Neither drawing is lit any more, so the strip's own module
+ * (`surfaces/expression-editor.jxn`). Neither drawing is lit any more, so the strip's own module
  * draws nothing at all — every assertion about what a chip SAYS is made against the model, where it
  * is a comparison rather than a DOM walk, and the drawing asserted below is the editor's document.
  */

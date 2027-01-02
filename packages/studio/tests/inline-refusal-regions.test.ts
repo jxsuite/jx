@@ -14,12 +14,9 @@
  * case lies on the way, which is what "exists before the refusal" means in a document.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
-
-const dir = resolve(import.meta.dir, "../src/surfaces");
+import { readDocument, surfaceFiles } from "./surface-files";
 
 interface RefusalLine {
   document: string;
@@ -31,13 +28,13 @@ interface RefusalLine {
 }
 
 const REFUSAL_LINES: RefusalLine[] = [
-  { anchor: "field", count: 1, document: "schema-form.json", part: "field-error" },
-  { anchor: "field", count: 8, document: "panel-signals.json", part: "field-error" },
-  { anchor: "params", count: 1, document: "new-project.json", part: "name-failure" },
-  { anchor: "params", count: 1, document: "new-project.json", part: "destination-failure" },
-  { anchor: "field", count: 1, document: "settings-contexts.json", part: "row-error" },
-  { anchor: "row-block", count: 1, document: "settings-contexts.json", part: "row-error" },
-  { anchor: "keys", count: 1, document: "preferences.json", part: "refusal-reason" },
+  { anchor: "field", count: 1, document: "schema-form.jxn", part: "field-error" },
+  { anchor: "field", count: 8, document: "panel-signals.jxn", part: "field-error" },
+  { anchor: "params", count: 1, document: "new-project.jxn", part: "name-failure" },
+  { anchor: "params", count: 1, document: "new-project.jxn", part: "destination-failure" },
+  { anchor: "field", count: 1, document: "settings-contexts.jxn", part: "row-error" },
+  { anchor: "row-block", count: 1, document: "settings-contexts.jxn", part: "row-error" },
+  { anchor: "keys", count: 1, document: "preferences.jxn", part: "refusal-reason" },
 ];
 
 interface AlertPart {
@@ -49,24 +46,24 @@ interface AlertPart {
 
 /** Lines that report a failed operation rather than a refused value. */
 const ALERT_PARTS: AlertPart[] = [
-  { count: 1, document: "ai-chat.json", part: "error-card" },
-  { count: 1, document: "boot-failure.json", part: "screen" },
-  { count: 1, document: "expression-editor.json", part: "preview-error" },
-  { count: 1, document: "grid-panel.json", part: "load-error" },
-  { count: 1, document: "new-project.json", part: "failure" },
-  { count: 1, document: "new-project.json", part: "import-failure" },
-  { count: 2, document: "publish-workspace.json", part: "failure" },
-  { count: 1, document: "push-plan.json", part: "failure" },
-  { count: 1, document: "settings-contexts.json", part: "section-error" },
-  { count: 1, document: "settings-css-vars.json", part: "section-error" },
-  { count: 1, document: "settings-deploy.json", part: "section-error" },
-  { count: 1, document: "settings-environment.json", part: "section-error" },
-  { count: 1, document: "settings-extensions.json", part: "section-error" },
-  { count: 1, document: "settings-format.json", part: "section-error" },
-  { count: 1, document: "settings-locales.json", part: "section-error" },
-  { count: 1, document: "settings-overview.json", part: "section-error" },
-  { count: 1, document: "settings-overview.json", part: "favicon-error" },
-  { count: 1, document: "settings-pane.json", part: "failure" },
+  { count: 1, document: "ai-chat.jxn", part: "error-card" },
+  { count: 1, document: "boot-failure.jxn", part: "screen" },
+  { count: 1, document: "expression-editor.jxn", part: "preview-error" },
+  { count: 1, document: "grid-panel.jxn", part: "load-error" },
+  { count: 1, document: "new-project.jxn", part: "failure" },
+  { count: 1, document: "new-project.jxn", part: "import-failure" },
+  { count: 2, document: "publish-workspace.jxn", part: "failure" },
+  { count: 1, document: "push-plan.jxn", part: "failure" },
+  { count: 1, document: "settings-contexts.jxn", part: "section-error" },
+  { count: 1, document: "settings-css-vars.jxn", part: "section-error" },
+  { count: 1, document: "settings-deploy.jxn", part: "section-error" },
+  { count: 1, document: "settings-environment.jxn", part: "section-error" },
+  { count: 1, document: "settings-extensions.jxn", part: "section-error" },
+  { count: 1, document: "settings-format.jxn", part: "section-error" },
+  { count: 1, document: "settings-locales.jxn", part: "section-error" },
+  { count: 1, document: "settings-overview.jxn", part: "section-error" },
+  { count: 1, document: "settings-overview.jxn", part: "favicon-error" },
+  { count: 1, document: "settings-pane.jxn", part: "failure" },
 ];
 
 /** A node, with the chain of enclosing nodes and whether each hop crossed a `$switch` case. */
@@ -104,8 +101,8 @@ function attr(node: JsonObject, name: string): JsonValue | undefined {
 }
 
 function load(document: string): JsonValue {
-  /* SAFETY: JSON.parse returns only JSON values, and the text is a checked-in surface document. */
-  return JSON.parse(readFileSync(join(dir, document), "utf8")) as JsonValue;
+  /* SAFETY: a document read from its file is JSON by construction. */
+  return readDocument(document) as JsonValue;
 }
 
 /**
@@ -175,7 +172,7 @@ describe("inline refusal regions (studio-ui-guidelines.md §13.2)", () => {
   test("every alert in a surface is a named operation failure", () => {
     const listed = new Map(ALERT_PARTS.map((a) => [`${a.document} ${a.part}`, a.count]));
     const seen = new Map<string, number>();
-    for (const document of readdirSync(dir).filter((name) => name.endsWith(".json"))) {
+    for (const document of surfaceFiles()) {
       for (const [part, count] of alertsIn(document)) {
         seen.set(`${document} ${part}`, count);
       }

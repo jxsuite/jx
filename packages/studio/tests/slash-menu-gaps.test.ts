@@ -3,7 +3,7 @@
  * selection, and the keyboard edge cases with an empty result list.
  *
  * The panel is a Jx document over `jx-popover`, `jx-listbox` and `jx-option`
- * (`surfaces/slash-menu.json`), so a row is `[part="option"]` and the field is `[part="filter"]`;
+ * (`surfaces/slash-menu.jxn`), so a row is `[part="option"]` and the field is `[part="filter"]`;
  * there is no class and no Spectrum tag to name. Two behaviours moved OUT of the flow with the
  * markup and are asserted here as the platform's: the outside press that closes an `auto` popover,
  * and the fact that a keystroke no longer rebuilds the field it was typed into.

@@ -6,8 +6,8 @@ spec:
   - extensions.md#11
   - extensions.md#12
 code:
-  - extensions/connector/src/Data.class.json
-  - extensions/auth/src/worker.ts
+  - extensions/connector/src/Data.class.jxn
+  - extensions/auth/src/Auth.class.jxn
 ---
 
 # Tutorial: a guestbook extension
@@ -29,7 +29,7 @@ The fragment's schema defines the section value, `{ table, moderation }`: which 
 "$studio": { "settings": { "layout": "form" } }
 ```
 
-You should now see, after enabling the extension in your test project and running `jx schema`, a `guestbook` key validating in the project file, and a **Guestbook** section rendered from your fragment in Studio's Settings, with no Studio code written. The connector's `extensions/connector/schemas/project.fragment.schema.json` and `Data.class.json` are the fuller reference for this step.
+You should now see, after enabling the extension in your test project and running `jx schema`, a `guestbook` key validating in the project file, and a **Guestbook** section rendered from your fragment in Studio's Settings, with no Studio code written. The connector's `extensions/connector/schemas/project.fragment.schema.json` and `Data.class.jxn` are the fuller reference for this step.
 
 ## 2. The table
 
@@ -68,7 +68,7 @@ Moderation needs server-side logic, so the class also declares a [server block](
 
 `module` is the package export the deployed worker imports `Guestbook` from, so list `./worker` in your `package.json` `exports`, pointing at the same file as the class's `$implementation`. Ship that file as JavaScript, or build it as the [TOML tutorial](/docs/extending/extensions/tutorial-toml-format) does. The dev server runs the class through `$implementation`, but `jx dev` builds the site before it serves, and that build stops without `module`, as `jx build` does.
 
-Order 30 places it after auth (10) and the data mount (20), so by the time your `mount(options, ctx)` runs, `ctx.auth` is published. The mount returns a fetch-style handler. It finds its table through `options.sections.guestbook`. It opens a database from `options.sections.connections` with the matching provider in `options.connectors`, calling its `dialect` with `{ ...connection, $name: "main" }` so that it opens the same database as `jx db push`. It answers two requests. `GET` returns the approved rows. `POST` accepts an entry from a signed-in visitor (`ctx.auth.getSession`), stamps it unapproved when `moderation` is on, and answers 401 to a visitor with no session. Because the mount queries the database itself, the table's closed permissions do not limit it, and every rule about who may do what lives in this handler. `Auth.mount` in `extensions/auth/src/worker.ts` is the pattern to copy: per-isolate state in the closure, the handler as the return value, secrets only ever read from `env`.
+Order 30 places it after auth (10) and the data mount (20), so by the time your `mount(options, ctx)` runs, `ctx.auth` is published. The mount returns a fetch-style handler. It finds its table through `options.sections.guestbook`. It opens a database from `options.sections.connections` with the matching provider in `options.connectors`, calling its `dialect` with `{ ...connection, $name: "main" }` so that it opens the same database as `jx db push`. It answers two requests. `GET` returns the approved rows. `POST` accepts an entry from a signed-in visitor (`ctx.auth.getSession`), stamps it unapproved when `moderation` is on, and answers 401 to a visitor with no session. Because the mount queries the database itself, the table's closed permissions do not limit it, and every rule about who may do what lives in this handler. `Auth.mount` in `extensions/auth/src/Auth.class.jxn` is the pattern to copy: per-isolate state in the closure, the handler as the return value, secrets only ever read from `env`.
 
 You should now see `jx dev` answering under `/_jx/guestbook`, with the same behavior the generated worker will have in production.
 
@@ -105,10 +105,10 @@ Then `jx schema && bunx --bun jx db push`, with `BETTER_AUTH_SECRET` set in `.de
 
 | Piece               | Mechanism                             | First-party reference                             |
 | ------------------- | ------------------------------------- | ------------------------------------------------- |
-| `guestbook` section | `project` block + schema fragment     | `extensions/connector/src/Data.class.json`        |
-| Settings form       | `$studio.settings` (`layout: "form"`) | `extensions/auth/src/Auth.class.json`             |
-| Entries table       | a `data` table closed to `/_jx/data`  | `extensions/connector/src/Data.class.json`        |
-| `/_jx/guestbook`    | `server` block + `mount`, order 30    | `extensions/auth/src/worker.ts`                   |
+| `guestbook` section | `project` block + schema fragment     | `extensions/connector/src/Data.class.jxn`         |
+| Settings form       | `$studio.settings` (`layout: "form"`) | `extensions/auth/src/Auth.class.jxn`              |
+| Entries table       | a `data` table closed to `/_jx/data`  | `extensions/connector/src/Data.class.jxn`         |
+| `/_jx/guestbook`    | `server` block + `mount`, order 30    | `extensions/auth/src/Auth.class.jxn`              |
 | Page state          | `Request` entry and a form handler    | [Statements](/docs/framework/concepts/statements) |
 
 ## Next steps

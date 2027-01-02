@@ -2,8 +2,8 @@
 title: "Databases"
 description: "Connect a real database to your Jx site, from a local SQLite file to D1 or Supabase: connections, data tables, schema push, and the data grid."
 code:
-  - extensions/connector/src/Connections.class.json
-  - extensions/connector/src/Data.class.json
+  - extensions/connector/src/Connections.class.jxn
+  - extensions/connector/src/Data.class.jxn
   - packages/studio/src/services/data-service.ts
   - packages/studio/src/panels/data-grid.ts
 ---

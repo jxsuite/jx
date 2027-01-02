@@ -4,7 +4,7 @@
  *
  * The assistant over the reactive document-assistant session: a view-state machine (sessions list ↔
  * chat), the transcript, the sticky composer, and the six `Assistant:` records that are the only
- * definition of what it can do. It is a Jx document over the kit now (`surfaces/ai-chat.json` +
+ * definition of what it can do. It is a Jx document over the kit now (`surfaces/ai-chat.jxn` +
  * `surfaces/ai-chat.ts`); this module is the flow, and everything below decides rather than draws.
  *
  * Credentials are NOT a state of this panel. A provider key is a roaming APPLICATION setting

@@ -23,7 +23,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import progressDoc from "./progress-modal.json";
+import progressDoc from "./progress-modal.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("progress-modal", progressDoc);

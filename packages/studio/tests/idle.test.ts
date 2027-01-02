@@ -179,7 +179,7 @@ describe("defaultIdleSources", () => {
    * There WAS a `panels` source here, and it went with `panels/panel-scheduler.ts`. It reported a
    * dock with an animation frame queued or a render withheld while a field had focus — two facts
    * about a lit dock repainting itself, and the Navigator and the Inspector are Jx documents now
-   * (`surfaces/navigator-dock.json`, `surfaces/inspector-dock.json`): a projection is written
+   * (`surfaces/navigator-dock.jxn`, `surfaces/inspector-dock.jxn`): a projection is written
    * synchronously and a binding whose value did not move writes nothing, so there is no queued
    * frame to be outstanding. The `render` source that counted renderers mid-paint went with the
    * renderer registry: every surface paints synchronously inside its own effect and none is an

@@ -151,3 +151,16 @@ test("a store is read whole, level by level", async () => {
   const files = await listStoreFiles({ list } as AssetStore);
   expect(files.map(({ path }) => path)).toEqual(["a", "in/b", "in/deep/c"]);
 });
+
+test("a StoreError from another copy of this module is one", () => {
+  // What a provider's own bundle throws: the same brand on a class this process did not define.
+  const foreign = Object.assign(new Error("no such file"), {
+    code: "not-found",
+    [Symbol.for("@jxsuite/schema/StoreError")]: true,
+  });
+  expect(foreign instanceof StoreError).toBe(true);
+  expect(new StoreError("denied", "no") instanceof StoreError).toBe(true);
+  for (const other of [new Error("no such file"), null, undefined, "not-found"]) {
+    expect(other instanceof StoreError).toBe(false);
+  }
+});

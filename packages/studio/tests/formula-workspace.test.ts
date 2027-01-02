@@ -1,6 +1,6 @@
 /**
  * Logic — the Bottom dock's tab (`panels/formula-workspace.ts` over
- * `surfaces/logic-workspace.json`).
+ * `surfaces/logic-workspace.jxn`).
  *
  * It no longer takes over the canvas: it moved into the dock (§16.3) so the page whose values it
  * computes stays on screen beside it, and this batch made it a **Jx document over the UI kit**. So

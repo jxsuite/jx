@@ -190,9 +190,9 @@ function section(key: string): HTMLElement & { open: boolean; label: string } {
   if (!el) {
     throw new Error(`no "${key}" section in the palette`);
   }
-  /* SAFETY: every `[data-section]` node is a `jx-accordion-item` (surfaces/panel-elements.json),
+  /* SAFETY: every `[data-section]` node is a `jx-accordion-item` (surfaces/panel-elements.jxn),
      and that component declares `open` and `label` as state exposed as properties
-     (ui/components/jx-accordion-item.json). */
+     (ui/components/jx-accordion-item.jxn). */
   return el as HTMLElement & { open: boolean; label: string };
 }
 
@@ -233,8 +233,8 @@ async function toggleSection(key: string, open: boolean): Promise<void> {
 
 /** The tab panel showing `tab`'s cards. */
 function tabPanel(tab: string): HTMLElement & { active: boolean } {
-  /* SAFETY: every `[part="panel"]` node is a `jx-tab-panel` (surfaces/panel-elements.json), whose
-     `active` is a boolean state exposed as a property (ui/components/jx-tab-panel.json). */
+  /* SAFETY: every `[part="panel"]` node is a `jx-tab-panel` (surfaces/panel-elements.jxn), whose
+     `active` is a boolean state exposed as a property (ui/components/jx-tab-panel.jxn). */
   return hostElement(`[part="panel"][data-tab="${tab}"]`) as HTMLElement & { active: boolean };
 }
 

@@ -1,5 +1,5 @@
 /**
- * The spreadsheet grid's frame — `grid/grid-panel.ts` over `surfaces/grid-panel.json`.
+ * The spreadsheet grid's frame — `grid/grid-panel.ts` over `surfaces/grid-panel.jxn`.
  *
  * Everything is addressed by `part`, because the frame, the saved-view panel and find-and-replace
  * are documents: there is no `.jx-grid-toolbar`, `.jx-grid-view-popover` or `sp-action-button` to

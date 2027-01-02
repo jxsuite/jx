@@ -1,0 +1,48 @@
+/- kdl-version 2
+$id SimpleCard
+
+simple-card {
+    state {
+        title "Card Title"
+        description "A short description goes here."
+        buttonLabel "Learn More"
+        href "/"
+    }
+    style {
+        display block
+        padding "1.5rem"
+        border "1px solid var(--color-border)"
+        borderRadius "var(--radius)"
+        backgroundColor "var(--color-bg-surface)"
+        maxWidth "24rem"
+    }
+    h3 "${state.title}" {
+        style {
+            margin "0 0 0.75rem"
+            fontSize "1.5rem"
+            fontWeight "600"
+            color "var(--color-text-primary)"
+        }
+    }
+    p "${state.description}" {
+        style {
+            margin "0 0 1.5rem"
+            fontSize "1rem"
+            lineHeight "1.6"
+            color "var(--color-text-secondary)"
+        }
+    }
+    a href="${state.href}" "${state.buttonLabel}" {
+        style {
+            display inline-flex
+            alignItems center
+            justifyContent center
+            padding "0.75rem 1.5rem"
+            borderRadius "var(--radius)"
+            backgroundColor "var(--color-accent)"
+            color "var(--color-text-primary)"
+            textDecoration none
+            fontWeight "600"
+        }
+    }
+}

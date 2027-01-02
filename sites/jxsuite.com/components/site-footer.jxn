@@ -1,0 +1,269 @@
+/- kdl-version 2
+
+site-footer {
+    style {
+        display block
+        backgroundColor "var(--color-bg-secondary)"
+        color "var(--color-text-secondary)"
+        padding "clamp(3rem, 6vw, 4.5rem) var(--gutter) 2rem"
+        fontSize "1rem"
+        lineHeight "1.5"
+    }
+    div {
+        style {
+            maxWidth "var(--max-width)"
+            margin "0 auto"
+            display grid
+            gridTemplateColumns "1.6fr 1fr 1fr 1fr"
+            gap "2.5rem 2rem"
+            @--md gridTemplateColumns="1fr 1fr"
+            @--sm gridTemplateColumns="1fr"
+        }
+        div {
+            a href="/" aria-label="Jx Suite home" {
+                style {
+                    display inline-flex
+                    alignItems center
+                    gap "0.5rem"
+                    minHeight "2.25rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontWeight "600"
+                    fontSize "1.0625rem"
+                    letterSpacing "-0.02em"
+                    marginBottom "0.5rem"
+                }
+                img src="/favicon.svg" alt="" width="22" height="22"
+                - "Jx Suite"
+            }
+            p {
+                style margin="0" maxWidth="26rem"
+                - "A visual builder for the whole web platform, and the framework under it. The desktop app and the framework are MIT licensed. Jx Cloud is the hosted Studio, run by Avunu LLC."
+            }
+        }
+        div {
+            div {
+                style {
+                    fontSize "0.875rem"
+                    fontWeight "500"
+                    color "var(--color-text-muted)"
+                    marginBottom "0.5rem"
+                }
+                - Product
+            }
+            a href="/studio" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Studio
+            }
+            a href="/cloud" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - "Jx Cloud"
+            }
+            a href="/download" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Download
+            }
+            a href="/templates" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Templates
+            }
+            a href="/features" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Features
+            }
+            a href="/compare" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Compare
+            }
+        }
+        div {
+            div {
+                style {
+                    fontSize "0.875rem"
+                    fontWeight "500"
+                    color "var(--color-text-muted)"
+                    marginBottom "0.5rem"
+                }
+                - Developers
+            }
+            a href="/docs/start/first-project" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Docs
+            }
+            a href="/framework" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Framework
+            }
+            a href="/docs/framework" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Spec
+            }
+            a href="https://github.com/jxsuite/jx" target=_blank rel="noopener noreferrer" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - GitHub
+            }
+            a href="https://github.com/jxsuite/jx/releases/latest" target=_blank rel="noopener noreferrer" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Releases
+            }
+        }
+        div {
+            div {
+                style {
+                    fontSize "0.875rem"
+                    fontWeight "500"
+                    color "var(--color-text-muted)"
+                    marginBottom "0.5rem"
+                }
+                - Company
+            }
+            a href="/support" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Support
+            }
+            a href="/privacy" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Privacy
+            }
+            a href="/terms" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Terms
+            }
+            a href="https://github.com/jxsuite/jx/blob/main/LICENSE" target=_blank rel="noopener noreferrer" {
+                style {
+                    display flex
+                    alignItems center
+                    minHeight "2.25rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    textUnderlineOffset "0.3em"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - "MIT License"
+            }
+        }
+    }
+    div {
+        style {
+            maxWidth "var(--max-width)"
+            margin "3rem auto 0"
+            paddingTop "1.5rem"
+            borderTop "1px solid var(--color-border)"
+            fontSize "0.875rem"
+            color "var(--color-text-muted)"
+        }
+        - "© 2026 Avunu LLC and Jx Suite contributors. Built with Jx."
+    }
+}

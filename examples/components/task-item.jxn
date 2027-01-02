@@ -1,0 +1,53 @@
+/- kdl-version 2
+$schema "../document.schema.json"
+$id TaskItem
+
+task-item {
+    state {
+        task {}
+        (array)tasks
+        (fn)toggleDone #"""
+            const t = state.task;
+            const idx = state.tasks.findIndex((x) => x.id === t.id);
+            if (idx >= 0) state.tasks[idx] = { ...t, done: !t.done };
+            """#
+        (fn)removeTask #"""
+            const t = state.task;
+            const idx = state.tasks.findIndex((x) => x.id === t.id);
+            if (idx >= 0) state.tasks.splice(idx, 1);
+            """#
+        checkedWhenDone {
+            $expression operator=?: target=(ref)"#/state/task/done" value="" initial=#null
+        }
+    }
+    style {
+        display flex
+        alignItems center
+        gap "0.75em"
+        padding "0.75em 1em"
+        borderBottom "1px solid #eee"
+        :last-child borderBottom=none
+    }
+    input type=checkbox aria-label=Done checked=(ref)"#/state/checkedWhenDone" onclick=(ref)"#/state/toggleDone" {
+        style cursor=pointer width="18px" height="18px"
+    }
+    span "${state.task.text}" {
+        style {
+            flex "1"
+            textDecoration "${state.task.done ? 'line-through' : 'none'}"
+            color "${state.task.done ? '#999' : '#333'}"
+        }
+    }
+    button onclick=(ref)"#/state/removeTask" × {
+        style {
+            border none
+            background none
+            color "#dc3545"
+            fontSize "1.25em"
+            cursor pointer
+            padding "0 0.25em"
+            lineHeight "1"
+            :hover color="#a71d2a"
+        }
+    }
+}

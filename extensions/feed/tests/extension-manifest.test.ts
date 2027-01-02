@@ -15,7 +15,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
+import { classModuleSide, isClassFilePath } from "@jxsuite/schema/document-scripts";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import { normalizeFeedConfig } from "../src/shared.js";
 
@@ -47,7 +49,10 @@ function stringOf(value: JsonValue | undefined, label: string): string {
 }
 
 function loadJson(path: string): JsonObject {
-  const parsed: JsonValue = JSON.parse(readFileSync(path, "utf8"));
+  const text = readFileSync(path, "utf8");
+  const parsed: JsonValue = JSON.parse(
+    isClassFilePath(path) ? JSON.stringify(parseClassFile(text, path)) : text,
+  );
   return objectOf(parsed, path);
 }
 
@@ -95,14 +100,10 @@ describe("jx-extension.json manifest", () => {
     }
   });
 
-  /*
-   * Specs/compiler.md §5.4: `$implementation` names the JavaScript module. Under Node the package's
-   * `src/` is TypeScript that the runtime refuses to import from node_modules, so the loader maps
-   * src/feed.js to the built dist/feed.js. A `.ts` name here made `jx build` fail with "Cannot find
-   * module '.../feed/dist/feed.ts'" for every site that used the feed section.
-   */
-  test("the class descriptor names the JavaScript implementation, which Node loads from dist/", () => {
-    expect(loadFeedClass().$implementation).toBe("./feed.js");
+  test("the class carries its own server module, and names no implementation beside it", () => {
+    const feed = loadFeedClass();
+    expect(feed.$implementation).toBeUndefined();
+    expect(classModuleSide(feed)).toBe("server");
   });
 
   test("admission blocks: the feed section owner declares projectData, head, and emit", () => {

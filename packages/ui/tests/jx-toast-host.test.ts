@@ -41,7 +41,7 @@ interface ToastSpec {
 /** One `jx-toast`, built but not mounted. */
 function toast(spec: ToastSpec): ToastEl {
   /* SAFETY: registerUi() in beforeAll defined jx-toast, so createElement returns the upgraded
-     element, and jx-toast.json declares the `open` prop ToastEl names. */
+     element, and jx-toast.jxn declares the `open` prop ToastEl names. */
   const el = document.createElement("jx-toast") as ToastEl;
   if (spec.open !== false) {
     el.setAttribute("open", "");
@@ -71,7 +71,7 @@ async function stack(attrs: Record<string, string>, specs: ToastSpec[]): Promise
   const elsewhere = document.createElement("button");
   elsewhere.textContent = "Somewhere else";
   /* SAFETY: registerUi() in beforeAll defined jx-toast-host, so createElement returns the upgraded
-     element, and jx-toast-host.json declares the label, live, placement and hotkey props HostEl
+     element, and jx-toast-host.jxn declares the label, live, placement and hotkey props HostEl
      names. */
   const host = document.createElement("jx-toast-host") as HostEl;
   for (const [key, value] of Object.entries(attrs)) {

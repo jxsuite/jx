@@ -25,7 +25,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import connectDoc from "./ai-managed-connect.json";
+import connectDoc from "./ai-managed-connect.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("ai-managed-connect", connectDoc);

@@ -1,0 +1,380 @@
+/- kdl-version 2
+
+site-toolbar {
+    style {
+        display block
+        position sticky
+        top "0"
+        zIndex "100"
+        backgroundColor "var(--color-bg-primary)"
+        borderBottom "1px solid var(--color-border-subtle)"
+        padding "0 var(--gutter)"
+    }
+    nav aria-label=Main {
+        style {
+            maxWidth "var(--max-width)"
+            margin "0 auto"
+            display grid
+            gridTemplateColumns "1fr auto 1fr"
+            alignItems center
+            height "4rem"
+            @--lg gridTemplateColumns="auto 1fr"
+        }
+        a href="/" aria-label="Jx Suite home" {
+            style {
+                color "var(--color-text-primary)"
+                textDecoration none
+                fontWeight "600"
+                fontSize "1.0625rem"
+                letterSpacing "-0.02em"
+                display inline-flex
+                alignItems center
+                gap "0.5rem"
+                minHeight "2.75rem"
+                justifySelf start
+            }
+            img src="/favicon.svg" alt="" width="22" height="22"
+            - "Jx Suite"
+        }
+        div $title="Toolbar Words" {
+            style display=flex alignItems=center gap="clamp(1.25rem, 2.2vw, 2rem)" {
+                @--lg display=none
+            }
+            a href="/studio" {
+                style {
+                    display inline-flex
+                    alignItems center
+                    minHeight "2.75rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    fontSize "1rem"
+                    fontWeight "400"
+                    textUnderlineOffset "0.3em"
+                    transition "color 0.15s"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Studio
+            }
+            a href="/cloud" {
+                style {
+                    display inline-flex
+                    alignItems center
+                    minHeight "2.75rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    fontSize "1rem"
+                    fontWeight "400"
+                    textUnderlineOffset "0.3em"
+                    transition "color 0.15s"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - "Jx Cloud"
+            }
+            a href="/framework" {
+                style {
+                    display inline-flex
+                    alignItems center
+                    minHeight "2.75rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    fontSize "1rem"
+                    fontWeight "400"
+                    textUnderlineOffset "0.3em"
+                    transition "color 0.15s"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Framework
+            }
+            a href="/templates" {
+                style {
+                    display inline-flex
+                    alignItems center
+                    minHeight "2.75rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    fontSize "1rem"
+                    fontWeight "400"
+                    textUnderlineOffset "0.3em"
+                    transition "color 0.15s"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Templates
+            }
+            a href="/docs/start/first-project" {
+                style {
+                    display inline-flex
+                    alignItems center
+                    minHeight "2.75rem"
+                    color "var(--color-text-secondary)"
+                    textDecoration none
+                    fontSize "1rem"
+                    fontWeight "400"
+                    textUnderlineOffset "0.3em"
+                    transition "color 0.15s"
+                    :hover color="var(--color-text-primary)" textDecoration=underline
+                }
+                - Docs
+            }
+        }
+        div $title="Toolbar End" {
+            style display=flex alignItems=center justifySelf=end gap="clamp(0.5rem, 1.2vw, 1rem)"
+            site-search
+            div {
+                style display=flex {
+                    @--lg display=none
+                }
+                theme-toggle
+            }
+            a $title="Main Action" href="https://studio.jxsuite.com/" {
+                style {
+                    display inline-flex
+                    alignItems center
+                    minHeight "2.75rem"
+                    boxSizing border-box
+                    padding "0 1.25rem"
+                    backgroundColor "var(--color-accent-solid)"
+                    color "#ffffff"
+                    textDecoration none
+                    fontSize "1rem"
+                    fontWeight "500"
+                    borderRadius "var(--radius)"
+                    whiteSpace nowrap
+                    transition "background-color 0.15s, transform 0.15s"
+                    :hover {
+                        backgroundColor "var(--color-accent-solid-hover)"
+                        transform "translateY(-1px)"
+                    }
+                    :active transform="translateY(1px)"
+                    @--sm display=none
+                    "@(prefers-reduced-motion: reduce)" transition=none {
+                        :hover transform=none
+                        :active transform=none
+                    }
+                }
+                - "Start a free trial"
+            }
+            button $title="Hamburger Button" popovertarget=site-mobile-menu aria-label="Open menu" {
+                style {
+                    display none
+                    flexDirection column
+                    justifyContent space-between
+                    width "44px"
+                    height "44px"
+                    background none
+                    border none
+                    cursor pointer
+                    padding "12px 8px"
+                    @--lg display=flex
+                    boxSizing border-box
+                }
+                span {
+                    style {
+                        display block
+                        height "2px"
+                        width "100%"
+                        backgroundColor "var(--color-text-primary)"
+                        borderRadius "2px"
+                    }
+                }
+                span {
+                    style {
+                        display block
+                        height "2px"
+                        width "100%"
+                        backgroundColor "var(--color-text-primary)"
+                        borderRadius "2px"
+                    }
+                }
+                span {
+                    style {
+                        display block
+                        height "2px"
+                        width "100%"
+                        backgroundColor "var(--color-text-primary)"
+                        borderRadius "2px"
+                    }
+                }
+            }
+        }
+        nav $title="Mobile Menu Popover" .id=site-mobile-menu popover=auto aria-label="Site menu" {
+            style {
+                inset "0 0 0 auto"
+                width "min(300px, 80vw)"
+                height "100vh"
+                backgroundColor "var(--color-bg-primary)"
+                borderLeft "1px solid var(--color-border)"
+                border none
+                margin "0"
+                padding "4.5rem 0 2rem"
+                boxShadow "-8px 0 24px var(--color-shadow)"
+                flexDirection column
+                transform "translateX(100%)"
+                transition "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), display 0.3s allow-discrete, overlay 0.3s allow-discrete"
+                :popover-open display=flex transform="translateX(0)"
+                ::backdrop {
+                    backgroundColor "rgba(0, 0, 0, 0.5)"
+                    opacity "0"
+                    transition "opacity 0.3s ease, display 0.3s allow-discrete, overlay 0.3s allow-discrete"
+                }
+                &:popover-open::backdrop opacity="1"
+                @starting-style {
+                    :popover-open transform="translateX(100%)"
+                    &:popover-open::backdrop opacity="0"
+                }
+                "@(prefers-reduced-motion: reduce)" transition=none transform=none {
+                    :popover-open transform=none
+                    ::backdrop transition=none
+                }
+            }
+            div {
+                style display=flex justifyContent=flex-end padding="0 1.25rem 0.5rem"
+                button popovertarget=site-mobile-menu popovertargetaction=hide aria-label="Close menu" ✕ {
+                    style {
+                        background none
+                        border none
+                        cursor pointer
+                        padding "0.5rem"
+                        fontSize "1.25rem"
+                        lineHeight "1"
+                        color "var(--color-text-secondary)"
+                    }
+                }
+            }
+            a href="/studio" {
+                style {
+                    display block
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontSize "1.0625rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - Studio
+            }
+            a href="/cloud" {
+                style {
+                    display block
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontSize "1.0625rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - "Jx Cloud"
+            }
+            a href="/framework" {
+                style {
+                    display block
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontSize "1.0625rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - Framework
+            }
+            a href="/templates" {
+                style {
+                    display block
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontSize "1.0625rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - Templates
+            }
+            a href="/docs/start/first-project" {
+                style {
+                    display block
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontSize "1.0625rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - Docs
+            }
+            a href="/compare" {
+                style {
+                    display block
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontSize "1.0625rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - Compare
+            }
+            a href="https://github.com/jxsuite/jx" target=_blank rel="noopener noreferrer" {
+                style {
+                    display block
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    textDecoration none
+                    fontSize "1.0625rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - GitHub
+            }
+            div $title="Mobile Scheme Row" {
+                style {
+                    display flex
+                    alignItems center
+                    justifyContent space-between
+                    padding "0.9rem 1.5rem"
+                    color "var(--color-text-primary)"
+                    fontSize "1rem"
+                    fontWeight "500"
+                    borderBottom "1px solid var(--color-border-subtle)"
+                }
+                - "Color scheme"
+                theme-toggle
+            }
+            div {
+                style paddingTop="0.5rem"
+                a href="https://studio.jxsuite.com/" {
+                    style {
+                        display flex
+                        alignItems center
+                        justifyContent center
+                        minHeight "2.75rem"
+                        margin "0.75rem 1.5rem 0"
+                        padding "0 1.5rem"
+                        backgroundColor "var(--color-accent-solid)"
+                        color "#ffffff"
+                        textDecoration none
+                        fontSize "1rem"
+                        fontWeight "500"
+                        borderRadius "var(--radius)"
+                    }
+                    - "Start a free trial"
+                }
+                a href="/download" {
+                    style {
+                        display flex
+                        alignItems center
+                        justifyContent center
+                        minHeight "2.75rem"
+                        margin "0.75rem 1.5rem 0"
+                        padding "0 1.5rem"
+                        backgroundColor "var(--color-tonal)"
+                        color "var(--color-text-primary)"
+                        textDecoration none
+                        fontSize "1rem"
+                        fontWeight "500"
+                        borderRadius "var(--radius)"
+                    }
+                    - "Download Studio"
+                }
+            }
+        }
+    }
+}

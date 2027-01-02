@@ -8,7 +8,7 @@ $element .title="المعارض — أتريوم" .description="البرنامج
     state {
         shows {
             $prototype ContentCollection
-            $src "@jxsuite/parser/ContentCollection.class.json"
+            $src "@jxsuite/parser/ContentCollection.class.jxn"
             contentType exhibitions
             filter {
                 - field=lang op="==" value=ar

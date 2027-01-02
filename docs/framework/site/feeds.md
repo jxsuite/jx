@@ -5,7 +5,7 @@ spec:
   - site-architecture.md#6.7
   - extensions.md#8.6
 code:
-  - extensions/feed/src/feed.ts
+  - extensions/feed/src/Feed.class.jxn
   - extensions/feed/src/shared.ts
   - extensions/feed/src/atom.ts
   - extensions/feed/src/json-feed.ts

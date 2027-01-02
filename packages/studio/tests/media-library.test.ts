@@ -1,5 +1,5 @@
 /**
- * The Media workspace's library — `src/media/media-library.ts` over `surfaces/media-library.json`,
+ * The Media workspace's library — `src/media/media-library.ts` over `surfaces/media-library.jxn`,
  * in both modes (studio.md §22.6, §9.3).
  *
  * Driven the way a reader drives it: the filters, search and sort are the document's own controls,

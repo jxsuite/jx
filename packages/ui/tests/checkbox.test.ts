@@ -2,8 +2,9 @@ import "./with-dom.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { documentStyleText } from "@jxsuite/runtime";
 import { buildStyleRules } from "@jxsuite/runtime/css";
-import checkboxDoc from "../components/jx-checkbox.json";
+import checkboxDoc from "../components/jx-checkbox.jxn?document";
 import { registerUi } from "../src/index.ts";
+import { propDescription } from "./doc-state.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -298,16 +299,16 @@ describe("jx-checkbox", () => {
        is bound as a property "not as the checked content attribute" while the input's `attributes`
        block bound exactly that, and `conformance.test.ts` only asks that a description be a string.
        A reader who trusts it reasons wrongly about a form reset, and no other gate can see it. */
-    const { state } = checkboxDoc;
     // Both bindings exist, so both have to be accounted for — including what a reset then does.
-    expect(state.checked.description).toMatch(/reset/i);
-    expect(state.checked.description).toMatch(/default/i);
+    const checked = propDescription(checkboxDoc, "checked");
+    expect(checked).toMatch(/reset/i);
+    expect(checked).toMatch(/default/i);
     // And the mixed state has no attribute to mirror, which is why the element exists at all.
-    expect(state.indeterminate.description).toMatch(/reset/i);
+    expect(propDescription(checkboxDoc, "indeterminate")).toMatch(/reset/i);
   });
 
   test("the box is the platform's own, and an empty label collapses", () => {
-    const rules = buildStyleRules(checkboxDoc.style, { scope: "S" }).map((rule) => rule.text);
+    const rules = buildStyleRules(checkboxDoc.style ?? {}, { scope: "S" }).map((rule) => rule.text);
     /* `accent-color` recolours the platform's tick and its mixed dash. Reaching for `appearance`
        would mean hand-drawing both, and a forced-colors block to put them back. */
     const input = rules.find((text) => text.startsWith('S [part="input"] '))!;
@@ -322,7 +323,7 @@ describe("jx-checkbox", () => {
        and the `:has()` form was the working one. Slots now unwrap whether or not they matched
        anything, so a label span with nothing slotted into it is simply empty, and `:empty` is both
        correct and the only rule needed. */
-    const rules = buildStyleRules(checkboxDoc.style, { scope: "S" }).map((r) => r.text);
+    const rules = buildStyleRules(checkboxDoc.style ?? {}, { scope: "S" }).map((r) => r.text);
     expect(rules).toContain(COLLAPSE);
     expect(rules.join("\n")).not.toContain("label-slot");
 
@@ -362,7 +363,7 @@ describe("jx-checkbox as a form control", () => {
   });
 
   test("a refused box is ringed, and focus keeps the ring a keyboard reader is following", () => {
-    const rules = buildStyleRules(checkboxDoc.style, { scope: "S" }).map((rule) => rule.text);
+    const rules = buildStyleRules(checkboxDoc.style ?? {}, { scope: "S" }).map((rule) => rule.text);
     const ring = rules.find((text) => text.includes(":user-invalid")) ?? "";
     expect(ring).toContain('S[data-invalid] [part="input"]:not(:focus-visible)');
     expect(ring).toContain('S [part="input"]:user-invalid:not(:focus-visible)');

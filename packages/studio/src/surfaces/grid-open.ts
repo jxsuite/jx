@@ -18,7 +18,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import gridOpenDoc from "./grid-open.json";
+import gridOpenDoc from "./grid-open.jxn?document";
 import type { SurfaceAction, SurfaceHandle } from "../ui/surface";
 import type { Listed } from "../ui/surface-states";
 

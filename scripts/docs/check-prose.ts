@@ -51,7 +51,8 @@
 import { readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import type { Ctx, Segment } from "./lib/prose.ts";
-import { segment, segmentJson } from "./lib/prose.ts";
+import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
+import { segment, segmentDocument } from "./lib/prose.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const RULES_PATH = join(ROOT, "scripts/docs/prose.json");
@@ -207,7 +208,7 @@ function tracked(dir: string, ...extensions: string[]): string[] {
  *
  * Three surfaces, not one. The docs are the bulk of it; the READMEs ship to npm and are the first
  * prose most people meet; the marketing pages are Jx documents whose copy lives in `textContent`
- * rather than in Markdown, which is why {@link segmentJson} exists.
+ * rather than in Markdown, which is why {@link segmentDocument} exists.
  *
  * The set comes from `git ls-files` rather than a glob, which is the rule scripts/README.md gives
  * for any derived file set. A glob over `packages/` walks into `node_modules` and swept in
@@ -231,7 +232,7 @@ export function corpusFiles(): string[] {
     ...tracked("sites", "README.md"),
     "README.md",
   ];
-  const site = tracked("sites/jxsuite.com/pages", ".md", ".json").filter(
+  const site = tracked("sites/jxsuite.com/pages", ".md", ".json", ".jxn").filter(
     (f) => !SITE_EXCLUDED.has(f),
   );
 
@@ -264,7 +265,7 @@ export function check(config: ProseConfig, files: string[], full = true): Report
 
   for (const file of files) {
     const source = readFileSync(join(ROOT, file), "utf8");
-    const segments = file.endsWith(".json") ? segmentJson(source) : segment(source);
+    const segments = isNativeDocumentPath(file) ? segmentDocument(source, file) : segment(source);
     for (const rule of config.rules) {
       const hits = hitsOf(rule, segments, file).filter((h) => !isAllowed(h, config.allow, used));
       if (hits.length === 0) {
@@ -376,7 +377,7 @@ export function cadenceOf(files: string[]): Cadence {
   const density: Density[] = [];
   for (const file of files) {
     const source = readFileSync(join(ROOT, file), "utf8");
-    const segments = file.endsWith(".json") ? segmentJson(source) : segment(source);
+    const segments = isNativeDocumentPath(file) ? segmentDocument(source, file) : segment(source);
     let hits = 0;
     let words = 0;
     for (const seg of segments) {

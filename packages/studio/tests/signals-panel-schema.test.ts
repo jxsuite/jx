@@ -2,7 +2,7 @@
  * The Data panel's plugin config form: the schema-driven fields an external `$prototype` gets, and
  * the Source/Prototype/Export rows above them.
  *
- * The panel is a document (`src/surfaces/panel-signals.json`) and the form is a document of its own
+ * The panel is a document (`src/surfaces/panel-signals.jxn`) and the form is a document of its own
  * (`src/ui/schema-form.ts`), so the two meet at an ISLAND: the panel draws an empty
  * `[part="slot-host"][data-slot="schema"]` and `panels/signals-panel.ts` puts the form's host in
  * it. Every test here mounts the real panel and then scopes to that host, which is what

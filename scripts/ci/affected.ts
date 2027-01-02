@@ -13,12 +13,12 @@
  *
  * 1. The matrix is DERIVED from disk. The hand-maintained 18-entry list it replaces had no guard at
  *    all: add a package, forget to list it, and it is never tested.
- * 2. `package.json` is not the whole graph. Several suites reach across workspaces at the filesystem
- *    level and are invisible to a dependency reader — see EXTRA_EDGES, where each one carries the
- *    test file that proves it, asserted to exist on startup.
- * 3. Unknown paths FAIL OPEN. A changed file matching no rule turns everything on rather than quietly
- *    narrowing the run. New top-level directories therefore cost a full run, once, until someone
- *    classifies them — which is the right direction to be wrong in.
+ * 2. `package.json` is not the whole graph. Several suites reach across workspaces at the
+ *    filesystem level and are invisible to a dependency reader — see EXTRA_EDGES, where each one
+ *    carries the test file that proves it, asserted to exist on startup.
+ * 3. Unknown paths FAIL OPEN. A changed file matching no rule turns everything on rather than
+ *    quietly narrowing the run. New top-level directories therefore cost a full run, once, until
+ *    someone classifies them — which is the right direction to be wrong in.
  *
  * In CI it derives the diff from the merge base with the base branch. To see what a working diff
  * would trigger, pipe one in:
@@ -96,7 +96,6 @@ const EXTRA_EDGES: ExtraEdge[] = [
     patterns: [
       "extensions/*/jx-extension.json",
       "extensions/*/package.json",
-      "extensions/*/src/*.class.json",
       "extensions/*/src/*.class.jxn",
     ],
     seeds: ["packages/catalog"],
@@ -159,12 +158,12 @@ const EXTRA_EDGES: ExtraEdge[] = [
   },
   {
     patterns: [
-      "examples/components/task-item.json",
-      "examples/components/task-manager.json",
-      "examples/components/task-stats.json",
-      "examples/components/user-card.json",
-      "examples/components/dynamic-list.json",
-      "examples/components/fetch-demo.json",
+      "examples/components/task-item.jxn",
+      "examples/components/task-manager.jxn",
+      "examples/components/task-stats.jxn",
+      "examples/components/user-card.jxn",
+      "examples/components/dynamic-list.jxn",
+      "examples/components/fetch-demo.jxn",
     ],
     seeds: ["packages/runtime"],
     evidence: ["packages/runtime/tests/examples-pointer-parity.test.ts"],
@@ -180,7 +179,7 @@ const EXTRA_EDGES: ExtraEdge[] = [
     why: "An INVERTED edge: extensions depend on schema, yet schema's tests read parser's committed fragment and walk every extension's src for class definitions.",
   },
   {
-    patterns: ["extensions/*/src/**/*.class.json"],
+    patterns: ["extensions/*/src/**/*.class.jxn"],
     seeds: ["packages/studio"],
     evidence: ["packages/studio/tests/icons.test.ts", "packages/studio/tests/format-fixture.ts"],
     why: "Studio's icon check walks every extension class for the glyph names it declares, and its format fixture reads the parser's Markdown class, so editing a class descriptor has to re-run Studio's suite. Scoped to descriptors: an extension's code is not read.",

@@ -109,17 +109,17 @@ const TABLE = {
   },
 } satisfies Readonly<Record<string, SpecimenEntry>>;
 
-/** Surface name to specimen. The name is the surface file's, without `.json`. */
+/** Surface name to specimen. The name is the surface file's, without `.jxn`. */
 export const SPECIMENS: ReadonlyMap<string, SpecimenEntry> = new Map(Object.entries(TABLE));
 
 /**
- * The `url` of Studio's own project (`packages/studio/project.json`). Identity, not location: a
- * copy of the project anywhere on disk is still Studio, which is what lets the screenshot lane's
- * scratch copy draw the same specimens.
+ * The `url` of Studio's own project (`packages/studio/project.jxn`). Identity, not location: a copy
+ * of the project anywhere on disk is still Studio, which is what lets the screenshot lane's scratch
+ * copy draw the same specimens.
  */
 export const STUDIO_PROJECT_URL = "https://jxsuite.com/studio";
 
-const SURFACE_FILE = /^src\/surfaces\/([a-z0-9-]+)\.json$/u;
+const SURFACE_FILE = /^src\/surfaces\/([a-z0-9-]+)\.jxn$/u;
 
 /**
  * The specimen a document resolves with: the surface's name when the open project is Studio's and

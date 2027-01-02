@@ -2,7 +2,7 @@
 /**
  * The expression editor — one operator row plus an operand editor per slot, nested to any depth.
  *
- * **This is the flow; `surfaces/expression-editor.json` is the surface.** This module decides what
+ * **This is the flow; `surfaces/expression-editor.jxn` is the surface.** This module decides what
  * an operator needs, which rung of the value ladder an operand occupies, what a literal's type is,
  * which refs a position may bind, what the live preview says at each node, and what every gesture
  * commits. It draws nothing: {@link flattenExpression} walks the tree once and hands the document a

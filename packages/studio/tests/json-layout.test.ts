@@ -29,7 +29,8 @@ import type { JsonObject } from "@jxsuite/schema/types";
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
 /**
- * Every document the formatter keeps: the oracle for byte identity.
+ * JSON the formatter keeps: the oracle for byte identity. Studio's own surfaces were this corpus
+ * until they became `.jxn`, so four of them are kept as fixtures, with the data files beside them.
  *
  * `join(REPO_ROOT, relative)` on Windows produces a fully backslash-separated absolute path —
  * `join` uses the OS separator regardless of which one `relative` (from `globSync`) arrived with —
@@ -37,9 +38,14 @@ const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
  * and the `.slice(REPO_ROOT.length + 1)` prefix strip both work on either form, so this is the one
  * place that needs it.
  */
-const FORMATTED_DOCUMENTS = ["packages/studio/src/surfaces", "packages/ui/components"]
-  .flatMap((dir) => globSync(`${dir}/*.json`, { cwd: REPO_ROOT }))
-  .map((relative) => toPosixPath(join(REPO_ROOT, relative)))
+const FIXTURES = join(import.meta.dir, "fixtures/json-layout");
+const FORMATTED_DOCUMENTS = [
+  ...globSync("*.json", { cwd: FIXTURES }).map((name) => join(FIXTURES, name)),
+  ...["packages/studio/data", "packages/studio/evals/tasks", "packages/formulas/formulas/*"]
+    .flatMap((dir) => globSync(`${dir}/*.json`, { cwd: REPO_ROOT }))
+    .map((relative) => join(REPO_ROOT, relative)),
+]
+  .map((path) => toPosixPath(path))
   .toSorted();
 
 /** Derive, serialize, and hand back the text — the round trip a save performs. */
@@ -53,12 +59,12 @@ function roundTrip(text: string, edit?: (doc: JsonObject) => void): string {
 
 describe("byte identity with the formatted repository", () => {
   test("the corpus is there to be checked", () => {
-    expect(FORMATTED_DOCUMENTS.length).toBeGreaterThan(100);
+    expect(FORMATTED_DOCUMENTS.length).toBeGreaterThan(10);
     expect(FORMATTED_DOCUMENTS.some((p) => p.endsWith("/statusbar.json"))).toBe(true);
     expect(FORMATTED_DOCUMENTS.some((p) => p.endsWith("/jx-kbd.json"))).toBe(true);
   });
 
-  test("every surface and every kit component round-trips byte for byte", () => {
+  test("every document round-trips byte for byte", () => {
     const mismatches: string[] = [];
     for (const path of FORMATTED_DOCUMENTS) {
       const text = readFileSync(path, "utf8");
@@ -72,7 +78,7 @@ describe("byte identity with the formatted repository", () => {
   test("the files that spell non-ASCII as escapes come back spelt that way", () => {
     // `shell.json` writes `§` and `—`; `JSON.stringify` alone would have made them
     // Literal, and touched every line they sit on.
-    const path = join(REPO_ROOT, "packages/studio/src/surfaces/shell.json");
+    const path = join(FIXTURES, "shell.json");
     const text = readFileSync(path, "utf8");
     expect(text).toContain(String.raw`\u00a7`);
     expect(roundTrip(text)).toBe(text);
@@ -81,10 +87,7 @@ describe("byte identity with the formatted repository", () => {
 
 // ─── The tab: from the file read to the save ──────────────────────────────────
 
-const SURFACE = readFileSync(
-  join(REPO_ROOT, "packages/studio/src/surfaces/statusbar.json"),
-  "utf8",
-);
+const SURFACE = readFileSync(join(FIXTURES, "statusbar.json"), "utf8");
 
 function siteState() {
   setProjectState({

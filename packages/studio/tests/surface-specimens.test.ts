@@ -11,6 +11,7 @@ import { resetSurfaceRegistry } from "../src/services/surface-registry";
 import { SPECIMENS } from "../src/surfaces/specimens";
 import { mountSurface, registerSurface } from "../src/ui/surface";
 import type { SurfaceSpecimen } from "../src/surfaces/specimen";
+import { readDocument } from "./surface-files";
 
 const SURFACES_DIR = join(import.meta.dir, "../src/surfaces");
 
@@ -166,10 +167,8 @@ const tick = (): Promise<void> =>
   });
 
 /** The surface document of a name, read off disk as the canvas reads it. */
-async function surfaceDoc(name: string): Promise<JxDocument> {
-  /* SAFETY: every `src/surfaces/*.json` is a Jx document: the shell mounts each through the
-     runtime, and `surfaces-a11y.test.ts` walks every one of them as a document. */
-  return (await Bun.file(join(SURFACES_DIR, `${name}.json`)).json()) as JxDocument;
+function surfaceDoc(name: string): JxDocument {
+  return readDocument(name);
 }
 
 /** Every name with a file of the given suffix under `src/surfaces/`. */
@@ -318,7 +317,7 @@ describe("the specimen table", () => {
   });
 
   test("is the directory's specimens, and the surfaces without one are the backlog", () => {
-    const surfaces = namesWith(".json");
+    const surfaces = namesWith(".jxn");
     const specimens = namesWith(".specimen.ts");
     expect([...SPECIMENS.keys()].toSorted()).toEqual(specimens);
     expect(specimens.filter((name) => !surfaces.includes(name))).toEqual([]);
@@ -331,7 +330,7 @@ describe("a specimen's scope is what its surface reads", () => {
   test("every state the document reads is supplied, and every member supplied is read", async () => {
     for (const [name, specimen] of await loadAll()) {
       /* SAFETY: a surface document is JSON read off disk. */
-      const doc = (await surfaceDoc(name)) as JsonValue;
+      const doc = surfaceDoc(name) as JsonValue;
       const reads = stateReads(doc);
       for (const variant of [null, ...specimen.variants]) {
         const { scope } = specimen.make(variant);
@@ -351,7 +350,7 @@ describe("a specimen's scope is what its surface reads", () => {
   test("every row field a list's template reads is a field of the specimen's rows", async () => {
     for (const [name, specimen] of await loadAll()) {
       /* SAFETY: as above. */
-      const doc = (await surfaceDoc(name)) as JsonValue;
+      const doc = surfaceDoc(name) as JsonValue;
       const seen = new Map<string, number>();
       for (const list of listsOf(doc, specimen.make().scope, [])) {
         /* A document may draw one list twice (a palette's tiles and its rows): the second reading
@@ -386,7 +385,7 @@ describe("a specimen mounts as the shell mounts its surface", () => {
   test("it draws text and named controls, and every function it offers is reached", async () => {
     for (const [name, specimen] of await loadAll()) {
       resetSurfaceRegistry();
-      registerSurface(name, await surfaceDoc(name));
+      registerSurface(name, surfaceDoc(name));
       const reached = new Map<string, number>();
       for (const variant of [null, ...specimen.variants]) {
         const label = `${name} (${variant ?? "default"})`;

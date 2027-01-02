@@ -3,7 +3,7 @@ title: "Cadence Cycles — Shop road, mountain, gravel & kids' bikes"
 state:
   featured:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: product
     sort:
       field: order

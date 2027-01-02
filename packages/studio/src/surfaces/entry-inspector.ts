@@ -13,7 +13,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import entryInspectorDoc from "./entry-inspector.json";
+import entryInspectorDoc from "./entry-inspector.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Shown } from "../ui/surface-states";

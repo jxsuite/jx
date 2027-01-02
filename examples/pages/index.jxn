@@ -1,0 +1,266 @@
+/- kdl-version 2
+
+$element .title="Jx Examples" {
+    div {
+        style maxWidth="960px" margin="0 auto" padding="3rem 1.5rem"
+        h1 {
+            style fontSize="2rem" marginBottom="0.5rem"
+            - "Jx Examples"
+        }
+        p {
+            style color="#666" marginBottom="2.5rem" fontSize="1.125rem"
+            - "Interactive examples demonstrating Jx features and patterns."
+        }
+        h2 {
+            style fontSize="1.25rem" marginBottom="1rem" color="#333"
+            - Basics
+        }
+        div {
+            style {
+                display grid
+                gridTemplateColumns "repeat(auto-fill, minmax(220px, 1fr))"
+                gap "1rem"
+                marginBottom "2.5rem"
+            }
+            a href="/basics/counter" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Counter
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "State management basics"
+                }
+            }
+            a href="/basics/computed" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Computed
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Derived reactive state"
+                }
+            }
+            a href="/basics/list" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - List
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Dynamic array rendering"
+                }
+            }
+            a href="/basics/fetch" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Fetch
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Async data fetching"
+                }
+            }
+            a href="/basics/switch" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Switch
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Conditional rendering"
+                }
+            }
+            a href="/basics/form" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Form
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Form handling and validation"
+                }
+            }
+            a href="/basics/responsive" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Responsive
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Media query-driven layouts"
+                }
+            }
+            a href="/basics/todo" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Todo
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Full application example"
+                }
+            }
+        }
+        h2 {
+            style fontSize="1.25rem" marginBottom="1rem" color="#333"
+            - Advanced
+        }
+        div {
+            style {
+                display grid
+                gridTemplateColumns "repeat(auto-fill, minmax(220px, 1fr))"
+                gap "1rem"
+            }
+            a href="/advanced/custom-elements" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - "Custom Elements"
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Component composition with props"
+                }
+            }
+            a href="/advanced/markdown-blog" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - "Markdown Blog"
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Content collections and Markdown"
+                }
+            }
+            a href="/advanced/markdown-todo" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - "Markdown Todo"
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Jx components in Markdown syntax"
+                }
+            }
+            a href="/advanced/shoelace" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid #e0e0e0"
+                    borderRadius "8px"
+                    textDecoration none
+                    color inherit
+                    :hover borderColor="#007bff" boxShadow="0 2px 8px rgba(0,123,255,0.1)"
+                }
+                strong {
+                    style display=block marginBottom="0.25rem"
+                    - Shoelace
+                }
+                span {
+                    style fontSize="0.8125rem" color="#666"
+                    - "Third-party web components"
+                }
+            }
+        }
+    }
+}

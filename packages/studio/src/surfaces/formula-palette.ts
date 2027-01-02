@@ -18,8 +18,8 @@
  * until something clears it, which is the one case that re-mounts: a slot the layer no longer holds
  * is not one this module may render into.
  *
- * **The rows and the highlight are separate fields**, exactly as `surfaces/palette.json`'s are —
- * and the highlight is now ONE field rather than a per-row comparison. A key moves `activeId`, the
+ * **The rows and the highlight are separate fields**, exactly as `surfaces/palette.jxn`'s are — and
+ * the highlight is now ONE field rather than a per-row comparison. A key moves `activeId`, the
  * kit's `jx-listbox` is handed that id as `active`, and its sidecar is the single writer of every
  * `jx-option`'s `selected`; `groups` changes only when the query does, and the keyed lists
  * reconcile then and only then. The same string is what the field points `aria-activedescendant`
@@ -35,7 +35,7 @@ import { reactive } from "../reactivity";
 import { getLayerSlot } from "../ui/layers";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
-import formulaPaletteDoc from "./formula-palette.json";
+import formulaPaletteDoc from "./formula-palette.jxn?document";
 
 import type { FormulaCatalogEntry } from "../ui/formula-catalog";
 import type { SurfaceHandle } from "../ui/surface";

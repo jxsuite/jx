@@ -59,8 +59,8 @@
  *   `services/notify.ts` (`notify.success/warn/error`), whose tier is chosen by the action the
  *   outcome requires. Without a mechanical guard a wide, shallow change like that silently regrows,
  *   one convenient call at a time; the rule has no allow-list because there is nothing to allow.
- * - **A bare empty `catch` is banned from `src/`.** 158 of 240 catch blocks reached no surface at all
- *   and 46 were entirely empty. A block with no statements AND no comment says nothing about
+ * - **A bare empty `catch` is banned from `src/`.** 158 of 240 catch blocks reached no surface at
+ *   all and 46 were entirely empty. A block with no statements AND no comment says nothing about
  *   whether the silence was decided or forgotten — so it must either notify, or carry an explicit
  *   `// intentionally ignored: <reason>`. SILENT_CATCH_BUDGET is the shrinking backlog, per file,
  *   and it fails BOTH ways: a new one fails, and a stale count fails too.
@@ -71,6 +71,7 @@
 import { Glob } from "bun";
 import { join } from "node:path";
 import { toPosixPath } from "./lib/posix-path";
+import { surfaceSource } from "./lib/surface-source";
 
 const ROOT = join(import.meta.dir, "..");
 
@@ -806,7 +807,7 @@ export function surfaceClasses(source: string): [string, number][] {
  * .tabulator-cell.jx-grid-cell--dirty"` declares a rule exactly as a `.css` file would. The orphan
  * rule reads a class emitted by `src/` and asks whether anything styles it, so without this it saw
  * only `styles/*.css` and the `css` templates in TypeScript — and reported six live grid state
- * classes as unstyled while the rules for them sat in `surfaces/grid-panel.json`. An island's state
+ * classes as unstyled while the rules for them sat in `surfaces/grid-panel.jxn`. An island's state
  * vocabulary is the case that surfaces it: the document styles what its island writes, so the
  * definition and the emission are in different files by construction. `check-surface-purity.ts`
  * reads the same list to refuse a selector on a class no contract owns.
@@ -1346,7 +1347,7 @@ export function extractCssTemplates(source: string): string[] {
  * hand-drawn overlay left — the two palettes — puts its panel INSIDE the scrim part rather than
  * beside it, where a descendant always paints above its ancestor's own background.
  *
- * What survives all three is the ORDER of the four layers, and `styles/shell-frame.json` says so in
+ * What survives all three is the ORDER of the four layers, and `styles/shell-frame.jxn` says so in
  * its own words: those z-indices were inline `style` attributes on four divs in `index.html`, which
  * "put the one piece of ordering the whole overlay system depends on outside `check-styles.ts`'s
  * stacking rule". They are classes now precisely so this rule can read them. A toast raised from a
@@ -1656,10 +1657,14 @@ export async function collect(root: string): Promise<StyleCheckResult> {
   const focusRings: Finding[] = [];
   /** Animation name → every place it is defined. More than one is the finding. */
   const animations = new Map<string, Finding[]>();
-  const scanAnimations = (rel: string, source: string): void => {
+  const scanAnimations = (
+    rel: string,
+    source: string,
+    place = (line: number): number => line,
+  ): void => {
     for (const [name, line] of keyframeNames(source)) {
       const at = animations.get(name) ?? [];
-      at.push({ file: rel, line, text: name });
+      at.push({ file: rel, line: place(line), text: name });
       animations.set(name, at);
     }
   };
@@ -1771,18 +1776,22 @@ export async function collect(root: string): Promise<StyleCheckResult> {
    * object is scoped to the element it hangs off, so it can never be the answer to somebody else's
    * class — which is why this walk only ever adds to `emitted`.
    */
-  for await (const raw of new Glob("src/surfaces/**/*.json").scan(root)) {
+  for await (const raw of new Glob("src/surfaces/**/*.jxn").scan(root)) {
     const rel = toPosixPath(raw);
-    const source = await read(rel);
+    const document = surfaceSource(await read(rel));
+    const source = document.text;
+    const placed = (found: Finding[]): Finding[] =>
+      found.map((finding) => ({ ...finding, line: document.lineOf(finding.line) }));
     const { errors, warnings } = scanJsonStyle(rel, source);
-    hexErrors.push(...errors);
-    pxWarnings.push(...warnings);
-    focusRings.push(...checkJsonFocusRings(rel, source));
-    scanAnimations(rel, source);
-    spectrum.push(...scanSpectrum(rel, stripDocProse(source)));
+    hexErrors.push(...placed(errors));
+    pxWarnings.push(...placed(warnings));
+    focusRings.push(...placed(checkJsonFocusRings(rel, source)));
+    scanAnimations(rel, source, document.lineOf);
+    const named = scanSpectrum(rel, stripDocProse(source));
+    spectrum.push(...placed(named));
     for (const [name, line] of surfaceClasses(source)) {
       if (!emitted.has(name)) {
-        emitted.set(name, { file: rel, line, text: name });
+        emitted.set(name, { file: rel, line: document.lineOf(line), text: name });
       }
     }
     for (const name of surfaceDefinedClasses(source)) {
@@ -1963,7 +1972,7 @@ export function report(result: StyleCheckResult): number {
   if (overlayOrder.length > 0) {
     console.error(
       `\n❌ ${overlayOrder.length} overlay layer(s) mis-stacked. The four layers in ` +
-        `styles/shell-frame.json are the one piece of ordering the whole overlay system depends ` +
+        `styles/shell-frame.jxn are the one piece of ordering the whole overlay system depends ` +
         `on, and a tie is resolved silently by document order — which is how a blocking modal ` +
         `once shipped above its own scrim with no reachable exit.`,
     );

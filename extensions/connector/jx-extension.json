@@ -3,16 +3,28 @@
   "title": "Data & Connections",
   "description": "Database connections and dynamic data tables served over /_jx/data",
   "classes": {
-    "D1": "./src/D1.class.json",
-    "Supabase": "./src/Supabase.class.json",
-    "Sqlite": "./src/Sqlite.class.json",
-    "Connections": "./src/Connections.class.json",
-    "Data": "./src/Data.class.json",
-    "TableQuery": "./src/TableQuery.class.json",
-    "TableEntry": "./src/TableEntry.class.json",
-    "TableInsert": "./src/TableInsert.class.json",
-    "TableUpdate": "./src/TableUpdate.class.json",
-    "TableDelete": "./src/TableDelete.class.json"
+    "D1": "./src/D1.class.jxn",
+    "Supabase": "./src/Supabase.class.jxn",
+    "Sqlite": "./src/Sqlite.class.jxn",
+    "Connections": "./src/Connections.class.jxn",
+    "Data": "./src/Data.class.jxn",
+    "TableQuery": "./src/TableQuery.class.jxn",
+    "TableEntry": "./src/TableEntry.class.jxn",
+    "TableInsert": "./src/TableInsert.class.jxn",
+    "TableUpdate": "./src/TableUpdate.class.jxn",
+    "TableDelete": "./src/TableDelete.class.jxn"
+  },
+  "moved": {
+    "./D1.class.json": "./D1.class.jxn",
+    "./Supabase.class.json": "./Supabase.class.jxn",
+    "./Sqlite.class.json": "./Sqlite.class.jxn",
+    "./Connections.class.json": "./Connections.class.jxn",
+    "./Data.class.json": "./Data.class.jxn",
+    "./TableQuery.class.json": "./TableQuery.class.jxn",
+    "./TableEntry.class.json": "./TableEntry.class.jxn",
+    "./TableInsert.class.json": "./TableInsert.class.jxn",
+    "./TableUpdate.class.json": "./TableUpdate.class.jxn",
+    "./TableDelete.class.json": "./TableDelete.class.jxn"
   },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json",

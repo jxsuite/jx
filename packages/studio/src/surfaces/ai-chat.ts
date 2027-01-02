@@ -31,7 +31,7 @@ import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { trustedHtml } from "../services/trusted-types";
 import { mountSurface, registerSurface } from "../ui/surface";
-import aiChatDoc from "./ai-chat.json";
+import aiChatDoc from "./ai-chat.jxn?document";
 import type { JsonObject, JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { KeyedLabel, SurfaceHandle } from "../ui/surface";
@@ -403,8 +403,10 @@ export function mountAiChatSurface(
   let composerEl: HTMLElement | null = null;
   /** Whether the reader is still at the newest message. */
   let following = true;
-  /** Where the transcript was last pinned or scrolled, to tell the reader's scroll from growth.
-      `null` until it has been pinned or scrolled while visible. */
+  /**
+   * Where the transcript was last pinned or scrolled, to tell the reader's scroll from growth.
+   * `null` until it has been pinned or scrolled while visible.
+   */
   let lastTop: number | null = null;
   /** The markdown islands, by row key, with the markup each was last given. */
   const islands = new Map<string, { node: HTMLElement; html: string }>();

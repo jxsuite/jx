@@ -34,7 +34,7 @@ import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { whenOwnReady } from "../ui/own-ready";
 import { mountSurface, registerSurface } from "../ui/surface";
-import blockActionBarDoc from "./block-action-bar.json";
+import blockActionBarDoc from "./block-action-bar.jxn?document";
 
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JxElement } from "@jxsuite/schema/types";

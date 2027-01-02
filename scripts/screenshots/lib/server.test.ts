@@ -369,10 +369,10 @@ describe("materialiseGitFixture", () => {
     expect(status.trimEnd().split("\n").toSorted()).toEqual([
       " D pages/about.md",
       " M pages/index.md",
-      "?? components/sc-cta.json",
+      "?? components/sc-cta.jxn",
     ]);
     // Pinned after the dirty layer is laid down, and without hiding any of it from `status` above.
-    expect(await mtimesOf(dest, ["pages/index.md", "components/sc-cta.json"])).toEqual([
+    expect(await mtimesOf(dest, ["pages/index.md", "components/sc-cta.jxn"])).toEqual([
       PINNED,
       PINNED,
     ]);

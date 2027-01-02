@@ -15,7 +15,7 @@
  * `search.setQuery` runs it, so a keystroke is not a registry run. It is not debounced: matching
  * the in-memory entries is cheap, and a timer is outstanding work `probeIdle()` cannot see.
  *
- * **The body is a Jx document** (`surfaces/panel-search.json`), so `render` draws nothing and
+ * **The body is a Jx document** (`surfaces/panel-search.jxn`), so `render` draws nothing and
  * `afterRender` mounts. The Navigator runs only the showing panel's `afterRender`, against the
  * content box, so a mount into a different container (another panel was shown, then this one) takes
  * the old document down first.

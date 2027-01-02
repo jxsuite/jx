@@ -11,7 +11,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import writingBannerDoc from "./writing-banner.json";
+import writingBannerDoc from "./writing-banner.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Shown } from "../ui/surface-states";
 

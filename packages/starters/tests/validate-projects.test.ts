@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { findA11yDefects } from "@jxsuite/schema/a11y";
 import { findDialogDefects } from "@jxsuite/schema/dialogs";
+import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import { findPopoverDefects } from "@jxsuite/schema/overlays";
 import { parseJxDocument } from "@jxsuite/schema/parse";
 
@@ -30,7 +31,8 @@ describe("starter project files validate against their generated schemas", () =>
 });
 
 /**
- * Every `.json` document under a starter's `components`, `pages` and `layouts`, recursively.
+ * Every `.jxn` and `.json` document under a starter's `components`, `pages` and `layouts`,
+ * recursively.
  *
  * @yields {string} One document path
  */
@@ -50,7 +52,7 @@ function* documentsOf(root: string): Generator<string> {
         const path = join(current, name);
         if (statSync(path).isDirectory()) {
           stack.push(path);
-        } else if (name.endsWith(".json") && !name.endsWith("schema.json")) {
+        } else if (/\.(?:json|jxn)$/u.test(name) && !name.endsWith("schema.json")) {
           yield path;
         }
       }
@@ -63,8 +65,13 @@ describe("starter documents pass the overlay, dialog and accessibility lints", (
   for (const starter of starters) {
     test(starter.id, () => {
       const findings: string[] = [];
-      for (const file of documentsOf(join(SITES_DIR, starter.id))) {
-        const doc = parseJxDocument(readFileSync(file, "utf8"), file);
+      const files = [...documentsOf(join(SITES_DIR, starter.id))];
+      expect(files.length, `${starter.id} has no document to lint`).toBeGreaterThan(0);
+      for (const file of files) {
+        const text = readFileSync(file, "utf8");
+        const doc = file.endsWith(".jxn")
+          ? parseNativeDocument(text, file)
+          : parseJxDocument(text, file);
         for (const defect of [
           ...findPopoverDefects(doc),
           ...findDialogDefects(doc),

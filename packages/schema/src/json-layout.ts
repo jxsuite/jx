@@ -4,11 +4,10 @@
  *
  * Studio's native JSON branch used to be `JSON.stringify(document, null, 2)`, and that is not the
  * layout the repository is kept in. The formatter (`oxfmt`, Prettier-compatible for JSON) keeps a
- * short object on the one line its author wrote it on, so every
- * `packages/studio/src/surfaces/*.json` and `packages/ui/components/*.json` — files Studio now
- * opens as projects — carries hundreds of `{ "part": "bar" }`s that a save expanded to three lines
- * each. One edit became a whole-file diff, and the line the author actually changed was buried in
- * it (issue 308).
+ * short object on the one line its author wrote it on, so every document of Studio's surfaces and
+ * the kit, which were JSON then and open as projects, carried hundreds of `{ "part": "bar" }`s that
+ * a save expanded to three lines each. One edit became a whole-file diff, and the line the author
+ * actually changed was buried in it (issue 308).
  *
  * Two halves. {@link deriveJsonLayout} reads the source text once, when a file is read into a tab,
  * and records the things the formatter would preserve; {@link serializeJson} writes a document back

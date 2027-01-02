@@ -1,6 +1,6 @@
 /**
  * Tests for the Packages panel — `src/panels/imports-panel.ts`, the flow, and
- * `src/surfaces/panel-imports.json`, the document it mounts.
+ * `src/surfaces/panel-imports.jxn`, the document it mounts.
  *
  * Everything is addressed by `part`, because the panel is a document: there is no `sp-checkbox`,
  * `sp-picker` or `.import-row` to find any more. A row carries the thing it draws (`data-import`,

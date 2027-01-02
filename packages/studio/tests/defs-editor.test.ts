@@ -2,7 +2,7 @@
  * Tests for src/settings/defs-editor.ts — Project Settings › Data Shapes, the editor for
  * project-level `$defs`.
  *
- * **The section is a Jx document now** (`src/surfaces/settings-defs.json`), so four things about
+ * **The section is a Jx document now** (`src/surfaces/settings-defs.jxn`), so four things about
  * this file are deliberate rather than incidental:
  *
  * - The container is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a

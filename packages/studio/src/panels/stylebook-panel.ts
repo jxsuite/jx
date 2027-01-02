@@ -7,7 +7,7 @@
  * flatten). Hits decode to tags in the host and route back here through the injected stylebook-hit
  * handler (`setStylebookHitHandler` in studio.ts).
  *
- * **The chrome bar over the stage is a Jx document** (`surfaces/stylebook-chrome.json`, mounted by
+ * **The chrome bar over the stage is a Jx document** (`surfaces/stylebook-chrome.jxn`, mounted by
  * `surfaces/stylebook-chrome.ts`) in a host this module owns and hands to lit as a child value. The
  * STAGE beneath it stays a lit template, and cannot be anything else here: its artboards are
  * `TemplateResult`s handed in by `canvas/canvas-render.ts` through {@link StylebookCtx}, and
@@ -86,7 +86,7 @@ const chromeBars = new WeakMap<CanvasSurface, StylebookChromeSurface>();
 /**
  * This stage's chrome bar, created on first use and updated after.
  *
- * The bar is a Jx document (`surfaces/stylebook-chrome.json`) in a host this module owns, so what
+ * The bar is a Jx document (`surfaces/stylebook-chrome.jxn`) in a host this module owns, so what
  * comes back is a NODE for the template below to interpolate — not markup. Everything the bar says
  * is decided here: both names are spelled from {@link PROJECT_STYLES_TITLE}, so the surface has one
  * name and not one per control, and the wire value never surfaces.
@@ -121,8 +121,8 @@ function chromeBar(surface: CanvasSurface): HTMLElement {
  * Render the stylebook mode into the canvas: chrome bar + one iframe panel per breakpoint, all
  * mounting the SAME generated specimen document.
  *
- * **The stage is `surfaces/canvas-stage.json` now**, and that is what let this renderer stop being
- * a lit template: the hand-over used to be a `TemplateResult` per artboard, which meant the boards
+ * **The stage is `surfaces/canvas-stage.jxn` now**, and that is what let this renderer stop being a
+ * lit template: the hand-over used to be a `TemplateResult` per artboard, which meant the boards
  * could only be drawn by whoever was already rendering with lit. It is a mount seam instead — the
  * catalogue's bar is a node this module owns, placed in the empty box the stage draws for it, the
  * same way the Compare bar and the writing banner are.

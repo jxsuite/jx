@@ -1,0 +1,66 @@
+/- kdl-version 2
+
+starter-card {
+    state name=Starter industry=Industry tagline="" image="" accent="#3b82f6" slug=""
+    style {
+        display flex
+        flexDirection column
+        minWidth "0"
+        borderRadius "var(--radius-lg)"
+        border "1px solid var(--color-border-subtle)"
+        backgroundColor "var(--color-bg-surface)"
+        overflow hidden
+        borderTop "3px solid ${state.accent}"
+    }
+    img src="${state.image}" alt="Preview of the ${state.name} starter site" width="1280" height="800" loading=lazy decoding=async {
+        style {
+            display block
+            width "100%"
+            maxWidth "100%"
+            height auto
+            borderBottom "1px solid var(--color-border-subtle)"
+        }
+    }
+    div {
+        style display=flex flexDirection=column gap="0.5rem" padding="1.25rem 1.5rem 1.5rem"
+        span "${state.industry}" {
+            style {
+                fontSize "0.8125rem"
+                fontWeight "600"
+                letterSpacing "0.08em"
+                textTransform uppercase
+                color "${state.accent}"
+            }
+        }
+        h3 "${state.name}" {
+            style {
+                fontSize "1.125rem"
+                fontWeight "var(--display-weight)"
+                letterSpacing "-0.02em"
+                margin "0"
+                color "var(--color-text-primary)"
+            }
+        }
+        p "${state.tagline}" {
+            style {
+                fontSize "1rem"
+                lineHeight "1.6"
+                color "var(--color-text-secondary)"
+                margin "0 0 0.25rem"
+            }
+        }
+        code "bun create @jxsuite my-site --template ${state.slug}" {
+            style {
+                fontFamily "var(--font-mono)"
+                fontSize "0.8125rem"
+                lineHeight "1.5"
+                color "var(--color-text-muted)"
+                backgroundColor "var(--color-bg-primary)"
+                border "1px solid var(--color-border-subtle)"
+                borderRadius "var(--radius)"
+                padding "0.4rem 0.6rem"
+                wordBreak break-word
+            }
+        }
+    }
+}

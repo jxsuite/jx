@@ -28,7 +28,17 @@
      as a second step. It is excluded here because it does not yet pass the two strictest flags
      above: 56 errors, all this package's own debt (see that file). Fixing them is how it joins
      this program. */
-  "exclude": ["node_modules", "**/node_modules", "**/dist", "**/assets", "packages/desktop"],
+  /* Studio's surfaces are documents whose state their adapter supplies at mount (studio-ui-guidelines.md
+     §9.3), so a document alone says nothing of the names its references read and every one of them
+     would be an error. `packages/studio/tests/surface-specimens.test.ts` holds the two to each other. */
+  "exclude": [
+    "node_modules",
+    "**/node_modules",
+    "**/dist",
+    "**/assets",
+    "packages/desktop",
+    "packages/studio/src/surfaces/*.jxn"
+  ],
   "include": [
     "types.d.ts",
     /* Not a package, but not exempt either. Two transpilers load it without typechecking —
@@ -41,6 +51,7 @@
     "packages/**/tests/**/*",
     "packages/studio/evals/**/*",
     "packages/schema/types.ts",
+    "packages/schema/jxn-document.d.ts",
     "packages/schema/defs/**/*",
     "extensions/**/src/**/*",
     "extensions/**/tests/**/*",

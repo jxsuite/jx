@@ -24,7 +24,7 @@
  * from. A cell whose command this window has not registered is drawn disabled with that as its
  * tooltip, rather than as a button that does nothing.
  *
- * **The body is a Jx document** (`surfaces/panel-i18n.json`, mounted by `surfaces/panel-i18n.ts`),
+ * **The body is a Jx document** (`surfaces/panel-i18n.jxn`, mounted by `surfaces/panel-i18n.ts`),
  * so `render` draws nothing and `afterRender` mounts. What stays here is everything that is a
  * DECISION — the scan, the fold from files to rows, which command a square runs, whether the
  * registry refuses it and what the refusal says — projected into a scope whose every square already

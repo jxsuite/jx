@@ -5,7 +5,7 @@
  * description, viewport and icon, its OpenGraph card, and the raw `$head` tags no structured
  * control owns.
  *
- * This is the FLOW. The markup is `surfaces/panel-page.json` and the scope that feeds it is
+ * This is the FLOW. The markup is `surfaces/panel-page.jxn` and the scope that feeds it is
  * `surfaces/panel-page.ts`; what stays here is every decision — what a `$head` entry means, which
  * of them a structured control already owns, which realm a title lives in, what the layout cascade
  * resolves to, and what each row commits into.
@@ -163,7 +163,7 @@ export function invalidateLayoutPickerCache() {
  * The layouts the picker offers, or `null` while the directory is still being listed.
  *
  * The listing the Page tab's Layout picker is drawn from, handed over as DATA: the Page panel
- * (`src/surfaces/panel-page.json`) is a document and reads it as a projection. One listing is one
+ * (`src/surfaces/panel-page.jxn`) is a document and reads it as a projection. One listing is one
  * cache with one lifetime, which {@link invalidateLayoutPickerCache} forgets. Asking starts the
  * read; it repaints the Inspector when it lands.
  *

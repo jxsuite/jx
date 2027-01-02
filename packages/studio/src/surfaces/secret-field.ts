@@ -4,10 +4,9 @@
  *
  * `ui/form-controls.ts` is the flow — it knows whether the host has a secret store, what the field
  * already names, what a commit sends there and what the field persists afterwards — and this is the
- * surface it draws into (`surfaces/secret-field.json`). The host belongs to the CALLER: a
- * registered control is drawn into the empty `[part="control-host"]` that
- * `surfaces/schema-form.json` already announces for its field, so there is a container to mount
- * into and no wrapper of our own.
+ * surface it draws into (`surfaces/secret-field.jxn`). The host belongs to the CALLER: a registered
+ * control is drawn into the empty `[part="control-host"]` that `surfaces/schema-form.jxn` already
+ * announces for its field, so there is a container to mount into and no wrapper of our own.
  *
  * **Clearing the field is a scope MOVE, not a write to the element.** The lit control assigned
  * `target.value = ""` from inside its own change handler, which `specs/ui.md` §2 rule 5 forbids a
@@ -26,7 +25,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import secretDoc from "./secret-field.json";
+import secretDoc from "./secret-field.jxn?document";
 
 import type { SurfaceHandle } from "../ui/surface";
 

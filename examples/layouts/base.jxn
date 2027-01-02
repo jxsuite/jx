@@ -1,0 +1,39 @@
+/- kdl-version 2
+
+div {
+    style display=flex flexDirection=column minHeight="100vh"
+    header {
+        style backgroundColor="#1a1a2e" color=white padding="0.75rem 1.5rem"
+        nav {
+            style display=flex gap="1.5rem" alignItems=center
+            a href="/" {
+                style color=white textDecoration=none fontWeight=bold fontSize="1.125rem"
+                - "Jx Examples"
+            }
+            a href="/basics/counter" {
+                style color="#ccc" textDecoration=none fontSize="0.875rem"
+                - Basics
+            }
+            a href="/advanced/custom-elements" {
+                style color="#ccc" textDecoration=none fontSize="0.875rem"
+                - Advanced
+            }
+        }
+    }
+    main {
+        style flex="1"
+        slot
+    }
+    footer {
+        style {
+            backgroundColor "#f5f5f5"
+            padding "1rem 1.5rem"
+            textAlign center
+            color "#666"
+            fontSize "0.8125rem"
+        }
+        p {
+            - "Built with Jx"
+        }
+    }
+}

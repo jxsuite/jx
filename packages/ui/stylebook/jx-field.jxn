@@ -1,0 +1,128 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookField
+$elements {
+    - (ref)"../components/jx-field.jxn"
+    - (ref)"../components/jx-textfield.jxn"
+    - (ref)"../components/jx-checkbox.jxn"
+    - (ref)"../components/jx-switch.jxn"
+    - (ref)"../components/jx-number-field.jxn"
+}
+
+main {
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            color "var(--jx-fg-dim)"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)" maxWidth="60ch"
+        "& code" fontFamily="var(--jx-font-mono)" color="var(--jx-tag)"
+    }
+    h1 jx-field
+    p "One row of a settings panel: a label, the control it names, and the sentence under both. The row mints its own ids and hands them to the control as labelledby, and as describedby when the help line has something in it — the Visible row below has no sentence, so its box is named and described by nothing. Nothing on this page writes an id."
+    h2 "A row per control"
+    div {
+        style display=flex flexDirection=column maxWidth="420px" margin="0 0 var(--jx-space-5)"
+        jx-field {
+            $props label=Title description="Shown in the Library and in the browser tab."
+            jx-textfield {
+                $props placeholder=Untitled
+            }
+        }
+        jx-field {
+            $props label=Columns description="Between 1 and 12."
+            jx-number-field {
+                $props min="1" max="12" step="1" stepper=#true value="3"
+            }
+        }
+        jx-field {
+            $props label=Visible
+            jx-checkbox {
+                $props checked=#true
+            }
+        }
+        jx-field {
+            $props label=Minify description="Strips whitespace from the built CSS and JavaScript."
+            jx-switch
+        }
+    }
+    h2 "Required, invalid and warning"
+    p "The required mark is drawn in content with an empty alt string, so it never reaches the control's accessible name. Invalid tints the label and the sentence; warning tints the label alone."
+    div {
+        style display=flex flexDirection=column maxWidth="420px" margin="0 0 var(--jx-space-5)"
+        jx-field {
+            $props label=Slug required=#true description="The path this page is published at."
+            jx-textfield {
+                $props value=about
+            }
+        }
+        jx-field {
+            $props {
+                label Slug
+                required #true
+                invalid #true
+                description "A slug cannot contain a space."
+            }
+            jx-textfield {
+                $props value="about us" invalid=#true
+            }
+        }
+        jx-field {
+            $props {
+                label "Alt text"
+                warning #true
+                description "An image with no alt text is skipped by a screen reader."
+            }
+            jx-textfield {
+                $props placeholder="Describe the image"
+            }
+        }
+    }
+    h2 Spanned
+    p "span collapses the row to one column: the label sits above the control and reads from the left. It is the shape a long label or a wide control needs."
+    div {
+        style display=flex flexDirection=column maxWidth="420px" margin="0 0 var(--jx-space-5)"
+        jx-field {
+            $props {
+                span #true
+                label "Description used by search engines"
+                description "Around 155 characters. Longer is truncated in the result."
+            }
+            jx-textfield {
+                $props multiline=#true rows="3" placeholder="A sentence about this page"
+            }
+        }
+    }
+    h2 "Slotted help, and a native control"
+    p "Anything slotted into help replaces the description rather than stacking with it. A native control slotted straight in is the one case the row cannot name: nothing in its definition observes labelledby, so it must carry its own aria-labelledby."
+    div {
+        style display=flex flexDirection=column maxWidth="420px"
+        jx-field {
+            $props label=Selector description="This sentence is replaced by the slotted one."
+            jx-textfield {
+                $props mono=#true value="main > .card"
+            }
+            span slot=help {
+                - "Any selector "
+                code querySelector
+                - " accepts."
+            }
+        }
+        jx-field {
+            $props label=Language
+            select aria-label=Language {
+                option English
+                option Português
+            }
+        }
+    }
+}

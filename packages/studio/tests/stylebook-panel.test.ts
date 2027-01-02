@@ -99,7 +99,7 @@ const stageHosts = new Map<string, HTMLElement>();
 let standingStage: CanvasStageHandle | null = null;
 
 /* The two geometry helpers stay mocks — this suite is about the catalogue, not the pan maths — but
-   the ARTBOARDS are real now, drawn by `surfaces/canvas-stage.json` through the same seam
+   the ARTBOARDS are real now, drawn by `surfaces/canvas-stage.jxn` through the same seam
    `canvas-render.ts` uses. A hand-rolled `{ element, canvas }` pair would no longer prove anything:
    the whole point of the conversion is that the boards come from the stage document. */
 const applyTransform = mock((_surface: CanvasSurface) => {});

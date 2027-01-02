@@ -1,0 +1,149 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioDialog
+$description "Studio's confirm, save-or-discard and prompt dialogs: one jx-dialog whose body is projected from the adapter's scope. `message` is a sentence; `choice` is a `jx-select` over the options; `field` is the prompt's jx-textfield with its refusal. The four answers call the host's functions, and the host decides when the dialog closes."
+$props {
+    headline (ref)"#/state/headline"
+    confirmLabel (ref)"#/state/confirmLabel"
+    secondaryLabel (ref)"#/state/secondaryLabel"
+    cancelLabel (ref)"#/state/cancelLabel"
+    destructive (ref)"#/state/destructive"
+    size (ref)"#/state/size"
+}
+
+jx-dialog headline="${state.headline}" confirm-label="${state.confirmLabel}" secondary-label="${state.secondaryLabel || null}" cancel-label="${state.cancelLabel}" part=dialog-host {
+    (fn)onconfirm {
+        - {
+            operator call
+            target (ref)"#/state/confirm"
+            (array)value
+        }
+    }
+    (fn)onsecondary {
+        - {
+            operator call
+            target (ref)"#/state/secondary"
+            (array)value
+        }
+    }
+    (fn)oncancel {
+        - {
+            operator call
+            target (ref)"#/state/cancel"
+            (array)value
+        }
+    }
+    (fn)onclose {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    style {
+        "& [part=\"message\"]" {
+            $description "The one part of a dialog that is text rather than interface, so it opts back in to selection. The root sets `user-select: none` and `styles/tokens.jxn` restates it on every `dialog`, so the headline, the labels and the buttons around this sentence stay unselectable; a message is often the thing a reader copies into a search or a bug report."
+            margin "0 0 var(--jx-space-3)"
+            userSelect text
+        }
+        "& [part=\"message\"]:last-child" margin="0"
+        "& [part=\"island\"] > p, & [part=\"island\"] > span, & [part=\"island\"] > strong, & [part=\"island\"] > em, & [part=\"island\"] > code" {
+            $description #"The island's own prose is the message's other form — a body richer than a sentence, written straight into the island from a lit template (studio-ui-guidelines.md §9.4) — so it is selectable for the same reason `[part="message"]` is. The opt-in stops at those children because the island is ALSO the mount point for a whole document: the Open Grid picker and Push Schema's plan put their surfaces here, and `user-select` inherits, so a rule on the island itself would hand selection to every heading, source row and button they draw, which is the interface the policy exists to keep unselectable. A mounted surface roots a `div`; a message writes paragraphs and text-level spans, so the two forms are told apart by the child that arrives."#
+            userSelect text
+        }
+        "& [part=\"island\"]:empty" display=none
+        "& [part=\"message-slot\"], & [part=\"choice-slot\"], & [part=\"field-slot\"]" {
+            display contents
+        }
+        "& [part=\"choice-row\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            margin "0 0 var(--jx-space-3)"
+        }
+        "& [part=\"choice-label\"]" fontSize="var(--jx-text-sm)" color="var(--jx-fg-dim)"
+        "& jx-textfield" width="100%"
+    }
+    div part=message-slot role=none $switch=(ref)"#/state/hasMessage" {
+        .cases {
+            "true" {
+                p part=message "${state.message}"
+            }
+        }
+    }
+    div part=island
+    div part=choice-slot role=none $switch=(ref)"#/state/hasChoice" {
+        .cases {
+            "true" {
+                div part=choice-row {
+                    span part=choice-label "${state.choiceLabel}"
+                    jx-select part=choice {
+                        $props {
+                            label (ref)"#/state/choiceLabel"
+                            options (ref)"#/state/options"
+                            value (ref)"#/state/chosen"
+                        }
+                        (fn)onchange {
+                            - {
+                                operator call
+                                target (ref)"#/state/pick"
+                                value {
+                                    - (ref)"event#/target/value"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    div part=field-slot role=none $switch=(ref)"#/state/hasField" {
+        .cases {
+            "true" {
+                jx-textfield part=field $description="The prompt's one field. `multiline` is what makes it a paste box rather than a line: an import the author copied out of a `_redirects` file is column-aligned, so it also asks for `mono`. A multiline field takes Enter as a newline, which is why the Enter-confirms handler below is guarded on it — a paste box whose second line submits the dialog cannot be typed into." {
+                    $props {
+                        label (ref)"#/state/headline"
+                        value (ref)"#/state/value"
+                        placeholder (ref)"#/state/placeholder"
+                        invalid (ref)"#/state/invalid"
+                        error (ref)"#/state/error"
+                        multiline (ref)"#/state/multiline"
+                        rows (ref)"#/state/rows"
+                        mono (ref)"#/state/mono"
+                    }
+                    (fn)oninput {
+                        - {
+                            operator call
+                            target (ref)"#/state/input"
+                            value {
+                                - (ref)"event#/target/value"
+                            }
+                        }
+                    }
+                    (fn)onkeydown {
+                        - {
+                            $switch (ref)"#/state/singleLine"
+                            cases {
+                                "true" {
+                                    - {
+                                        $switch (ref)"event#/key"
+                                        cases {
+                                            Enter {
+                                                - preventDefault=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/confirm"
+                                                    (array)value
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

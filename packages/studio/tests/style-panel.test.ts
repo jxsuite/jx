@@ -21,7 +21,6 @@ import {
   resetWorkspaceWithTab,
   topDialog,
 } from "./harness";
-import { readFileSync } from "node:fs";
 import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as storeActual from "../src/store";
@@ -30,6 +29,7 @@ import { getNestedStyle, isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 import { shell } from "../src/shell";
 import cssMeta from "../data/css-meta.json";
+import { readDocument } from "./surface-files";
 
 // Make debounced style commits synchronous so an `input` handler commits without a real timer.
 void mock.module("../src/store", () => ({
@@ -581,11 +581,9 @@ describe("base style rows", () => {
     const display = row(c, "display")!;
     expect(display.querySelector(':scope > [part="row-label"] > [part="row-name"]')).not.toBeNull();
     expect(display.querySelector('[part="label"][title="display"]')).toBeNull();
-    const surface: unknown = JSON.parse(
-      readFileSync(new URL("../src/surfaces/style-panel.json", import.meta.url), "utf8"),
-    );
+    const surface: unknown = readDocument("style-panel");
     if (!isJsonObject(surface) || !isJsonObject(surface.style)) {
-      throw new TypeError("style-panel.json has no style object");
+      throw new TypeError("style-panel.jxn has no style object");
     }
     expect(Object.keys(surface.style)).toContain('& [part="rows"] > [part="row"]');
     const rows = [...c.querySelectorAll('[part="row"]')].filter(

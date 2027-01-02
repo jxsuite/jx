@@ -66,7 +66,7 @@ const painted: HTMLElement[] = [];
 /**
  * Mount the tab and let both documents settle.
  *
- * Two land here — the tab's own (`surfaces/style-panel.json`) and the Target Line's inside it,
+ * Two land here — the tab's own (`surfaces/style-panel.jxn`) and the Target Line's inside it,
  * announced through `onNodeCreated` — so the band a `[part="warning-text"]` names is two mounts
  * deep and needs more turns than a lit render.
  */

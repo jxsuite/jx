@@ -5,7 +5,7 @@
  * `slash-menu.json` is the markup, the ARIA and the style; `editor/slash-menu.ts` is the flow —
  * which commands are on offer, what the filter matches, which row is active and what a pick does.
  *
- * **It is a listbox, and it is deliberately not `surfaces/menu.json`.** Every other Studio menu is
+ * **It is a listbox, and it is deliberately not `surfaces/menu.jxn`.** Every other Studio menu is
  * that surface, and studio-ui-guidelines.md §12.5 makes a second list of actions a defect — but the
  * two differ on the one thing a menu cannot give up. `jx-menu` owns the keyboard: showing it moves
  * the caret onto its first row, which is the whole point of a roving-focus menu. This panel filters
@@ -41,7 +41,7 @@ import { clearLayerSlot, getLayerSlot } from "../ui/layers";
 import { whenOwnReady } from "../ui/own-ready";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
-import slashMenuDoc from "./slash-menu.json";
+import slashMenuDoc from "./slash-menu.jxn?document";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
 

@@ -1,0 +1,80 @@
+/- kdl-version 2
+$layout "./layouts/docs.jxn"
+$head {
+    meta name=description content="Jx Suite documentation: build visually with Jx Studio, learn the Jx framework, and extend it with your own packages."
+}
+
+$element .title="Documentation · Jx Suite" {
+    article {
+        style maxWidth="720px"
+        h1 Documentation
+        p "Jx Suite is a visual site builder, a serializable component format, and a static-site compiler, working on plain files you own. Pick a section to get going."
+        div {
+            style display=grid gap="1rem" marginTop="2rem"
+            a href="/docs/start/" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid var(--color-border)"
+                    borderRadius "10px"
+                    textDecoration none
+                    :hover backgroundColor="var(--color-bg-surface)"
+                }
+                strong "Start here" {
+                    style color="var(--color-text-primary)"
+                }
+                p "Install Jx Studio and publish your first site." {
+                    style color="var(--color-text-secondary)" margin="0.375rem 0 0"
+                }
+            }
+            a href="/docs/studio/" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid var(--color-border)"
+                    borderRadius "10px"
+                    textDecoration none
+                    :hover backgroundColor="var(--color-bg-surface)"
+                }
+                strong Studio {
+                    style color="var(--color-text-primary)"
+                }
+                p "The visual builder: editing, design, logic, and publishing." {
+                    style color="var(--color-text-secondary)" margin="0.375rem 0 0"
+                }
+            }
+            a href="/docs/framework/" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid var(--color-border)"
+                    borderRadius "10px"
+                    textDecoration none
+                    :hover backgroundColor="var(--color-bg-surface)"
+                }
+                strong Framework {
+                    style color="var(--color-text-primary)"
+                }
+                p "The serializable document format Studio writes: components, state, styling, and the site build." {
+                    style color="var(--color-text-secondary)" margin="0.375rem 0 0"
+                }
+            }
+            a href="/docs/extending/" {
+                style {
+                    display block
+                    padding "1.25rem"
+                    border "1px solid var(--color-border)"
+                    borderRadius "10px"
+                    textDecoration none
+                    :hover backgroundColor="var(--color-bg-surface)"
+                }
+                strong Extending {
+                    style color="var(--color-text-primary)"
+                }
+                p "Write extensions, embed Studio, and integrate your own backend." {
+                    style color="var(--color-text-secondary)" margin="0.375rem 0 0"
+                }
+            }
+        }
+    }
+}

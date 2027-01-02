@@ -14,7 +14,6 @@
  * checked against both.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import {
   countProvenance,
   provenanceMarks,
@@ -25,6 +24,7 @@ import {
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { ProvenanceState } from "../src/panels/provenance";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+import { documentText, readDocument } from "./surface-files";
 
 describe("what a chip reads", () => {
   test("set says nothing — the dot is the whole statement", () => {
@@ -85,9 +85,7 @@ describe("where the chip's shape decisions went", () => {
    */
   test("both inspector documents switch the chip on a word, and only draw one when there is one", async () => {
     for (const surface of ["style-panel", "properties-panel"]) {
-      const json = await Bun.file(
-        new URL(`../src/surfaces/${surface}.json`, import.meta.url),
-      ).text();
+      const json = documentText(`${surface}`);
       const doc: JsonValue = JSON.parse(json);
       const slot = findPart(doc, "chip-slot");
       expect(slot, `${surface}.json draws no chip slot`).not.toBeNull();
@@ -128,7 +126,7 @@ describe("counting", () => {
     expect(countProvenance(states)).toEqual({ bound: 1, inherited: 1, mixed: 0, set: 2 });
     // A tally with nothing informative in it says so, which is what the heading it feeds draws
     // Instead of a row of dots. `hasProvenance` used to answer this for a lit helper that no longer
-    // Exists: the Style tab's section heading is a document (`surfaces/style-panel.json`) and
+    // Exists: the Style tab's section heading is a document (`surfaces/style-panel.jxn`) and
     // Projects the marks and the sentence, so the sentence IS the emptiness test.
     expect(provenanceSummaryText(countProvenance(["default", "default"]))).toBe("nothing set");
   });
@@ -185,9 +183,7 @@ describe("provenanceMarks", () => {
 
 /** One surface document's `style` object. */
 function surfaceStyle(name: string): Record<string, JsonValue> {
-  const doc: unknown = JSON.parse(
-    readFileSync(new URL(`../src/surfaces/${name}.json`, import.meta.url), "utf8"),
-  );
+  const doc: unknown = readDocument(`${name}`);
   if (!isJsonObject(doc) || !isJsonObject(doc.style)) {
     throw new TypeError(`${name}.json has no style object`);
   }

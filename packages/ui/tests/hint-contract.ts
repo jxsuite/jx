@@ -372,7 +372,7 @@ export function describeHint(
     test("the hint's slot generates no box, and the tip is registered before the button", () => {
       const doc = documents[tag]!;
       expect(getNestedStyle(doc.style, '& > [part="tooltip"]')?.["display"]).toBe("contents");
-      expect(JSON.stringify(doc.$elements)).toContain("./jx-tooltip.json");
+      expect(JSON.stringify(doc.$elements)).toContain("./jx-tooltip.jxn");
       /* `defineElement` is awaited per document, and an element registered before a dependency it
          renders gets an HTMLUnknownElement child instead. */
       const order = Object.keys(documents);

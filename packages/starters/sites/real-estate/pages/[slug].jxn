@@ -11,7 +11,7 @@ $element .title="${state.listing.data.Title} — Northshore Realty" {
             contentType listings
             field slug
             id (ref)"#/$params/slug"
-            $src "@jxsuite/parser/ContentEntry.class.json"
+            $src "@jxsuite/parser/ContentEntry.class.jxn"
         }
     }
     div {

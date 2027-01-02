@@ -1,29 +1,28 @@
 ---
-title: "Terms of Service — Jx Suite"
+title: Terms of Service — Jx Suite
 $head:
   - tagName: meta
     attributes:
       name: description
-      content: "The terms between you and Avunu LLC for jxsuite.com, the hosted Jx studio at studio.jxsuite.com, and the Jx Studio Cloud subscription."
+      content: The terms between you and Avunu LLC for jxsuite.com, the hosted Jx studio at studio.jxsuite.com, and the Jx Studio Cloud subscription.
   - tagName: meta
     attributes:
-      property: "og:title"
-      content: "Jx Suite Terms of Service"
+      property: og:title
+      content: Jx Suite Terms of Service
   - tagName: meta
     attributes:
-      property: "og:description"
-      content: "Your account, your content, the subscription, and what each of us can expect of the other."
+      property: og:description
+      content: Your account, your content, the subscription, and what each of us can expect of the other.
   - tagName: meta
     attributes:
       name: robots
-      content: "index, follow"
+      content: index, follow
 $elements:
-  - "$ref": "../components/section-label.json"
+  - $ref: ../components/section-label.jxn
 ---
 
 ::::div{style.padding="clamp(4rem, 8vw, 6rem) var(--gutter) clamp(3rem, 6vw, 4rem)"}
 :::div{style.maxWidth="46rem" style.margin="0 auto"}
-
 ::section-label{props.text="Legal"}
 
 # Terms of Service
@@ -41,7 +40,7 @@ The Jx Studio desktop app, the `jx` command-line tools and the `@jxsuite/*` pack
 
 ## 2. Your account
 
-You sign in to Jx Cloud with your GitHub account, and your Jx Cloud account is tied to it. You must be at least 16 years old and able to enter a binding contract. Keep your GitHub account secure: anything done through your session is treated as done by you. Tell us at [support@jxsuite.com](mailto:support@jxsuite.com) if you believe your account has been used without your permission.
+You sign in to Jx Cloud with your GitHub account, and your Jx Cloud account is tied to it. You must be at least 16 years old and able to enter a binding contract. Keep your GitHub account secure: anything done through your session is treated as done by you. Tell us at <support@jxsuite.com> if you believe your account has been used without your permission.
 
 ## 3. Your content
 
@@ -90,7 +89,7 @@ New subscribers may receive one free trial per GitHub account, of the length sho
 
 ### 6.4 Renewal and cancellation
 
-A subscription renews automatically every month until you cancel it. You can cancel at any time from **Preferences › Accounts** in the studio, which opens the billing portal, or by writing to [support@jxsuite.com](mailto:support@jxsuite.com). Cancellation takes effect at the end of the period you have already paid for, and you keep access until then.
+A subscription renews automatically every month until you cancel it. You can cancel at any time from **Preferences › Accounts** in the studio, which opens the billing portal, or by writing to <support@jxsuite.com>. Cancellation takes effect at the end of the period you have already paid for, and you keep access until then.
 
 ### 6.5 Failed payments
 
@@ -98,7 +97,7 @@ If a renewal payment fails, we retry it for up to two weeks and you keep access 
 
 ### 6.6 Refunds
 
-Payments are non-refundable except where the law requires otherwise or we decide to refund at our discretion. If something has gone wrong with a charge, write to [support@jxsuite.com](mailto:support@jxsuite.com). Disputing a charge with your bank ends the subscription at once while the dispute is resolved.
+Payments are non-refundable except where the law requires otherwise or we decide to refund at our discretion. If something has gone wrong with a charge, write to <support@jxsuite.com>. Disputing a charge with your bank ends the subscription at once while the dispute is resolved.
 
 ### 6.7 Price changes
 
@@ -120,7 +119,7 @@ Jx Cloud will change as Jx Suite does. We may add, change or remove features. If
 
 ## 8. Ending your use
 
-You can stop using Jx Cloud whenever you like, and ask us to delete your account at [privacy@jxsuite.com](mailto:privacy@jxsuite.com). We may suspend or end your access if you break these terms, if the law requires it, or if continuing would expose us or others to harm; where it is reasonable to, we will tell you first and give you the chance to put it right. If we end Jx Cloud for everyone, we will give at least 30 days' notice and refund any period you have paid for and not used.
+You can stop using Jx Cloud whenever you like, and ask us to delete your account at <privacy@jxsuite.com>. We may suspend or end your access if you break these terms, if the law requires it, or if continuing would expose us or others to harm; where it is reasonable to, we will tell you first and give you the chance to put it right. If we end Jx Cloud for everyone, we will give at least 30 days' notice and refund any period you have paid for and not used.
 
 Your repositories stay on GitHub whatever happens to your Jx Cloud account. Commit your work: changes you have not committed live only in the cloud working tree, and are deleted with your account.
 
@@ -156,8 +155,7 @@ If a court finds part of these terms unenforceable, the rest still applies. Not 
 
 **Avunu LLC** 948 E Philadelphia St, York Pennsylvania 17403, United States
 
-**Support and billing:** [support@jxsuite.com](mailto:support@jxsuite.com)\
-**Privacy:** [privacy@jxsuite.com](mailto:privacy@jxsuite.com)
-
+**Support and billing:** <support@jxsuite.com>\
+**Privacy:** <privacy@jxsuite.com>
 :::
 ::::

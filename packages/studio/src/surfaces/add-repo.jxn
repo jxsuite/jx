@@ -1,0 +1,498 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioAddRepo
+$description "The repository picker: every repository the platform's account link can reach, narrowed by name and account, and — once one is chosen — the folders it holds a project.json in, so a project that lives in a subfolder opens as itself. Two flows share it — Add existing repository, and Open Project on a platform whose projects ARE repositories — so the headline and the primary answer are state rather than text. A `jx-dialog`, so the platform owns modality, Escape, focus restoration and the backdrop. Choosing is two steps now, a repository and then its folder, so the dialog has a confirming button again; a double-click on a row still opens it in one gesture when the folder is unambiguous. Nothing here knows what `not_jx_project` means, which permission counts as write, which folder to preselect or that a Jx-tagged repository sorts first — `new-project/add-repo-modal.ts` keeps the listing, the ordering, the scan and the adoption, and hands over rows that are already strings and booleans."
+$props {
+    headline (ref)"#/state/title"
+    confirmLabel (ref)"#/state/confirmLabel"
+    confirmLoading (ref)"#/state/confirmLoading"
+    confirmDisabled (ref)"#/state/confirmDisabled"
+    cancelLabel Cancel
+    size xl
+}
+
+jx-dialog part=add-repo {
+    (fn)onconfirm {
+        - {
+            operator call
+            target (ref)"#/state/confirm"
+            (array)value
+        }
+    }
+    (fn)oncancel {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    (fn)onclose {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    style {
+        $description "The dialog is wide enough for two panes — the repositories on the left, the chosen repository's projects on the right — and the PANES scroll, never the dialog: `jx-dialog` pins its header and footer and scrolls its body, and this surface turns the body into a column the picker fills, so the filter above the lists, the summary under them and the access footer at the bottom all stay on screen however long a list is. That is what retired the two scrollbars the old picker drew side by side, its own 320px list inside a dialog that also scrolled. Below 40rem the panes stack."
+        "& > [part=\"dialog\"] > [part=\"body\"]" {
+            $description "The kit's body scrolls by default; here the picker is the body's only child and does its own scrolling inside two panes, so the body becomes the column it fills."
+            display flex
+            flexDirection column
+            overflow hidden
+        }
+        "& [part=\"picker\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            flex "0 1 30rem"
+            minHeight "0"
+            containerType inline-size
+            containerName add-repo
+        }
+        "& [part=\"toolbar\"]" display=flex alignItems=center gap="var(--jx-space-2)" flex=none
+        "& [part=\"filter\"]" flex="1 1 auto" minWidth="0"
+        "& [part=\"owner\"]" flex="0 0 12rem"
+        "& [part=\"owner-slot\"], & [part=\"list-slot\"], & [part=\"detail-slot\"], & [part=\"locations-slot\"], & [part=\"failure-slot\"], & [part=\"access-slot\"], & [part=\"tag-slot\"], & [part=\"private-slot\"]" {
+            display contents
+        }
+        "& [part=\"panes\"]" {
+            display grid
+            gridTemplateColumns "minmax(0, 1fr) minmax(0, 1fr)"
+            gap "var(--jx-space-3)"
+            flex "1 1 auto"
+            minHeight "0"
+        }
+        "& [part=\"repos\"], & [part=\"detail\"]" {
+            $description "Each pane is a framed box of its own height that scrolls its own content, so choosing a repository far down the list never scrolls its projects out of view."
+            display flex
+            flexDirection column
+            minHeight "0"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            overflow hidden
+        }
+        "& [part=\"repo-list\"]" {
+            flex "1 1 auto"
+            minHeight "0"
+            overflowY auto
+            padding "var(--jx-space-1)"
+        }
+        "& [part=\"location-list\"]" margin="0 calc(-1 * var(--jx-space-2))"
+        "& [part=\"detail-body\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            flex "1 1 auto"
+            minHeight "0"
+            overflowY auto
+            padding "var(--jx-space-3)"
+        }
+        "& [part=\"detail-head\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            flex none
+            minWidth "0"
+        }
+        "& [part=\"detail-name\"]" {
+            fontWeight "600"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"detail-meta\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"folder-row\"]" flex=none
+        "& [part=\"repo\"] [part=\"description\"], & [part=\"location\"] [part=\"description\"]" {
+            $description "The note gives way before the name does: a repository is found by its name, and a branch or a path cut short is still recognisable where a name cut short is not."
+            flexShrink "4"
+        }
+        "& [part=\"badges\"]" display=inline-flex gap="var(--jx-space-1)"
+        "& [part=\"badge\"]" {
+            padding "0 var(--jx-space-2)"
+            border "1px solid currentColor"
+            borderRadius "var(--jx-radius-lg)"
+            fontSize "var(--jx-text-xs)"
+            opacity "0.8"
+        }
+        "& [part=\"empty\"], & [part=\"note\"]" {
+            margin "0"
+            padding "var(--jx-space-4) var(--jx-space-3)"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"note\"]" padding="0"
+        "& [part=\"summary\"]" {
+            $description "What confirming will do, in words: which repository, which folder, which branch. Polite and live, because the arrows in both fields change it without moving focus, and this is how a reader who cannot see the panes hears where they are."
+            margin "0"
+            flex none
+            minHeight "var(--jx-leading-md)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"install\"], & [part=\"access-link\"]" {
+            color "var(--accent)"
+            textDecoration underline
+        }
+        "& [part=\"failure\"]" {
+            $description #"The refusal from the last adoption, said above the footer the reader is still looking at, because the panes survive it: a folder with no readable project.json is a fact about that folder, and the rest are still on offer. It is `failure` rather than `error` because `jx-textfield` draws a `[part="error"]` of its own inside this same tree."#
+            margin "0"
+            flex none
+            fontSize "var(--jx-text-md)"
+            color "var(--danger)"
+        }
+        "& [part=\"access\"]" {
+            $description "The listing is bounded by what the Jx Suite GitHub App was granted, so the dialog always offers a way out of that boundary rather than only saying the list is short. `center`, not `baseline`: a small kit button exports no baseline (surface-baseline-rows.test.ts)."
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "var(--jx-space-2)"
+            flex none
+            paddingTop "var(--jx-space-3)"
+            borderTop "1px solid var(--border)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"access-note\"]" flex="1 1 auto"
+        "& [part=\"access-links\"]" display=flex flexWrap=wrap gap="var(--jx-space-3)"
+        "@container add-repo (max-width: 40rem)" {
+            "& [part=\"panes\"]" {
+                gridTemplateColumns "minmax(0, 1fr)"
+                gridTemplateRows "minmax(0, 1fr) minmax(0, 1fr)"
+            }
+            "& [part=\"owner\"]" flexBasis="9rem"
+        }
+    }
+    div part=picker {
+        div part=toolbar {
+            jx-textfield part=filter {
+                $props {
+                    label "Filter repositories"
+                    placeholder "Filter repositories…"
+                    type search
+                    size sm
+                    value (ref)"#/state/filter"
+                }
+                (fn)oninput {
+                    - {
+                        operator call
+                        target (ref)"#/state/setFilter"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+                (fn)onkeydown {
+                    - {
+                        $switch (ref)"event#/key"
+                        cases {
+                            ArrowDown {
+                                - preventDefault=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/move"
+                                    value {
+                                        - 1
+                                    }
+                                }
+                            }
+                            ArrowUp {
+                                - preventDefault=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/move"
+                                    value {
+                                        - -1
+                                    }
+                                }
+                            }
+                            Enter {
+                                - preventDefault=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/confirm"
+                                    (array)value
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            div part=owner-slot role=none $switch=(ref)"#/state/hasOwners" {
+                style display=contents
+                .cases {
+                    "true" {
+                        jx-select part=owner {
+                            $props {
+                                label Account
+                                size sm
+                                options (ref)"#/state/owners"
+                                value (ref)"#/state/owner"
+                            }
+                            (fn)onchange {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/setOwner"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=panes {
+            section part=repos aria-label=Repositories {
+                div part=list-slot role=none $switch=(ref)"#/state/listState" {
+                    style display=contents
+                    .cases {
+                        loading {
+                            p part=empty "Loading repositories…"
+                        }
+                        empty-filter {
+                            p part=empty "No repositories match the filter."
+                        }
+                        empty-write {
+                            p part=empty "Repositories you can write to are listed here. Widen the Jx Suite GitHub App's repository access below, or ask a repository admin for write access."
+                        }
+                        empty-install {
+                            p part=empty {
+                                span "Repositories the Jx Suite GitHub App can reach are listed here. "
+                                a part=install href="${state.installUrl}" target=_blank rel=noreferrer "Install the Jx Suite GitHub App"
+                                span " to grant repository access, then use Refresh below."
+                            }
+                        }
+                        empty-none {
+                            p part=empty "Repositories the Jx Suite GitHub App can reach are listed here. Install the App, or widen its repository access, and try again."
+                        }
+                        listed {
+                            jx-listbox part=repo-list id=add-repo-repos {
+                                $props label=Repositories active="${state.activeRepoId}"
+                                (fn)onselect description="One handler for every row, because a row's `select` bubbles; its detail is the row's value, the repository's full name." {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/select"
+                                        value {
+                                            - (ref)"event#/detail"
+                                        }
+                                    }
+                                }
+                                $array items=(ref)"#/state/rows" key=(ref)"$map/item/fullName" {
+                                    jx-option part=repo id="${$map.item.id}" data-repo="${$map.item.fullName}" title="${$map.item.fullName}" {
+                                        $props {
+                                            value (ref)"$map/item/fullName"
+                                            label (ref)"$map/item/fullName"
+                                            description (ref)"$map/item/meta"
+                                        }
+                                        (fn)ondblclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/openRepo"
+                                                value {
+                                                    - (ref)"$map/item/fullName"
+                                                }
+                                            }
+                                        }
+                                        span part=badges slot=end {
+                                            span part=tag-slot role=none $switch=(ref)"$map/item/isJx" {
+                                                style display=contents
+                                                .cases {
+                                                    "true" {
+                                                        span part=badge Jx
+                                                    }
+                                                }
+                                            }
+                                            span part=private-slot role=none $switch=(ref)"$map/item/isPrivate" {
+                                                style display=contents
+                                                .cases {
+                                                    "true" {
+                                                        span part=badge private
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            section part=detail aria-label=Project {
+                div part=detail-slot role=none $switch=(ref)"#/state/hasDetail" {
+                    style display=contents
+                    .cases {
+                        "false" {
+                            p part=empty "Choose a repository to see the Jx projects it holds and pick the one to open."
+                        }
+                        "true" {
+                            div part=detail-body {
+                                div part=detail-head {
+                                    span part=detail-name "${state.detailName}"
+                                    span part=detail-meta "${state.detailMeta}"
+                                }
+                                jx-field part=folder-row {
+                                    $props {
+                                        span #true
+                                        label "Project Folder"
+                                        description (ref)"#/state/folderHelp"
+                                        invalid (ref)"#/state/folderInvalid"
+                                    }
+                                    jx-textfield part=folder {
+                                        $props {
+                                            placeholder "Repository root"
+                                            size sm
+                                            mono #true
+                                            value (ref)"#/state/folder"
+                                            invalid (ref)"#/state/folderInvalid"
+                                            error (ref)"#/state/folderError"
+                                        }
+                                        (fn)oninput {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/setFolder"
+                                                value {
+                                                    - (ref)"event#/target/value"
+                                                }
+                                            }
+                                        }
+                                        (fn)onkeydown {
+                                            - {
+                                                $switch (ref)"event#/key"
+                                                cases {
+                                                    ArrowDown {
+                                                        - preventDefault=#true
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/moveLocation"
+                                                            value {
+                                                                - 1
+                                                            }
+                                                        }
+                                                    }
+                                                    ArrowUp {
+                                                        - preventDefault=#true
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/moveLocation"
+                                                            value {
+                                                                - -1
+                                                            }
+                                                        }
+                                                    }
+                                                    Enter {
+                                                        - preventDefault=#true
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/confirm"
+                                                            (array)value
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                div part=locations-slot role=none $switch=(ref)"#/state/detailState" {
+                                    style display=contents
+                                    .cases {
+                                        loading {
+                                            p part=note "Looking for project files…"
+                                        }
+                                        listed {
+                                            jx-listbox part=location-list id=add-repo-locations {
+                                                $props {
+                                                    label "Projects in this repository"
+                                                    active "${state.activeLocationId}"
+                                                }
+                                                (fn)onselect {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/pickLocation"
+                                                        value {
+                                                            - (ref)"event#/detail"
+                                                        }
+                                                    }
+                                                }
+                                                $array items=(ref)"#/state/locations" key=(ref)"$map/item/dir" {
+                                                    jx-option part=location id="${$map.item.id}" data-dir="${$map.item.dir}" title="${$map.item.path}" {
+                                                        $props {
+                                                            value (ref)"$map/item/dir"
+                                                            label (ref)"$map/item/label"
+                                                            description (ref)"$map/item/path"
+                                                        }
+                                                        (fn)ondblclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/confirm"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        jx-icon slot=icon {
+                                                            $props name=folder
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        empty {
+                                            p part=note "No folder in this repository holds a project file yet. Name one above if it does, or create a new project instead."
+                                        }
+                                        unlisted {
+                                            p part=note "Name the folder that holds the project's project.jxn or project.json, or leave the field empty to open the repository root."
+                                        }
+                                        failed {
+                                            p part=note "Studio couldn't list this repository's projects. Name the folder that holds the project file instead."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        p part=summary aria-live=polite "${state.summary}"
+        div part=failure-slot role=none $switch=(ref)"#/state/hasFailure" {
+            style display=contents
+            .cases {
+                "true" {
+                    p part=failure "${state.failure}"
+                }
+            }
+        }
+        div part=access-slot role=none $switch=(ref)"#/state/hasAccess" {
+            style display=contents
+            .cases {
+                "true" {
+                    div part=access {
+                        span part=access-note "Missing a repository? Grant the Jx Suite GitHub App access to more of them:"
+                        span part=access-links {
+                            $array items=(ref)"#/state/access" key=(ref)"$map/item/url" {
+                                a part=access-link href="${$map.item.url}" target=_blank rel=noreferrer title="${$map.item.title}" "${$map.item.label}"
+                            }
+                        }
+                        jx-button part=refresh {
+                            $props {
+                                size sm
+                                disabled (ref)"#/state/refreshDisabled"
+                                loading (ref)"#/state/loading"
+                                hint (ref)"#/state/refreshHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/refresh"
+                                    (array)value
+                                }
+                            }
+                            span Refresh
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

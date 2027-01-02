@@ -3,7 +3,7 @@ title: "Rivertown Foundation — Neighbors helping neighbors"
 state:
   programs:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: programs
     sort:
       field: order

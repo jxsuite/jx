@@ -1,12 +1,12 @@
 /**
  * Tests for src/services/context-resolver.ts — generic `#/$context/` pointer resolution: plain
  * walks, `{@param}` substitution, the `$formats` virtual root, and a regression suite pinning the
- * `content` enum refs shipped in the real ContentCollection.class.json.
+ * `content` enum refs shipped in the real ContentCollection.class.jxn.
  */
 import { describe, expect, test } from "bun:test";
 import { resolveContextPointer } from "../src/services/context-resolver";
-import contentCollectionClass from "@jxsuite/parser/ContentCollection.class.json";
-import { isJsonObject } from "@jxsuite/schema/guards";
+import contentCollectionClass from "@jxsuite/parser/ContentCollection.class.jxn?document";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 
 const projectConfig = {
@@ -128,9 +128,20 @@ describe("$formats virtual root", () => {
   });
 });
 
-// ─── Regression: ContentCollection.class.json enum refs ──────────────────────
+// ─── Regression: ContentCollection.class.jxn enum refs ──────────────────────
 
-const classParams = contentCollectionClass.$defs.parameters;
+/** The `$ref` the class's parameter takes its choices from, through the keys between `type` and it. */
+function enumRef(param: string, ...path: string[]): string {
+  const text = JSON.stringify(contentCollectionClass.$defs?.parameters);
+  let node: JsonValue = JSON.parse(text);
+  for (const key of [param, "type", ...path, "enum", "$ref"]) {
+    node = (isJsonObject(node) ? node[key] : undefined) ?? null;
+  }
+  if (!isString(node)) {
+    throw new TypeError(`${param} takes its choices from no $ref`);
+  }
+  return node;
+}
 
 /** The keys an enum consumer offers for a resolved object; anything else fails the test. */
 function enumChoices(resolved: JsonValue | undefined): string[] {
@@ -140,9 +151,9 @@ function enumChoices(resolved: JsonValue | undefined): string[] {
   return Object.keys(resolved);
 }
 
-describe("ContentCollection.class.json enum refs (descriptor regression)", () => {
+describe("ContentCollection.class.jxn enum refs (descriptor regression)", () => {
   test("contentType enum ref resolves to the project content type keys", () => {
-    const ref = classParams.contentType.type.enum.$ref;
+    const ref = enumRef("contentType");
     expect(ref).toBe("#/$context/content");
     const resolved = resolveContextPointer(ref, { projectConfig });
     // Enum consumers apply Object.keys to object results — same choices as before
@@ -151,7 +162,7 @@ describe("ContentCollection.class.json enum refs (descriptor regression)", () =>
 
   test("filter/sort field enum refs resolve the selected content type's properties", () => {
     for (const param of ["filter", "sort"] as const) {
-      const ref = classParams[param].type.items.properties.field.enum.$ref;
+      const ref = enumRef(param, "items", "properties", "field");
       expect(ref).toBe("#/$context/content/{@contentType}/schema/properties");
       const resolved = resolveContextPointer(ref, {
         projectConfig,
@@ -162,7 +173,7 @@ describe("ContentCollection.class.json enum refs (descriptor regression)", () =>
   });
 
   test("field enum refs without a selected contentType resolve to undefined (textfield fallback)", () => {
-    const ref = classParams.filter.type.items.properties.field.enum.$ref;
+    const ref = enumRef("filter", "items", "properties", "field");
     expect(resolveContextPointer(ref, { projectConfig, scope: {} })).toBeUndefined();
   });
 });

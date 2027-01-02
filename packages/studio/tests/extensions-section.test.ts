@@ -7,7 +7,7 @@
  * old free-text field manufactured it routinely.
  *
  * Everything is addressed by `part`, because the section is a document now
- * (`src/surfaces/settings-extensions.json`): there is no `.settings-toggle-row` or
+ * (`src/surfaces/settings-extensions.jxn`): there is no `.settings-toggle-row` or
  * `.settings-field-error` to find any more. A reader's flip is performed on the NATIVE `<input>`
  * inside `jx-switch` — writing the host's `checked` property instead would move a control no reader
  * can move, and would skip the element's own mirror of the flip, which is half of what the echo

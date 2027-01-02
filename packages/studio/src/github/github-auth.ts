@@ -21,20 +21,20 @@
  *
  * Three failures now reach a surface, each as the kind of record §16 says it is:
  *
- * - **Unreachable** (CORS, offline, DNS) → a **Problem**, because it must be fixed and the fix is not
- *   in this dialog, carrying `git.signInToGithub` as its Retry;
+ * - **Unreachable** (CORS, offline, DNS) → a **Problem**, because it must be fixed and the fix is
+ *   not in this dialog, carrying `git.signInToGithub` as its Retry;
  * - **Refused by GitHub** (an HTTP error, `access_denied`, `expired_token`) → a **toast**, because
  *   the state is now correct and there is nothing to fix — the user declined, or waited too long;
- * - **A poll that keeps failing** → a Problem after {@link MAX_POLL_FAILURES} consecutive rejections,
- *   rather than the previous empty catch that re-armed the timer forever. A dialog that says
- *   "Waiting for authorization…" against a network that will never answer is the exact dishonesty
- *   the feedback system exists to end.
+ * - **A poll that keeps failing** → a Problem after {@link MAX_POLL_FAILURES} consecutive
+ *   rejections, rather than the previous empty catch that re-armed the timer forever. A dialog that
+ *   says "Waiting for authorization…" against a network that will never answer is the exact
+ *   dishonesty the feedback system exists to end.
  *
  * **What it cannot tell you.** A cross-origin block and an unplugged cable are the same `TypeError`
  * here — the browser withholds the reason on purpose — so the detail names both rather than
  * guessing between them.
  *
- * **The waiting room is a document.** `surfaces/github-auth.json` draws the code, the link and the
+ * **The waiting room is a document.** `surfaces/github-auth.jxn` draws the code, the link and the
  * wait, over the kit's `jx-dialog`; this module keeps the client id, the poll loop, its failure
  * budget and every report above. The dialog it replaced was an `<sp-dialog-wrapper>` whose one
  * `@cancel`/`@close` handler both stopped the loop and resolved the promise, so "the reader

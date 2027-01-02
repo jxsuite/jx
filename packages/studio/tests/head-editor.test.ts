@@ -1,7 +1,7 @@
 /**
  * Project Settings › Site head — the `settings-head` surface.
  *
- * The section is a Jx document over the kit now (`src/surfaces/settings-head.json`), mounted by
+ * The section is a Jx document over the kit now (`src/surfaces/settings-head.jxn`), mounted by
  * `src/surfaces/settings-head.ts` and reached through the seam the registry holds
  * (`src/settings/head-editor.ts`). So the assertions address `part` names rather than the classes
  * the lit template used to emit, and each one goes through the mounted element the way a reader

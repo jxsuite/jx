@@ -95,7 +95,7 @@ function scaffold(): void {
       state: {
         work: {
           $prototype: "ContentCollection",
-          $src: "@jxsuite/parser/ContentCollection.class.json",
+          $src: "@jxsuite/parser/ContentCollection.class.jxn",
           contentType: "work",
         },
       },
@@ -119,7 +119,7 @@ function scaffold(): void {
       state: {
         entry: {
           $prototype: "ContentEntry",
-          $src: "@jxsuite/parser/ContentEntry.class.json",
+          $src: "@jxsuite/parser/ContentEntry.class.jxn",
           contentType: "work",
           field: "id",
           id: { $ref: "#/$params/slug" },

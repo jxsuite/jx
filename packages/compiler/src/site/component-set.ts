@@ -2,7 +2,7 @@
  * Which components a site build compiles.
  *
  * Two rules meet here. Every file directly in `components/` is compiled whether or not anything
- * names it, because a page may use `components/<tag>.json` undeclared (imports.md §1.4) and the
+ * names it, because a page may use `components/<tag>.jxn` undeclared (imports.md §1.4) and the
  * build only learns which of those a page wrote by scanning its HTML for the tags it compiled. A
  * component anywhere else (a subdirectory of `components/`, a `_`-prefixed file beside the page
  * that uses it) reaches the build by being declared: a `{ "$ref" }` in the `$elements` of a page,

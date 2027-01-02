@@ -1,3 +1,4 @@
+import { withMigration } from "@jxsuite/server/migrate";
 import * as server from "@jxsuite/server/packages";
 import type { PackageInfo, PackageOpResult, PackageVersionInfo } from "../shared/rpc-schema";
 
@@ -34,7 +35,8 @@ export function createPackageOps(session: { readonly projectRoot: string | null 
   }
 
   async function installDependencies(): Promise<PackageOpResult> {
-    return server.installDependencies(requireRoot());
+    const root = requireRoot();
+    return withMigration(root, await server.installDependencies(root));
   }
 
   async function dependenciesNeedInstall(): Promise<boolean> {
@@ -56,7 +58,8 @@ export function createPackageOps(session: { readonly projectRoot: string | null 
   async function setPackageVersions(params: {
     updates: { name: string; version: string; dev?: boolean }[];
   }): Promise<PackageOpResult> {
-    return server.setPackageVersions(requireRoot(), params.updates);
+    const root = requireRoot();
+    return withMigration(root, await server.setPackageVersions(root, params.updates));
   }
 
   return {

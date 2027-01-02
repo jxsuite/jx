@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { parseJxn } from "@jxsuite/schema/jxn";
 import * as Y from "yjs";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JxDocumentValue, JxMutableNode } from "@jxsuite/schema/types";
@@ -449,9 +450,9 @@ function keysAt(root: Y.Map<YStructureValue>, key: string): string[] {
   return keysOf(memberOf(yValueToJson(root), key));
 }
 
-describe("breakpoint order on read (examples/components/responsive-card.json)", () => {
-  const card: JxMutableNode = JSON.parse(
-    readFileSync(`${import.meta.dir}/../../../examples/components/responsive-card.json`, "utf8"),
+describe("breakpoint order on read (examples/components/responsive-card.jxn)", () => {
+  const card: JxMutableNode = parseJxn(
+    readFileSync(`${import.meta.dir}/../../../examples/components/responsive-card.jxn`, "utf8"),
   );
 
   /** Every style object in the tree, in document order. */

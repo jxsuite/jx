@@ -6,16 +6,17 @@
 import { readFileSync } from "node:fs";
 import { Markdown } from "@jxsuite/parser/markdown";
 import { classDefFrom } from "@jxsuite/schema/format-registry";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import { setFormats } from "../src/format/format-host";
 import type { StudioFormat } from "../src/format/format-host";
 import type { FormatActionRequest } from "../src/types";
 import type { JxDocument } from "@jxsuite/schema/types";
 
-const classUrl = new URL(import.meta.resolve("@jxsuite/parser/Markdown.class.json"));
-const classDef = classDefFrom(JSON.parse(readFileSync(classUrl, "utf8")));
+const classUrl = new URL(import.meta.resolve("@jxsuite/parser/Markdown.class.jxn"));
+const classDef = classDefFrom(parseClassFile(readFileSync(classUrl, "utf8"), classUrl.pathname));
 const markdownBlock = classDef.format;
 if (!markdownBlock) {
-  throw new Error("Markdown.class.json declares no format block");
+  throw new Error("Markdown.class.jxn declares no format block");
 }
 
 const STUDIO_ROLES = new Set(["parse", "serialize", "discover", "load"]);

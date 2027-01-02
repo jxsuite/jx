@@ -280,7 +280,7 @@ describe("resolvePrototypes", () => {
     try {
       const doc: JxMutableNode = {
         imports: {
-          Markdown: "@jxsuite/parser/Markdown.class.json",
+          Markdown: "@jxsuite/parser/Markdown.class.jxn",
         },
         state: {
           page: {
@@ -314,7 +314,7 @@ describe("resolvePrototypes", () => {
     try {
       const doc: JxMutableNode = {
         imports: {
-          MarkdownCollection: "@jxsuite/parser/MarkdownCollection.class.json",
+          MarkdownCollection: "@jxsuite/parser/MarkdownCollection.class.jxn",
         },
         state: {
           posts: {

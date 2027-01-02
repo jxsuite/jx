@@ -1,0 +1,390 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioPublish
+$description "Publish: the one-click Cloudflare Pages flow, as a `jx-dialog` over the kit. Eight bodies, one at a time, because the reader is at exactly one point of a chain — a host that cannot reach Cloudflare at all, a question still in flight, a connection that lapsed, an invitation to connect, a stored token Cloudflare refused, a field to paste a replacement into, the create-and-connect form, and the connected status. `publish/publish-panel.ts` keeps every one of those decisions and the calls that settle them; this document knows only which of the eight it was told to draw. **The token is never painted.** The field below binds no `value` — it is written by the reader and read once, on its way to storage — so a stored secret cannot reach the attribute, the serialised HTML or the accessibility tree, which is `studio.md` §15 rule 1 written as a missing binding rather than as a rule somebody remembers."
+$props headline=Publish confirmLabel="" cancelLabel=Close size=md
+
+jx-dialog part=publish {
+    (fn)oncancel {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    (fn)onclose {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    style {
+        $description "What the five `.publish-*` names carried, keyed on `part`, and most of them do not survive the move. `.publish-modal` and its `.new-project-modal` base were a fixed card, a scroll body, a border, a shadow and a `z-index: 1000` — a modal `<dialog>` is every one of those, and the top layer is what the z-index was climbing towards. `.publish-field` was a label stacked over a control, which is `jx-field`'s whole shape. What is left is the column gap between bodies, the two button rows, the hint and the refusal. Nothing here uses `--spectrum-*`: those custom properties resolve only inside `<sp-theme>`, and a document mounted in a layer host is outside it, so each would silently have taken its hard-coded fallback."
+        "& [part=\"body\"]" display=flex flexDirection=column gap="var(--jx-space-3)"
+        "& [part=\"note\"], & [part=\"status-line\"], & [part=\"deployment\"]" {
+            margin "0"
+            lineHeight "1.5"
+        }
+        "& [part=\"rows\"]" display=flex flexDirection=column gap="var(--jx-space-3)"
+        "& [part=\"actions\"]" {
+            $description #"Wraps rather than overflows (studio-ui-guidelines.md §4.6): two buttons whose labels are whole phrases — "Verify & Connect", "Preferences › Accounts" — are wider than a narrow dialog at the sizes a reader may have set."#
+            display flex
+            flexWrap wrap
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"submit\"]" alignSelf=flex-start
+        "& [part=\"hint\"]" {
+            $description "Publishing rides every commit, so the connected body's only job is to say what is already happening. Dim, because it is a standing fact rather than something to act on."
+            margin "0"
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"failure\"]" {
+            $description #"`failure` and not `error`: `jx-textfield` and `jx-select` each draw a `[part="error"]` of their own inside this same tree, and the kit is light DOM — a scoped rule on that name would restyle the token field's refusal line too."#
+            margin "0"
+            color "var(--danger)"
+            lineHeight "1.5"
+        }
+        "& [part=\"link\"], & [part=\"install-link\"]" {
+            color "var(--accent)"
+            textDecoration underline
+        }
+        "& code" fontFamily="var(--font-mono)" fontSize="var(--jx-text-sm)"
+    }
+    div part=body {
+        div part=body-slot role=none $switch=(ref)"#/state/body" {
+            style display=contents
+            .cases {
+                unsupported {
+                    p part=note {
+                        - "This platform cannot reach the Cloudflare API. Publish by committing and pushing — your host builds "
+                        code "bunx jx build"
+                        - " and serves "
+                        code "dist/"
+                        - .
+                    }
+                }
+                loading {
+                    p part=note "Checking Cloudflare connection…"
+                }
+                lapsed {
+                    div part=lapsed role=none {
+                        style display=contents
+                        p part=note "Your Cloudflare connection has expired, so publishing cannot reach your account. Reconnect to restore it — this site's Pages project and its settings are untouched."
+                        jx-button part=reconnect {
+                            $props {
+                                variant accent
+                                loading (ref)"#/state/connecting"
+                                disabled (ref)"#/state/connectOff"
+                                hint (ref)"#/state/connectHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/connect"
+                                    (array)value
+                                }
+                            }
+                            span "${state.connectLabel}"
+                        }
+                    }
+                }
+                hosted {
+                    div part=hosted role=none {
+                        style display=contents
+                        p part=note "Connect your Cloudflare account to publish this site."
+                        jx-button part=connect {
+                            $props {
+                                loading (ref)"#/state/connecting"
+                                disabled (ref)"#/state/connectOff"
+                                hint (ref)"#/state/connectHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/connect"
+                                    (array)value
+                                }
+                            }
+                            span "Connect Cloudflare"
+                        }
+                    }
+                }
+                stored {
+                    div part=stored role=none {
+                        style display=contents
+                        p part=note "A Cloudflare API token is stored on this machine, and Cloudflare did not accept it. It may have been revoked, or it may be missing the Account Settings Read and Pages Read/Write permissions."
+                        div part=actions {
+                            jx-button part=replace {
+                                $props disabled=(ref)"#/state/busy" hint=(ref)"#/state/busyReason"
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/replace"
+                                        (array)value
+                                    }
+                                }
+                                span "Replace token"
+                            }
+                            jx-button part=accounts {
+                                $props quiet=#true
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openAccounts"
+                                        (array)value
+                                    }
+                                }
+                                span "Preferences › Accounts"
+                            }
+                        }
+                    }
+                }
+                token {
+                    div part=token-form role=none {
+                        style display=contents
+                        p part=note "Paste a Cloudflare API token (permissions: Account Settings Read, Pages Read/Write). It is stored on this machine and only sent to the same-origin proxy — Studio never renders it back."
+                        jx-field part=token-row data-field=token {
+                            $props span=#true label="API Token"
+                            jx-textfield $description="No `value` binding, and its absence is the contract: a secret may pass through a field the reader typed it into and may never be painted into one they did not. The draft lives in the adapter's closure until Verify reads it, so nothing here — not the attribute, not the accessibility tree, not a DOM dump — has ever held it." part=token {
+                                $props type=password placeholder=cf_...
+                                (fn)oninput {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/setToken"
+                                        value {
+                                            - (ref)"event#/target/value"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=actions {
+                            jx-button part=verify {
+                                $props {
+                                    variant accent
+                                    disabled (ref)"#/state/busy"
+                                    hint (ref)"#/state/busyReason"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/verify"
+                                        (array)value
+                                    }
+                                }
+                                span "Verify & Connect"
+                            }
+                            jx-button part=accounts {
+                                $props quiet=#true
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openAccounts"
+                                        (array)value
+                                    }
+                                }
+                                span "Preferences › Accounts"
+                            }
+                        }
+                    }
+                }
+                form {
+                    div part=connect-form role=none {
+                        style display=contents
+                        p part=note {
+                            - "Create a Cloudflare Pages project connected to this repository. Every commit then builds and publishes automatically ("
+                            code "bunx jx build"
+                            - ")."
+                        }
+                        div part=rows {
+                            jx-field part=row data-field=account {
+                                $props span=#true label=Account
+                                jx-select part=account {
+                                    $props {
+                                        options (ref)"#/state/accountOptions"
+                                        value (ref)"#/state/accountId"
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setAccount"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            jx-field part=row data-field=projectName {
+                                $props span=#true label="Pages Project Name"
+                                jx-textfield part=project-name {
+                                    $props value=(ref)"#/state/projectName"
+                                    (fn)oninput {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setProjectName"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            jx-field part=row data-field=owner {
+                                $props span=#true label="GitHub Owner"
+                                jx-textfield part=owner {
+                                    $props value=(ref)"#/state/owner"
+                                    (fn)oninput {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setOwner"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            jx-field part=row data-field=repo {
+                                $props span=#true label="GitHub Repository"
+                                jx-textfield part=repo {
+                                    $props value=(ref)"#/state/repo"
+                                    (fn)oninput {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setRepo"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            jx-field part=row data-field=branch {
+                                $props span=#true label="Production Branch"
+                                jx-textfield part=branch {
+                                    $props value=(ref)"#/state/branch"
+                                    (fn)oninput {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setBranch"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        jx-button part=submit {
+                            $props {
+                                variant accent
+                                loading (ref)"#/state/submitting"
+                                disabled (ref)"#/state/submitOff"
+                                hint (ref)"#/state/submitHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/submit"
+                                    (array)value
+                                }
+                            }
+                            span "${state.submitLabel}"
+                        }
+                    }
+                }
+                status {
+                    div part=status role=none {
+                        style display=contents
+                        p part=status-line {
+                            - "Connected to Pages project "
+                            strong part=project-name "${state.deployProject}"
+                            span part=site-slot role=none $switch=(ref)"#/state/hasProductionUrl" {
+                                style display=contents
+                                .cases {
+                                    "true" {
+                                        span {
+                                            - " — "
+                                            a part=link href="${state.productionUrl}" target=_blank rel=noreferrer "${state.productionUrl}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=deployment-slot role=none $switch=(ref)"#/state/hasDeployment" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    p part=deployment {
+                                        - "Latest deployment: "
+                                        strong part=deployment-state "${state.deploymentState}"
+                                        - " (${state.deploymentEnvironment}) — "
+                                        a part=link href="${state.deploymentUrl}" target=_blank rel=noreferrer preview
+                                    }
+                                }
+                                "false" {
+                                    p part=deployment "No deployments yet — the first commit after connecting triggers one."
+                                }
+                            }
+                        }
+                        p part=hint "Publishing happens automatically on every commit."
+                        div part=actions {
+                            jx-button part=refresh {
+                                $props disabled=(ref)"#/state/busy" hint=(ref)"#/state/busyReason"
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/refresh"
+                                        (array)value
+                                    }
+                                }
+                                span Refresh
+                            }
+                            jx-button part=disconnect {
+                                $props {
+                                    variant negative
+                                    loading (ref)"#/state/disconnecting"
+                                    disabled (ref)"#/state/disconnectOff"
+                                    hint (ref)"#/state/disconnectHint"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/disconnect"
+                                        (array)value
+                                    }
+                                }
+                                span Disconnect
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=failure-slot role=none $switch=(ref)"#/state/hasFailure" {
+            style display=contents
+            .cases {
+                "true" {
+                    p part=failure {
+                        - "${state.failure}"
+                        span part=pages-app-slot role=none $switch=(ref)"#/state/needsPagesApp" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    span {
+                                        - " — if the Cloudflare Workers and Pages GitHub App is not installed on the repository, "
+                                        a part=install-link href="${state.pagesAppUrl}" target=_blank rel=noreferrer "install it"
+                                        - " and retry."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

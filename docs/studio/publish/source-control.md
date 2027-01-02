@@ -10,7 +10,7 @@ code:
   - packages/studio/src/publish/publish-workspace.ts
   - packages/studio/src/publish/review-changes.ts
   - packages/studio/src/surfaces/publish-workspace.ts
-  - packages/studio/src/surfaces/publish-workspace.json
+  - packages/studio/src/surfaces/publish-workspace.jxn
   - packages/studio/src/packages/pull-package-sync.ts
   - packages/studio/src/panels/git-diff-open.ts
   - packages/studio/src/canvas/diff-marks.ts

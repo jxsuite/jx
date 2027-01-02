@@ -3,7 +3,7 @@ title: "Work — Aperture Studio"
 state:
   projects:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: projects
     sort:
       field: order

@@ -9,7 +9,7 @@ $element .title="Expositions — Atrium" .description="La programmation en cours
     state {
         shows {
             $prototype ContentCollection
-            $src "@jxsuite/parser/ContentCollection.class.json"
+            $src "@jxsuite/parser/ContentCollection.class.jxn"
             contentType exhibitions
             filter {
                 - field=lang op="==" value=fr-CA

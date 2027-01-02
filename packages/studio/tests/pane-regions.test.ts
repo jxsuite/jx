@@ -45,6 +45,7 @@ import {
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { documentText } from "./surface-files";
 
 /* SAFETY: `./harness`, imported first, registers happy-dom's GlobalRegistrator, which copies the
    window's members onto globalThis, `happyDOM` (the DetachedWindowAPI that owns setURL) among them. */
@@ -260,7 +261,7 @@ describe("uniqueness with two stages standing", () => {
     }
     /* THE ROW IS WRITTEN OUT HERE, and that is a statement rather than a shortcut. It used to be
        built by `ui/field-row.ts`'s `renderFieldRow`, which is gone: the Inspector's rows are
-       `surfaces/properties-panel.json` and `surfaces/style-panel.json` now, so there is no shared
+       `surfaces/properties-panel.jxn` and `surfaces/style-panel.jxn` now, so there is no shared
        function left that both this test and the app would go through. What the derivation actually
        reads is two attributes — a `[data-prop]` row and a `[part="browse"]` control inside it — and
        the pair below is exactly that, asserted against the documents themselves in the test after
@@ -293,12 +294,10 @@ describe("uniqueness with two stages standing", () => {
    * guarantee has to be stated, or a `part` rename would leave the derivation resolving to nothing
    * with every test still green.
    */
-  test("the two attributes it derives from are the ones the Inspector's documents emit", async () => {
-    const [properties, style, media] = await Promise.all([
-      Bun.file(new URL("../src/surfaces/properties-panel.json", import.meta.url)).text(),
-      Bun.file(new URL("../src/surfaces/style-panel.json", import.meta.url)).text(),
-      Bun.file(new URL("../src/surfaces/media-field.json", import.meta.url)).text(),
-    ]);
+  test("the two attributes it derives from are the ones the Inspector's documents emit", () => {
+    const properties = documentText("properties-panel");
+    const style = documentText("style-panel");
+    const media = documentText("media-field");
     expect(properties).toContain('"data-prop"');
     expect(style).toContain('"data-prop"');
     expect(media).toContain('"part": "browse"');

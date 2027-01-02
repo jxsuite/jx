@@ -1,6 +1,6 @@
 /**
  * Tests for the Cloudflare account picker — `src/ui/cf-account-picker.ts` and
- * `src/surfaces/cf-account-picker.json`.
+ * `src/surfaces/cf-account-picker.jxn`.
  *
  * The state this closes: a grant that reaches several accounts leaves the broker with no account id
  * stored, every Cloudflare-backed call answering `cf_account_required`, and a UI that reads as

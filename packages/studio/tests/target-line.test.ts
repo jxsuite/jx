@@ -1,7 +1,7 @@
 /**
  * The Target Line — the Style tab's edit target as one sentence, and the one axis that tab owns.
  *
- * The line is a Jx document (`surfaces/target-line.json`), so nothing here names a class: a word of
+ * The line is a Jx document (`surfaces/target-line.jxn`), so nothing here names a class: a word of
  * the sentence is addressed by its `part` and its axis (`data-seg`), and the selector menu is the
  * kit's, addressed by `jx-menu-item`. What is asserted is the contract the line exists for — every
  * word is a control or an honest readout, the scope chip states the blast radius before the first

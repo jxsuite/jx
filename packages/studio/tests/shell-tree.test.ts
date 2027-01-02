@@ -12,7 +12,8 @@ import "./harness";
 import { describe, expect, test } from "bun:test";
 import { mountShellTree, overlayLayers } from "../src/shell/tree";
 import { render } from "lit-html";
-import shellDoc from "../src/surfaces/shell.json";
+import shellDoc from "../src/surfaces/shell.jxn?document";
+import { isNodeObject } from "@jxsuite/schema/guards";
 
 async function frame(): Promise<HTMLElement> {
   const host = document.createElement("div");
@@ -203,11 +204,13 @@ describe("the frame is a document", () => {
   });
 
   test("its cells are the document's, not a template's", () => {
-    /* The frame is `src/surfaces/shell.json` — a Jx document the runtime renders — so the ids the
+    /* The frame is `src/surfaces/shell.jxn` — a Jx document the runtime renders — so the ids the
        application adopts are readable from the JSON itself rather than only from a rendered tree.
        That is the point of the migration: Studio can open its own frame. */
-    const { children } = shellDoc;
-    expect(children.map((child) => child.attributes.id)).toEqual([
+    const children = Array.isArray(shellDoc.children) ? shellDoc.children : [];
+    expect(
+      children.map((child) => (isNodeObject(child) ? child.attributes?.["id"] : child)),
+    ).toEqual([
       "toolbar",
       "pane-grid",
       "activity-bar",
@@ -219,7 +222,7 @@ describe("the frame is a document", () => {
       "right-panel",
       "statusbar",
     ]);
-    expect(shellDoc.attributes.id).toBe("app");
+    expect(shellDoc.attributes?.["id"]).toBe("app");
   });
 
   test("carries no style of its own, because the frame must be laid out by the first paint", () => {

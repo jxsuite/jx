@@ -30,8 +30,8 @@
  * alone), parks any rejection under the control that caused it, and re-projects. §16.1's third
  * tier: a bad value belongs at its control, not in a toast that expires.
  *
- * **The markup is `surfaces/settings-contexts.json`.** This module is the section's decisions —
- * what a context is, what refuses one, and what reaches disk — and the surface adapter beside that
+ * **The markup is `surfaces/settings-contexts.jxn`.** This module is the section's decisions — what
+ * a context is, what refuses one, and what reaches disk — and the surface adapter beside that
  * document owns the mount. The registry seam did not move: `renderContextsSection` is still the
  * `render(container)` a `SettingsSection` declares, and it is still called again for every change
  * the host notices. What changed underneath is that a call is now a PROJECTION rather than a

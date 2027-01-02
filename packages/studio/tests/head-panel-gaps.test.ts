@@ -3,8 +3,8 @@
  * entry's Remove, which the main `head-panel.test.ts` cannot reach because it always mutates the
  * same document it drew.
  *
- * The panel is a document now (`src/surfaces/panel-page.json`), so the Remove button is addressed
- * by its `part` and the row it sits in by the `data-tag` key the projection minted. What is being
+ * The panel is a document now (`src/surfaces/panel-page.jxn`), so the Remove button is addressed by
+ * its `part` and the row it sits in by the `data-tag` key the projection minted. What is being
  * exercised is unchanged: a mutation handed a document whose `$head` is absent, and one whose
  * `$head` does not contain the entry the row was drawn for.
  */

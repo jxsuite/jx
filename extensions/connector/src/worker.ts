@@ -249,7 +249,12 @@ export const Data = {
   },
 };
 
-/** Import the node-only reader through an opaque specifier (bundlers must not follow it). */
+/**
+ * Import the node-only reader through an opaque specifier (bundlers must not follow it).
+ *
+ * It is why this module is a file beside `Data.class.jxn` and not the script inside it: a class's
+ * own module runs from a bundle written to a temporary directory, where nothing sits beside it.
+ */
 async function tableNode(): Promise<TableNodeModule> {
   const specifier = "./table-node.ts";
   /* SAFETY: the opaque specifier is the literal "./table-node.ts" sibling, whose exports include

@@ -1,0 +1,90 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookSwatchGroup
+$elements (ref)"../components/jx-swatch.jxn" (ref)"../components/jx-swatch-group.jxn"
+
+main {
+    state {
+        chosen "#3b82f6"
+        palette {
+            - value="#ef4444" label=Red
+            - value="#f97316" label=Orange
+            - value="#f5d90a" label=Lemon
+            - value="#22c55e" label=Green
+            - value="#3b82f6" label=Blue
+            - value="#8b5cf6" label=Violet
+            - value="#8b8b8b" label=Slate
+            - value="#000000" label=Black
+        }
+    }
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [part=\"readout\"]" {
+            display block
+            margin "var(--jx-space-3) 0 var(--jx-space-5)"
+            color "var(--jx-fg-muted)"
+            fontFamily "var(--jx-font-mono)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& jx-swatch-group" maxWidth="320px"
+    }
+    h1 jx-swatch-group
+    p "A radio group of swatches. The group is the one writer of each swatch's chosen state and of the roving caret, so a host owns the group's value and nothing else. Either arrow pair moves between swatches with wrap, Home and End go to the ends, and the swatch the caret lands on is chosen, which is what a radio group does."
+    h2 "A palette, bound both ways"
+    jx-swatch-group {
+        $props label="Brand palette" value=(ref)"#/state/chosen"
+        (fn)onchange {
+            - operator="=" target=(ref)"#/state/chosen" value=(ref)"event#/target/value"
+        }
+        $array items=(ref)"#/state/palette" key=(ref)"$map/item/value" {
+            jx-swatch {
+                $props {
+                    color "${$map.item.value}"
+                    value "${$map.item.value}"
+                    label "${$map.item.label}"
+                }
+            }
+        }
+    }
+    span part=readout "${state.chosen}"
+    h2 "A fixed grid, and a member that cannot be chosen"
+    jx-swatch-group {
+        $props label="Theme colours" columns=4 value="#22c55e"
+        jx-swatch {
+            $props color="#ef4444" label=Red
+        }
+        jx-swatch {
+            $props color="#22c55e" label=Green
+        }
+        jx-swatch {
+            $props color="#3b82f6" label=Blue disabled=#true
+        }
+        jx-swatch {
+            $props label="No colour" value=none
+        }
+    }
+    h2 "Captioned, in one column"
+    jx-swatch-group {
+        $props label="Named tokens" columns=1 value=brand.cool
+        jx-swatch {
+            $props color="#f97316" value=brand.warm label=Warm
+            span Warm
+        }
+        jx-swatch {
+            $props color="#0ea5e9" value=brand.cool label=Cool
+            span Cool
+        }
+    }
+}

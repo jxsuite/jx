@@ -1,12 +1,12 @@
 /**
  * Tests for src/editor/convert-to-component.ts — extract selection into a reusable component.
  *
- * The naming dialog is `showPromptDialog`, which is a document over the kit
- * (`surfaces/dialog.json`) rather than a wrapper this module renders: there is no `sp-textfield` to
- * find any more and no `sp-help-text`, so the field is addressed as `jx-textfield`'s own
- * `[part="input"]` and the refusal as its `[part="error"]`. What this file asserts is unchanged,
- * because what this module owns is unchanged: the default name, what makes a name usable, whether
- * the document took the reference, and what is written to disk once it has.
+ * The naming dialog is `showPromptDialog`, which is a document over the kit (`surfaces/dialog.jxn`)
+ * rather than a wrapper this module renders: there is no `sp-textfield` to find any more and no
+ * `sp-help-text`, so the field is addressed as `jx-textfield`'s own `[part="input"]` and the
+ * refusal as its `[part="error"]`. What this file asserts is unchanged, because what this module
+ * owns is unchanged: the default name, what makes a name usable, whether the document took the
+ * reference, and what is written to disk once it has.
  */
 import {
   flush,

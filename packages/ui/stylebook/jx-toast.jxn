@@ -1,0 +1,91 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookToast
+$elements (ref)"../components/jx-button.jxn" (ref)"../components/jx-toast.jxn"
+
+main {
+    state {}
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)" maxWidth="60ch"
+        "& [role=\"group\"]" {
+            display flex
+            flexDirection column
+            alignItems flex-start
+            gap "var(--jx-space-3)"
+            margin "0 0 var(--jx-space-4)"
+        }
+    }
+    h1 jx-toast
+    p "One outcome, said once: a glyph, a line of text, at most one control that undoes or retries it, and a dismiss button that is always there. A toast never takes the keyboard, and it carries no live region of its own, so the toasts below are drawn and not announced. Put them in a jx-toast-host and the stack speaks for them."
+    p "Off a host each toast is an ordinary box in the flow, which is what these are. The corner, the stacking and the clock policy of a real stack all belong to the host."
+    h2 Variants
+    div role=group aria-label=Variants {
+        jx-toast {
+            $props open=#true
+            span "Draft saved to about.json."
+        }
+        jx-toast {
+            $props open=#true variant=positive
+            span "Published 14 pages to jxsuite.com."
+        }
+        jx-toast {
+            $props open=#true variant=warning
+            span "Two images are larger than 2 MB and were not resized."
+        }
+        jx-toast {
+            $props open=#true variant=negative
+            span "Save failed: the file is open in another program."
+        }
+    }
+    h2 "One recovery control"
+    p "Anything slotted into action is the one thing a reader may do about the message. Using it closes the toast and reports action, because an answer that has been given is not still being asked. The click is not stopped, so the control's own handler runs first and a host listening above the toast hears it too."
+    div role=group aria-label="With an action" {
+        jx-toast {
+            $props open=#true variant=negative
+            span "Could not reach the deploy service."
+            jx-button slot=action {
+                $props size=sm quiet=#true
+                span Retry
+            }
+        }
+        jx-toast {
+            $props open=#true dismissLabel="Dismiss notification"
+            span "Moved 3 files to the trash."
+            jx-button slot=action {
+                $props size=sm quiet=#true
+                span Undo
+            }
+        }
+    }
+    h2 "Sticky, and on a clock"
+    p "timeout is 0 by default, so a toast stays until it is dismissed. Give it a number of milliseconds and it retires itself, dispatching close with the reason timeout. The clock stops while the pointer is on the toast and while focus is inside it, and resumes with the time that was left, so a control the reader has reached cannot expire under their hand. The second toast below is on a ten second clock and will retire itself."
+    div role=group aria-label=Timing {
+        jx-toast {
+            $props open=#true
+            span "Sticky: this one waits to be dismissed."
+        }
+        jx-toast {
+            $props open=#true variant=positive timeout=10000
+            span "On a clock: rest the pointer here and it stops counting."
+        }
+    }
+    h2 "A long message"
+    div role=group aria-label="Long message" {
+        jx-toast {
+            $props open=#true variant=warning
+            span "The stylesheet at styles/site.css declares 41 custom properties that no page reads. Nothing was changed, and the build carried on without them."
+        }
+    }
+}

@@ -23,6 +23,7 @@ import { describe, expect, test } from "bun:test";
 import type { ResizeTarget, SplitElement } from "../src/ui/panel-resize";
 import type { ValueEventType } from "@jxsuite/ui/behaviors/color-field";
 import type { SplitModifiers } from "@jxsuite/ui/behaviors/split";
+import { documentText } from "./surface-files";
 
 const STORAGE_KEY = "jx-studio-panel-widths";
 const root = document.documentElement;
@@ -501,11 +502,9 @@ describe("a target the handle moves twice as fast as", () => {
 describe("the fixed tracks the docks sit behind", () => {
   /* The offsets are constants here because they are constants in the generated frame sheet, and
      the two must agree or every share is off by a column. Read from the source of the sheet rather
-     than the sheet, since the JSON is what a person edits. */
-  test("agree with styles/shell-frame.json", async () => {
-    const source = await Bun.file(new URL("../styles/shell-frame.json", import.meta.url)).text();
-    // Parsed and re-serialised, so the assertions read the JSON's values rather than its layout.
-    const text = JSON.stringify(JSON.parse(source));
+     than the sheet, since the document is what a person edits. */
+  test("agree with styles/shell-frame.jxn", async () => {
+    const text = documentText(new URL("../styles/shell-frame.jxn", import.meta.url));
     expect(text).toContain(`[rail] ${DOCK_LEAD.left}px`);
     expect(text).toContain(`${DOCK_LEAD.bottom}px"`);
     expect(DOCK_LEAD.right).toBe(0);

@@ -3,7 +3,7 @@ title: "The Quarterly — Meridian Advisory"
 state:
   articles:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: insights
     sort:
       field: order

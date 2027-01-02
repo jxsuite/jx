@@ -285,7 +285,7 @@ const COMPONENT_TAG = /.+-.+/;
 
 /**
  * Whether a markdown source is a Jx component rather than content markdown: its parsed frontmatter
- * `tagName` is a string matching the rule `Markdown.class.json` declares as
+ * `tagName` is a string matching the rule `Markdown.class.jxn` declares as
  * `$studio.documentMode.componentWhen` (specs/jx-markdown.md §3.1). A source that does not
  * transpile is not a component.
  *

@@ -1,6 +1,6 @@
 /**
  * Tests for the reusable AI provider credentials form — `src/ui/ai-credentials-form.ts`, the flow,
- * and `src/surfaces/ai-credentials-form.json`, the document it mounts.
+ * and `src/surfaces/ai-credentials-form.jxn`, the document it mounts.
  *
  * Fetch is stubbed (no network), and the platform mock supplies aiChatUrl. Each form instance
  * mounts into its own ATTACHED container through a `requestRender` that re-renders it there.

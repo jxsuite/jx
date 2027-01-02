@@ -5,7 +5,7 @@
  * (`locale/element-names.ts`), with its tag beside the name, and the categories lead with what a
  * first page is made of: text, lists, media and layout before forms, tables and inline formatting.
  *
- * **The body is a Jx document** (`surfaces/panel-elements.json`, mounted by
+ * **The body is a Jx document** (`surfaces/panel-elements.jxn`, mounted by
  * `surfaces/panel-elements.ts`), so `render` draws nothing and `afterRender` mounts. What stays
  * here is everything that is a DECISION — which categories survive the filter, which npm components
  * the open document has enabled, which components it uses and which are the rest of the project

@@ -1,5 +1,5 @@
 /**
- * The Create GitHub Repository dialog — `src/surfaces/github-publish.json` and its adapter, driven
+ * The Create GitHub Repository dialog — `src/surfaces/github-publish.jxn` and its adapter, driven
  * through the real flow that `tests/github-publish.test.ts` bypasses with a canned answer.
  *
  * Everything is addressed by `part` and `data-field`, because the dialog is a document now: there

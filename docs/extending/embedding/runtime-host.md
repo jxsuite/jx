@@ -24,7 +24,7 @@ code:
 
 ```ts
 import { mount } from "@jxsuite/runtime";
-import menu from "./surfaces/menu.json" with { type: "json" };
+import menu from "./surfaces/menu.jxn" with { type: "json" };
 
 const handle = await mount(menu, document.getElementById("menu-host")!, {
   scope: { rows, run, formatBinding },
@@ -102,14 +102,16 @@ A bundled document still names the things it depends on by URL and by `$src`. Re
 
 ```ts
 import { preloadDocument, preloadModule } from "@jxsuite/runtime";
-import button from "./components/jx-button.json" with { type: "json" };
+import button from "./components/jx-button.jxn?document";
 import * as behaviors from "./behaviors/menu.ts";
 
-preloadDocument("jx-ui:/components/jx-button.json", button);
+preloadDocument("jx-ui:/components/jx-button.jxn", button);
 preloadModule("jx-ui:/behaviors/menu.ts", behaviors);
 ```
 
-A document that lists `{ "$ref": "jx-ui:/components/jx-button.json" }` in `$elements`, or `"$src": "jx-ui:/behaviors/menu.ts"` on a function, now resolves from those registrations.
+A document that lists `{ "$ref": "jx-ui:/components/jx-button.jxn" }` in `$elements`, or `"$src": "jx-ui:/behaviors/menu.ts"` on a function, now resolves from those registrations.
+
+A `.jxn` file holds a document and, when it has a script, a module, so an import says which it wants: `?document` is the document without its scripts, and the plain path is its client script. Bun reads both with the plugin in `@jxsuite/schema/bun-plugin`: preload it in `bunfig.toml`, and pass its `documentScriptsPlugin` to `Bun.build`. For the import's type, add `import type {} from "@jxsuite/schema/jxn-document";` to a file of your program. A `.json` document is imported `with { type: "json" }` as before.
 
 A module you would rather not load until something needs it takes a function instead of a namespace. The loader runs once, the first time a document names the specifier, and the bundler splits the import into its own chunk:
 

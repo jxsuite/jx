@@ -3,7 +3,7 @@ title: "Curriculum — Craft & Code Academy"
 state:
   modules:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: modules
     sort:
       field: order

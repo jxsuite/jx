@@ -64,7 +64,7 @@ const DOC: JxDocument = {
       { kind: "x", name: "A", on: true },
       { kind: "y", name: "B", on: false },
     ],
-    // Reads the iteration context the way examples/components/todo-app.json does.
+    // Reads the iteration context the way examples/components/todo-app.jxn does.
     pick: {
       $prototype: "Function",
       body: "state.picked = state.$map.item.name + ':' + state.$map.index",
@@ -1176,12 +1176,12 @@ describe("compiled element — a shadow root, executed (spec.md §16.6)", () => 
   });
 });
 
-describe("compiled element — examples/components/todo-app.json", () => {
+describe("compiled element — examples/components/todo-app.jxn", () => {
   let app: Element;
 
   beforeAll(async () => {
     const { files } = await compileElement(
-      resolve(import.meta.dir, "../../../examples/components/todo-app.json"),
+      resolve(import.meta.dir, "../../../examples/components/todo-app.jxn"),
     );
     writeFileSync(resolve(TMP, "todo-app.js"), files.at(-1)!.content, "utf8");
     await import(resolve(TMP, "todo-app.js"));

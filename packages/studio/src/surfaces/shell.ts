@@ -7,14 +7,14 @@
  * these cells out of the document by id, so the mount has to be awaited before either runs.
  *
  * The frame's STYLE is not here. It is `styles/shell-frame.css`, generated from
- * `styles/shell-frame.json`, because the frame is what the first paint lays out and an adopted
- * sheet arrives after it (specs/studio-ui-guidelines.md §1.1).
+ * `styles/shell-frame.jxn`, because the frame is what the first paint lays out and an adopted sheet
+ * arrives after it (specs/studio-ui-guidelines.md §1.1).
  *
  * @docs studio/interface
  */
 
 import { mountSurface, registerSurface } from "../ui/surface";
-import shellDoc from "./shell.json";
+import shellDoc from "./shell.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("shell", shellDoc);

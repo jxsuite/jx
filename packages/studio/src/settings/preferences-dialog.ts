@@ -27,7 +27,7 @@
  *   (`settings/preferences-keymap.ts`), so the sheet stays a projection and the app's own record of
  *   a default is never edited.
  *
- * **This module is the FLOW; `surfaces/preferences.json` is what it draws.** Every function below
+ * **This module is the FLOW; `surfaces/preferences.jxn` is what it draws.** Every function below
  * either answers a question about state or changes some, and the answers leave here as strings and
  * booleans — `keyboardEmpty` is a sentence rather than a case name, a row's chord is already
  * formatted, an account's buttons are already decided. Which of those add up to which branch of the

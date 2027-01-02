@@ -3,14 +3,14 @@
  * kit, with lit reserved for the overlay layers, the canvas realm and the grid's cell editors. Two
  * things would blur that, and each is cheap to catch from the source alone:
  *
- * 1. A lit template that renders a kit element — the migration path is a document, not a tag swap, and
- *    a kit element under lit would need the child-part bridge this design avoids.
- * 2. An adapter (`src/surfaces/*.ts`) that imports lit — an adapter passes state in; its markup is the
- *    document beside it.
- * 3. A specimen (`src/surfaces/*.specimen.ts`) that imports a value from anywhere but the reactivity
- *    primitives and the specimen contract: its chunk runs in the canvas frame.
- * 4. A class (ui.md §3.1). A surface document, or an adapter writing onto one, names a box with `part`
- *    and a state with an attribute; a class is legal only for a platform contract
+ * 1. A lit template that renders a kit element — the migration path is a document, not a tag swap,
+ *    and a kit element under lit would need the child-part bridge this design avoids.
+ * 2. An adapter (`src/surfaces/*.ts`) that imports lit — an adapter passes state in; its markup is
+ *    the document beside it.
+ * 3. A specimen (`src/surfaces/*.specimen.ts`) that imports a value from anywhere but the
+ *    reactivity primitives and the specimen contract: its chunk runs in the canvas frame.
+ * 4. A class (ui.md §3.1). A surface document, or an adapter writing onto one, names a box with
+ *    `part` and a state with an attribute; a class is legal only for a platform contract
  *    ({@link CLASS_CONTRACTS}), and a surface's `style` selects one only on third-party or island
  *    markup no document draws ({@link ISLAND_CLASS_PREFIXES}, `isVendorClass`).
  *
@@ -40,6 +40,7 @@ import {
   surfaceSelectedClasses,
 } from "./check-styles.ts";
 import { toPosixPath } from "./lib/posix-path";
+import { surfaceSource } from "./lib/surface-source";
 
 export interface SourceFile {
   /** Path relative to the package root, forward slashes. */
@@ -51,7 +52,7 @@ const ADAPTER_TS = /^src\/surfaces\/.*\.ts$/;
 const STUDIO_TS = /^src\/.*\.ts$/;
 const LIT_IMPORT = /from\s+["'](?:lit|lit-html)(?:\/[^"']*)?["']/;
 const KIT_TAG_IN_TEMPLATE = /<(jx-[a-z0-9-]+)/g;
-const SURFACE_JSON = /^src\/surfaces\/[^/]+\.json$/;
+const SURFACE_DOCUMENT = /^src\/surfaces\/[^/]+\.jxn$/;
 /** A `class` key whose value is an object, an array or a `${…}` template: a computed class. */
 const COMPUTED_CLASS = /"class(?:Name)?"\s*:\s*(?:[{[]|"[^"]*\$\{)/g;
 /**
@@ -76,8 +77,8 @@ const SPECIMEN_VALUE_IMPORTS: ReadonlySet<string> = new Set(["../reactivity", ".
 
 /**
  * The classes a surface may write: platform contracts the schema does not own (ui.md §3.1). Both
- * are the window-drag regions Electron and Tauri read, written by `surfaces/commandbar.json`,
- * `surfaces/boot-failure.json` and `surfaces/commandbar.ts`.
+ * are the window-drag regions Electron and Tauri read, written by `surfaces/commandbar.jxn`,
+ * `surfaces/boot-failure.jxn` and `surfaces/commandbar.ts`.
  */
 export const CLASS_CONTRACTS: ReadonlySet<string> = new Set([
   "app-region-drag",
@@ -87,7 +88,7 @@ export const CLASS_CONTRACTS: ReadonlySet<string> = new Set([
 /**
  * Class prefixes of markup no document draws, written by an island and styled by a surface's
  * `style`. `jx-grid-` is `grid/grid-view.ts`'s row and cell state on the rows and cells Tabulator
- * hands its formatters, styled by `surfaces/grid-panel.json`.
+ * hands its formatters, styled by `surfaces/grid-panel.jxn`.
  */
 export const ISLAND_CLASS_PREFIXES: readonly string[] = ["jx-grid-"];
 
@@ -183,7 +184,7 @@ function specimenImportFindings({ path, text }: SourceFile): Finding[] {
 /**
  * Every violation in the given sources.
  *
- * @param {SourceFile[]} files - The package's `src/**` TypeScript and JSON files
+ * @param {SourceFile[]} files - The package's `src/**` TypeScript and `.jxn` files
  * @param {readonly string[]} [kitTags] - The kit's tag names; the real ones by default
  * @returns {Finding[]}
  */
@@ -195,8 +196,11 @@ export function surfacePurityFindings(
   const findings: Finding[] = [];
   for (const { path, text } of files) {
     const lines = text.split("\n");
-    if (SURFACE_JSON.test(path)) {
-      findings.push(...documentClassFindings({ path, text }));
+    if (SURFACE_DOCUMENT.test(path)) {
+      const source = surfaceSource(text);
+      for (const finding of documentClassFindings({ path, text: source.text })) {
+        findings.push({ ...finding, line: source.lineOf(finding.line) });
+      }
       continue;
     }
     if (!STUDIO_TS.test(path)) {
@@ -231,9 +235,9 @@ export function surfacePurityFindings(
   return findings;
 }
 
-/** Read every `src/**` TypeScript and JSON file under a package root. */
+/** Read every `src/**` TypeScript and `.jxn` file under a package root. */
 export function collectSources(root: string): SourceFile[] {
-  const glob = new Bun.Glob("src/**/*.{ts,json}");
+  const glob = new Bun.Glob("src/**/*.{ts,jxn}");
   return [...glob.scanSync({ cwd: root })].toSorted().map((path) => ({
     path: path.replaceAll("\\", "/"),
     text: readFileSync(resolve(root, path), "utf8"),

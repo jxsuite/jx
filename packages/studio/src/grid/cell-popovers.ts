@@ -3,12 +3,12 @@
  *
  * These kinds bypass Tabulator's in-cell editor session entirely: their pickers render OUTSIDE the
  * cell, which Tabulator's range module treats as an outside interaction and blur-cancels. Instead,
- * a dblclick on the cell opens `surfaces/grid-cell.json` anchored at the cell, and every pick
- * writes straight through the edit buffer via `commit`.
+ * a dblclick on the cell opens `surfaces/grid-cell.jxn` anchored at the cell, and every pick writes
+ * straight through the edit buffer via `commit`.
  *
  * **What is left here is the decision, not the markup.** The panel is a document; this module says
  * which of the two pickers it draws, what the relationship column points at, and what a pick means.
- * The media picker is a document of its own now (`surfaces/media-field.json`), so it still arrives
+ * The media picker is a document of its own now (`surfaces/media-field.jxn`), so it still arrives
  * through the panel's island seam (specs/studio-ui-guidelines.md §9.4) — the box is drawn by one
  * document and filled by another, and nothing in this file renders anything.
  */

@@ -1,0 +1,478 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioSchemaForm
+$description "The shared schema→form engine as a document: one row per property of a JSON Schema, drawn from a projection `ui/schema-form.ts` computes. Nothing here reads a schema. The flow decides which of nine controls a property gets, what its options are, which rungs of the value ladder the position permits, what a commit is worth and whether the value is refused; this document draws the answer. That split is what lets the Entry editor, Project Settings and the Signals panel all embed the same form and get the same row — and it is why the engine hands back a HOST ELEMENT rather than a template: a document clears the host it is given, so a caller that is still lit renders an empty element for it and puts it in its own tree (studio-ui-guidelines.md §9.3, §9.4)."
+
+div part=form {
+    style {
+        $description "What `.style-row`, `.style-row-label`, `.style-row--invalid`, `.style-row-error`, `.style-row-error-count`, `.array-object-field`, `.array-object-row` and `.schema-param-editor` said in `styles/inspector.css`, keyed on `part` and re-pointed at the studio token layer. Those rules are DEAD in the stylesheet now rather than shared: `ui/field-row.ts` drew the same row for the inspector panels and `ui/expression-editor.ts` the same array rows, and both converted, so this document's copy is the only emitter left. Every `--spectrum-font-size-*` reference is gone rather than renamed — those names resolve only inside `<sp-theme>`, and a document mounted in a settings pane or an entry editor is outside it, so each would silently have taken its hard-coded fallback."
+        display contents
+        "& [part=\"field\"]" padding="var(--jx-space-1) 0"
+        "& [part=\"value\"]" {
+            $description "The control line: the source chip, then whatever the rung draws. `min-width: 0` is load-bearing — without it a monospaced pointer or a long JSON line pushes the row past the pane's right edge instead of scrolling inside its own control."
+            display flex
+            alignItems flex-start
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+        "& [part=\"value\"] > *" minWidth="0"
+        "& [part=\"widget\"] > *" {
+            $description "The switch wrapper is `display: contents`, so whatever rung it drew is the flex item of the line above rather than a box inside a box — which is what keeps `min-width: 0` reaching the control that actually needs it."
+            flex "1"
+            minWidth "0"
+        }
+        "& [part=\"source\"]" {
+            $description "Quiet while the value is fixed, accent-tinted the moment it is produced from something else — the one place in the row that says a value is not what it looks like."
+            flex none
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"source\"][data-source=\"bound\"]" color="var(--accent)"
+        "& [part=\"pointer-group\"]" display=flex flex="1" gap="var(--jx-space-2)" minWidth="0"
+        "& [part=\"pointer-group\"] > *" flex="1" minWidth="0"
+        "& [part=\"json\"]" {
+            display flex
+            flexDirection column
+            flex "1"
+            gap "var(--jx-space-1)"
+            minWidth "0"
+        }
+        "& [part=\"chips\"]" display=flex flexWrap=wrap gap="var(--jx-space-1)"
+        "& [part=\"chip\"]" {
+            padding "1px var(--jx-space-2)"
+            borderRadius "var(--radius)"
+            background "var(--bg)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"rows\"]" {
+            display flex
+            flexDirection column
+            flex "1"
+            gap "var(--jx-space-1)"
+            minWidth "0"
+        }
+        "& [part=\"row\"]" {
+            $description "Wraps rather than scrolls: an item with five declared properties in a 260px inspector is a column of controls, not a horizontal scroller nobody finds the end of."
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "var(--jx-space-1)"
+            minWidth "0"
+        }
+        "& [part=\"row\"] > [part=\"cell\"]:only-of-type > *" {
+            $description "A row of one cell (an item of a list of single values: a category, a picture) gives that cell the row's width, so a list reads as the fields around it do rather than as a column of stubs."
+            flex "1"
+            minWidth "0"
+        }
+        "& [part=\"row-add\"]" alignSelf=flex-start
+        "& [part=\"field-error\"]" {
+            $description "The left rule is what makes the line read as belonging to the control above it rather than to the row below."
+            margin "var(--jx-space-1) 0 0"
+            paddingLeft "var(--jx-space-2)"
+            borderLeft "2px solid var(--danger)"
+            fontSize "var(--jx-text-sm)"
+            lineHeight "1.35"
+            color "var(--danger)"
+        }
+        "& [part=\"field-error\"]:empty" {
+            $description "A refusal line is permanent: it is mounted before the refusal and out of flow while it is empty, never `display: none`, which would take the region out of the accessibility tree, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2)."
+            position absolute
+            top "0"
+            left "0"
+            width "0"
+            height "0"
+            overflow hidden
+            margin "0"
+            padding "0"
+            border "0"
+            clipPath "inset(50%)"
+            pointerEvents none
+        }
+    }
+    $array items=(ref)"#/state/fields" key=(ref)"$map/item/key" {
+        jx-field $description="One property of the schema. `jx-field` owns the label, the required mark, the invalid shade and the association between the label and whatever control ends up in the slot, so none of that is written here — which is the whole of what the four hand-rolled `.style-row` variants used to carry." part=field data-prop="${$map.item.prop}" {
+            $props {
+                label (ref)"$map/item/label"
+                description (ref)"$map/item/description"
+                required (ref)"$map/item/required"
+                invalid (ref)"$map/item/invalid"
+                span #true
+            }
+            div part=value role=none {
+                span part=source-slot role=none $switch=(ref)"$map/item/hasChip" {
+                    style display=contents
+                    .cases {
+                        "true" {
+                            jx-action-button $description="The Value Source chip (§6.6): what produces this value, in the same four words every other bindable position in Studio uses. It opens the rung picker rather than cycling, so any rung the position permits is one action away. Drawn only where the host named somewhere a value could come from — a settings form that names none edits fixed values and shows no chip." part=source data-source="${$map.item.source}" {
+                                $props {
+                                    label (ref)"$map/item/sourceName"
+                                    hint (ref)"$map/item/sourceHint"
+                                    size sm
+                                    haspopup menu
+                                    expanded (ref)"$map/item/sourceOpen"
+                                    disabled (ref)"$map/item/sourceLocked"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/pickSource"
+                                        value (ref)"$map/item/key" (ref)"event#/currentTarget"
+                                    }
+                                }
+                                span "${$map.item.sourceLabel}"
+                            }
+                        }
+                    }
+                }
+                span part=widget role=none $switch=(ref)"$map/item/kind" {
+                    style display=contents
+                    .cases {
+                        text {
+                            jx-textfield $description="The default control, and the one every scalar without a narrower answer lands on. Commits on input, debounced by the flow, which is what makes the canvas and the preview follow a value being typed rather than waiting for a blur." part=text {
+                                $props {
+                                    label (ref)"$map/item/label"
+                                    value (ref)"$map/item/value"
+                                    placeholder (ref)"$map/item/placeholder"
+                                    size sm
+                                    invalid (ref)"$map/item/invalid"
+                                    mono (ref)"$map/item/mono"
+                                    multiline (ref)"$map/item/multiline"
+                                    type (ref)"$map/item/inputType"
+                                }
+                                (fn)oninput {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/edit"
+                                        value (ref)"$map/item/key" (ref)"event#/target/value"
+                                    }
+                                }
+                                (fn)onchange {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/commit"
+                                        value (ref)"$map/item/key" (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                        template {
+                            jx-textfield $description="The Mixed text rung: a string with `${…}` holes in it. Monospaced because what is being written is half text and half pointer, and committed on change rather than on input — a half-typed placeholder is not a template anybody meant." part=template {
+                                $props {
+                                    label (ref)"$map/item/label"
+                                    value (ref)"$map/item/value"
+                                    placeholder "${state.templatePlaceholder}"
+                                    size sm
+                                    mono #true
+                                }
+                                (fn)onchange {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/commit"
+                                        value (ref)"$map/item/key" (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                        pointer {
+                            span $description="The From data… rung. It is TWO controls over one value because the kit has no combobox and this rung needs one: the list is a set of suggestions rather than a whitelist (a value may point at a route param, a signal, or a pointer neither the form nor its host enumerates), so the select offers what the host named and the field accepts anything. Picking a row writes the field; typing a pointer the host never named leaves the select showing it, because a select whose value matches no option synthesises the row rather than lying about what it holds." part=pointer-group role=none {
+                                jx-textfield part=pointer {
+                                    $props {
+                                        label "${$map.item.label} pointer"
+                                        value (ref)"$map/item/value"
+                                        placeholder "#/state/…"
+                                        size sm
+                                        mono #true
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/commit"
+                                            value (ref)"$map/item/key" (ref)"event#/target/value"
+                                        }
+                                    }
+                                }
+                                span part=pointer-pick-slot role=none $switch=(ref)"$map/item/hasOptions" {
+                                    style display=contents
+                                    .cases {
+                                        "true" {
+                                            jx-select part=pointer-pick {
+                                                $props {
+                                                    label "${$map.item.label} source"
+                                                    options (ref)"$map/item/options"
+                                                    value (ref)"$map/item/value"
+                                                    size sm
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/commit"
+                                                        value {
+                                                            - (ref)"$map/item/key"
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        select {
+                            jx-select $description="A closed set the schema itself declares, or one the host resolved through a `#/$context/…` pointer. The empty row is offered only where the property is optional — a required field has no “none” to choose." part=select {
+                                $props {
+                                    label (ref)"$map/item/label"
+                                    options (ref)"$map/item/options"
+                                    value (ref)"$map/item/value"
+                                    size sm
+                                    invalid (ref)"$map/item/invalid"
+                                }
+                                (fn)onchange {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/commit"
+                                        value (ref)"$map/item/key" (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                        checkbox {
+                            jx-checkbox part=checkbox {
+                                $props {
+                                    label (ref)"$map/item/label"
+                                    checked (ref)"$map/item/checked"
+                                    size sm
+                                }
+                                (fn)onchange {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/commitChecked"
+                                        value (ref)"$map/item/key" (ref)"event#/target/checked"
+                                    }
+                                }
+                            }
+                        }
+                        number {
+                            jx-number-field $description="`min`, `max` and `step` come straight off the property schema, so the control refuses out-of-range input before the flow has to say why. The stepper is off: these are configuration values that get typed, not nudged." part=number {
+                                $props {
+                                    label (ref)"$map/item/label"
+                                    value (ref)"$map/item/value"
+                                    placeholder (ref)"$map/item/placeholder"
+                                    min (ref)"$map/item/min"
+                                    max (ref)"$map/item/max"
+                                    step (ref)"$map/item/step"
+                                    size sm
+                                }
+                                (fn)onchange {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/commit"
+                                        value {
+                                            - (ref)"$map/item/key"
+                                            - (ref)"event#/target/value"
+                                            - (ref)"event#/target/validity/badInput"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        json {
+                            span $description="A value with structure, edited as the JSON it is. The chips above it are a read of the shape currently held — property name and declared type — so the common case (“what is in here?”) is answered without reading the text. The flow parses on a debounce and keeps the last parsable value; a mid-keystroke `{` is not a refusal." part=json role=none {
+                                span part=chips-slot role=none $switch=(ref)"$map/item/hasChips" {
+                                    style display=contents
+                                    .cases {
+                                        "true" {
+                                            span part=chips role=none {
+                                                $array items=(ref)"$map/item/chips" key=(ref)"$map/item/key" {
+                                                    span part=chip "${$map.item.label}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                jx-textfield part=json-text {
+                                    $props {
+                                        label (ref)"$map/item/label"
+                                        value (ref)"$map/item/value"
+                                        placeholder (ref)"$map/item/placeholder"
+                                        size sm
+                                        mono #true
+                                        multiline #true
+                                        grows #true
+                                    }
+                                    (fn)oninput {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/editJson"
+                                            value (ref)"$map/item/key" (ref)"event#/target/value"
+                                        }
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/commit"
+                                            value (ref)"$map/item/key" (ref)"event#/target/value"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        rows {
+                            span $description="An array whose items have a declared shape: one row per item, one cell per declared property of an object item, or one cell for a single-value item (a list of categories, a gallery of pictures), with a remove beside each and one add below. The alternative was the raw-JSON editor, which is what an array of anything else still gets: a shape the schema states is a shape the form can draw." part=rows role=none {
+                                $array items=(ref)"$map/item/rows" key=(ref)"$map/item/key" {
+                                    span part=row role=none data-row="${$map.item.key}" {
+                                        $array items=(ref)"$map/item/cells" key=(ref)"$map/item/id" {
+                                            span part=cell role=none $switch=(ref)"$map/item/kind" {
+                                                style display=contents
+                                                .cases {
+                                                    text {
+                                                        jx-textfield part=cell-text $description="Committed on input AND on change: a cell showing a pointer is committed when it is left, exactly as the pointer field above is, and a cell showing text follows the canvas while it is typed. The two never disagree — a change after an input carries the same string." {
+                                                            $props {
+                                                                label (ref)"$map/item/label"
+                                                                value (ref)"$map/item/value"
+                                                                placeholder (ref)"$map/item/label"
+                                                                invalid (ref)"$map/item/invalid"
+                                                                size sm
+                                                            }
+                                                            (fn)oninput {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/editCellText"
+                                                                    value {
+                                                                        - (ref)"$map/item/field"
+                                                                        - (ref)"$map/item/row"
+                                                                        - (ref)"$map/item/key"
+                                                                        - (ref)"event#/target/value"
+                                                                    }
+                                                                }
+                                                            }
+                                                            (fn)onchange {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/editCell"
+                                                                    value {
+                                                                        - (ref)"$map/item/field"
+                                                                        - (ref)"$map/item/row"
+                                                                        - (ref)"$map/item/key"
+                                                                        - (ref)"event#/target/value"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    select {
+                                                        jx-select part=cell-select {
+                                                            $props {
+                                                                label (ref)"$map/item/label"
+                                                                options (ref)"$map/item/options"
+                                                                value (ref)"$map/item/value"
+                                                                size sm
+                                                            }
+                                                            (fn)onchange {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/editCell"
+                                                                    value {
+                                                                        - (ref)"$map/item/field"
+                                                                        - (ref)"$map/item/row"
+                                                                        - (ref)"$map/item/key"
+                                                                        - (ref)"event#/target/value"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    checkbox {
+                                                        jx-checkbox part=cell-checkbox {
+                                                            $props {
+                                                                label (ref)"$map/item/label"
+                                                                checked (ref)"$map/item/checked"
+                                                                size sm
+                                                            }
+                                                            (fn)onchange {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/editCellChecked"
+                                                                    value {
+                                                                        - (ref)"$map/item/field"
+                                                                        - (ref)"$map/item/row"
+                                                                        - (ref)"$map/item/key"
+                                                                        - (ref)"event#/target/checked"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    number {
+                                                        jx-number-field part=cell-number {
+                                                            $props {
+                                                                label (ref)"$map/item/label"
+                                                                value (ref)"$map/item/value"
+                                                                size sm
+                                                            }
+                                                            (fn)onchange {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/editCell"
+                                                                    value {
+                                                                        - (ref)"$map/item/field"
+                                                                        - (ref)"$map/item/row"
+                                                                        - (ref)"$map/item/key"
+                                                                        - (ref)"event#/target/value"
+                                                                        - (ref)"event#/target/validity/badInput"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    control {
+                                                        span $description="A cell a registered control owns: a relationship to another collection, or a picture (the media field). The document draws the empty host and nothing inside it; `ui/schema-form.ts` mounts the control into it, by the same dispatch a FIELD host gets. An extension's control is its own surface rather than part of this one, and the seam between them is this empty node." part=cell-control-host data-control="${$map.item.id}" role=none
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=row-remove {
+                                            $props {
+                                                icon trash
+                                                label "${$map.item.removeLabel}"
+                                                size sm
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/removeRow"
+                                                    value {
+                                                        - (ref)"$map/item/field"
+                                                        - (ref)"$map/item/key"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                jx-action-button part=row-add {
+                                    $props icon=plus label="${$map.item.addLabel}" size=sm
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/addRow"
+                                            value {
+                                                - (ref)"$map/item/key"
+                                            }
+                                        }
+                                    }
+                                    span Add
+                                }
+                            }
+                        }
+                        control {
+                            div $description="A field a registered control owns outright — `schema-builder`, `secret`, or the `reference` picker. The document draws the empty host and the flow MOUNTS the control into it: the registry's contract (specs/extensions.md §9.1) is a control that owns a host, all three built-ins are documents of their own, and a document clears the host it is given — which is why this node is drawn empty and never written to twice." part=control-host data-control=(ref)"$map/item/key" role=none
+                        }
+                    }
+                }
+            }
+            p $description="Permanent and polite: the line exists before the refusal and is out of flow while empty, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2)." part=field-error role=status aria-live=polite "${$map.item.error}"
+        }
+    }
+}

@@ -257,7 +257,7 @@ describe("jx-button", () => {
        renders gets an HTMLUnknownElement child instead. */
     const order = Object.keys(documents);
     expect(order.indexOf("jx-spinner")).toBeLessThan(order.indexOf("jx-button"));
-    expect(JSON.stringify(documents["jx-button"].$elements)).toContain("./jx-spinner.json");
+    expect(JSON.stringify(documents["jx-button"].$elements)).toContain("./jx-spinner.jxn");
     const el = await button({ loading: "" });
     expect(el.querySelector('[part="spinner"]')!.querySelector('[part="glyph"]')).not.toBeNull();
   });

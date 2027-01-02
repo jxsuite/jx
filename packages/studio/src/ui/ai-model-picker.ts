@@ -14,7 +14,7 @@
  * and the catalogue becomes UNAVAILABLE rather than stale. Holding it in a closure is what once let
  * the picker offer one provider's models while another was configured.
  *
- * This module is the FLOW; `surfaces/ai-model-picker.json` is what it draws. `render()` hands back
+ * This module is the FLOW; `surfaces/ai-model-picker.jxn` is what it draws. `render()` hands back
  * the surface's own host element rather than a template, because both hosts are still lit templates
  * that interpolate the picker into a row of their own — see `surfaces/ai-model-picker.ts` for why
  * that element is the mount point and why re-rendering the row cannot disturb it.

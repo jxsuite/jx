@@ -1,5 +1,5 @@
 /**
- * The kit's theme: one stylesheet of design tokens, built from the kit's own `project.json`.
+ * The kit's theme: one stylesheet of design tokens, built from the kit's own `project.jxn`.
  *
  * The tokens live in the project's `style` block, exactly where a site keeps its design tokens
  * (site-architecture.md §10.2), so opening the kit as a project in Studio shows the same values the
@@ -12,13 +12,13 @@
 import { buildStyleRules } from "@jxsuite/runtime/css";
 import { getNestedStyle, isFunction } from "@jxsuite/schema/guards";
 import type { JxStyle } from "@jxsuite/schema/types";
-import project from "../project.json";
+import project from "../project.jxn?document";
 
 /** The cascade layer every kit stylesheet lives in. */
 export const THEME_LAYER = "jx-ui";
 
 /** The `style` block as authored: one key, the cascade layer, holding every declaration. */
-const themeStyle: JxStyle = project.style;
+const themeStyle: JxStyle = project.style ?? {};
 
 /**
  * The tokens themselves, from inside the layer.

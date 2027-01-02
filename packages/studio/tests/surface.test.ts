@@ -44,9 +44,9 @@ afterEach(() => {
 describe("surface documents", () => {
   test("are registered by name and resolved by their kit URL", () => {
     expect(surfaceDocument("probe")).toBe(probe);
-    expect(surfaceUrl("probe")).toBe(`${SURFACES_BASE}probe.json`);
+    expect(surfaceUrl("probe")).toBe(`${SURFACES_BASE}probe.jxn`);
     expect(surfaceResolver(surfaceUrl("probe"))).toBe(probe);
-    expect(surfaceResolver(`${SURFACES_BASE}nothing.json`)).toBeUndefined();
+    expect(surfaceResolver(`${SURFACES_BASE}nothing.jxn`)).toBeUndefined();
     expect(surfaceResolver(`${SURFACES_BASE}probe`)).toBeUndefined();
     expect(surfaceResolver("http://localhost/probe.json")).toBeUndefined();
   });

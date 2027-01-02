@@ -10,7 +10,7 @@ spec:
   - compiler.md#5
   - compiler.md#5.4
 code:
-  - extensions/parser/src/Markdown.class.json
+  - extensions/parser/src/Markdown.class.jxn
   - packages/schema/src/extension-registry.ts
   - packages/schema/defs/class-def.schema.ts
   - packages/compiler/src/targets/compile-class.ts
@@ -23,7 +23,7 @@ code:
 
 # Custom classes
 
-An extension's classes are ordinary Jx `.class.json` descriptors: JSON Schema 2020-12 documents describing a class's constructor parameters, fields, and methods, plus an optional `$implementation` key pointing at the JavaScript module that implements it. Hosts read the descriptor to learn everything about the class; they import the implementation only to invoke it.
+An extension's classes are ordinary Jx class descriptors: JSON Schema 2020-12 documents describing a class's constructor parameters, fields, and methods. A descriptor is a `.class.jxn` file, which can carry the class's TypeScript as well, or a `.class.json` file, which names a JavaScript module with `$implementation`. Hosts read the descriptor to learn everything about the class; they import the implementation only to invoke it.
 
 Each class named in the [manifest](/docs/extending/extensions/anatomy)'s `classes` map becomes a `$prototype`-visible name in any project that enables the extension. A page can then use it as state with no `$src`:
 
@@ -37,33 +37,41 @@ Each class named in the [manifest](/docs/extending/extensions/anatomy)'s `classe
 
 ## A descriptor at a glance
 
-The parser's `Markdown.class.json`, heavily abbreviated:
+The parser's `Markdown.class.jxn`, heavily abbreviated:
 
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Markdown",
-  "$prototype": "Class",
-  "extends": "Object",
-  "$implementation": "./markdown.js",
-  "format": { "extensions": [".md"], "mediaType": "text/markdown", "…": "…" },
-  "$defs": {
-    "parameters": {
-      "src": { "identifier": "src", "type": { "type": "string" } },
-      "…": {}
-    },
-    "constructor": {
-      "role": "constructor",
-      "parameters": [{ "$ref": "#/$defs/parameters/src" }, "…"],
-      "body": ["this.config = config;"]
-    },
-    "methods": {
-      "resolve": { "role": "method", "scope": "instance", "identifier": "resolve" },
-      "parse": { "role": "parse", "scope": "static", "timing": ["compiler", "server", "client"] },
-      "serialize": { "role": "serialize", "scope": "static", "…": "…" },
-      "…": {}
+```kdl
+class Markdown
+$implementation "./markdown.js"
+extends Object
+
+format {
+    extensions {
+        - .md
     }
-  }
+    mediaType "text/markdown"
+}
+
+$defs {
+    parameters {
+        src identifier=src {
+            type type=string
+        }
+    }
+    constructor {
+        role constructor
+        parameters {
+            - (ref)"#/$defs/parameters/src"
+        }
+        body {
+            - "this.config = config;"
+        }
+    }
+    methods {
+        resolve role=method scope=instance identifier=resolve
+        parse role=parse scope=static {
+            timing compiler server client
+        }
+    }
 }
 ```
 
@@ -89,7 +97,7 @@ Methods declare their output shape with a JSON Schema in `returnType` (often a `
 
 ## `$implementation`
 
-`$implementation` is resolved relative to the `.class.json` file and names the module exporting the class; the export is named by the descriptor's `title`. The parser ships TypeScript in `src/` and points `$implementation` at the built neighbor (`./markdown.js`).
+`$implementation` is resolved relative to the class file and names the module exporting the class; the export is named by the descriptor's `title`. Use it when other code imports the same module; otherwise the class can [carry its own script](#writing-a-class-in-jx-notation). The parser's modules are a library too, so it ships TypeScript in `src/` and points `$implementation` at the built neighbor (`./markdown.js`).
 
 When `$implementation` is **absent**, the class is self-contained: the compiler generates an ES class from the schema itself. Constructor (with `super()` support), private `#fields`, getters/setters, async methods, and the `extends` clause all come from the descriptor. A site build runs the generated class during the build for `timing: "compiler"`, so a small class needs no JavaScript file of its own, and ships it as a small generated module for `timing: "client"`. A self-contained class whose `extends` points at another `.class.json` is the exception: a site build stops and asks for an `$implementation`. Structured `body` statements are covered in [Functions](/docs/framework/concepts/functions).
 

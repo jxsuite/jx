@@ -11,6 +11,8 @@ import { resolve } from "node:path";
 
 import { splitSelectorList } from "@jxsuite/runtime/css";
 import { validateDocument } from "@jxsuite/schema";
+import { moduleScripts } from "@jxsuite/schema/document-scripts";
+import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import { findPopoverDefects } from "@jxsuite/schema/overlays";
 import { findA11yDefects } from "@jxsuite/schema/a11y";
 import {
@@ -34,18 +36,11 @@ import { documents } from "../src/documents.ts";
 import { themeCSS, themeTokens } from "../src/theme.ts";
 import { ICON_NAMES } from "../src/icons.ts";
 import type { IconList } from "../src/icons-build.ts";
+import { STYLEBOOK_PAGES, stylebookPage } from "./stylebook-page.ts";
 
 const root = resolve(import.meta.dir, "..");
-const stylebookDir = resolve(root, "stylebook");
 const stylebook: Record<string, JxDocument> = Object.fromEntries(
-  readdirSync(stylebookDir)
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => {
-      /* SAFETY: every stylebook/*.json is a Jx page document, and the "is valid" test below runs
-         each one through validateDocument, so a page that is not a JxDocument fails by name. */
-      const page = JSON.parse(readFileSync(resolve(stylebookDir, name), "utf8")) as JxDocument;
-      return [name, page];
-    }),
+  STYLEBOOK_PAGES.map((name) => [name, stylebookPage(name)]),
 );
 /* SAFETY: icons/list.json is the committed allow-list scripts/build-icons.ts reads as this same
    IconList, a map of icon name to weight array; only its keys are read here, and
@@ -56,7 +51,7 @@ const list = JSON.parse(readFileSync(resolve(root, "icons/list.json"), "utf8")) 
  * A kit document or stylebook page as the JSON tree it was read from, for the walkers below that
  * visit every key rather than the ones the document interfaces name.
  *
- * @param {JxDocument} doc - A `components/*.json` import or a parsed stylebook page
+ * @param {JxDocument} doc - A `components/*.jxn` import or a parsed stylebook page
  * @returns {JsonObject} The same object
  */
 function jsonOf(doc: JxDocument): JsonObject {
@@ -105,10 +100,10 @@ function namesOf(page: JxDocument): string[] {
  * of failure the old rule caught, one seam further along, so it gets the same treatment.
  */
 describe("every authored component is a registered document", () => {
-  test("components/*.json and documents name the same tags", () => {
+  test("components/*.jxn and documents name the same tags", () => {
     const authored = readdirSync(resolve(root, "components"))
-      .filter((name) => name.endsWith(".json"))
-      .map((name) => name.replace(/\.json$/, ""))
+      .filter((name) => name.endsWith(".jxn"))
+      .map((name) => name.replace(/\.jxn$/, ""))
       .toSorted();
     expect(Object.keys(documents).toSorted()).toEqual(authored);
     /* And each key is the tag the document declares, so the map cannot file one under another's
@@ -677,20 +672,38 @@ describe("the kit keeps its principles (ui.md §2)", () => {
   }
 
   const behaviorsDir = resolve(root, "src/behaviors");
+  const componentsDir = resolve(root, "components");
+  /** Every behaviour the kit has: the shared modules, and the scripts elements carry themselves. */
+  const behaviorCode = new Map<string, string>();
   for (const name of readdirSync(behaviorsDir).filter((file) => file.endsWith(".ts"))) {
-    test(`behaviors/${name} writes no attribute, class, style or markup`, () => {
+    behaviorCode.set(`behaviors/${name}`, readFileSync(resolve(behaviorsDir, name), "utf8"));
+  }
+  for (const name of readdirSync(componentsDir).filter((file) => file.endsWith(".jxn"))) {
+    const path = resolve(componentsDir, name);
+    const script = moduleScripts(parseNativeDocument(readFileSync(path, "utf8"), path)).client;
+    if (script !== undefined) {
+      behaviorCode.set(`components/${name}`, script);
+    }
+  }
+
+  test("the scan reads the elements that carry their own script", () => {
+    expect([...behaviorCode.keys()].filter((name) => name.endsWith(".jxn"))).toHaveLength(9);
+  });
+
+  for (const [name, source] of behaviorCode) {
+    test(`${name} writes no attribute, class, style or markup`, () => {
       /* Principle 5: a sidecar may focus, measure, and call an element's own `showPopover`,
          `showModal`, `close`, `scrollIntoView` and `setPointerCapture`. Everything an element LOOKS
          like is its document's. */
-      const code = codeOnly(readFileSync(resolve(behaviorsDir, name), "utf8"));
+      const code = codeOnly(source);
       const found = FORBIDDEN_WRITES.filter((needle) => code.includes(needle));
       expect(found).toEqual([]);
     });
 
-    test(`behaviors/${name} dispatches nothing composed`, () => {
+    test(`${name} dispatches nothing composed`, () => {
       /* §3.2: the kit has no shadow root for an event to leave, so a custom event is bubbling and
          uncomposed everywhere. */
-      const code = codeOnly(readFileSync(resolve(behaviorsDir, name), "utf8"));
+      const code = codeOnly(source);
       expect(/\bcomposed\s*:/.test(code)).toBe(false);
     });
   }
@@ -942,7 +955,7 @@ describe("stylebook pages", () => {
 
   test("exist for every element", () => {
     for (const tag of Object.keys(documents)) {
-      expect(Object.keys(stylebook), tag).toContain(`${tag}.json`);
+      expect(Object.keys(stylebook), tag).toContain(`${tag}.jxn`);
     }
   });
 
@@ -954,7 +967,7 @@ describe("stylebook pages", () => {
       expect(findPopoverDefects(page)).toEqual([]);
       for (const entry of page.$elements ?? []) {
         if (isRef(entry)) {
-          const tag = entry.$ref.replace(/^.*\//, "").replace(/\.json$/, "");
+          const tag = entry.$ref.replace(/^.*\//, "").replace(/\.jxn$/, "");
           expect(Object.keys(documents), entry.$ref).toContain(tag);
         }
       }
@@ -978,7 +991,7 @@ describe("stylebook pages", () => {
   }
 
   test("the icon gallery shows every shipped glyph", () => {
-    const names = namesOf(stylebook["jx-icon.json"]!);
+    const names = namesOf(stylebook["jx-icon.jxn"]!);
     expect(names.toSorted()).toEqual([...ICON_NAMES]);
   });
 });

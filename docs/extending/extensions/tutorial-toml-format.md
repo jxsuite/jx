@@ -6,8 +6,8 @@ spec:
   - extensions.md#7
   - extensions.md#8
 code:
-  - extensions/parser/src/Markdown.class.json
-  - extensions/parser/src/Csv.class.json
+  - extensions/parser/src/Markdown.class.jxn
+  - extensions/parser/src/Csv.class.jxn
 ---
 
 # Tutorial: a TOML format extension
@@ -76,7 +76,7 @@ The manifest is pure data: it names things, and behavior lives in the class desc
 `documentKinds: ["content"]` admits `.toml` as a content-collection source only. It does not enter pages/components discovery the way the parser's Markdown format does.
 
 :::doc-note
-`$implementation` says `./toml.js` while the source file is `toml.ts`, the TypeScript convention of importing by emitted name. The first-party classes do the same (`Markdown.class.json` points at `./markdown.js`). Bun resolves it to the `.ts` source, and under Node the host loads the built `dist/toml.js` instead.
+`$implementation` says `./toml.js` while the source file is `toml.ts`, the TypeScript convention of importing by emitted name. The first-party classes do the same (`Markdown.class.jxn` points at `./markdown.js`). Bun resolves it to the `.ts` source, and under Node the host loads the built `dist/toml.js` instead.
 :::
 
 ## 4. Declare the constructor and runtime access
@@ -198,7 +198,7 @@ Two shapes here are the host's, not yours to choose. `load` returns an array of 
 
 Run `bun run build` before you use the package. You should now see `dist/toml.js`.
 
-If you later want Studio saves or export sidecars for your format, add a `serialize` capability the same way. The parser's `Markdown.class.json` declares one; this example, like the spec's, elides it.
+If you later want Studio saves or export sidecars for your format, add a `serialize` capability the same way. The parser's `Markdown.class.jxn` declares one; this example, like the spec's, elides it.
 
 ## 8. Use it in a project
 

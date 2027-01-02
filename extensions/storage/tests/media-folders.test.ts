@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FormatLoadOptions } from "@jxsuite/schema/format-registry";
 import type { ContentLoaderEntry } from "@jxsuite/schema/types";
-import { MediaFolders } from "../src/media-folders.ts";
+import { MediaFolders } from "../src/MediaFolders.class.jxn";
 import type { StoreEntry } from "../src/provider.ts";
 import { ProviderStore } from "../src/store.ts";
 import { MemoryBackend } from "./memory-provider.ts";

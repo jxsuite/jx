@@ -3,6 +3,9 @@
   "title": "WebDAV storage",
   "description": "WebDAV as a storage provider: a directory on Nextcloud, ownCloud, Apache or another WebDAV server, for @jxsuite/storage",
   "classes": {
-    "WebDAV": "./src/WebDAV.class.json"
+    "WebDAV": "./src/WebDAV.class.jxn"
+  },
+  "moved": {
+    "./WebDAV.class.json": "./WebDAV.class.jxn"
   }
 }

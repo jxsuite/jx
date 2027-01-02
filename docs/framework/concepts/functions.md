@@ -229,7 +229,7 @@ A script's exports can be unit tested from the document. Add the plugin to your 
 preload = ["@jxsuite/compiler/bun-plugin"]
 ```
 
-Then import the document in a Bun test. The plain path is its client script, and `?server` is its server script:
+Then import the document in a Bun test. The plain path is its client script, `?server` is its server script, and `?document` is the document itself, as an object with no scripts in it:
 
 ```ts
 import { expect, test } from "bun:test";

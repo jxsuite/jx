@@ -6,11 +6,13 @@ spec:
   - extensions.md#3
   - extensions.md#3.1
   - extensions.md#4
+  - extensions.md#4.1
 code:
   - extensions/parser/jx-extension.json
   - extensions/parser/package.json
   - packages/compiler/src/site/prototype-resolver.ts
   - packages/schema/src/extension-registry.ts
+  - packages/schema/src/extension-moves.ts
   - scripts/check-dep-rules.ts
 ---
 
@@ -18,9 +20,9 @@ code:
 
 Jx documents are serializable data, written as JSON or Jx Notation. Everything beyond that data model enters the system through **extension packages**: Markdown content, dynamic data tables, authentication, whatever you build next. The unit of admission is an npm package (or a local directory) shipping a `jx-extension.json` manifest; a project opts in with one line in the project file. The first-party extensions (`@jxsuite/parser`, `@jxsuite/connector`, `@jxsuite/auth`) use only these public hooks, so anything they do, your extension can do.
 
-An extension contributes up to four kinds of things, all declared in JSON before any code runs:
+An extension contributes up to four kinds of things, all declared as data before any code runs:
 
-- **Classes**: `.class.json` descriptors that become `$prototype`-visible names ([Custom classes](/docs/extending/extensions/classes)).
+- **Classes**: class descriptors, `.class.jxn` or `.class.json` files, that become `$prototype`-visible names ([Custom classes](/docs/extending/extensions/classes)).
 - **Formats**: file-extension handling for parsing, saving, and content loading ([Custom formats](/docs/extending/extensions/formats)).
 - **Project sections**: top-level project file keys with data loading and Studio settings UI ([Project sections and settings](/docs/extending/extensions/project-sections)).
 - **Schema fragments**: JSON Schema documents composed into the project's effective schema ([Schema composition](/docs/extending/extensions/schema-composition)).
@@ -38,13 +40,13 @@ extensions/
       project.fragment.schema.json
       document.fragment.schema.json
     src/
-      Markdown.class.json    # class descriptors (admission blocks + capability methods)
-      markdown.ts            # implementations
+      Markdown.class.jxn     # class descriptors (admission blocks + capability methods)
+      markdown.ts            # an implementation other code imports too
   connector/                 # @jxsuite/connector — connections + dynamic data tables
   auth/                      # @jxsuite/auth — Better Auth sessions and permissions
 ```
 
-Three files matter to hosts: `package.json` names the manifest in its `"jx"` field, the manifest enumerates classes and schema fragments, and each `.class.json` descriptor declares what its class actually does. Implementation modules (`markdown.ts`) are imported only when a host invokes a declared capability. Discovery is JSON all the way down.
+Three files matter to hosts: `package.json` names the manifest in its `"jx"` field, the manifest enumerates classes and schema fragments, and each class descriptor declares what its class actually does. An implementation, whether a script inside the class file or a module beside it (`markdown.ts`), is imported only when a host invokes a declared capability. Discovery reads files and runs nothing.
 
 Publish the manifest, descriptors, and fragments: they must appear in `package.json`'s `files` and `exports` so hosts can resolve `<package>/jx-extension.json` through the exports map.
 
@@ -98,12 +100,12 @@ The manifest lives at the package root, referenced by `"jx": "./jx-extension.jso
   "title": "Content & Markdown",
   "description": "File-based content collections with Markdown and CSV formats",
   "classes": {
-    "Markdown": "./src/Markdown.class.json",
-    "Csv": "./src/Csv.class.json",
-    "MarkdownCollection": "./src/MarkdownCollection.class.json",
-    "ContentCollection": "./src/ContentCollection.class.json",
-    "ContentEntry": "./src/ContentEntry.class.json",
-    "Content": "./src/Content.class.json"
+    "Markdown": "./src/Markdown.class.jxn",
+    "Csv": "./src/Csv.class.jxn",
+    "MarkdownCollection": "./src/MarkdownCollection.class.jxn",
+    "ContentCollection": "./src/ContentCollection.class.jxn",
+    "ContentEntry": "./src/ContentEntry.class.jxn",
+    "Content": "./src/Content.class.jxn"
   },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json",
@@ -119,12 +121,27 @@ The manifest lives at the package root, referenced by `"jx": "./jx-extension.jso
 | `description` | `string`                 | One-line description.                                                                                                                                                              |
 | `classes`     | `Record<string, string>` | `$prototype`-visible name → class descriptor path, relative to the manifest.                                                                                                       |
 | `schemas`     | `object`                 | Schema fragments this package contributes: `project` (project.json sections), `document` (document positions), `fields` (a fragment whose `$defs` join the project's field union). |
+| `moved`       | `Record<string, string>` | Path an older release exported → the path that replaces it. See [Renaming a path](#renaming-a-path).                                                                               |
 
 The manifest is pure data, validated by the generated `extension-manifest.schema.json` from `@jxsuite/schema`. It enumerates; it does not define behavior. That lives in the class descriptors it points to.
 
 :::doc-note
 The registry implementing manifest discovery is `buildExtensionRegistry()` in `@jxsuite/schema/extension-registry`, with injected I/O so the identical logic serves node and browser hosts. It also enforces the conflict rules: duplicate class names, duplicate section keys, and overlapping server mounts all fail the registry build with a named error.
 :::
+
+## Renaming a path
+
+Projects name your classes by package path, as in `"$src": "@acme/maps/Map.class.json"`. If a release renames that path, list the old one in the manifest's `moved`, with the path that replaces it. Write both as they appear in `exports`:
+
+```json
+"moved": {
+  "./Map.class.json": "./Map.class.jxn"
+}
+```
+
+When a project updates to that release, Studio rewrites its references, and so does [`jx migrate`](/docs/framework/build/cli#jx-migrate). Until then, the error for the missing path names the new one. Keep old entries in place: a project that skipped a few releases is then repaired in one step.
+
+References are rewritten in `$src`, `$ref` and `imports`. Code that imports a path is not, so avoid renaming a module that people import.
 
 ## Related
 

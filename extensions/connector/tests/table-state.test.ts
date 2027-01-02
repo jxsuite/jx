@@ -16,9 +16,9 @@ import {
   resolveIdValue,
 } from "../src/table-shared";
 import { TableEntry, TableQuery } from "../src/table-state";
-import { TableInsert } from "../src/table-insert";
-import { TableUpdate } from "../src/table-update";
-import { TableDelete } from "../src/table-delete";
+import { TableInsert } from "../src/TableInsert.class.jxn";
+import { TableUpdate } from "../src/TableUpdate.class.jxn";
+import { TableDelete } from "../src/TableDelete.class.jxn";
 import { lowerActionDef } from "../src/table-actions";
 import type { ActionScope } from "../src/table-actions";
 import type { TableDef } from "../src/types";

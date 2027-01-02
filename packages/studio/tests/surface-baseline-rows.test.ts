@@ -30,16 +30,12 @@
  * included. The spacing belongs on the row.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { documents } from "@jxsuite/ui/documents";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+import { readDocument, surfaceFiles } from "./surface-files";
 
-const dir = resolve(import.meta.dir, "../src/surfaces");
-const surfaces = readdirSync(dir)
-  .filter((name) => name.endsWith(".json"))
-  .toSorted();
+const surfaces = surfaceFiles();
 
 /**
  * The object nodes under `value`, depth first, never descending into a `style` block.
@@ -240,7 +236,7 @@ function offenders(doc: JsonObject): string[] {
 
 /** A surface document, refused unless its top level is a JSON object. */
 function read(name: string): JsonObject {
-  const parsed: JsonValue = JSON.parse(readFileSync(join(dir, name), "utf8"));
+  const parsed: unknown = readDocument(name);
   if (!isJsonObject(parsed)) {
     throw new Error(`${name} is not a JSON object`);
   }
@@ -391,7 +387,7 @@ describe("kit controls without a baseline", () => {
   test("the walker sees a small control in a baseline row, through a map and a switch", () => {
     /* Preferences' key row is the case this file exists for, put back the way it shipped: the
        rows come from a mapped array, and `Reset` sits in a `display: contents` `$switch`. */
-    const doc = read("preferences.json");
+    const doc = read("preferences.jxn");
     const style = objectAt(doc, "style");
     // The sheet has no bare `[part="key"]` rule today, so this usually starts from nothing.
     const keyRule: JsonObject = {};
@@ -452,7 +448,7 @@ describe("a centred row centres what a reader sees", () => {
   test("the walker reads the header Welcome shipped, and the one it ships now", () => {
     /* The negative control, and it is the real case: with the h2's own block-end margin still on it
        the header had nothing to centre, because the margin box already filled the line. */
-    const doc = read("welcome.json");
+    const doc = read("welcome.jxn");
     expect(marginOffenders(doc)).toEqual([]);
     const style = objectAt(doc, "style");
     delete style['& [part="section-header"] [part="section-title"]'];

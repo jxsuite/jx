@@ -224,6 +224,21 @@ void mock.module("../src/site/convert-command.ts", () => ({
   },
 }));
 
+export const runMigrateCalls: { argv: readonly string[]; root: string }[] = [];
+
+let runMigrateImpl: (root: string, argv: readonly string[]) => void = () => ({});
+
+export function setRunMigrate(impl: typeof runMigrateImpl) {
+  runMigrateImpl = impl;
+}
+
+void mock.module("../src/site/migrate-command.ts", () => ({
+  runMigrate: (root: string, argv: readonly string[]) => {
+    runMigrateCalls.push({ argv, root });
+    return runMigrateImpl(root, argv);
+  },
+}));
+
 export const runFormatCalls: { argv: readonly string[]; root: string }[] = [];
 
 let runFormatImpl: (root: string, argv: readonly string[]) => void = () => ({});

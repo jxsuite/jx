@@ -67,7 +67,7 @@ interface DropSlot {
 /**
  * How the drag island addresses the Outline, which is a Jx document and emits no classes.
  *
- * `surfaces/panel-outline.json` is the tree; `part` is the only style and query hook a document
+ * `surfaces/panel-outline.jxn` is the tree; `part` is the only style and query hook a document
  * offers (`ui.md` §3.1), so these three selectors are the contract between it and this module.
  *
  * The two per-row STATES this file writes are `jx-tree-item`'s own, and that is the whole of what

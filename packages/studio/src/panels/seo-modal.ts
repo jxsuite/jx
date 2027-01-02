@@ -17,12 +17,11 @@
  * it is the one head value you type while writing. Everything the modal holds is either a rendering
  * of what the build will emit or a field you set once and leave.
  *
- * **This module is the flow; `surfaces/seo.json` is the markup.** What lives here is every
- * judgement the picture rests on: which realm a commit is written into, what each previewed line
- * says when nothing supplies it, where a value came from and whether that donor is somewhere the
- * reader can go, which fields are counted, and what Browse and Upload do. The document holds no
- * decision — it holds the parts, the ARIA and the styling, and it branches on flags this module
- * hands it.
+ * **This module is the flow; `surfaces/seo.jxn` is the markup.** What lives here is every judgement
+ * the picture rests on: which realm a commit is written into, what each previewed line says when
+ * nothing supplies it, where a value came from and whether that donor is somewhere the reader can
+ * go, which fields are counted, and what Browse and Upload do. The document holds no decision — it
+ * holds the parts, the ARIA and the styling, and it branches on flags this module hands it.
  *
  * The mutation path is the Page tab's: a markdown page commits through `applyContentMutation` and a
  * JSON one through `transact`, both taking the tab so the modal edits the document it was opened

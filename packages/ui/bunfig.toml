@@ -1,8 +1,13 @@
+# The kit and Studio's surfaces are `.jxn` documents that TypeScript imports (spec.md §23.2), and this
+# plugin is what reads one. Here for a script, and under [test] for a test, which reads only its own.
+# A path and not the package's name, so it loads before anything is installed by that name.
+preload = ["../schema/src/bun-plugin.ts"]
+
 [test]
 # Before every file: the shared guards (packages/test-support/src/preload.ts). DOM nodes print as
 # one line in failure output, deep equality on a DOM node is refused before Bun's diff printer can
 # hang on it, and a local Bun other than CI's pin says so once.
-preload = ["@jxsuite/test-support/preload"]
+preload = ["../schema/src/bun-plugin.ts", "@jxsuite/test-support/preload"]
 coverageReporter = ["text", "lcov"]
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = [

@@ -17,7 +17,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import searchDoc from "./panel-search.json";
+import searchDoc from "./panel-search.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("panel-search", searchDoc);

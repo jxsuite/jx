@@ -2,7 +2,7 @@
  * The shared empty-state VOCABULARY — the words every region inherits rather than re-deciding.
  *
  * The rendering moved out: `tests/empty-state-surface.test.ts` pins what
- * `src/surfaces/empty-state.json` draws from a spec, and each converted panel pins its own
+ * `src/surfaces/empty-state.jxn` draws from a spec, and each converted panel pins its own
  * `[part="empty"]` block. `renderEmptyState` — the lit template these assertions used to paint — is
  * gone with its last caller, so what is left to hold is the part that was never about drawing: the
  * one verb, the stale-selection sentence, and the one action a region with no open document

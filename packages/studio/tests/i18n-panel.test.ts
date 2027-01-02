@@ -1,6 +1,6 @@
 /**
  * Tests for the Languages panel — `src/panels/i18n-panel.ts`, which decides, and
- * `src/surfaces/panel-i18n.json`, the document it mounts.
+ * `src/surfaces/panel-i18n.jxn`, the document it mounts.
  *
  * Two halves, and they are different kinds of test. `parityRows` is a pure fold over a scan and is
  * exercised directly; everything below it goes through the real seam — a `.panel-body` painted by

@@ -1,6 +1,6 @@
 /**
  * Tests for the Inspector's **Logic** tab: `src/panels/events-panel.ts`, the flow, and
- * `src/surfaces/logic-panel.json`, the document it mounts.
+ * `src/surfaces/logic-panel.jxn`, the document it mounts.
  *
  * Events were always here. Repeating list, Condition, Observed Attributes, CSS Properties and CSS
  * Parts arrived from the Content tab when the Inspector was re-split by task (§6): wiring a

@@ -20,31 +20,31 @@ spec:
   - ui.md#10 # the canvas frame's kit
   - studio.md#4.6 # surface specimens
 code:
-  - packages/ui/project.json
+  - packages/ui/project.jxn
   - packages/ui/src/index.ts
   - scripts/build-ui-dist.ts
   - packages/ui/src/theme.ts
   - packages/ui/src/icons.ts
   - packages/ui/src/behaviors/menu.ts
   - packages/ui/src/behaviors/textfield.ts
-  - packages/ui/src/behaviors/number-field.ts
-  - packages/ui/src/behaviors/slider.ts
+  - packages/ui/components/jx-number-field.jxn
+  - packages/ui/components/jx-slider.jxn
   - packages/ui/src/behaviors/select.ts
-  - packages/ui/src/behaviors/listbox.ts
-  - packages/ui/src/behaviors/combobox.ts
+  - packages/ui/components/jx-listbox.jxn
+  - packages/ui/components/jx-combobox.jxn
   - packages/ui/src/behaviors/popover.ts
   - packages/ui/src/behaviors/dialog.ts
   - packages/ui/src/behaviors/tooltip.ts
   - packages/ui/src/behaviors/toast.ts
   - packages/ui/src/behaviors/toast-host.ts
-  - packages/ui/src/behaviors/tabs.ts
+  - packages/ui/components/jx-tabs.jxn
   - packages/ui/src/behaviors/action-group.ts
-  - packages/ui/src/behaviors/toolbar.ts
+  - packages/ui/components/jx-toolbar.jxn
   - packages/ui/src/behaviors/split.ts
-  - packages/ui/src/behaviors/tree.ts
+  - packages/ui/components/jx-tree.jxn
   - packages/ui/src/behaviors/color-area.ts
-  - packages/ui/src/behaviors/color-slider.ts
-  - packages/ui/src/behaviors/swatch-group.ts
+  - packages/ui/components/jx-color-slider.jxn
+  - packages/ui/components/jx-swatch-group.jxn
   - packages/ui/src/behaviors/color-field.ts
   - packages/ui/src/color.ts
   - packages/ui/src/document-loaders.ts
@@ -68,6 +68,20 @@ await registerUi();
 `registerUi()` defines every kit element in the current page and adopts the theme. It reads its documents from your bundle, so nothing is fetched. Calling it again does nothing.
 
 Pass `{ theme: false }` to skip the theme, or `{ document }` to target another document.
+
+The kit's documents are `.jxn` files, which a bundler does not read on its own. Bundle with Bun and add the plugin that does:
+
+```ts
+import { documentScriptsPlugin } from "@jxsuite/schema/bun-plugin";
+
+await Bun.build({
+  entrypoints: ["src/app.ts"],
+  outdir: "dist",
+  plugins: [documentScriptsPlugin],
+});
+```
+
+A Bun test, or a script that imports the kit, registers the same plugin with `preload = ["@jxsuite/schema/bun-plugin"]` in `bunfig.toml`. With another bundler, use the compiled elements below, which are plain JavaScript.
 
 ### Or load the compiled elements
 
@@ -990,15 +1004,15 @@ Colour maths lives in `@jxsuite/ui/color`: hex, `rgb()` and `oklch()` parsing, s
 
 ## Open the kit in Studio
 
-The kit is a Jx project. Open `packages/ui/project.json` in Studio to see every element on the canvas, with one stylebook page per element showing its variants and states.
+The kit is a Jx project. Open `packages/ui/project.jxn` in Studio to see every element on the canvas, with one stylebook page per element showing its variants and states.
 
-Studio's own chrome is a Jx project too: `packages/studio/project.json`, whose documents are the surfaces under `src/surfaces/`. Open either project and Studio edits itself. Save a component under `components/` and every part of the shell that draws that element is re-mounted with the new definition, and every open canvas is told the new definition and drawn again; save a surface under `src/surfaces/` and the roots drawn from it are re-mounted, keeping the host state they had. A toast says how many places changed, and a warning says why a save was not applied: a document whose `tagName` disagrees with its file name, or a surface file no adapter mounts. The lane acts only on those two paths, so saving any other project's files does nothing to the shell.
+Studio's own chrome is a Jx project too: `packages/studio/project.jxn`, whose documents are the surfaces under `src/surfaces/`. Open either project and Studio edits itself. Save a component under `components/` and every part of the shell that draws that element is re-mounted with the new definition, and every open canvas is told the new definition and drawn again; save a surface under `src/surfaces/` and the roots drawn from it are re-mounted, keeping the host state they had. A toast says how many places changed, and a warning says why a save was not applied: a document whose `tagName` disagrees with its file name, or a surface file no adapter mounts. The lane acts only on those two paths, so saving any other project's files does nothing to the shell.
 
 On the canvas, a kit element is drawn from the project's own files, and its behaviour is fetched the first time a page needs it, one small chunk per behaviour, so a page that uses no kit element loads none of them. A bound prop shows its real value in Edit and Design, so a stylebook page's controls render as they will on the page; use **Open in Browser** to click through them.
 
 ### Open a surface on the canvas
 
-A surface has no data of its own. In the running shell its adapter hands it everything it shows: the rows of a menu, the fields of the status bar, the sections of the Style tab. On the canvas there is no adapter, so Studio draws one of its own surfaces with a **specimen**: a fixture, kept beside the surface as `<name>.specimen.ts`, that supplies sample data in the shape the adapter would. Open `src/surfaces/menu.json` and the canvas draws a context menu with six rows, a chord, a disabled row with its reason, and a submenu. Open `src/surfaces/style-panel.json` and it draws the Style tab on a selected heading.
+A surface has no data of its own. In the running shell its adapter hands it everything it shows: the rows of a menu, the fields of the status bar, the sections of the Style tab. On the canvas there is no adapter, so Studio draws one of its own surfaces with a **specimen**: a fixture, kept beside the surface as `<name>.specimen.ts`, that supplies sample data in the shape the adapter would. Open `src/surfaces/menu.jxn` and the canvas draws a context menu with six rows, a chord, a disabled row with its reason, and a submenu. Open `src/surfaces/style-panel.jxn` and it draws the Style tab on a selected heading.
 
 A specimen is drawn in Edit and in Design, in the chrome's own type and colours. A surface that spans the whole window, such as the status bar, is drawn at a window's width instead of the canvas's default column, because its specimen's entry in `SPECIMENS` names a `width`. A surface that is a menu, a popover or a dialog is drawn open, in place. The parts of a surface that Studio fills with something that is not a document (a code editor, the Target Line, a pane's canvas) stay empty boxes.
 

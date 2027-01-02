@@ -2,9 +2,6 @@ import "./with-dom.ts";
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { documentStyleText, setCanvasDelinkPopovers } from "@jxsuite/runtime";
 import { getNestedStyle, isJsonObject, isString } from "@jxsuite/schema/guards";
 import { findPopoverDefects } from "@jxsuite/schema/overlays";
@@ -25,6 +22,7 @@ import {
   supportsAnchorPositioning,
 } from "../src/behaviors/popover.ts";
 import type { PopoverState } from "../src/behaviors/popover.ts";
+import { stylebookPage as readPage } from "./stylebook-page.ts";
 
 /** Let the popover shim's queued `toggle` and the runtime's reactive flush settle. */
 const tick = () =>
@@ -101,11 +99,7 @@ function firstElement(node: JxElement): JxElement {
 
 /** The stylebook page that demonstrates the panel, as committed. */
 function stylebookPage(): JxElement {
-  /* SAFETY: stylebook/jx-popover.json is a committed stylebook page, and conformance.test.ts
-     validates every stylebook page against the Jx document schema, so the parse is a JxElement. */
-  return JSON.parse(
-    readFileSync(resolve(import.meta.dir, "../stylebook/jx-popover.json"), "utf8"),
-  ) as JxElement;
+  return readPage("jx-popover");
 }
 
 /**

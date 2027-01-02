@@ -1,0 +1,246 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioCollectionsPanel
+$description "The Collections panel (specs/studio.md §22.5): the Content workspace's Navigator. With no entry being written it lists the built-in Pages and every collection the project declares, each with its entry count and its saved grid views beneath it, and **+ New collection** at the foot; choosing a collection shows it in the Content home. While an entry is being written it lists that collection's entries instead (thumbnail, title, status) under **‹ <Collection>** to go back, with **+ New <item>** at the foot. `panels/collections-panel.ts` keeps every decision; this document draws rows whose every field is already a string."
+
+div part=collections {
+    style {
+        $description "The Collections panel's own look, keyed on `part`. Rows are native buttons, because a row opens one thing and a button is the element that says so to every reader; the selected row is the one whose `data-selected` is true, which the flow sets from what the focused pane shows. A collection's saved views are indented under it, and the entries list leads with a back row, the Content-Entry board's list."
+        display flex
+        flexDirection column
+        height "100%"
+        minHeight "0"
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--fg)"
+        "& [part=\"list\"], & [part=\"entries\"]" {
+            display flex
+            flexDirection column
+            flex "1"
+            minHeight "0"
+            overflowY auto
+            padding "var(--jx-space-2) 0 var(--jx-space-4)"
+        }
+        "& [part=\"rows\"], & [part=\"views\"]" display=flex flexDirection=column
+        "& [part=\"views\"][hidden]" display=none
+        "& [part=\"collection-row\"], & [part=\"view-row\"], & [part=\"entry-row\"], & [part=\"back\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            width "100%"
+            boxSizing border-box
+            minHeight "28px"
+            padding "var(--jx-space-1) var(--jx-space-3)"
+            border none
+            background transparent
+            color inherit
+            font inherit
+            textAlign start
+            cursor pointer
+            :hover background="var(--hover-bg)"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        }
+        "& [part=\"view-row\"]" {
+            paddingLeft "calc(var(--jx-space-3) + var(--jx-space-4))"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"back\"]" {
+            fontWeight "600"
+            borderBottom "1px solid var(--border)"
+            marginBottom "var(--jx-space-1)"
+        }
+        "& [data-selected=\"true\"]" background="var(--accent-15)" color="var(--fg)"
+        "& [part=\"row-label\"]" {
+            flex "1"
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"row-count\"]" {
+            flexShrink "0"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            fontVariantNumeric tabular-nums
+        }
+        "& [part=\"view-glyph\"], & [part=\"back-glyph\"]" flexShrink="0" color="var(--fg-dim)"
+        "& [part=\"entry-row\"]" minHeight="44px"
+        "& [part=\"entry-art\"]" {
+            display flex
+            alignItems center
+            justifyContent center
+            flexShrink "0"
+            width "36px"
+            height "36px"
+            overflow hidden
+            borderRadius "var(--jx-radius-md)"
+            background "var(--bg-panel)"
+            border "1px solid var(--border)"
+        }
+        "& [part=\"entry-thumb\"]" width="100%" height="100%" objectFit=cover
+        "& [part=\"entry-glyph\"]" color="var(--fg-dim)"
+        "& [part=\"entry-text\"]" display=flex flexDirection=column flex="1" minWidth="0"
+        "& [part=\"entry-title\"]" overflow=hidden textOverflow=ellipsis whiteSpace=nowrap
+        "& [part=\"entry-status\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"entry-status\"]:empty" display=none
+        "& [part=\"entry-locale\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"entry-locale\"]:empty" display=none
+        "& [part=\"entry-status\"]:not([data-status=\"Published\"], [data-status=\"\"])" {
+            color "var(--warning)"
+        }
+        "& [part=\"note\"], & [part=\"no-project\"]" {
+            margin "0"
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"foot\"]" padding="var(--jx-space-2) var(--jx-space-2) 0"
+    }
+    div part=body-slot role=none $switch=(ref)"#/state/body" {
+        style display=contents
+        .cases {
+            none {
+                p part=no-project "Open a project to see its pages and collections."
+            }
+            list {
+                div part=list {
+                    div part=rows role=list {
+                        $array items=(ref)"#/state/collections" key=(ref)"$map/item/key" {
+                            div part=collection role=listitem data-collection="${$map.item.key}" {
+                                button part=collection-row type=button data-selected="${$map.item.selected}" aria-current="${$map.item.selected === 'true' ? 'true' : null}" {
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/showCollection"
+                                            value {
+                                                - (ref)"$map/item/key"
+                                            }
+                                        }
+                                    }
+                                    span part=row-label "${$map.item.title}"
+                                    span part=row-count "${$map.item.count}"
+                                }
+                                div $description=#"Hidden while the collection has no saved views: an empty list is still a list to a screen reader, announced as "Saved views, list, 0 items" under every collection."# part=views role=list aria-label="Saved views" hidden="${$map.item.views.length > 0 ? null : ''}" {
+                                    $array items=(ref)"$map/item/views" key=(ref)"$map/item/key" {
+                                        div $description="The list item. A button keeps its own role, so the item is the wrapper around it, as a collection row's is." part=view-item role=listitem {
+                                            button part=view-row type=button title="Open the grid on this saved view" {
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/applyView"
+                                                        value {
+                                                            - (ref)"$map/item/key"
+                                                            - (ref)"$map/item/name"
+                                                        }
+                                                    }
+                                                }
+                                                jx-icon part=view-glyph {
+                                                    $props name=rows
+                                                }
+                                                span part=row-label "${$map.item.name}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=foot {
+                        jx-action-button part=new-collection {
+                            $props size=sm quiet=#true icon=plus haspopup=dialog
+                            (fn)onclick description=#"Add new on its Collection kind (`file.new { kind: "collection" }`)."# {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/newCollection"
+                                    (array)value
+                                }
+                            }
+                            span "New collection"
+                        }
+                    }
+                }
+            }
+            entries {
+                div part=entries {
+                    button part=back type=button title="Back to the collection" aria-label="Back to ${state.backTitle}" {
+                        (fn)onclick description="Back to the collection in the Content home (`content.showCollection`)." {
+                            - {
+                                operator call
+                                target (ref)"#/state/back"
+                                (array)value
+                            }
+                        }
+                        jx-icon part=back-glyph {
+                            $props name=caret-left
+                        }
+                        span part=row-label "${state.backTitle}"
+                        span part=row-count "${state.backCount}"
+                    }
+                    div part=entries-slot role=none $switch=(ref)"#/state/entriesState" {
+                        style display=contents
+                        .cases {
+                            loading {
+                                p part=note "Reading the entries…"
+                            }
+                            empty {
+                                p part=note "${state.entriesEmpty}"
+                            }
+                            listed {
+                                div part=rows role=list {
+                                    $array items=(ref)"#/state/entries" key=(ref)"$map/item/path" {
+                                        div $description="The list item. A button keeps its own role, so the item is the wrapper around it, as a collection row's is." part=entry-item role=listitem {
+                                            button part=entry-row type=button data-path="${$map.item.path}" data-selected="${$map.item.selected}" aria-current="${$map.item.selected === 'true' ? 'true' : null}" title="${$map.item.path}" {
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/openEntry"
+                                                        value {
+                                                            - (ref)"$map/item/path"
+                                                        }
+                                                    }
+                                                }
+                                                span part=entry-art {
+                                                    span part=art-slot role=none $switch=(ref)"$map/item/art" {
+                                                        style display=contents
+                                                        .cases {
+                                                            image {
+                                                                img part=entry-thumb src="${$map.item.thumb}" alt="" loading=lazy
+                                                            }
+                                                            glyph {
+                                                                jx-icon part=entry-glyph {
+                                                                    $props name=file-text
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                span part=entry-text {
+                                                    span part=entry-title "${$map.item.title}"
+                                                    span part=entry-status data-status="${$map.item.status}" "${$map.item.status}"
+                                                    span $description="The language an entry of a multilingual collection is written in, by its autonym; empty, and not drawn, in a collection of one language." part=entry-locale lang="${$map.item.lang}" "${$map.item.locale}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=foot {
+                        jx-action-button part=new-entry {
+                            $props size=sm quiet=#true icon=plus haspopup=dialog
+                            (fn)onclick description=#"Add new on its Entry kind, in this collection (`file.new { kind: "entry", collection }`)."# {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/newEntry"
+                                    (array)value
+                                }
+                            }
+                            span "${state.newLabel}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

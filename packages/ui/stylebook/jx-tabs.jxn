@@ -1,0 +1,79 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookTabs
+$elements {
+    - (ref)"../components/jx-icon.jxn"
+    - (ref)"../components/jx-tab.jxn"
+    - (ref)"../components/jx-tab-panel.jxn"
+    - (ref)"../components/jx-tabs.jxn"
+}
+
+main {
+    state {
+        sections {
+            - id=design title=Design body="Size, spacing and colour for the selected node."
+            - id=content title=Content body="The text and media this node renders."
+            - id=logic title=Logic body="Bindings, conditions and the handlers they run."
+        }
+        current design
+        manual content
+        (fn)onChange {
+            - operator="=" target=(ref)"#/state/current" value=(ref)"event#/detail"
+        }
+        (fn)onManual {
+            - operator="=" target=(ref)"#/state/manual" value=(ref)"event#/detail"
+        }
+    }
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)" maxWidth="60ch"
+    }
+    h1 jx-tabs
+    p #"The strip IS the tablist: the host carries role="tablist" and its tabs are its own children, with nothing generic between them. A tab and the panel it controls are paired by two ids the consumer mints from one key, which is what this page does."#
+    h2 "Automatic activation"
+    p "Arrow keys move the caret and select as they land. Selected: ${state.current}"
+    jx-tabs label="Inspector sections" activation=auto selected="${state.current}" onchange=(ref)"#/state/onChange" {
+        $array items=(ref)"#/state/sections" key=(ref)"$map/item/id" {
+            jx-tab id="tab-${$map.item.id}" value="${$map.item.id}" label="${$map.item.title}" panel="panel-${$map.item.id}"
+        }
+    }
+    $array items=(ref)"#/state/sections" key=(ref)"$map/item/id" {
+        jx-tab-panel id="panel-${$map.item.id}" labelledby="tab-${$map.item.id}" active="${$map.item.id === state.current}" {
+            p "${$map.item.body}"
+        }
+    }
+    h2 "Manual activation"
+    p "The caret moves alone; Enter or Space commits. Selected: ${state.manual}"
+    jx-tabs label="Dock panes" activation=manual selected="${state.manual}" onchange=(ref)"#/state/onManual" {
+        $array items=(ref)"#/state/sections" key=(ref)"$map/item/id" {
+            jx-tab value="${$map.item.id}" label="${$map.item.title}"
+        }
+    }
+    h2 Vertical
+    p "Up and Down move the caret, and the rule moves to the inline edge."
+    div {
+        style display=flex alignItems=flex-start gap="var(--jx-space-5)"
+        jx-tabs label="Settings groups" orientation=vertical selected=design {
+            $array items=(ref)"#/state/sections" key=(ref)"$map/item/id" {
+                jx-tab value="${$map.item.id}" label="${$map.item.title}"
+            }
+        }
+    }
+    h2 "Closable and dirty"
+    p "A closable tab draws a close button that dispatches close with the tab's value; Delete on the focused tab is the same path. The dot marks unsaved work and is hidden from assistive technology."
+    jx-tabs label="Open documents" selected=index {
+        jx-tab value=index label=index.page.json closable="" dirty=""
+        jx-tab value=about label=about.page.json closable=""
+    }
+}

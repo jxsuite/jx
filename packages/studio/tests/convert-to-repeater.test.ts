@@ -1,6 +1,6 @@
 /**
  * Tests for the Repeat… flow — `src/editor/convert-to-repeater.ts` and
- * `src/surfaces/convert-repeater.json`.
+ * `src/surfaces/convert-repeater.jxn`.
  *
  * Everything is addressed by `part` and by the native controls inside the kit elements, because the
  * dialog is a document: there is no `sp-picker[label="Items source"]` to find any more, and no

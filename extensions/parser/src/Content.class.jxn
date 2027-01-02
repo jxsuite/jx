@@ -1,0 +1,177 @@
+/- kdl-version 2
+$schema "https://json-schema.org/draft/2020-12/schema"
+$id "https://jxsuite.com/schemas/Content.class.jxn"
+$implementation "./content-loader.js"
+class Content
+
+description "Content-collections project section for Jx: loads the project.json `content` section into _project.content and expands content-type $paths into route params"
+extends Object
+
+project {
+    key content
+    title "Content Types"
+    description "File-based content collections loaded at build and dev-serve time"
+    referenceable #true
+}
+
+$studio {
+    settings {
+        icon grid-four
+        label "Content Types"
+        intro "Each content type is a collection, such as blog posts, team members or events: a folder of entries that share the fields you define here."
+        order 50
+        layout map
+        entry {
+            noun "content type"
+            ui {
+                schema control=schema-builder
+            }
+            newEntry {
+                source "./content/${key}/"
+                schema {
+                    type object
+                    properties {}
+                    (array)required
+                }
+            }
+        }
+    }
+}
+
+$defs {
+    returnTypes {
+        SectionData {
+            type object
+            description "Map of content type name → ContentLoaderEntry[], with relationship references resolved"
+        }
+        PathEntries {
+            type array
+            description "Route-param objects, one per content entry: { [param]: value }"
+            items type=object
+        }
+        AssetMounts {
+            type array
+            description "Static asset mounts, one per content type: { urlPrefix, dir }"
+            items {
+                type object
+                properties {
+                    urlPrefix type=string
+                    dir type=string
+                }
+                required urlPrefix dir
+            }
+        }
+    }
+    methods {
+        projectData {
+            role projectData
+            $prototype Function
+            access public
+            scope static
+            identifier projectData
+            timing compiler server
+            parameters {
+                - {
+                    identifier sectionValue
+                    type type=object
+                    description "The project.json `content` section value (content type name → definition)"
+                }
+                - {
+                    identifier ctx
+                    type {
+                        type object
+                        properties {
+                            projectConfig type=object
+                            root type=string
+                            includeHeld {
+                                type boolean
+                                description "Keep entries a type's `hold` rules match, labelled, rather than leaving them out"
+                            }
+                            registry type=object
+                            io type=object
+                        }
+                    }
+                    description "Host context: { projectConfig, root, registry, io }"
+                }
+            }
+            returnType (ref)"#/$defs/returnTypes/SectionData"
+            description "Load every content type in the section through the format registry, resolving relationship references"
+        }
+        resolvePaths {
+            role resolvePaths
+            $prototype Function
+            access public
+            scope static
+            identifier resolvePaths
+            discriminator contentType
+            timing compiler server
+            parameters {
+                - {
+                    identifier pathsDef
+                    type {
+                        type object
+                        properties {
+                            contentType type=string
+                            param type=string default=slug
+                            field type=string default=id
+                        }
+                        required {
+                            - contentType
+                        }
+                    }
+                    description "The $paths value carrying the contentType discriminator"
+                }
+                - {
+                    identifier ctx
+                    type {
+                        type object
+                        properties {
+                            data type=object
+                            projectConfig type=object
+                            root type=string
+                            locale {
+                                type string "null"
+                            }
+                            urlPattern type=string
+                            params {
+                                type array
+                                items type=string
+                            }
+                        }
+                    }
+                    description "Host context: { data, projectConfig, root, locale, urlPattern, params } where data is the projectData result and urlPattern/params describe the dynamic page being expanded"
+                }
+            }
+            returnType (ref)"#/$defs/returnTypes/PathEntries"
+            description #"Expand a content-type $paths source into one route-param object per entry (param defaults to "slug", field to "id"); a content type with a route and no param or field derives each entry's parameters from the page's own URL pattern"#
+        }
+        assets {
+            role assets
+            $prototype Function
+            access public
+            scope static
+            identifier assets
+            timing compiler server
+            parameters {
+                - {
+                    identifier sectionValue
+                    type type=object
+                    description "The project.json `content` section value (content type name → definition)"
+                }
+                - {
+                    identifier ctx
+                    type {
+                        type object
+                        properties {
+                            projectConfig type=object
+                            root type=string
+                        }
+                    }
+                    description "Host context: { projectConfig, root }"
+                }
+            }
+            returnType (ref)"#/$defs/returnTypes/AssetMounts"
+            description "Publish each content type's source directory at /content/<type>, so files sitting beside entries (images, downloads) resolve for hosts"
+        }
+    }
+}

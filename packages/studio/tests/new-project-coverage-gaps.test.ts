@@ -280,7 +280,7 @@ describe("new-project wizard gaps", () => {
 describe("add-repo modal gaps", () => {
   /* The picker is a document in the dialog layer now, so its rows are addressed by `part` and the
      dialog itself is the `jx-dialog` — `.add-repo-row` and the `sp-underlay` card it sat in are
-     both gone (`src/surfaces/add-repo.json`). A row CHOOSES a repository; the dialog's own
+     both gone (`src/surfaces/add-repo.jxn`). A row CHOOSES a repository; the dialog's own
      primary button adopts it, since the folder within it is a second choice. */
   function rows(): HTMLElement[] {
     return [...document.querySelectorAll('#layer-dialog jx-option[part="repo"]')].filter(

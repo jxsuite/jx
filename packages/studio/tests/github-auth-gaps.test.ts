@@ -1,5 +1,5 @@
 /**
- * The GitHub device-flow waiting room — `src/surfaces/github-auth.json` and its adapter, driven
+ * The GitHub device-flow waiting room — `src/surfaces/github-auth.jxn` and its adapter, driven
  * through the real flow that `tests/github-auth.test.ts` bypasses with a doubled surface. It also
  * covers the poll loop's cancelled and network-error branches, which that file never reaches
  * because it never lets the dialog exist.

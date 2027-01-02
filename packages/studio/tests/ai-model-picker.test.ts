@@ -1,6 +1,6 @@
 /**
  * Tests for the provider catalogue as one control — `src/ui/ai-model-picker.ts`, the flow, and
- * `src/surfaces/ai-model-picker.json`, the document it mounts.
+ * `src/surfaces/ai-model-picker.jxn`, the document it mounts.
  *
  * Four of these came from ai-chat-composer.test.ts when the picker left the composer to be shared
  * with the New Project Import source. The rest cover what only a SECOND host makes observable: the

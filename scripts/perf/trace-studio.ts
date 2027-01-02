@@ -399,9 +399,10 @@ export function failsGate(c: Pick<ABComparison, "regressed" | "gated">): boolean
  *
  * A regression needs all four of:
  *
- * 1. Base's median at least {@link MIN_BASELINE_MS}. The same floor the absolute gate keeps: below it
- *    a ratio is noise, and `wallMs` (never that small) still guards the scenario.
- * 2. Head's median above base's by more than {@link AB_RATIO} (20%): a change worth a reviewer's time.
+ * 1. Base's median at least {@link MIN_BASELINE_MS}. The same floor the absolute gate keeps: below
+ *    it a ratio is noise, and `wallMs` (never that small) still guards the scenario.
+ * 2. Head's median above base's by more than {@link AB_RATIO} (20%): a change worth a reviewer's
+ *    time.
  * 3. ...and by more than {@link AB_FLOOR_MS} absolute: a change a person could feel.
  * 4. The two samples separate: a one-sided exact Mann-Whitney U test, p < {@link AB_ALPHA}.
  *
@@ -545,8 +546,8 @@ export interface ScenarioRun {
  * 3. Base lacks the required command, or cannot reach the state the scenario measures
  *    ({@link ScenarioUnavailableError}) → `head-only`, held to the absolute budget: a new feature,
  *    or one base shows empty, has nothing to be compared with.
- * 4. Base threw on a scenario it declares → `base-failed` (fails): the downgrade to a budget is for a
- *    scenario base CANNOT run, never for one it broke on, or a broken base would pass the gate.
+ * 4. Base threw on a scenario it declares → `base-failed` (fails): the downgrade to a budget is for
+ *    a scenario base CANNOT run, never for one it broke on, or a broken base would pass the gate.
  * 5. Otherwise → `compared`, every gated metric through {@link compareAB}.
  */
 export function classifyScenario(run: ScenarioRun): ABScenarioResult {
@@ -1239,7 +1240,10 @@ export const SCENARIOS: Scenario[] = [
       for (let i = 0; i < 3; i++) {
         await runCommand(cdp, "palette.openFiles");
         await idle(cdp);
-        await cdp.send("Input.insertText", { text: "jx" });
+        /* A term no file name's extension matches. It was "jx", which matched 2 of the traced site's
+           files while its documents were `.json` and 33 once they were `.jxn`, so an A/B across
+           that change measured the site's file names and called it a slower palette. */
+        await cdp.send("Input.insertText", { text: "index" });
         await idle(cdp);
         await pressEscape(cdp);
       }

@@ -11,7 +11,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import entryPreviewDoc from "./entry-preview.json";
+import entryPreviewDoc from "./entry-preview.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("entry-preview", entryPreviewDoc);

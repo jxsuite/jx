@@ -4,8 +4,8 @@
  * It serves three surfaces from a single loopback-bound server (`serve.ts`, which is `node:http` in
  * the packaged app and `Bun.serve` under Bun):
  *
- * - The studio shell + canvas iframe doc + iframe bundle, under a non-colliding studio namespace (so
- *   a project's own asset tree never collides);
+ * - The studio shell + canvas iframe doc + iframe bundle, under a non-colliding studio namespace
+ *   (so a project's own asset tree never collides);
  * - Project files at their natural URLs (absolute-under-root, root-relative, and public/), each
  *   contained against path traversal and symlink escape;
  * - The canonical resolve routes (the jx-resolve and jx-server POST endpoints) plus the WS-RPC
@@ -13,10 +13,10 @@
  *
  * SECURITY MODEL (see the spec's SECURITY block):
  *
- * - Loopback bind (127.0.0.1) is the PRIMARY control: other local processes / LAN pages cannot read a
- *   loopback page's location, so they cannot steal the URL token.
- * - The token is the HARD gate on every privileged surface — the WS upgrade and the two HTTP resolve
- *   routes (which both do dynamic import() and are therefore RCE-capable).
+ * - Loopback bind (127.0.0.1) is the PRIMARY control: other local processes / LAN pages cannot read
+ *   a loopback page's location, so they cannot steal the URL token.
+ * - The token is the HARD gate on every privileged surface — the WS upgrade and the two HTTP
+ *   resolve routes (which both do dynamic import() and are therefore RCE-capable).
  * - Origin/Host is BEST-EFFORT defense-in-depth: a loopback Origin host {127.0.0.1, localhost, ::1}
  *   or an absent Origin is accepted; the privileged HTTP routes additionally reject a Host header
  *   that is not loopback (anti-DNS-rebinding).
@@ -36,7 +36,7 @@ import {
 } from "./resolve.ts";
 import { handleAiApi } from "./ai-api.ts";
 import { handleImportApi } from "./import-api.ts";
-import { resolveNpmPath } from "./npm-path.ts";
+import { resolveProjectNpmPath } from "./npm-path.ts";
 import type { ImportApiOptions } from "./import-api.ts";
 import {
   decodeAndNormalizePath,
@@ -415,7 +415,7 @@ export async function createProjectServer(
       }
 
       // 7. npm bare specifiers via node_modules (on-demand bundle, mirrors server.ts).
-      const resolved = resolveNpmPath(root, normPath);
+      const resolved = resolveProjectNpmPath(root, normPath);
       if (resolved) {
         if (!bundleCache.has(resolved)) {
           try {

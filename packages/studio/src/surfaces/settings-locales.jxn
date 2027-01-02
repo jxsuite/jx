@@ -1,0 +1,247 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioSettingsLocales
+$description "Project Settings → Locales: the languages this site is written in, which of them a page is written in when its file carries no locale directory, and how a locale is spelled in a URL. The adapter (`surfaces/settings-locales.ts`) hands in the declared list AS THE AUTHOR WROTE IT, the two option lists, what the pending tag refuses to be and whatever the last write left to say; the document draws them and hands every edit straight back. Nothing here reads `project.json` — a section that re-read the config while drawing would be a second opinion about a file one module already owns."
+
+section part=locales {
+    style {
+        $description "The Locales section's own look. Three of the rules it used to borrow are gone rather than moved: `.settings-field-label` and `.settings-field-desc` are what `jx-field` draws for a labelled row (and it also names the control the label belongs to, which a bare `<label class=…>` never did), and the refusal under the tag field is `jx-textfield`'s own `error` sentence, whose region is permanent so the FIRST refusal is announced rather than only a later one."
+        display block
+        "& [part=\"title\"]" margin="0 0 16px" fontSize="16px" fontWeight="600" color="var(--fg)"
+        "& [part=\"intro\"]" margin="0 0 16px" fontSize="var(--jx-text-md)" color="var(--fg-dim)"
+        "& [part=\"section-error\"]" {
+            $description #"A write that failed, said under the section title rather than pinned to a control: settings save on change, so a silent rejection would read as "my edit just vanished", and the whole file failed rather than one field. It is `section-error` rather than `error` because the tag field's refusal IS the kit's own `[part="error"]` sentence, in this same light-DOM tree: a rule on that name gave the tag field's refusal this margin and size, and reached the two pickers' empty regions as well."#
+            margin "6px 0 0"
+            fontSize "var(--jx-text-md)"
+            color "var(--danger)"
+        }
+        "& [part=\"field\"]" marginBottom="20px"
+        "& [part=\"panel\"]" {
+            $description "The language list. It used to borrow `.settings-list-panel`, whose `width: 200px` is the LEFT NAV of the two-column editors that class was written for — a fixed 200px column is not what a list of languages under a 320px picker wants, so the width it takes here is the one that lines up with the two controls below it. Its `overflow-y: auto` went the same way: nothing constrains this panel's height, so the declaration could never do anything."
+            display flex
+            flexDirection column
+            gap "4px"
+            padding "12px"
+            maxWidth "320px"
+            background "var(--bg-panel)"
+            borderRadius "var(--radius)"
+        }
+        "& [part=\"row\"]" {
+            display flex
+            alignItems center
+            justifyContent space-between
+            gap "8px"
+            padding "4px 8px"
+            flexWrap wrap
+        }
+        "& [part=\"name\"]" fontSize="var(--jx-text-md)" color="var(--fg)" overflowWrap=anywhere
+        "& [part=\"tag\"]" {
+            $description #"The raw BCP 47 tag beside the language's own name. Both are shown because they answer different questions — "which language is this" is the autonym, "what do I type in a path" is the tag — and a row showing only one of them sends the author to the docs to find the other."#
+            marginInlineStart auto
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"empty\"]" {
+            $description "Drawn as a row rather than as a centred panel: `.settings-empty-state` centres itself because in a two-column editor it fills the whole right pane, and this one is a line where the first language will be."
+            padding "4px 8px"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"add\"]" display=flex alignItems=center gap="6px"
+        "& [part=\"add-field\"]" flex="1" minWidth="0"
+        "& [part=\"default\"], & [part=\"routing\"]" maxWidth="320px"
+        "& [part=\"origin\"]" {
+            $description "A locale's origin under `origin` routing, on a line of its own below the name and the tag: an origin is longer than a 320px row shares with anything, and it is the one field here an author types a URL into."
+            flex "1 1 100%"
+        }
+        "& [part=\"problems\"]" {
+            $description "What the build would refuse in the block as it stands, in the resolver's own sentences: an origin missing, malformed or shared. Said under the routing picker because that is the control whose mode those rules belong to, and as a status rather than an alert because the author is usually mid-way through filling the fields in."
+            margin "6px 0 0"
+            maxWidth "480px"
+            fontSize "var(--jx-text-md)"
+            color "var(--danger)"
+        }
+    }
+    h3 part=title Locales
+    p part=intro "The languages this site is written in. A translation is a file under the locale's directory — pages/fr/about.json beside pages/about.json — so declaring a language here is what makes that directory mean something to the build and to Studio."
+    div part=section-error-slot role=none $switch=(ref)"#/state/hasError" {
+        .cases {
+            "true" {
+                p part=section-error role=alert "${state.error}"
+            }
+        }
+    }
+    jx-field part=field {
+        $props label=Languages span=#true
+        div part=panel {
+            div part=list role=none $switch=(ref)"#/state/listState" {
+                style display=contents
+                .cases {
+                    empty {
+                        div part=empty "Until a language is added, the site is written in one language."
+                    }
+                    listed {
+                        div part=rows role=none {
+                            style display=contents
+                            $array items=(ref)"#/state/locales" key=(ref)"$map/item/tag" {
+                                div part=row {
+                                    span part=name "${$map.item.label}"
+                                    span part=tag "${$map.item.tag}"
+                                    jx-action-button part=remove {
+                                        $props {
+                                            icon trash
+                                            size sm
+                                            label "Remove ${$map.item.tag}"
+                                            hint "Remove ${$map.item.tag}"
+                                        }
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/remove"
+                                                value {
+                                                    - (ref)"$map/item/tag"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div part=origin-slot role=none $switch=(ref)"#/state/originRouting" {
+                                        style display=contents
+                                        .cases {
+                                            "true" {
+                                                jx-textfield part=origin {
+                                                    $props {
+                                                        label "Origin of ${$map.item.tag}"
+                                                        placeholder "https://example.com"
+                                                        size sm
+                                                        value (ref)"$map/item/origin"
+                                                    }
+                                                    (fn)onchange {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/setOrigin"
+                                                            value {
+                                                                - (ref)"$map/item/tag"
+                                                                - (ref)"event#/target/value"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            div part=add {
+                jx-textfield part=add-field {
+                    $props {
+                        label "Language tag"
+                        placeholder fr-CA
+                        size sm
+                        value (ref)"#/state/pending"
+                        invalid (ref)"#/state/invalid"
+                        error (ref)"#/state/refusal"
+                    }
+                    (fn)oninput {
+                        - {
+                            operator call
+                            target (ref)"#/state/edit"
+                            value {
+                                - (ref)"event#/target/value"
+                            }
+                        }
+                    }
+                    (fn)onkeydown {
+                        - {
+                            $switch (ref)"event#/key"
+                            cases {
+                                Enter {
+                                    - preventDefault=#true
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/add"
+                                        (array)value
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                jx-button part=add-button {
+                    $props size=sm
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/add"
+                            (array)value
+                        }
+                    }
+                    span Add
+                }
+            }
+        }
+    }
+    jx-field part=field {
+        $props {
+            label "Default Language"
+            description "The language a page is written in when its file carries no locale directory."
+            span #true
+        }
+        jx-select part=default {
+            $props {
+                label "Default Language"
+                size sm
+                options (ref)"#/state/localeOptions"
+                value (ref)"#/state/defaultLocale"
+                disabled (ref)"#/state/noLocales"
+                help (ref)"#/state/pickerHelp"
+            }
+            (fn)onchange {
+                - {
+                    operator call
+                    target (ref)"#/state/chooseDefault"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+    }
+    jx-field part=field {
+        $props {
+            label "URL Routing"
+            description "Whether the default language owns the unprefixed URLs, every language is named in its own, or each language is published at an origin of its own."
+            span #true
+        }
+        jx-select part=routing {
+            $props {
+                label "URL Routing"
+                size sm
+                options (ref)"#/state/routings"
+                value (ref)"#/state/routing"
+                disabled (ref)"#/state/noLocales"
+                help (ref)"#/state/pickerHelp"
+            }
+            (fn)onchange {
+                - {
+                    operator call
+                    target (ref)"#/state/chooseRouting"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+    }
+    div part=problems-slot role=none $switch=(ref)"#/state/hasProblems" {
+        .cases {
+            "true" {
+                p part=problems role=status "${state.problems}"
+            }
+        }
+    }
+}

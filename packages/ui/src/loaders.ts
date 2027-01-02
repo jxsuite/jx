@@ -18,12 +18,9 @@
  */
 
 import type { JxScope } from "@jxsuite/runtime/types";
+import { kitScript } from "./kit-document.ts";
 
-/**
- * The base every kit document resolves its references against. Here rather than in the package
- * index so a host that defines the kit lazily can name it without the index's eager behaviours.
- */
-export const KIT_BASE = "jx-ui:/components/";
+export { KIT_BASE } from "./kit-document.ts";
 
 /**
  * A module the runtime imports on first use, keyed as the kit's documents spell their `$src`. The
@@ -35,21 +32,21 @@ export type KitModuleLoader = () => Promise<JxScope>;
 export const KIT_LOADERS = {
   "jx-ui:/behaviors/color-area.ts": () => import("./behaviors/color-area.ts"),
   "jx-ui:/behaviors/color-field.ts": () => import("./behaviors/color-field.ts"),
-  "jx-ui:/behaviors/color-slider.ts": () => import("./behaviors/color-slider.ts"),
-  "jx-ui:/behaviors/combobox.ts": () => import("./behaviors/combobox.ts"),
+  [kitScript("jx-color-slider")]: () => import("../components/jx-color-slider.jxn"),
+  [kitScript("jx-combobox")]: () => import("../components/jx-combobox.jxn"),
   "jx-ui:/behaviors/dialog.ts": () => import("./behaviors/dialog.ts"),
-  "jx-ui:/behaviors/listbox.ts": () => import("./behaviors/listbox.ts"),
+  [kitScript("jx-listbox")]: () => import("../components/jx-listbox.jxn"),
   "jx-ui:/behaviors/menu.ts": () => import("./behaviors/menu.ts"),
-  "jx-ui:/behaviors/number-field.ts": () => import("./behaviors/number-field.ts"),
+  [kitScript("jx-number-field")]: () => import("../components/jx-number-field.jxn"),
   "jx-ui:/behaviors/action-group.ts": () => import("./behaviors/action-group.ts"),
   "jx-ui:/behaviors/popover.ts": () => import("./behaviors/popover.ts"),
   "jx-ui:/behaviors/select.ts": () => import("./behaviors/select.ts"),
-  "jx-ui:/behaviors/slider.ts": () => import("./behaviors/slider.ts"),
+  [kitScript("jx-slider")]: () => import("../components/jx-slider.jxn"),
   "jx-ui:/behaviors/split.ts": () => import("./behaviors/split.ts"),
-  "jx-ui:/behaviors/swatch-group.ts": () => import("./behaviors/swatch-group.ts"),
-  "jx-ui:/behaviors/tabs.ts": () => import("./behaviors/tabs.ts"),
-  "jx-ui:/behaviors/toolbar.ts": () => import("./behaviors/toolbar.ts"),
-  "jx-ui:/behaviors/tree.ts": () => import("./behaviors/tree.ts"),
+  [kitScript("jx-swatch-group")]: () => import("../components/jx-swatch-group.jxn"),
+  [kitScript("jx-tabs")]: () => import("../components/jx-tabs.jxn"),
+  [kitScript("jx-toolbar")]: () => import("../components/jx-toolbar.jxn"),
+  [kitScript("jx-tree")]: () => import("../components/jx-tree.jxn"),
   "jx-ui:/behaviors/tooltip.ts": () => import("./behaviors/tooltip.ts"),
   "jx-ui:/behaviors/textfield.ts": () => import("./behaviors/textfield.ts"),
   "jx-ui:/behaviors/toast.ts": () => import("./behaviors/toast.ts"),

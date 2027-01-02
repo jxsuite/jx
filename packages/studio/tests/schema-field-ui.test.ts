@@ -2,7 +2,7 @@
  * Tests for src/settings/schema-field-ui.ts — the field-type dispatch every schema editor shares.
  *
  * The module used to be a set of lit templates as well, and those assertions did not move here: the
- * card is a Jx document now (`surfaces/schema-builder.json`, driven by `ui/form-controls.ts`) and
+ * card is a Jx document now (`surfaces/schema-builder.jxn`, driven by `ui/form-controls.ts`) and
  * `tests/form-controls.test.ts` drives it through its parts. What is left is the part no surface
  * could take with it — what a property's type IS, what format it carries, and what a chosen type
  * writes back — which is why three editors import it instead of each reading `type`, `items.format`

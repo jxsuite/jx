@@ -12,10 +12,10 @@
  * **All three are Jx documents, and the registry has one shape again.** Each is registered as a
  * MOUNT (`ui/schema-form.ts`'s {@link SchemaFormMountedControl}): the form's own document announces
  * an empty `[part="control-host"]` per field, a document clears the host it is given, and the flow
- * for each control lives here while its markup lives beside it in `surfaces/schema-builder.json`,
- * `surfaces/secret-field.json` and `surfaces/reference-field.json`. The template half of the
- * registry went with the last of them — this module was its only producer, and `ui/schema-form.ts`
- * imported lit for nothing else.
+ * for each control lives here while its markup lives beside it in `surfaces/schema-builder.jxn`,
+ * `surfaces/secret-field.jxn` and `surfaces/reference-field.jxn`. The template half of the registry
+ * went with the last of them — this module was its only producer, and `ui/schema-form.ts` imported
+ * lit for nothing else.
  *
  * Imported once for side effects from studio startup.
  */
@@ -55,8 +55,8 @@ import type { SurfaceOption } from "./surface";
 // ─── Schema-builder control ──────────────────────────────────────────────────
 
 /**
- * The visual JSON-Schema field editor: `surfaces/schema-builder.json` draws it, and everything
- * below decides it.
+ * The visual JSON-Schema field editor: `surfaces/schema-builder.jxn` draws it, and everything below
+ * decides it.
  *
  * It is a MOUNTED control (`ui/schema-form.ts`'s {@link SchemaFormMountedControl}) rather than a
  * template one, which is the whole of this conversion: the form's own document announces an empty
@@ -703,9 +703,9 @@ function mountSchemaBuilder(
 
 /**
  * The schema-builder as the registry holds it — a MOUNT, because it is a Jx document
- * (`src/surfaces/schema-builder.json`) and a document needs a host of its own rather than a
- * template slot. Named rather than written inline at the registration below so a test can drive the
- * control the way the engine does, without the registry growing a second public lookup for it.
+ * (`src/surfaces/schema-builder.jxn`) and a document needs a host of its own rather than a template
+ * slot. Named rather than written inline at the registration below so a test can drive the control
+ * the way the engine does, without the registry growing a second public lookup for it.
  */
 export const schemaBuilderControl: SchemaFormMountedControl = { mount: mountSchemaBuilder };
 
@@ -748,7 +748,7 @@ function mountSecret(host: HTMLElement, args: SchemaFormControlArgs): SchemaForm
     const envName = envNameOf(latest.value);
     surface.update({
       disabled: !latest.ctx.commitSecret,
-      /* The FIELD's key, exactly as the row above shows it: `surfaces/schema-form.json` draws a
+      /* The FIELD's key, exactly as the row above shows it: `surfaces/schema-form.jxn` draws a
          `jx-field` whose visible label is the raw property name, and the kit names a slotted
          control from that label — but this control is mounted into a plain host, which a label
          cannot point at. So the control carries the accessible name itself, and it is the same

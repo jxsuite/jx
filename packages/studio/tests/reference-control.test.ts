@@ -1,6 +1,6 @@
 /**
  * Tests for the `reference` form control (src/ui/form-controls.ts,
- * src/surfaces/reference-field.json) and the dispatch that reaches it (src/ui/schema-form.ts's
+ * src/surfaces/reference-field.jxn) and the dispatch that reaches it (src/ui/schema-form.ts's
  * `referenceTarget`).
  *
  * The control is registered ONCE and every form gets it, so these assertions are about the whole
@@ -16,8 +16,8 @@
  *   which is the channel a reader who cannot see red still gets.
  * - Every container is APPENDED to the page and every mount awaited — a kit element renders in its
  *   `connectedCallback`, so a detached host holds tags with nothing inside them.
- * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit hears
- *   its own control's event and lets it bubble.
+ * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit
+ *   hears its own control's event and lets it bubble.
  * - The collection read is GATED by the test rather than raced. A mounted control's first frame is
  *   only observable once the document has rendered, which is several turns after the read starts —
  *   so "Loading…" is asserted by holding the read open, not by rendering a template by hand.

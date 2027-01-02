@@ -1,0 +1,49 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+
+$element .title="Markdown Blog — Jx Examples" {
+    .imports {
+        MarkdownCollection "@jxsuite/parser/MarkdownCollection.class.jxn"
+        Markdown "@jxsuite/parser/Markdown.class.jxn"
+    }
+    state {
+        posts {
+            $prototype MarkdownCollection
+            src "../../content/posts/*.md"
+            sortBy frontmatter.date
+            sortOrder desc
+        }
+        post $prototype=Markdown src="../../content/posts/getting-started.md"
+    }
+    div {
+        style display=grid gridTemplateColumns="250px 1fr" gap="2rem"
+        aside {
+            style borderRight="1px solid #e0e0e0" paddingRight="1.5rem"
+            h2 Posts {
+                style marginTop="0" fontSize="1.25rem"
+            }
+            ul {
+                style listStyle=none padding="0" margin="0"
+                $array items=(ref)"#/state/posts" {
+                    li {
+                        style marginBottom="1rem"
+                        span "${$map.item?.frontmatter?.title ?? ''}" {
+                            style color="#0066cc" fontWeight="600"
+                        }
+                        time "${$map.item?.frontmatter?.date ?? ''}" {
+                            style display=block fontSize="0.8rem" color="#888"
+                        }
+                    }
+                }
+            }
+        }
+        main {
+            h1 "${state.post?.frontmatter?.title ?? ''}" {
+                style marginTop="0"
+            }
+            article {
+                .children "${state.post.$children}"
+            }
+        }
+    }
+}

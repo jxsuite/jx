@@ -24,12 +24,12 @@
  * **Three things reach the host through `onNodeCreated`** (studio-ui-guidelines.md §9.4), because
  * each is a fact about a node that only exists once it has been created:
  *
- * - The tree element, which is what the virtual window is measured against and what the scroll watch
- *   binds to. Nothing about the window can be computed before it.
+ * - The tree element, which is what the virtual window is measured against and what the scroll
+ *   watch binds to. Nothing about the window can be computed before it.
  * - The rename input, which has to be focused and selected the moment it appears. A document says
  *   what is drawn; where the caret goes is not a value it can hold.
- * - The drag rows, indirectly: the panel re-registers pragmatic-dnd once the mount has settled, which
- *   is why {@link OutlineSurfaceHandle.ready} is a promise rather than a boolean.
+ * - The drag rows, indirectly: the panel re-registers pragmatic-dnd once the mount has settled,
+ *   which is why {@link OutlineSurfaceHandle.ready} is a promise rather than a boolean.
  *
  * **The container is not cleared**, which is the one line where a panel differs from a pane. A pane
  * is handed the canvas stage whole; a panel body is a node lit renders `nothing` into, and its
@@ -43,7 +43,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import outlineDoc from "./panel-outline.json";
+import outlineDoc from "./panel-outline.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";

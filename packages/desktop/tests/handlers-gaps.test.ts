@@ -820,7 +820,7 @@ export default { Widget };`,
     setup();
     try {
       const schema = await fetchPluginSchema({
-        src: "@jxsuite/parser/Markdown.class.json",
+        src: "@jxsuite/parser/Markdown.class.jxn",
       });
       expectStudioSchema(schema);
       expect(schema).not.toBeNull();
@@ -836,7 +836,7 @@ export default { Widget };`,
     const tmpRoot = mkdtempSync(join(tmpdir(), "jx-gaps-"));
     setProjectRoot(tmpRoot);
     try {
-      expect(await fetchPluginSchema({ src: "@jxsuite/parser/Markdown.class.json" })).toBeNull();
+      expect(await fetchPluginSchema({ src: "@jxsuite/parser/Markdown.class.jxn" })).toBeNull();
     } finally {
       rmSync(tmpRoot, { force: true, recursive: true });
       setProjectRoot(null);
@@ -849,7 +849,7 @@ export default { Widget };`,
     setProjectRoot(tmpRoot);
     try {
       const schema = await fetchPluginSchema({
-        src: "@jxsuite/parser/Markdown.class.json",
+        src: "@jxsuite/parser/Markdown.class.jxn",
       });
       expectStudioSchema(schema);
       expect(schema).not.toBeNull();

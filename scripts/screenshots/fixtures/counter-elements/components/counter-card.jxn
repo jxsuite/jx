@@ -1,0 +1,6 @@
+/- kdl-version 2
+
+counter-card {
+    button "Add one"
+    p "Paragraph text"
+}

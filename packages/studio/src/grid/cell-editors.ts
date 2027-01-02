@@ -14,7 +14,7 @@ import { parseListLine } from "@jxsuite/schema/list-line";
  * ## This surface stays lit, and the reason is structural rather than a shortage of will
  *
  * Every other control in the grid is a document — the frame, the toolbar, both popovers, and the
- * value picker for the two kinds that edit OUT of the cell (`surfaces/grid-cell.json`). These do
+ * value picker for the two kinds that edit OUT of the cell (`surfaces/grid-cell.jxn`). These do
  * not, because they render into TABULATOR's DOM on Tabulator's clock, and a Jx document is mounted
  * asynchronously: `ui/surface.ts`'s `mountSurface` awaits `kitReady()` and then `mount()`. Three
  * things in the engine read the editor's own subtree in the SAME statement sequence that parents

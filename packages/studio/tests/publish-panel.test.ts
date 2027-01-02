@@ -1,5 +1,5 @@
 /**
- * Publish panel tests — `src/publish/publish-panel.ts` (the flow) and `src/surfaces/publish.json`
+ * Publish panel tests — `src/publish/publish-panel.ts` (the flow) and `src/surfaces/publish.jxn`
  * (the `jx-dialog` it draws into): the unsupported platform, credential collection (token form vs
  * hosted connect), the lapsed connection, the create-and-connect form with validation, the
  * connected status view with refresh/disconnect, and the Pages-GitHub-App error hint.

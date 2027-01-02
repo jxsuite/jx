@@ -4,7 +4,7 @@
  * Two paths previously broke in the desktop build:
  *
  * 1. The class-driven config form — fetchPluginSchema() could not resolve a bare specifier like
- *    "@jxsuite/parser/ContentCollection.class.json", so the studio showed an empty form.
+ *    "@jxsuite/parser/ContentCollection.class.jxn", so the studio showed an empty form.
  * 2. The data sidebar — the runtime resolves the class by POSTing to /**jx_resolve**, which the
  *    desktop now serves via the jxResolve handler (loading content types + injecting _project).
  */
@@ -47,7 +47,7 @@ describe("ContentCollection desktop integration", () => {
     setProjectRoot(PROJECT);
     const schema = await fetchPluginSchema({
       prototype: "ContentCollection",
-      src: "@jxsuite/parser/ContentCollection.class.json",
+      src: "@jxsuite/parser/ContentCollection.class.jxn",
     });
 
     expect(schema).not.toBeNull();
@@ -66,7 +66,7 @@ describe("ContentCollection desktop integration", () => {
     const { status, body } = await jxResolve({
       body: JSON.stringify({
         $prototype: "ContentCollection",
-        $src: "@jxsuite/parser/ContentCollection.class.json",
+        $src: "@jxsuite/parser/ContentCollection.class.jxn",
         contentType: "docs",
         sort: { field: "order", order: "asc" },
       }),
@@ -82,7 +82,7 @@ describe("ContentCollection desktop integration", () => {
     const { status, body } = await jxResolve({
       body: JSON.stringify({
         $prototype: "ContentCollection",
-        $src: "@jxsuite/parser/ContentCollection.class.json",
+        $src: "@jxsuite/parser/ContentCollection.class.jxn",
         contentType: "docs",
         filter: [{ field: "title", op: "==", value: "Advanced" }],
       }),

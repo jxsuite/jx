@@ -5,8 +5,8 @@ import { buildStyleRules } from "@jxsuite/runtime/css";
 
 import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
-import { onSliderChange, onSliderInput, onSliderKeydown } from "../src/behaviors/slider.ts";
-import type { SliderState } from "../src/behaviors/slider.ts";
+import { onSliderChange, onSliderInput, onSliderKeydown } from "../components/jx-slider.jxn";
+import type { SliderState } from "../components/jx-slider.jxn";
 
 const tick = () =>
   new Promise((r) => {

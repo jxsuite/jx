@@ -22,10 +22,7 @@
  * `scripts/check-lit-conventions.ts`.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-const SURFACES = join(import.meta.dir, "..", "src", "surfaces");
+import { documentText, surfaceFiles } from "./surface-files";
 
 /** A parsed surface document: JSON, which is all `JSON.parse` of a document can produce. */
 type DocValue = string | number | boolean | null | DocValue[] | DocObject;
@@ -166,10 +163,10 @@ const MODAL_OPENER =
 
 /** Sites allowed to break `livePopup`, each with its reason. */
 const POPUP_ALLOWANCES = {
-  "collections-panel.json#new-collection": MODAL_OPENER,
-  "collections-panel.json#new-entry": MODAL_OPENER,
-  "entry-inspector.json#seo-button": MODAL_OPENER,
-  "site-panel.json#add": MODAL_OPENER,
+  "collections-panel.jxn#new-collection": MODAL_OPENER,
+  "collections-panel.jxn#new-entry": MODAL_OPENER,
+  "entry-inspector.jxn#seo-button": MODAL_OPENER,
+  "site-panel.jxn#add": MODAL_OPENER,
 } as const;
 
 /** Sites allowed to break `oneName`, each with its reason. Empty: the rule holds everywhere. */
@@ -177,9 +174,9 @@ const NAME_ALLOWANCES: Readonly<Record<string, string>> = {};
 
 /** Every finding of one rule across the live surface documents. */
 function liveFindings(rule: typeof oneNameFindings = oneNameFindings): string[] {
-  const files = readdirSync(SURFACES).filter((name) => name.endsWith(".json"));
+  const files = surfaceFiles();
   return files.flatMap((file) => {
-    const source = readFileSync(join(SURFACES, file), "utf8");
+    const source = documentText(file);
     return rule(file, source);
   });
 }

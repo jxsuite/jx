@@ -1,5 +1,5 @@
 /**
- * The Navigator rail — `src/surfaces/rail.ts` over `src/surfaces/rail.json`.
+ * The Navigator rail — `src/surfaces/rail.ts` over `src/surfaces/rail.jxn`.
  *
  * A rendering of the panel registry: every rail-able record, grouped by level, each a stacked
  * `jx-action-button` with a visible label and a real `aria-pressed`. The rail has no foot: the gear
@@ -9,7 +9,7 @@
 import { flush, mountOverlayLayers, resetWorkspaceWithTab } from "./harness";
 import { hintOf } from "./kit-readers";
 import { nothing } from "lit-html";
-import railDoc from "../src/surfaces/rail.json" with { type: "json" };
+import railDoc from "../src/surfaces/rail.jxn?document";
 import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { GitStatusResult } from "../src/types";
 
@@ -494,10 +494,13 @@ describe("mount", () => {
 });
 
 describe("the rail document", () => {
-  const { style } = railDoc;
+  /* SAFETY: every top-level entry of the rail document's style is a rule block of plain values. */
+  const style = railDoc.style as Record<string, Record<string, string>>;
 
   test("a button's tooltip opens beside the rail, never over the next button", () => {
-    expect(style['& [part="tip"][data-anchored]'].positionArea).toBe("inline-end span-block-end");
+    expect(style['& [part="tip"][data-anchored]']?.["positionArea"]).toBe(
+      "inline-end span-block-end",
+    );
   });
 
   test("no rail button is faded, so its words keep their contrast", () => {

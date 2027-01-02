@@ -8,7 +8,7 @@
  * branches, and WHATWG `dispatchEvent` statements. All edits flow through `onChange(next)`
  * immutably — no statement object is mutated in place.
  *
- * **The markup left.** It is `surfaces/statements.json`, mounted by `surfaces/statements.ts`, and
+ * **The markup left.** It is `surfaces/statements.jxn`, mounted by `surfaces/statements.ts`, and
  * what is here is the part that was never markup: which kind a statement is, which lane a card
  * lives in, what a fresh statement is seeded with, how the tree is rewritten around an edit, and
  * how a card is dragged.

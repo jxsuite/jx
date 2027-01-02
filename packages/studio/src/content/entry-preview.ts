@@ -9,7 +9,7 @@
  * "Preview value for [slug]" picker runs, so the bar and the popover are two views of one value.
  *
  * One bar per pane, mounted into the host the canvas stage draws above Edit's column
- * (`surfaces/canvas-stage.json`'s `entry-preview`); `canvas/canvas-render.ts` hands the host over
+ * (`surfaces/canvas-stage.jxn`'s `entry-preview`); `canvas/canvas-render.ts` hands the host over
  * and repaints it.
  *
  * @docs studio/projects/browse

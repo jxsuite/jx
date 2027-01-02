@@ -1,0 +1,347 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioDynamicTag
+$description #"The tag popover (studio.md §6.9): the editing surface of ONE dynamic tag, a `${…}` of a template or a `{ "$ref" }`, as fields instead of as code. Top to bottom it is the table of that section: Source (what is read, as an ordered list when the tag reads several values in turn), Format (how it is written, as presets each drawn with the value the canvas is drawing), the format's own parameters, Fallback, a Now line, and Advanced holding the expression itself. Nothing here reads the document, parses an expression or decides what an edit writes: `panels/dynamic-tag.ts` projects the tag into this scope, and every control hands back the value it was given a name for. A tag outside the recognised grammar has no fields to show, so `structured` is false, the fields are not drawn and Advanced is open, named Custom expression. The panel is the kit's `jx-popover`, an auto popover: light dismiss, Escape and returning focus are the platform's, and the flow learns of a close from the panel's own `toggle`. It is placed by measured coordinates (`x`, `y`), because what it opens from is a chip in another realm or a pill in another surface."#
+
+div part=root role=none {
+    style display=contents {
+        "& [part=\"panel\"]" padding="var(--jx-space-3)"
+        "& [part=\"body\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            width "min(304px, calc(100vw - 32px))"
+            maxHeight "min(600px, calc(100vh - 40px))"
+            overflowY auto
+            fontSize "var(--jx-text-xs)"
+        }
+        "& [part=\"head\"]" display=flex alignItems=baseline gap="var(--jx-space-2)" minWidth="0"
+        "& [part=\"title\"]" {
+            fontWeight "600"
+            fontSize "var(--jx-text-md)"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            minWidth "0"
+        }
+        "& [part=\"kind\"]" color="var(--jx-fg-dim)" whiteSpace=nowrap marginInlineStart=auto
+        "& [part=\"fields\"]" display=flex flexDirection=column gap="var(--jx-space-3)"
+        "& [part=\"fields-slot\"], & [part=\"fallback-slot\"], & [part=\"param-slot\"]" {
+            display contents
+        }
+        "& [part=\"format-row\"], & [part=\"params\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+        }
+        "& [part=\"sources\"]" {
+            $description "The values the tag reads, in the order it reads them. A tag that reads one is one row named Source; a chain is that row and one named Then for each value read when those before it gave nothing, set closer together than the fields are so they read as one list."
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"params\"]:empty" display=none
+        "& [part=\"row-label\"]" color="var(--jx-fg-dim)"
+        "& [part=\"formats\"]" {
+            $description "The presets scroll inside the row, never the panel: a field with twenty ways to be written must not push Fallback and Now out of the window."
+            display flex
+            flexDirection column
+            alignItems stretch
+            gap "1px"
+            maxHeight "168px"
+            overflowY auto
+            border "1px solid var(--jx-border)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "2px"
+        }
+        "& [part=\"format\"] > [part=\"control\"]" {
+            width "100%"
+            justifyContent space-between
+            gap "var(--jx-space-3)"
+            textAlign start
+        }
+        "& [part=\"format-sample\"]" {
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            minWidth "0"
+        }
+        "& [part=\"format-label\"]" color="var(--jx-fg-dim)" whiteSpace=nowrap flexShrink="0"
+        "& [part=\"fallback-row\"] [part=\"fallback-text\"]" marginBlockStart="var(--jx-space-1)"
+        "& [part=\"now\"]" {
+            display flex
+            gap "var(--jx-space-2)"
+            alignItems baseline
+            padding "var(--jx-space-2)"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--jx-bg-input)"
+            minWidth "0"
+        }
+        "& [part=\"now-label\"]" color="var(--jx-fg-dim)" flexShrink="0"
+        "& [part=\"now-value\"]" {
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            minWidth "0"
+        }
+        "& [part=\"now\"][data-state=\"empty\"] [part=\"now-value\"], & [part=\"now\"][data-state=\"pending\"] [part=\"now-value\"]" {
+            color "var(--jx-fg-dim)"
+            fontStyle italic
+        }
+        "& [part=\"now\"][data-state=\"failed\"] [part=\"now-value\"]" {
+            color "var(--jx-danger)"
+            whiteSpace normal
+        }
+        "& [part=\"advanced-foot\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            marginBlockStart "var(--jx-space-2)"
+        }
+        "& [part=\"advanced-note\"]" color="var(--jx-fg-dim)" flex="1" minWidth="0"
+    }
+    jx-popover part=panel ontoggle=(ref)"#/state/toggled" {
+        $props label="Dynamic tag" x=(ref)"#/state/x" y=(ref)"#/state/y"
+        div part=body role=none {
+            div part=head {
+                span part=title "${state.title}"
+                span part=kind "${state.property}"
+            }
+            div part=fields-slot role=none $switch=(ref)"#/state/structured" {
+                .cases {
+                    "true" {
+                        div part=fields role=none {
+                            div part=sources role=none {
+                                $array items=(ref)"#/state/sources" key=(ref)"$map/item/key" {
+                                    jx-field part=source-row data-index="${$map.item.key}" {
+                                        $props span=#true label=(ref)"$map/item/label"
+                                        jx-select part=source {
+                                            $props {
+                                                size sm
+                                                label (ref)"$map/item/name"
+                                                groups (ref)"#/state/sourceGroups"
+                                                value (ref)"$map/item/value"
+                                            }
+                                            (fn)onchange {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/setSource"
+                                                    value {
+                                                        - (ref)"$map/item/key"
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div part=format-row role=none {
+                                span part=row-label id=jx-tag-format-label Format
+                                jx-action-group part=formats {
+                                    $props selects=single orientation=vertical label=Format
+                                    $array items=(ref)"#/state/formats" key=(ref)"$map/item/id" {
+                                        jx-action-button part=format data-value="${$map.item.id}" {
+                                            $props {
+                                                size sm
+                                                checked (ref)"$map/item/checked"
+                                                label (ref)"$map/item/name"
+                                                hint (ref)"$map/item/label"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/setFormat"
+                                                    value {
+                                                        - (ref)"$map/item/id"
+                                                    }
+                                                }
+                                            }
+                                            span part=format-sample "${$map.item.sample}"
+                                            span part=format-label "${$map.item.label}"
+                                        }
+                                    }
+                                }
+                            }
+                            div part=params role=none {
+                                $array items=(ref)"#/state/params" key=(ref)"$map/item/key" {
+                                    jx-field part=param-row data-key="${$map.item.key}" {
+                                        $props span=#true label=(ref)"$map/item/label"
+                                        span part=param-slot role=none $switch=(ref)"$map/item/kind" {
+                                            .cases {
+                                                select {
+                                                    jx-select part=param {
+                                                        $props {
+                                                            size sm
+                                                            label (ref)"$map/item/label"
+                                                            options (ref)"$map/item/options"
+                                                            value (ref)"$map/item/value"
+                                                        }
+                                                        (fn)onchange {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/setParam"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                    - (ref)"event#/target/value"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                text {
+                                                    jx-textfield part=param {
+                                                        $props {
+                                                            size sm
+                                                            label (ref)"$map/item/label"
+                                                            value (ref)"$map/item/value"
+                                                        }
+                                                        (fn)onchange {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/setParam"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                    - (ref)"event#/target/value"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            jx-field part=show-row {
+                                $props span=#true label=Show
+                                jx-select part=show {
+                                    $props {
+                                        size sm
+                                        label Show
+                                        options (ref)"#/state/showOptions"
+                                        value (ref)"#/state/show"
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setShow"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            jx-field part=fallback-row {
+                                $props span=#true label=Fallback
+                                jx-select part=fallback-when {
+                                    $props {
+                                        size sm
+                                        label "When to use the fallback"
+                                        options (ref)"#/state/fallbackOptions"
+                                        value (ref)"#/state/fallbackWhen"
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setFallbackWhen"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                                span part=fallback-slot role=none $switch=(ref)"#/state/hasFallback" {
+                                    .cases {
+                                        "true" {
+                                            jx-textfield part=fallback-text {
+                                                $props {
+                                                    size sm
+                                                    label "Fallback text"
+                                                    placeholder "Shown instead"
+                                                    value (ref)"#/state/fallback"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/setFallbackText"
+                                                        value {
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            div part=now data-state="${state.nowState}" aria-live=polite {
+                span part=now-label Now:
+                span part=now-value title="${state.nowTitle}" "${state.nowText}"
+            }
+            jx-accordion-item part=advanced {
+                $props label=(ref)"#/state/advancedLabel" open=(ref)"#/state/advancedOpen"
+                jx-textfield part=expression {
+                    $props {
+                        size sm
+                        mono #true
+                        multiline #true
+                        grows #true
+                        rows "2"
+                        label (ref)"#/state/advancedLabel"
+                        value (ref)"#/state/draft"
+                        invalid (ref)"#/state/draftInvalid"
+                    }
+                    (fn)oninput {
+                        - {
+                            operator call
+                            target (ref)"#/state/editDraft"
+                            value {
+                                - (ref)"event#/target/value"
+                            }
+                        }
+                    }
+                    (fn)onkeydown {
+                        - {
+                            $switch (ref)"event#/key"
+                            cases {
+                                Enter {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/applyDraftOnChord"
+                                        value (ref)"event#/ctrlKey" (ref)"event#/metaKey"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                div part=advanced-foot role=none {
+                    span part=advanced-note "${state.draftNote}"
+                    jx-button part=apply {
+                        $props {
+                            size sm
+                            variant accent
+                            disabled (ref)"#/state/draftClean"
+                            hint (ref)"#/state/applyHint"
+                            label "Apply expression"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/applyDraft"
+                                (array)value
+                            }
+                        }
+                        span Apply
+                    }
+                }
+            }
+        }
+    }
+}

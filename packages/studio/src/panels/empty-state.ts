@@ -3,7 +3,7 @@
  * The one empty-state pattern.
  *
  * Every region in the shell that can be empty says its piece through {@link EmptyStateSpec} — drawn
- * by `surfaces/empty-state.json`, or by a converted panel's own `[part="empty"]` block — instead of
+ * by `surfaces/empty-state.jxn`, or by a converted panel's own `[part="empty"]` block — instead of
  * hand-writing one, so the copy rules below are inherited rather than re-decided:
  *
  * 1. **One sentence saying what the region is _for_.** Not what is absent — "No state defined" is a
@@ -30,7 +30,7 @@ import type { CommandRegistry } from "../commands/registry";
  * typed `TemplateResult` and every value passed to it was an `sp-icon-*`, which is a Spectrum
  * element smuggled through a shared vocabulary into surfaces that have no other Spectrum in them.
  * The Source Control panel was the last caller and it became a document, so the field went with it
- * — `surfaces/empty-state.json` draws a word, and a region that needs a glyph beside one is asking
+ * — `surfaces/empty-state.jxn` draws a word, and a region that needs a glyph beside one is asking
  * for a control the kit declares rather than for a hole in this type.
  */
 export type EmptyStateAction = {

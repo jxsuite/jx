@@ -17,8 +17,8 @@
  *   attached to the entry rather than to a modal that is about to close;
  * - It can be **cancelled** — an operation that hands over a `cancel` callback gets a Cancel button
  *   on its row, which is the affordance a hung install has never had;
- * - And it **fails into Problems** — {@link ActivityHandle.fail} raises a `notify.error` carrying the
- *   log as its `detail`, so the failure outlives the run and carries a Retry command. That is
+ * - And it **fails into Problems** — {@link ActivityHandle.fail} raises a `notify.error` carrying
+ *   the log as its `detail`, so the failure outlives the run and carries a Retry command. That is
  *   §16.4's promotion of the progress modal's error view into Problems, in one function.
  *
  * **Nothing here blocks.** `showProgressModal` still exists for the four dependency-install sites
@@ -28,7 +28,7 @@
  * `services/idle.ts` reads {@link activityIdleBlockers}: an open operation means the app is not
  * settled, which is how §16.4 makes running activities a `probe.idle()` source.
  *
- * **The feed itself is a Jx document** (`surfaces/panel-activity.json`, mounted by
+ * **The feed itself is a Jx document** (`surfaces/panel-activity.jxn`, mounted by
  * `surfaces/panel-activity.ts`). What stays here is the record and the vocabulary a row is written
  * in — the state glyphs, the duration, and {@link activityView}, which flattens the store into the
  * booleans a document can switch on. The tab's `render` paints two empty containers — one for the

@@ -113,5 +113,5 @@ The [Content workspace](/docs/studio/projects/browse) has a **Language** column 
 - [Locales and languages](/docs/framework/site/i18n): what the framework does with all this at build time
 - [Browse the library](/docs/studio/projects/browse): the Language picker
 - [Project settings](/docs/studio/projects/settings): the rest of the project file
-  - packages/studio/src/surfaces/panel-i18n.json
+  - packages/studio/src/surfaces/panel-i18n.jxn
   - packages/studio/src/surfaces/panel-i18n.ts

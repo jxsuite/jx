@@ -16,6 +16,7 @@ import { getPlatform } from "../platform";
 import { showProgressModal } from "../ui/progress-modal";
 import { REINSTALL, clearPackageFailure, packageFailureKey } from "../services/package-problems";
 import { shouldInstallAutomation } from "../services/automation";
+import { noteMigration } from "./migration-note";
 
 export async function ensureDependenciesInstalled(): Promise<boolean> {
   // Automation/screenshot runs open projects read-only to drive the canvas — they must never mutate
@@ -67,6 +68,7 @@ async function runInstall(title: string): Promise<boolean> {
     if (result.ok) {
       clearPackageFailure(REINSTALL);
       progress.done();
+      noteMigration(result);
       return true;
     }
     reason = result.log ?? "";

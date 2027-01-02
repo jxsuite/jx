@@ -8,10 +8,9 @@
  * return.
  *
  * Everything is addressed by `part`, because the viewer is a document
- * (`src/surfaces/media-pane.json`): there is no `.media-viewer`, `.media-name` or
- * `sp-action-button` to find any more. Every render is awaited too — `mountSurface` is
- * asynchronous, so the synchronous `render(); assert;` this file used to do would now assert
- * against an empty pane.
+ * (`src/surfaces/media-pane.jxn`): there is no `.media-viewer`, `.media-name` or `sp-action-button`
+ * to find any more. Every render is awaited too — `mountSurface` is asynchronous, so the
+ * synchronous `render(); assert;` this file used to do would now assert against an empty pane.
  */
 import { flush, installMockPlatform, resetStudioState, surfaceOf } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";

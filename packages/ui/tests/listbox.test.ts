@@ -25,8 +25,8 @@ import { getNestedStyle } from "@jxsuite/schema/guards";
 
 import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
-import type { ComboboxRow } from "../src/behaviors/combobox.ts";
-import { mountListbox, optionsOf, syncListbox } from "../src/behaviors/listbox.ts";
+import type { ComboboxRow } from "../components/jx-combobox.jxn";
+import { mountListbox, optionsOf, syncListbox } from "../components/jx-listbox.jxn";
 
 /** Let the runtime's queued render and the sidecar's observer settle. */
 const tick = () =>
@@ -64,7 +64,7 @@ async function listbox(
   props: Partial<Pick<ListboxEl, "active" | "label" | "labelledby">> = {},
 ): Promise<ListboxEl> {
   /* SAFETY: registerUi() in beforeAll defined jx-listbox, so createElement returns the upgraded
-     element, and jx-listbox.json declares the label, labelledby and active props ListboxEl names. */
+     element, and jx-listbox.jxn declares the label, labelledby and active props ListboxEl names. */
   const list = document.createElement("jx-listbox") as ListboxEl;
   list.setAttribute("id", "lb");
   Object.assign(list, { label: "Results", ...props });
@@ -79,7 +79,7 @@ async function listbox(
 function fill(list: HTMLElement, rows: ComboboxRow[]): OptionEl[] {
   const made = rows.map((row, index) => {
     /* SAFETY: registerUi() in beforeAll defined jx-option, so createElement returns the upgraded
-       element, and jx-option.json declares every prop OptionEl names. */
+       element, and jx-option.jxn declares every prop OptionEl names. */
     const option = document.createElement("jx-option") as OptionEl;
     option.id = `lb-o${index}`;
     Object.assign(option, { label: row.value, ...row });
@@ -168,7 +168,7 @@ describe("jx-listbox", () => {
   test("owns its own rows and not a nested listbox's", async () => {
     const outer = await listbox([{ value: "a" }]);
     /* SAFETY: registerUi() in beforeAll defined jx-listbox, so createElement returns the upgraded
-       element, and jx-listbox.json declares the label, labelledby and active props ListboxEl names. */
+       element, and jx-listbox.jxn declares the label, labelledby and active props ListboxEl names. */
     const inner = document.createElement("jx-listbox") as ListboxEl;
     inner.label = "Inner";
     outer.append(inner);

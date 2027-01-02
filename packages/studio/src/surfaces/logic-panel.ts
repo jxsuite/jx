@@ -24,7 +24,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import logicPanelDoc from "./logic-panel.json";
+import logicPanelDoc from "./logic-panel.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceAction, SurfaceHandle, SurfaceOption } from "../ui/surface";

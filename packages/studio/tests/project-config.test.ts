@@ -10,7 +10,8 @@
  * 2. A NO-OP EDIT WRITES NOTHING. Driven against every `project.json` committed to this repository,
  *    because that is the only honest fixture: those files are `oxfmt`-formatted (short arrays kept
  *    on one line), so a writer that compared bytes rather than values would rewrite all of them.
- * 3. A TRANSACTION. Every commit is undoable, and undo carries the app's live configuration with it.
+ * 3. A TRANSACTION. Every commit is undoable, and undo carries the app's live configuration with
+ *    it.
  * 4. ONE ERROR PATH. A rejected write is a Problem (§16), the document stays dirty, and the next
  *    commit retries.
  */
@@ -64,20 +65,21 @@ const { updateSiteConfig } = await import("../src/site-context");
  * an empty list — passing, vacuously. The count assertion is what catches that, and it should never
  * have had to.
  *
- * The starters and most screenshot fixtures were this corpus until new projects became
- * `project.jxn` (`site-architecture.md` §2.4) and they were converted, which took with them every
- * file whose `oxfmt` layout keeps a short object on one line. `ONE_LINE` is that shape, so the
- * premise below is still measured against bytes rather than assumed.
+ * The kit's and Studio's own project files were the last of this corpus, and are fixtures since
+ * they became `project.jxn`. The starters and most screenshot fixtures were in it until new
+ * projects became `project.jxn` (`site-architecture.md` §2.4) and they were converted, which took
+ * with them every file whose `oxfmt` layout keeps a short object on one line. `ONE_LINE` is that
+ * shape, so the premise below is still measured against bytes rather than assumed.
  */
 const REPO_ROOT = resolve(import.meta.dir, "../../..");
 const ONE_LINE = {
   path: "inline:one-line/project.json",
   text: '{\n  "name": "Site",\n  "defaults": { "lang": "en", "layout": "./layouts/base.json" },\n  "extensions": ["@jxsuite/parser"]\n}\n',
 };
+const FIXTURES = join(import.meta.dir, "fixtures/project-json");
 const COMMITTED_CONFIGS = [
-  ...["packages", "scripts/screenshots/fixtures", "sites"]
-    .flatMap((dir) => globSync(`${dir}/*/project.json`, { cwd: REPO_ROOT }))
-    .map((relative) => join(REPO_ROOT, relative))
+  ...globSync("*.json", { cwd: FIXTURES })
+    .map((name) => join(FIXTURES, name))
     .toSorted()
     .map((path) => ({ path, text: readFileSync(path, "utf8") })),
   ONE_LINE,
@@ -86,8 +88,8 @@ const COMMITTED_CONFIGS = [
 /** Every committed `project.jxn`: this repository's own sites, the starters and the fixtures. */
 const COMMITTED_JXN = [
   "examples/project.jxn",
-  ...["packages/starters/sites", "scripts/screenshots/fixtures", "sites"].flatMap((dir) =>
-    globSync(`${dir}/*/project.jxn`, { cwd: REPO_ROOT }),
+  ...["packages", "packages/starters/sites", "scripts/screenshots/fixtures", "sites"].flatMap(
+    (dir) => globSync(`${dir}/*/project.jxn`, { cwd: REPO_ROOT }),
   ),
 ]
   .map((relative) => join(REPO_ROOT, relative))
@@ -235,8 +237,8 @@ describe("commitProjectConfig", () => {
  */
 
 describe("a no-op settings edit produces an empty diff", () => {
-  test("the repository has project.json files to check", () => {
-    expect(COMMITTED_CONFIGS.length).toBeGreaterThan(3);
+  test("there are project.json files to check", () => {
+    expect(COMMITTED_CONFIGS.length).toBeGreaterThan(2);
   });
 
   test("a layout-less rendering differs from disk for at least one committed file", () => {

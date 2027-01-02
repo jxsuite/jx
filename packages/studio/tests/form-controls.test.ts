@@ -1,7 +1,7 @@
 /**
  * Tests for src/ui/form-controls.ts — the built-in "schema-builder" and "secret" form controls.
  *
- * **The schema-builder is a document now** (`src/surfaces/schema-builder.json`), so four things
+ * **The schema-builder is a document now** (`src/surfaces/schema-builder.jxn`), so four things
  * about the first half of this file are deliberate rather than incidental:
  *
  * - It is registered as a MOUNT, not as a template. `builder.mount(host, args)` is called once and
@@ -17,8 +17,8 @@
  *   hears its own input's event and lets it bubble on, so writing the host's `value` property would
  *   be moving the control without telling it.
  *
- * The secret control is a document too (`src/surfaces/secret-field.json`), so the same four apply
- * to the second half of this file — with one addition it is the whole reason that control exists: a
+ * The secret control is a document too (`src/surfaces/secret-field.jxn`), so the same four apply to
+ * the second half of this file — with one addition it is the whole reason that control exists: a
  * surface never renders back the secret it describes, and the test that says so drives the field
  * rather than reading a template.
  */

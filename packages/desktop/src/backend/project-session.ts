@@ -57,7 +57,7 @@ import {
 import { readBundledProjectSchemas } from "@jxsuite/compiler/schema-command";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
-import { parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
+import { parseJxDocument } from "@jxsuite/schema/parse";
 import {
   classifyProjectFile,
   isProjectFileName,
@@ -1476,7 +1476,7 @@ export function createProjectSession(
           moduleAbsPath = resolve(root, params.src);
         }
       } else {
-        // Npm/bare specifier (e.g. "@jxsuite/parser/ContentCollection.class.json") — resolve
+        // Npm/bare specifier (e.g. "@jxsuite/parser/ContentCollection.class.jxn") — resolve
         // Through the project's node_modules only: the app ships no extension (specs/extensions.md
         // §3), so before the project's install this answers null.
         moduleAbsPath = resolveFromProject(root, params.src);
@@ -1497,13 +1497,15 @@ export function createProjectSession(
     }
 
     const exportName = params.prototype || params.src;
-    const classJsonPath = resolve(dirname(moduleAbsPath), `${exportName}.class.json`);
-    if (existsSync(classJsonPath)) {
+    const classFilePath = [".class.jxn", ".class.json"]
+      .map((ending) => resolve(dirname(moduleAbsPath), `${exportName}${ending}`))
+      .find((candidate) => existsSync(candidate));
+    if (classFilePath !== undefined) {
       try {
-        const content = readFileSync(classJsonPath, "utf8");
-        // SAFETY: this is the export's sibling .class.json, and every ClassJsonDef member is optional.
-        const classDef = parseClassDef(content, classJsonPath) as ClassJsonDef;
-        return extractStudioSchema(classDef, classJsonPath);
+        const content = readFileSync(classFilePath, "utf8");
+        // SAFETY: this is the export's sibling class file, and every ClassJsonDef member is optional.
+        const classDef = parseClassFile(content, classFilePath) as ClassJsonDef;
+        return extractStudioSchema(classDef, classFilePath);
       } catch {}
     }
 

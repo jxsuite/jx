@@ -834,7 +834,7 @@ describe("resolveProjectPaths", () => {
         content: { blog: { format: "Markdown", source: "./content/blog/{locale}/" } },
         extensions: ["@jxsuite/parser"],
         i18n: { defaultLocale: "en", locales: ["en", "fr"], routing: "prefix-always" },
-        imports: { Markdown: "@jxsuite/parser/Markdown.class.json" },
+        imports: { Markdown: "@jxsuite/parser/Markdown.class.jxn" },
         name: "Paths",
       }),
     );
@@ -1005,7 +1005,7 @@ describe("a content collection asked for before the project's install", () => {
           new Request("http://localhost/__jx_resolve__", {
             body: JSON.stringify({
               $prototype: "ContentCollection",
-              $src: "@jxsuite/parser/ContentCollection.class.json",
+              $src: "@jxsuite/parser/ContentCollection.class.jxn",
               contentType: "homes",
             }),
             method: "POST",

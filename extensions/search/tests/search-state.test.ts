@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { sidecarAssetPath } from "@jxsuite/schema/asset-paths";
-import { CLIENT_SPECIFIER, Search } from "../src/search-state";
+import { CLIENT_SPECIFIER, Search } from "../src/Search.class.jxn";
 import type { SearchResultGroup } from "../src/client";
 
 const CLIENT_URL = sidecarAssetPath(CLIENT_SPECIFIER);

@@ -7,9 +7,9 @@ spec:
 code:
   - extensions/search/src/client.ts
   - extensions/search/src/search-index.ts
-  - extensions/search/src/search-state.ts
+  - extensions/search/src/Search.class.jxn
   - extensions/search/schemas/project.fragment.schema.json
-  - sites/jxsuite.com/components/site-search.json
+  - sites/jxsuite.com/components/site-search.jxn
 ---
 
 # Site search

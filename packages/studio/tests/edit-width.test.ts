@@ -334,7 +334,7 @@ describe("editWidthTarget", () => {
 describe("mountEditWidthHandle", () => {
   /**
    * A handle BESIDE the column, in a `display: contents` slot of the canvas — the shape
-   * `surfaces/canvas-stage.json` draws, and the one that makes the canvas the track: the first
+   * `surfaces/canvas-stage.jxn` draws, and the one that makes the canvas the track: the first
    * ancestor of the handle that generates a box. `grow` is the sign `mountEditWidthHandle` is then
    * handed: `1` for the end handle, `-1` for the start one.
    */

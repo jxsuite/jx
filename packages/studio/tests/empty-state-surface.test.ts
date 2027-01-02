@@ -1,5 +1,5 @@
 /**
- * The shared empty state as a DOCUMENT (`src/surfaces/empty-state.json`).
+ * The shared empty state as a DOCUMENT (`src/surfaces/empty-state.jxn`).
  *
  * `tests/empty-state.test.ts` beside this one pins the copy vocabulary — the shared verb, the
  * stale-selection sentence, `openPageAction` — and the lit template the expression editor still

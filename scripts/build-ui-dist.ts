@@ -26,8 +26,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { join, resolve } from "node:path";
 
 import { compileElementPack, writeElementPack } from "@jxsuite/compiler/pack";
-import { isJsonObject, isString } from "@jxsuite/schema/guards";
-import type { JsonValue } from "@jxsuite/schema/types";
+import { documentScriptsPlugin } from "@jxsuite/schema/bun-plugin";
+import { parseScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { isString } from "@jxsuite/schema/guards";
+import { parseProjectSource } from "@jxsuite/schema/project-file";
 
 import { themeCSS } from "../packages/ui/src/theme.ts";
 
@@ -58,11 +60,16 @@ export function toImportSpecifier(path: string): string {
 /**
  * Where a kit document's `$src` behaviour module lives.
  *
- * @param specifier - A `$src` that starts with `jx-ui:/`, or any other specifier, which is returned
- *   as it came.
+ * @param specifier - A `$src` that starts with `jx-ui:/`, the qualified specifier of a component's
+ *   own script, or any other specifier, which is returned as it came.
  * @returns The specifier to import.
  */
 export function kitModuleSpecifier(specifier: string): string {
+  const script = parseScriptSpecifier(specifier);
+  if (script !== null) {
+    // A component's own script: importing the component file is importing it (spec.md §23.2).
+    return toImportSpecifier(resolve(PACKAGE_ROOT, script.path));
+  }
   return specifier.startsWith(KIT_SCHEME)
     ? toImportSpecifier(resolve(PACKAGE_ROOT, "src", specifier.slice(KIT_SCHEME.length)))
     : specifier;
@@ -83,14 +90,8 @@ export interface CompiledKit {
 
 /** The kit project's named media queries, which its documents' `@--name` blocks resolve against. */
 function projectMedia(): Record<string, string> {
-  /* SAFETY: JSON.parse only ever yields JSON values. */
-  const project = JSON.parse(
-    readFileSync(resolve(PACKAGE_ROOT, "project.json"), "utf8"),
-  ) as JsonValue;
-  const media = isJsonObject(project) ? project.$media : undefined;
-  if (!isJsonObject(media)) {
-    return {};
-  }
+  const path = resolve(PACKAGE_ROOT, "project.jxn");
+  const media = parseProjectSource(readFileSync(path, "utf8"), path).$media ?? {};
   return Object.fromEntries(
     Object.entries(media).flatMap(([name, query]): [string, string][] =>
       isString(query) ? [[name, query]] : [],
@@ -110,6 +111,7 @@ export async function buildCompiledKit(
     $media: projectMedia(),
     components: resolve(PACKAGE_ROOT, "components"),
     packDir: "dist",
+    projectRoot: PACKAGE_ROOT,
     // A behaviour is imported from its source file, which the bundler pass below compiles in.
     rewriteSrc: kitModuleSpecifier,
   });
@@ -128,6 +130,7 @@ export async function buildCompiledKit(
       format: "esm",
       naming: { chunk: "chunks/chunk-[hash].[ext]", entry: "[name].[ext]" },
       outdir: outDir,
+      plugins: [documentScriptsPlugin],
       splitting: true,
       target: "browser",
     });

@@ -23,6 +23,7 @@ import type { JsonValue, ProjectConfig } from "@jxsuite/schema/types";
 import { Content } from "../src/content-loader";
 import type { ContentSection } from "../src/content-loader";
 import type { ContentLoaderEntry } from "../src/types";
+import { readClass } from "./class-file";
 
 const root = mkdtempSync(join(tmpdir(), "jx-hold-"));
 let info: ReturnType<typeof spyOn>;
@@ -37,6 +38,7 @@ function nodeIO(): FormatHostIO {
         return await import(pathToFileURL(`${path.slice(0, -3)}.ts`).href);
       }
     },
+    loadClass: (path) => Promise.resolve(readClass(path)),
     loadJson: (path) => {
       const parsed: JsonValue = JSON.parse(readFileSync(path, "utf8"));
       return Promise.resolve(parsed);
@@ -58,9 +60,9 @@ beforeAll(async () => {
     "ext/jx-extension.json",
     JSON.stringify({
       classes: {
-        Content: resolve(import.meta.dir, "../src/Content.class.json"),
-        Csv: resolve(import.meta.dir, "../src/Csv.class.json"),
-        Markdown: resolve(import.meta.dir, "../src/Markdown.class.json"),
+        Content: resolve(import.meta.dir, "../src/Content.class.jxn"),
+        Csv: resolve(import.meta.dir, "../src/Csv.class.jxn"),
+        Markdown: resolve(import.meta.dir, "../src/Markdown.class.jxn"),
       },
       name: "parser-fixture",
     }),

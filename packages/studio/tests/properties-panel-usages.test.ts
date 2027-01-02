@@ -92,9 +92,9 @@ function selectCard(): void {
 
 /** The Usage section, whatever its heading currently says — the count IS the heading. */
 function usageSection(root: Element): (HTMLElement & { label: string; open: boolean }) | null {
-  /* SAFETY: every `[data-section]` node in surfaces/properties-panel.json is a
+  /* SAFETY: every `[data-section]` node in surfaces/properties-panel.jxn is a
      `jx-accordion-item`, which declares `label` (string) and `open` (boolean) as public state the kit
-     exposes as properties (ui/components/jx-accordion-item.json); the kit compiles components at
+     exposes as properties (ui/components/jx-accordion-item.jxn); the kit compiles components at
      runtime, so there is no class type to narrow to instead. */
   return root.querySelector('[data-section="__usages"]') as
     | (HTMLElement & { label: string; open: boolean })

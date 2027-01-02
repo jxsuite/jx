@@ -33,7 +33,7 @@ describe("the committed stylesheet is what its source means", () => {
 
   test("it says it is generated, and names the file to edit instead", () => {
     expect(css).toContain("GENERATED FILE — do not edit.");
-    expect(css).toContain("styles/tokens.json");
+    expect(css).toContain("styles/tokens.jxn");
     expect(css).toContain("styles:sync");
   });
 });

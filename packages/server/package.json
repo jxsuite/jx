@@ -23,6 +23,7 @@
     "./dev": "./src/dev.ts",
     "./convert": "./src/convert.ts",
     "./format": "./src/format.ts",
+    "./migrate": "./src/migrate.ts",
     "./code-api": "./src/code-api.ts",
     "./ai-api": "./src/ai-api.ts",
     "./data": "./src/data-api.ts",

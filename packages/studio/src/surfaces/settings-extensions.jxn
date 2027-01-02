@@ -1,0 +1,219 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioSettingsExtensions
+$description "Project Settings › Extensions: what this backend offers, what the project already has, and what `project.json` names that nothing could describe. The adapter (`surfaces/settings-extensions.ts`) hands in the groups already composed — each row carrying its own title, its package name, the sections it owns, the sentence its state deserves and why its switch cannot be used — plus whatever the last operation failed with. The document draws them and hands every flip straight back with what the switch now holds. Nothing here reads `project.json` or the catalogue: which extensions exist is the backend's answer, and a second definition of it in the markup would be wrong for a fork."
+
+div part=extensions {
+    style {
+        $description "The Extensions section's own look — what `.settings-extension-group`, `.settings-extension-group-title`, `.settings-toggle-row`, `.settings-toggle-row--broken`, `.settings-toggle-body`, `.settings-toggle-title`, `.settings-toggle-package`, `.settings-toggle-desc`, `.settings-toggle-sections`, `.settings-toggle-section`, `.settings-toggle-note`, `.settings-toggle-note--warn`, `.settings-toggle-actions`, `.settings-extension-toggle` and `.settings-extension-remove` used to say in `styles/panels.css`, keyed on `part` and re-pointed at the studio token layer. Those fifteen were this section's alone and go with it. Every one of them sized text with `var(--spectrum-font-size-75, 12px)` or a bare `10px`, and the first of those resolved only inside `<sp-theme>` — a document is mounted in the settings pane, where that name is not in scope and every rule would have taken its hard-coded fallback — so the sizes here are the kit's scale. `.settings-section-title`, `.settings-field-desc` and `.settings-field-error` are NOT deleted with them: seven other settings sections are still lit and still name them, so those rules keep their stylesheet and this document carries its own copy of each until the last of those converts."
+        display block
+        "& [part=\"title\"]" margin="0 0 16px" fontSize="16px" fontWeight="600" color="var(--fg)"
+        "& [part=\"intro\"], & [part=\"group-desc\"]" {
+            $description "The secondary line, twice: the section's own sentence and the sentence over each group. Both were `.settings-field-desc`."
+            margin "0 0 6px"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"section-error\"]" {
+            $description #"The last operation that failed, said under the section title. Not a second announcement: `updateSiteConfig` already files a Problem for a rejected write and `activity.fail` files one for a rejected install. studio-ui-guidelines.md §13.1 makes INLINE the tier for "the value is on screen, and nothing else is the right place" — the Problem is about the file, and this line is about the switch the reader is looking at. It is `section-error` rather than `error`, the name every settings section uses, because every kit field draws a permanent `[part="error"]` of its own and the kit is light DOM: a rule on that name here would reach any field the section ever holds."#
+            margin "6px 0 0"
+            fontSize "var(--jx-text-md)"
+            color "var(--danger)"
+        }
+        "& [part=\"group\"]" display=flex flexDirection=column marginBottom="16px"
+        "& [part=\"group-title\"]" {
+            margin "0 0 2px"
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            color "var(--fg)"
+        }
+        "& [part=\"row\"]" {
+            $description "A wrapping row, never an overflowing one (studio-ui-guidelines.md §4.6): the package name is author-supplied and unbounded, and Project Settings renders at two very different widths."
+            display flex
+            flexWrap wrap
+            alignItems flex-start
+            gap "8px"
+            padding "8px"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            marginTop "4px"
+        }
+        "& [part=\"row\"][data-broken]" {
+            $description "Enabled in `project.json` and not installed — the one state that fails the next build, so the row says so at its edge as well as in its note."
+            borderColor "var(--warning)"
+        }
+        "& [part=\"body\"]" {
+            $description "`min-width: 0` is the declaration that makes the wrap work: without it the package name below refuses to shrink past its min-content and sets the row's width."
+            flex "1 1 220px"
+            minWidth "0"
+            display flex
+            flexDirection column
+            gap "2px"
+        }
+        "& [part=\"row-title\"]" fontSize="var(--jx-text-md)" fontWeight="600" color="var(--fg)"
+        "& [part=\"package\"]" {
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+            overflowWrap anywhere
+        }
+        "& [part=\"desc\"]" margin="2px 0 0" fontSize="var(--jx-text-md)" color="var(--fg-dim)"
+        "& [part=\"sections\"]" display=flex flexWrap=wrap gap="4px" marginTop="4px"
+        "& [part=\"section\"]" {
+            $description "One `project.json` key this extension owns, drawn as a chip so the reader can see what enabling it adds to the file."
+            padding "1px 6px"
+            borderRadius "var(--radius)"
+            background "var(--accent-15)"
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg)"
+        }
+        "& [part=\"note\"], & [part=\"note-warn\"]" {
+            margin "4px 0 0"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"note-warn\"]" color="var(--warning)"
+        "& [part=\"actions\"]" display=flex alignItems=center gap="4px" flexShrink="0"
+        "& [part=\"toggle\"]" {
+            $description "The switch and the Remove button sit at the row's edges and do not take part in its wrap."
+            flexShrink "0"
+            marginTop "2px"
+        }
+        "& [part=\"remove\"]" flexShrink="0"
+        "& [part=\"empty\"]" {
+            $description #"The teaching empty state, drawn here rather than borrowed from `panels/empty-state.ts`: that helper is a lit template, and a document cannot call one. What is kept is the pattern's rules (studio-ui-guidelines.md §11) — one sentence saying what the region is FOR, never "no extensions", then where its content comes from — in the compact shape, which reads as a note inside an otherwise populated pane rather than as a whole empty region. It offers no action because there is nothing here to act on: a backend that lists no catalogue is not a project waiting to be filled in."#
+            display flex
+            flexDirection column
+            alignItems flex-start
+            gap "4px"
+            padding "8px 12px"
+            textAlign left
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"empty-message\"], & [part=\"empty-detail\"]" {
+            margin "0"
+            maxWidth "34ch"
+            lineHeight "1.5"
+        }
+        "& [part=\"empty-detail\"]" opacity="0.8"
+    }
+    h3 part=title Extensions
+    p part=intro "Extensions add what the core does not do on its own: content collections, search, feeds, sign-ins and databases. Turning one on installs its package and enables it; turning it off leaves the package installed."
+    div part=section-error-slot role=none $switch=(ref)"#/state/hasError" {
+        style display=contents
+        .cases {
+            "true" {
+                p part=section-error role=alert "${state.error}"
+            }
+        }
+    }
+    div part=list-slot role=none $switch=(ref)"#/state/listState" {
+        style display=contents
+        .cases {
+            empty {
+                div part=empty {
+                    p part=empty-message "Extensions add what the core does not do on its own: content collections, search, feeds, sign-ins and databases."
+                    p part=empty-detail "This backend lists no catalogue, so nothing can be offered here yet."
+                }
+            }
+            groups {
+                div part=groups role=none {
+                    style display=contents
+                    $array items=(ref)"#/state/groups" key=(ref)"$map/item/origin" {
+                        div part=group data-origin="${$map.item.origin}" {
+                            h4 part=group-title "${$map.item.label}"
+                            p part=group-desc "${$map.item.blurb}"
+                            $array items=(ref)"$map/item/rows" key=(ref)"$map/item/name" {
+                                div part=row data-package="${$map.item.name}" data-broken="${$map.item.broken ? '' : null}" {
+                                    jx-switch part=toggle {
+                                        $props {
+                                            size sm
+                                            label (ref)"$map/item/title"
+                                            checked (ref)"$map/item/enabled"
+                                            disabled (ref)"$map/item/blocked"
+                                            hint (ref)"$map/item/blockedReason"
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/toggle"
+                                                value {
+                                                    - (ref)"$map/item/specifier"
+                                                    - (ref)"event#/target/checked"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div part=body {
+                                        span part=row-title "${$map.item.title}"
+                                        code part=package "${$map.item.name}"
+                                        div part=desc-slot role=none $switch=(ref)"$map/item/hasDescription" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    p part=desc "${$map.item.description}"
+                                                }
+                                            }
+                                        }
+                                        div part=sections-slot role=none $switch=(ref)"$map/item/hasSections" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    div part=sections {
+                                                        $array items=(ref)"$map/item/sections" key=(ref)"$map/item/key" {
+                                                            span part=section "${$map.item.key}"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div part=note-slot role=none $switch=(ref)"$map/item/noteTone" {
+                                            style display=contents
+                                            .cases {
+                                                note {
+                                                    p part=note "${$map.item.note}"
+                                                }
+                                                warn {
+                                                    p part=note-warn "${$map.item.note}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div part=actions {
+                                        div part=remove-slot role=none $switch=(ref)"$map/item/canRemove" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    jx-action-button part=remove {
+                                                        $props {
+                                                            icon trash
+                                                            size sm
+                                                            label (ref)"$map/item/removeLabel"
+                                                            hint (ref)"$map/item/removeHint"
+                                                            disabled (ref)"$map/item/removeDisabled"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/remove"
+                                                                value {
+                                                                    - (ref)"$map/item/name"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

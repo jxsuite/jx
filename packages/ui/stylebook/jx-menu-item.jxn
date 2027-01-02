@@ -1,0 +1,180 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookMenuItem
+$elements (ref)"../components/jx-icon.jxn" (ref)"../components/jx-menu-item.jxn"
+
+main {
+    state {
+        rows {
+            - {
+                id plain
+                title Plain
+                chord ""
+                requires ""
+                disabled #false
+                destructive #false
+                checked ""
+                radio #false
+                haspopup #false
+                enabled #true
+                noChord #true
+                noPopup #true
+            }
+            - {
+                id chord
+                title "With a chord"
+                chord ⌘K
+                requires ""
+                disabled #false
+                destructive #false
+                checked ""
+                radio #false
+                haspopup #false
+                enabled #true
+                noChord #false
+                noPopup #true
+            }
+            - {
+                id disabled
+                title Disabled
+                chord ⌘V
+                requires "something on the clipboard"
+                disabled #true
+                destructive #false
+                checked ""
+                radio #false
+                haspopup #false
+                enabled #false
+                noChord #false
+                noPopup #true
+            }
+            - {
+                id checked
+                title Checked
+                chord ""
+                requires ""
+                disabled #false
+                destructive #false
+                checked "true"
+                radio #false
+                haspopup #false
+                enabled #true
+                noChord #true
+                noPopup #true
+            }
+            - {
+                id unchecked
+                title Unchecked
+                chord ""
+                requires ""
+                disabled #false
+                destructive #false
+                checked "false"
+                radio #false
+                haspopup #false
+                enabled #true
+                noChord #true
+                noPopup #true
+            }
+            - {
+                id submenu
+                title "Owns a submenu"
+                chord ""
+                requires ""
+                disabled #false
+                destructive #false
+                checked ""
+                radio #false
+                haspopup #true
+                enabled #true
+                noChord #true
+                noPopup #false
+            }
+            - {
+                id destructive
+                title Destructive
+                chord ⌫
+                requires ""
+                disabled #false
+                destructive #true
+                checked ""
+                radio #false
+                haspopup #false
+                enabled #true
+                noChord #false
+                noPopup #true
+            }
+            - {
+                id radio-chosen
+                title "Radio, chosen"
+                chord ""
+                requires ""
+                disabled #false
+                destructive #false
+                checked "true"
+                radio #true
+                haspopup #false
+                enabled #true
+                noChord #true
+                noPopup #true
+            }
+            - {
+                id radio
+                title Radio
+                chord ""
+                requires ""
+                disabled #false
+                destructive #false
+                checked "false"
+                radio #true
+                haspopup #false
+                enabled #true
+                noChord #true
+                noPopup #true
+            }
+        }
+    }
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& > [role=\"menu\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            width "280px"
+            padding "var(--jx-space-2)"
+            background "var(--jx-bg-overlay)"
+            border "1px solid var(--jx-border-strong)"
+            borderRadius "var(--jx-radius-md)"
+        }
+    }
+    h1 jx-menu-item
+    p "Every state a row can be in, laid out in a static list so each is visible at once. A row is disabled, never absent; its reason is its tooltip."
+    div role=menu aria-label="Row states" {
+        $array items=(ref)"#/state/rows" key=(ref)"$map/item/id" {
+            jx-menu-item {
+                $props {
+                    value (ref)"$map/item/id"
+                    disabled (ref)"$map/item/disabled"
+                    destructive (ref)"$map/item/destructive"
+                    requires (ref)"$map/item/requires"
+                    haspopup (ref)"$map/item/haspopup"
+                    checked (ref)"$map/item/checked"
+                    radio (ref)"$map/item/radio"
+                }
+                jx-icon slot=icon {
+                    $props name=copy
+                }
+                span "${$map.item.title}"
+                kbd slot=value .hidden=(ref)"$map/item/noChord" "${$map.item.chord}"
+                span slot=description .hidden=(ref)"$map/item/enabled" "Needs ${$map.item.requires}"
+            }
+        }
+    }
+}

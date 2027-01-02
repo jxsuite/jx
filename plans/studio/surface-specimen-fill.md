@@ -76,7 +76,7 @@ Integration contract for dependents: none. Nothing reads a specimen but the canv
 - `bun test --isolate ./tests/surface-specimens.test.ts` in `packages/studio` passes with `SPECIMEN_BACKLOG` gone.
 - `ls src/surfaces/*.json | wc -l` equals `ls src/surfaces/*.specimen.ts | wc -l`.
 - `bun scripts/check-surface-purity.ts` and `bun scripts/check-styles.ts` pass.
-- In Studio, with `packages/studio/project.json` open, each surface file opens in Edit showing text and controls, and the resolving-with popover lists its variants.
+- In Studio, with `packages/studio/project.jxn` open, each surface file opens in Edit showing text and controls, and the resolving-with popover lists its variants.
 - `bun run plans:check` reports `graduation-ready` or nothing for `studio.md#4.6`.
 
 ## Slices

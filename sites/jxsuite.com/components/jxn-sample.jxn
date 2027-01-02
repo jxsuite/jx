@@ -1,0 +1,42 @@
+/- kdl-version 2
+$description "The home page's sample document, in Jx Notation. It is markup rather than a fence because a Markdown page evaluates the template expressions a fence would hold."
+
+jxn-sample {
+    style display=block {
+        "& .c, & .m" --shiki-light="var(--color-text-muted)" --shiki-dark="var(--color-text-muted)"
+        "& .s" --shiki-light="var(--color-success)" --shiki-dark="var(--color-success)"
+        "& .t" --shiki-light="var(--color-accent)" --shiki-dark="var(--color-accent)"
+    }
+    pre {
+        style margin="0"
+        code .className=language-kdl {
+            .innerHTML #"""
+                <span class="c">// HTML, CSS, state and fetch in one document.</span>
+                <span class="t">repo-search</span> {
+                    <span class="t">state</span> {
+                        <span class="t">query</span> <span class="s">"web components"</span>
+                        <span class="t">results</span> $prototype=Request debounce=300 {
+                            <span class="t">url</span> <span class="s">"https://api.github.com/search/repositories"</span>
+                            <span class="t">urlParams</span> q=<span class="s">"&#36;{state.query}"</span> per_page=5
+                        }
+                        <span class="t">repos</span> <span class="s">"&#36;{state.results?.items ?? []}"</span>
+                        <span class="m">(fn)</span>search event <span class="s">"state.query = event.target.value"</span>
+                    }
+
+                    <span class="t">style</span> display=grid gap=<span class="s">"1rem"</span> {
+                        <span class="s">"a:hover"</span> color=rebeccapurple
+                    }
+
+                    <span class="t">input</span> type=search aria-label=Search .value=<span class="s">"&#36;{state.query}"</span> oninput=<span class="m">(ref)</span><span class="s">"#/state/search"</span>
+                    <span class="t">ul</span> {
+                        <span class="t">$array</span> items=<span class="m">(ref)</span><span class="s">"#/state/repos"</span> {
+                            <span class="t">li</span> {
+                                <span class="t">a</span> href=<span class="s">"&#36;{item.html_url}"</span> <span class="s">"&#36;{item.full_name}"</span>
+                            }
+                        }
+                    }
+                }
+                """#
+        }
+    }
+}

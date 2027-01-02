@@ -24,6 +24,7 @@
  */
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { JsonValue } from "@jxsuite/schema/types";
 import { FRONTMATTER_DELIMITER } from "./frontmatter.ts";
 import { FENCE } from "./spec-status.ts";
@@ -230,15 +231,17 @@ const JSON_PROSE_KEYS = new Set([
 /**
  * The prose spans of a Jx document, which is how the marketing pages are written.
  *
- * A marketing page is JSON, not Markdown: its copy sits in `textContent` and in `props` attributes,
- * beside style values and `$ref` bindings that are machinery. Only the keys above are read, so a
- * class name or a colour never reaches a prose rule. Line numbers are recovered by finding the
- * value in the raw source, because JSON.parse discards them.
+ * A marketing page that is a document, not Markdown, is JSON or Jx Notation: its copy sits in
+ * `textContent` and in `props` attributes, beside style values and `$ref` bindings that are
+ * machinery. Only the keys above are read, so a class name or a colour never reaches a prose rule.
+ * Line numbers are recovered by finding the value in the raw source, because a parsed document has
+ * none.
  *
  * @param {string} source
+ * @param {string} path - The file, whose extension says which notation it is in.
  * @returns {Segment[]}
  */
-export function segmentJson(source: string): Segment[] {
+export function segmentDocument(source: string, path: string): Segment[] {
   const segments: Segment[] = [];
   const lines = source.split("\n");
 
@@ -276,6 +279,7 @@ export function segmentJson(source: string): Segment[] {
     segments.push({ col, ctx: "paragraph", line, raw: node, text: maskLine(node) });
   };
 
-  walk(JSON.parse(source), "");
+  /* SAFETY: a document read from its file is JSON by construction. */
+  walk(parseNativeDocument(source, path) as JsonValue, "");
   return segments;
 }

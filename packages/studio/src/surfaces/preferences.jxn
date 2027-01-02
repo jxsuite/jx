@@ -1,0 +1,423 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioPreferences
+$description #"Preferences (⌘,): the application settings that follow an author between projects, as a `jx-dialog` over the kit. A section list beside one section's body, and the body is a `$switch` over four cases because the reader is looking at exactly one of them. Everything here is a projection — `settings/preferences-dialog.ts` keeps which section is showing, which theme the shell holds, what `preferences-accounts.ts` enumerates, and every decision the Keyboard sheet makes about a captured chord. **The Keyboard sheet is GENERATED**: its groups and rows come from the running registry through `commands/reference.ts`'s `shortcutReference()`, the same projection `docs/studio/interface/shortcuts.md` is built from, so a command an extension registers appears here without this document knowing it exists. **Assistant is two islands** — `managed-slot` and `creds-slot` are rendered empty and filled through `onNodeCreated` by the adapter, because the keyless Cloudflare offer and the provider-key form are surfaces of their own that three other gates also embed (studio-ui-guidelines.md §9.4, "an island attaches through onNodeCreated")."#
+$props headline=Preferences confirmLabel="" cancelLabel=Close size=lg
+
+jx-dialog part=preferences {
+    (fn)oncancel {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    (fn)onclose {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    style {
+        $description "The twenty-three `.prefs-*` rules in `styles/shell.css`, keyed on `part`. Three things in them do not travel. The `sp-dialog-wrapper` card, its underlay, its focus management and its Escape are `jx-dialog`'s now, so nothing here draws a box. Eight `var(--spectrum-font-size-50 | -75 | -100, …)` reads become `--jx-text-sm` and `--jx-text-md`: a `--spectrum-*` name is declared by `<sp-theme>` and by nothing else, and a document mounted into the dialog layer is outside that element, so every one of them would silently have taken its hard-coded fallback. And `.prefs-nav-item.active` was a CLASS doing what a state should — the selected row is the one whose `aria-current` is already true, so the rule reads the accessibility tree rather than a second record of the same fact. No part below is named `field`, `label`, `body`, `error`, `text` or `actions`: the kit is light DOM, and `jx-textfield`, `jx-select` and `jx-dialog` each draw internal nodes under exactly those names inside this same tree."
+        "& [part=\"sheet\"]" display=flex gap="var(--jx-space-5)" minHeight="320px"
+        "& [part=\"nav\"]" {
+            $description "A fixed 148px gutter: the four titles are known and short, and a nav that resized with its longest label would move the body under the reader as they switched sections."
+            flex "0 0 148px"
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            borderRight "1px solid var(--border)"
+            paddingRight "var(--jx-space-3)"
+        }
+        "& [part=\"nav-item\"]" {
+            appearance none
+            border "0"
+            background transparent
+            color "var(--fg-dim)"
+            font inherit
+            textAlign left
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            borderRadius "var(--radius)"
+            cursor pointer
+        }
+        "& [part=\"nav-item\"]:hover" background="var(--hover-bg)" color="var(--fg)"
+        "& [part=\"nav-item\"][aria-current=\"true\"]" {
+            $description "The selected row, drawn from the state a screen reader is already told about. `.prefs-nav-item.active` was a second spelling of `aria-current`, and two spellings of one fact is how a surface ends up announcing one row and highlighting another."
+            background "var(--accent-10)"
+            color "var(--fg)"
+        }
+        "& [part=\"nav-item\"]:focus-visible" outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        "& [part=\"section\"]" {
+            flex "1"
+            minWidth "0"
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            maxHeight "60vh"
+            overflowY auto
+        }
+        "& [part=\"section\"] > [part=\"title\"]" {
+            $description #"The sheet's own heading, and a CHILD selector because the Assistant section mounts other documents into this one's light DOM: the credentials form draws a `[part="title"]` of its own ("AI provider key"), and as a bare descendant this rule set the section heading's size on it. A host styles the boxes it draws, never a name its guest also uses — `tests/surface-part-names.test.ts` holds the island hosts to that."#
+            margin "0"
+            fontSize "var(--jx-text-lg)"
+            color "var(--fg)"
+        }
+        "& [part=\"blurb\"]" {
+            margin "0 0 var(--jx-space-2)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"empty\"]" margin="0" color="var(--fg-dim)"
+        "& [part=\"theme-row\"], & [part=\"search-row\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-4)"
+        }
+        "& [part=\"theme-label\"]" fontSize="var(--jx-text-md)" color="var(--fg-dim)"
+        "& [part=\"assistant\"]" {
+            $description "The two islands, centred in a column. `.prefs-assistant` said exactly this and lived in `styles/shell.css` under the credentials form's own heading, which is where it had drifted to: the form is embedded by three gates and this is the only one that centres it, so the rule belongs to the host rather than to the guest."
+            display flex
+            flexDirection column
+            alignItems center
+            gap "var(--jx-space-4)"
+        }
+        "& [part=\"accounts\"]" display=flex flexDirection=column gap="var(--jx-space-2)"
+        "& [part=\"account\"]" {
+            $description "A wrapping row (studio-ui-guidelines.md §4.6): the sentence and the actions share one line while the sentence keeps its basis, and the actions drop under it when they would not. A brokered Cloudflare row carries two actions (Reconnect or Choose account, beside Disconnect), and on one line they squeezed the sentence into a column about 114px wide at the default width. Every single-action row measures exactly what it did before the wrap existed. `align-items: flex-start`, not `center`, because the sentence's height is not the row's: the AI row's endpoint wraps to five lines, and centred that put Disconnect level with the fourth line of a URL while the heading it acts on sat at the top, so the card read as two unrelated things. Pinned to the start, the button is always beside its label."
+            display flex
+            flexWrap wrap
+            alignItems flex-start
+            justifyContent space-between
+            gap "var(--jx-space-4)"
+            padding "var(--jx-space-3)"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+        }
+        "& [part=\"account-text\"]" {
+            $description "The wrap threshold is this basis, not a width: 120px of sentence is the least a row keeps before its actions take a line of their own. Keep it well under 200px, or a single-action row at the default sheet width wraps at rest. `min-width: 0` lets the column shrink below its content, and what then fits the detail into it is the detail's own `overflow-wrap`. Nothing here ellipsizes: the detail is the only place the row names its endpoint or account, so a truncated one would hide exactly the part that tells two of them apart."
+            display flex
+            flex "1 1 120px"
+            flexDirection column
+            gap "var(--jx-space-1)"
+            minWidth "0"
+        }
+        "& [part=\"account-label\"]" color="var(--fg)"
+        "& [part=\"account-detail\"]" {
+            $description "`overflow-wrap: anywhere` because the detail carries author-supplied strings with no break opportunity in them: the AI row's endpoint URL (a Cloudflare AI Gateway URL is a 32-hex account id between slashes) and the local Cloudflare row's account id. Without it one of them measured 419px in a 223px column, ran under Disconnect, past the card's border, and scrolled the whole section sideways. `anywhere` rather than `break-word`, because only `anywhere` lowers the min-content the row is sized from; not `word-break: break-all`, which would split every ordinary word in the sentences around it. It sits here rather than on the column because the label is a fixed service name and only the detail is unbounded."
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            overflowWrap anywhere
+        }
+        "& [part=\"account-actions\"]" {
+            $description "`margin-inline-start: auto` keeps the actions at the row's end when the wrap puts them on a line of their own; on a shared line `space-between` already puts them there, so the margin changes nothing."
+            display flex
+            alignItems center
+            gap "var(--jx-space-3)"
+            flexShrink "0"
+            marginInlineStart auto
+        }
+        "& [part=\"keys\"]" {
+            $description "The inline-end padding is for the scrollbar, not for rhythm. A row whose title wraps pushes its `Change` button to the very end of the line, and the sheet always scrolls (64 bindings), so that button's right edge landed exactly on the scroller's content edge and read as touching the scrollbar track."
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            paddingInlineEnd "var(--jx-space-2)"
+        }
+        "& [part=\"refusal\"]" display=flex alignItems=center flexWrap=wrap gap="var(--jx-space-3)"
+        "& [part=\"refusal-reason\"]" {
+            $description #"Named `refusal-reason` rather than `error` because `jx-textfield` draws a permanent `[part="error"]` region of its own in this same light-DOM tree — the search field above this line has one — so a rule on that name would be addressing somebody else's empty paragraph first."#
+            margin "0"
+            color "var(--danger)"
+            lineHeight "var(--jx-leading-md)"
+        }
+        "& [part=\"key-group\"]" display=contents
+        "& [part=\"scope\"]" {
+            margin "var(--jx-space-4) 0 var(--jx-space-1)"
+            fontSize "var(--jx-heading-size)"
+            fontWeight "var(--jx-heading-weight)"
+            letterSpacing "var(--jx-heading-tracking)"
+            textTransform uppercase
+            color "var(--jx-heading-color)"
+        }
+        "& [part=\"key\"][data-command]" {
+            $description "Qualified by `data-command`, the attribute a binding row carries, because `key` is also the credentials form's API-key FIELD and that form is mounted into this sheet's own light DOM: as a bare descendant this rule laid a 16px flex row over a `jx-textfield`, which drew it 24px tall beside the 20px endpoint field under it. `center`, not `baseline`: the `Change` and `Reset` buttons are small kit action buttons, and a small kit control is layout-contained so its outset hit area adds nothing to this sheet's scrollable overflow, which leaves it with no baseline to export. A baseline row synthesises one from the button's bottom edge instead, and every row grew from 24px to 29px with the chord and title dropped onto it. Centred, every single-line row measures exactly what the baseline layout did (24px, with the chord, the title and the button label on one baseline); a row whose title wraps centres its chord and buttons between the title's lines. surface-baseline-rows.test.ts holds the rule for every surface."
+            display flex
+            alignItems center
+            gap "var(--jx-space-4)"
+            padding "var(--jx-space-1) 0"
+        }
+        "& [part=\"chord\"]" {
+            $description #"A fixed 96px column so the chords line up down the sheet: the answer to "what is bound to this" is read by scanning one column, and a chord that starts where the last one ended is not scannable."#
+            flex "0 0 96px"
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg)"
+        }
+        "& [part=\"key-title\"]" {
+            $description "`flex: 1` for the same reason the chord beside it is a fixed 96px column: down 64 rows, an action that starts where the last title ended is not scannable. The title took its content's width, so `Change` landed at fourteen different offsets in the first twenty rows, and at the line's very end on a row whose title wrapped. Growing the title instead pins the actions to that end, where a reader finds them by scanning one edge. `minWidth: 0` is what still lets a long title wrap rather than widen the sheet."
+            flex "1"
+            color "var(--fg-dim)"
+            minWidth "0"
+        }
+        "& [part=\"appearance\"]" display=flex flexDirection=column gap="var(--jx-space-5)"
+        "& [part=\"developer-row\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"developer-note\"]" margin="0" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"refusal\"]:not([data-shown])" {
+            $description "A refusal line is permanent: it is mounted before the refusal and out of flow while it is empty, never `display: none`, which would take the region out of the accessibility tree, so the sentence is announced when it arrives (studio-ui-guidelines.md §13.2)."
+            position absolute
+            top "0"
+            left "0"
+            width "0"
+            height "0"
+            overflow hidden
+            margin "0"
+            padding "0"
+            border "0"
+            clipPath "inset(50%)"
+            pointerEvents none
+        }
+    }
+    div part=sheet {
+        nav part=nav aria-label="Preferences sections" {
+            $array items=(ref)"#/state/sections" key=(ref)"$map/item/id" {
+                button part=nav-item type=button data-section="${$map.item.id}" aria-current="${$map.item.current}" "${$map.item.title}" {
+                    (fn)onclick {
+                        - {
+                            operator call
+                            target (ref)"#/state/selectSection"
+                            value {
+                                - (ref)"$map/item/id"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        section part=section {
+            h3 part=title "${state.sectionTitle}"
+            p part=blurb "${state.sectionBlurb}"
+            div part=section-slot role=none $switch=(ref)"#/state/section" {
+                style display=contents
+                .cases {
+                    appearance {
+                        div part=appearance {
+                            div part=theme-row {
+                                span part=theme-label Theme
+                                jx-action-group part=themes {
+                                    $props selects=single compact=#true label=Theme
+                                    $array items=(ref)"#/state/themes" key=(ref)"$map/item/value" {
+                                        jx-action-button part=theme data-theme="${$map.item.value}" {
+                                            $props size=sm checked=(ref)"$map/item/checked"
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/setTheme"
+                                                    value {
+                                                        - (ref)"$map/item/value"
+                                                    }
+                                                }
+                                            }
+                                            span "${$map.item.label}"
+                                        }
+                                    }
+                                }
+                            }
+                            div part=developer-row {
+                                jx-switch part=developer-panels {
+                                    $props size=sm checked=(ref)"#/state/developerPanels"
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setDeveloperPanels"
+                                            value {
+                                                - (ref)"event#/target/checked"
+                                            }
+                                        }
+                                    }
+                                    span "Show developer panels"
+                                }
+                                p part=developer-note "Puts Files and Packages on the Design rail. Both stay in the command palette either way."
+                            }
+                        }
+                    }
+                    assistant {
+                        div part=assistant {
+                            div $description="The keyless Cloudflare offer. An island: `ui/ai-managed-connect.ts` owns the element mounted here, and it is the same element three other credentials gates embed, so this document renders the box and nothing inside it." part=managed-slot role=none {
+                                style display=contents
+                            }
+                            div $description="The provider-key form, on the same terms: `ui/ai-credentials-form.ts` owns it, and a repaint of this sheet must never rebuild three fields a reader is typing into." part=creds-slot role=none {
+                                style display=contents
+                            }
+                        }
+                    }
+                    accounts {
+                        div part=accounts {
+                            $array items=(ref)"#/state/accounts" key=(ref)"$map/item/id" {
+                                div part=account data-account="${$map.item.id}" {
+                                    div part=account-text {
+                                        span part=account-label "${$map.item.label}"
+                                        span part=account-detail "${$map.item.detail}"
+                                    }
+                                    div part=account-actions {
+                                        $array items=(ref)"$map/item/actions" key=(ref)"$map/item/key" {
+                                            jx-button part=account-action data-action="${$map.item.id}" {
+                                                $props size=sm variant=(ref)"$map/item/variant"
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/runAccountAction"
+                                                        value {
+                                                            - (ref)"$map/item/key"
+                                                        }
+                                                    }
+                                                }
+                                                span "${$map.item.label}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    keyboard {
+                        div part=keyboard-slot role=none $switch=(ref)"#/state/keyboardState" {
+                            style display=contents
+                            .cases {
+                                none {
+                                    p part=empty "${state.keyboardEmpty}"
+                                }
+                                keys {
+                                    div $description="One keydown listener for the whole sheet, and `capture` is a host function in handler position so it receives the event itself: a chord is the modifier set plus the key, which no structured `$switch` on `event#/key` can spell. `stopPropagation` inside it is the load-bearing line — the app's dispatcher is a `document` listener and Preferences deliberately does not suspend the app, so without it capturing ⌘S would SAVE while the author was trying to bind it." part=keys onkeydown=(ref)"#/state/capture" {
+                                        div $description=#"Both toggles on this sheet are HOST-OWNED: `selected` is bound and `toggles` is off, so the button draws pressed without flipping itself — a capture also ends by itself, when the chord lands, and a button that had flipped its own state would then be lying. Neither carries `aria-pressed` as a result, and neither needs to: each announces its state through its accessible name instead, which changes with it ("Search by keystroke" / "Press it now", "Change the shortcut for Save" / "Stop changing Save")."# part=search-row {
+                                            jx-textfield part=key-search {
+                                                $props {
+                                                    label "Find a shortcut"
+                                                    type search
+                                                    size sm
+                                                    placeholder "Find a shortcut…"
+                                                    value (ref)"#/state/keyQuery"
+                                                }
+                                                (fn)oninput {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/setKeyQuery"
+                                                        value {
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            jx-action-button part=keystroke {
+                                                $props {
+                                                    size sm
+                                                    quiet #false
+                                                    selected (ref)"#/state/capturingSearch"
+                                                    label (ref)"#/state/keystrokeLabel"
+                                                }
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/toggleKeystroke"
+                                                        (array)value
+                                                    }
+                                                }
+                                                span "${state.keystrokeLabel}"
+                                            }
+                                        }
+                                        div part=refusal data-shown="${state.hasRefusal ? 'true' : null}" $description="Always mounted so the reason's live region exists before the first refusal; out of flow while nothing is refused (studio-ui-guidelines.md §13.2)." {
+                                            p part=refusal-reason role=status aria-live=polite "${state.refusal}"
+                                            div part=conflict-slot role=none $switch=(ref)"#/state/hasConflict" {
+                                                style display=contents
+                                                .cases {
+                                                    "true" {
+                                                        jx-button part=show-conflict {
+                                                            $props size=sm
+                                                            (fn)onclick {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/showConflict"
+                                                                    (array)value
+                                                                }
+                                                            }
+                                                            span "${state.conflictLabel}"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div part=rows-slot role=none $switch=(ref)"#/state/rowsState" {
+                                            style display=contents
+                                            .cases {
+                                                empty {
+                                                    p part=empty "${state.rowsEmpty}"
+                                                }
+                                                rows {
+                                                    div part=groups role=none {
+                                                        style display=contents
+                                                        $array items=(ref)"#/state/groups" key=(ref)"$map/item/scope" {
+                                                            div part=key-group role=none data-scope="${$map.item.scope}" {
+                                                                h4 part=scope "${$map.item.label}"
+                                                                $array items=(ref)"$map/item/rows" key=(ref)"$map/item/key" {
+                                                                    div part=key data-command="${$map.item.commandId}" {
+                                                                        kbd part=chord "${$map.item.chord}"
+                                                                        span part=key-title "${$map.item.title}"
+                                                                        jx-action-button part=change {
+                                                                            $props {
+                                                                                size sm
+                                                                                selected (ref)"$map/item/capturing"
+                                                                                label (ref)"$map/item/changeName"
+                                                                            }
+                                                                            (fn)onclick {
+                                                                                - {
+                                                                                    operator call
+                                                                                    target (ref)"#/state/toggleRebind"
+                                                                                    value {
+                                                                                        - (ref)"$map/item/commandId"
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            span "${$map.item.changeLabel}"
+                                                                        }
+                                                                        span part=reset-slot role=none $switch=(ref)"$map/item/overridden" {
+                                                                            style display=contents
+                                                                            .cases {
+                                                                                "true" {
+                                                                                    jx-action-button part=reset {
+                                                                                        $props {
+                                                                                            size sm
+                                                                                            label (ref)"$map/item/resetName"
+                                                                                        }
+                                                                                        (fn)onclick {
+                                                                                            - {
+                                                                                                operator call
+                                                                                                target (ref)"#/state/resetBinding"
+                                                                                                value {
+                                                                                                    - (ref)"$map/item/commandId"
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                        span Reset
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

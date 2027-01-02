@@ -23,6 +23,7 @@ import { Content, loadContentSection } from "../src/content-loader.ts";
 import type { ContentSection, RemoteAccess } from "../src/content-loader.ts";
 import type { ContentLoaderEntry } from "../src/types.ts";
 import { Markdown } from "../src/markdown.ts";
+import { readClass } from "./class-file";
 
 const TMP = mkdtempSync(join(tmpdir(), "jx-parser-rules-"));
 
@@ -402,8 +403,8 @@ async function realRegistry() {
     join(TMP, "jx-extension.json"),
     JSON.stringify({
       classes: {
-        Content: resolve(import.meta.dir, "../src/Content.class.json"),
-        Markdown: resolve(import.meta.dir, "../src/Markdown.class.json"),
+        Content: resolve(import.meta.dir, "../src/Content.class.jxn"),
+        Markdown: resolve(import.meta.dir, "../src/Markdown.class.jxn"),
       },
       name: "fixture",
     }),
@@ -421,6 +422,7 @@ async function realRegistry() {
           return await import(pathToFileURL(`${path.slice(0, -3)}.ts`).href);
         }
       },
+      loadClass: (path: string) => Promise.resolve(readClass(path)),
       loadJson: (path: string) =>
         Promise.resolve<JsonValue>(JSON.parse(readFileSync(path, "utf8"))),
       resolvePath: (base: string, ref: string) =>

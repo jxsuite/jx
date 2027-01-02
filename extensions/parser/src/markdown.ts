@@ -65,7 +65,7 @@ export interface MarkdownDiscoverOptions {
  * and the format capability contract (static parse / serialize / discover / load).
  *
  * @example
- *   { "$prototype": "Markdown", "$src": "@jxsuite/parser/Markdown.class.json", "src": "./post.md" }
+ *   { "$prototype": "Markdown", "$src": "@jxsuite/parser/Markdown.class.jxn", "src": "./post.md" }
  */
 export class Markdown {
   config: { src: string; basePath?: string } & MarkdownLoadOptions;

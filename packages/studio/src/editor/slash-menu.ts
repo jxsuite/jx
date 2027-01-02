@@ -3,11 +3,11 @@
  * The slash menu — the shared element-insertion list, and the flow behind it.
  *
  * One implementation used by inline editing in both realms (Edit/Content and Design mode), by the
- * block action bar's convert menu, and by the canvas `+`. `surfaces/slash-menu.json` is the panel —
+ * block action bar's convert menu, and by the canvas `+`. `surfaces/slash-menu.jxn` is the panel —
  * its markup, its ARIA and every value in its style — and this module is the decisions: what is on
  * offer, what the filter matches, which row is active, and what a pick does.
  *
- * **Why this is not `surfaces/menu.json`.** Every other Studio menu is that surface, and
+ * **Why this is not `surfaces/menu.jxn`.** Every other Studio menu is that surface, and
  * studio-ui-guidelines.md §12.5 says a second list of actions is a defect — but a `jx-menu` owns
  * DOM focus by contract: showing one moves the caret onto its first row. This panel exists to
  * filter a caret that is somewhere else, inside the canvas's `contenteditable` and usually inside

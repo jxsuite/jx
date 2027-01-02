@@ -142,7 +142,7 @@ function getProject(projectRoot: string): ProjectSections {
   /* Section keys are the connector's host wire contract (the same literals jx-mounts passes to
      the Data mount's options.sections) — JSON introspection, not a connector import.
      SAFETY: `connections` and `data` are the connector extension's sections, which its
-     Connections.class.json and Data.class.json descriptors declare as maps keyed by connection or
+     Connections.class.jxn and Data.class.jxn descriptors declare as maps keyed by connection or
      table name; every member this console reads from an entry is re-checked where it is read. */
   const connections = (config.connections ?? {}) as Record<string, JsonObject>;
   // SAFETY: as above, for the `data` section's table definitions.

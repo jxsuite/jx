@@ -24,7 +24,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import defsDoc from "./settings-defs.json";
+import defsDoc from "./settings-defs.jxn?document";
 
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { Editing } from "../ui/surface-states";

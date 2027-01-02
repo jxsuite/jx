@@ -3,7 +3,7 @@
  * value tree.
  *
  * The panel's own row list is gone: the Data panel shows each entry's definition and resolved value
- * in one row (§5.6), so the rows belong to `surfaces/panel-signals.json` and the cases that used to
+ * in one row (§5.6), so the rows belong to `surfaces/panel-signals.jxn` and the cases that used to
  * drive `renderDataExplorerTemplate` drive that instead. What is left in this module is the
  * machinery those rows read, which is what this file exercises.
  *

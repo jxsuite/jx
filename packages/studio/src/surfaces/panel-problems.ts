@@ -24,7 +24,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import problemsDoc from "./panel-problems.json";
+import problemsDoc from "./panel-problems.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("panel-problems", problemsDoc);

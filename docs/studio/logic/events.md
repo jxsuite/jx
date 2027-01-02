@@ -3,7 +3,7 @@ title: "Logic tab"
 description: "The Inspector's Logic tab: bind events to functions, formulas or inline handlers, wire a repeating list or a condition, and edit a component's contract."
 code:
   - packages/studio/src/panels/events-panel.ts
-  - packages/studio/src/surfaces/logic-panel.json
+  - packages/studio/src/surfaces/logic-panel.jxn
   - packages/studio/src/surfaces/logic-panel.ts
   - packages/studio/src/panels/provenance.ts
   - packages/studio/src/services/component-contract.ts

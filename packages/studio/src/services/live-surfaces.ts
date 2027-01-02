@@ -1,8 +1,8 @@
 /**
  * Live authoring of Studio's own chrome.
  *
- * Studio's surfaces are Jx documents (`src/surfaces/*.json`) and its controls are the kit's
- * (`packages/ui/components/*.json`), so both are things Studio can open and edit. This is what
+ * Studio's surfaces are Jx documents (`src/surfaces/*.jxn`) and its controls are the kit's
+ * (`packages/ui/components/*.jxn`), so both are things Studio can open and edit. This is what
  * closes the loop: a saved surface document re-mounts every root drawn from it, and a saved kit
  * component redefines the element and re-mounts every root that used it, so the edit shows in the
  * shell the reader is standing in (studio-ui-guidelines.md §9.3, embedding.md §7).
@@ -29,7 +29,8 @@
  * @docs extending/ui-kit
  */
 import { redefineElement } from "@jxsuite/runtime";
-import { KIT_BASE } from "@jxsuite/ui";
+import { KIT_BASE, kitDocument } from "@jxsuite/ui";
+import { withoutModuleScripts } from "@jxsuite/schema/document-scripts";
 import type { JxDocument } from "@jxsuite/schema/types";
 import { mountsOf, mountsUsing } from "./surface-registry";
 import { registerSurface, surfaceDocument } from "../ui/surface";
@@ -41,9 +42,9 @@ export type LiveTarget =
   | { readonly kind: "element"; readonly tag: string };
 
 /** Where a surface document lives, from any root that contains it. */
-const SURFACE_PATH = /\/packages\/studio\/src\/surfaces\/([\w-]+)\.json$/;
+const SURFACE_PATH = /\/packages\/studio\/src\/surfaces\/([\w-]+)\.jxn$/;
 /** Where a kit component lives, from any root that contains it. */
-const ELEMENT_PATH = /\/packages\/ui\/components\/(jx-[\w-]+)\.json$/;
+const ELEMENT_PATH = /\/packages\/ui\/components\/(jx-[\w-]+)\.jxn$/;
 
 /**
  * Join a project root and a path the way the platform reports them, and normalise the separators so
@@ -59,8 +60,8 @@ function joined(projectRoot: string, path: string): string {
  * Which surface or element a saved path is, or null for every other file.
  *
  * Matched by suffix against the root JOINED to the path rather than by which project is open, so
- * the same answer comes from the kit opened as its own project (`components/jx-tree.json` under
- * `packages/ui`), from Studio opened as one (`src/surfaces/menu.json` under `packages/studio`), or
+ * the same answer comes from the kit opened as its own project (`components/jx-tree.jxn` under
+ * `packages/ui`), from Studio opened as one (`src/surfaces/menu.jxn` under `packages/studio`), or
  * from any root above them. A path that is neither — including every file of every other project —
  * is null, and null is the lane doing nothing.
  *
@@ -141,12 +142,15 @@ export async function applyLiveSave(
   }
   if (doc.tagName !== target.tag) {
     return {
-      refused: `the document names <${String(doc.tagName)}>, but the file is ${target.tag}.json`,
+      refused: `the document names <${String(doc.tagName)}>, but the file is ${target.tag}.jxn`,
       remounted: 0,
       target,
     };
   }
-  await redefineElement(doc, KIT_BASE);
+  /* The shell runs the behaviour it was bundled with, and no host serves the kit's base for a module
+     loader to fetch a script's imports from. So the element is redefined with the document as saved
+     and the module it already has; an edited script reaches the shell with the next build. */
+  await redefineElement(kitDocument(target.tag, withoutModuleScripts(doc)), KIT_BASE);
   const roots = mountsUsing(target.tag);
   await Promise.all(roots.map((m) => m.remount()));
   return { remounted: roots.length, target };

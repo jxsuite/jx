@@ -1,8 +1,9 @@
 /**
- * Guards the format-extension contract: every capability a .class.json declares must exist as a
+ * Guards the format-extension contract: every capability a .class.jxn declares must exist as a
  * static method on the implementation class, and the $studio element metadata must stay in sync
  * with the serializer's element sets (the source of truth).
  */
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -22,8 +23,8 @@ interface ClassMethodDef {
 }
 
 const CLASSES: [string, string, FormatClass][] = [
-  ["Markdown.class.json", "Markdown", Markdown],
-  ["Csv.class.json", "Csv", Csv],
+  ["Markdown.class.jxn", "Markdown", Markdown],
+  ["Csv.class.jxn", "Csv", Csv],
 ];
 
 /** Whether a format class (its constructor, for statics, or its prototype) owns method `name`. */
@@ -32,7 +33,9 @@ function ownsMethod(owner: FormatClass | FormatClass["prototype"], name: string)
 }
 
 function loadClassDef(file: string) {
-  return JSON.parse(readFileSync(resolve(import.meta.dir, "../src", file), "utf8"));
+  const path = resolve(import.meta.dir, "../src", file);
+  const text = JSON.stringify(parseClassFile(readFileSync(path, "utf8"), path));
+  return JSON.parse(text);
 }
 
 describe.each(CLASSES)("%s capability contract", (file, title, Impl) => {
@@ -66,8 +69,8 @@ describe.each(CLASSES)("%s capability contract", (file, title, Impl) => {
   });
 });
 
-describe("Markdown.class.json $studio elements", () => {
-  const def = loadClassDef("Markdown.class.json");
+describe("Markdown.class.jxn $studio elements", () => {
+  const def = loadClassDef("Markdown.class.jxn");
 
   test("match the serializer's element sets (drift guard)", () => {
     expect(def.$studio.elements.block).toEqual(MD_ELEMENTS.block);
@@ -157,10 +160,8 @@ describe("Markdown capability behavior", () => {
   });
 });
 
-describe("Markdown.class.json $studio documentMode", () => {
-  const def = JSON.parse(
-    readFileSync(resolve(import.meta.dir, "../src/Markdown.class.json"), "utf8"),
-  );
+describe("Markdown.class.jxn $studio documentMode", () => {
+  const def = loadClassDef("Markdown.class.jxn");
   const mode = def.$studio.documentMode;
 
   test("defaults to content and promotes on tagName", () => {

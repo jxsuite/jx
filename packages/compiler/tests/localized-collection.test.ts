@@ -39,7 +39,7 @@ beforeAll(async () => {
       content: { blog: { format: "Markdown", source: "./content/blog/{locale}/" } },
       extensions: ["@jxsuite/parser"],
       i18n: { defaultLocale: "en", locales: ["en", "fr"], routing: "prefix-always" },
-      imports: { Markdown: "@jxsuite/parser/Markdown.class.json" },
+      imports: { Markdown: "@jxsuite/parser/Markdown.class.jxn" },
       name: "Localized",
       url: "https://localized.example",
     }),

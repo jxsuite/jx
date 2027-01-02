@@ -174,7 +174,7 @@ function makeDoc(): JxMutableNode {
 /** Build an Outline row whose dataset is a plain object (happy-dom's proxy breaks Object.hasOwn). */
 function makeRow(path: string, depth: number, flags: { void?: boolean; expanded?: boolean } = {}) {
   const row = document.createElement("div");
-  /* `part`, not a class. The Outline is a Jx document (`src/surfaces/panel-outline.json`) and emits
+  /* `part`, not a class. The Outline is a Jx document (`src/surfaces/panel-outline.jxn`) and emits
      no classes at all, so `part` is how this island addresses the rows it registers. */
   row.setAttribute("part", "row");
   row.dataset.dndRow = "";
@@ -761,7 +761,7 @@ describe("registerComponentsDnD", () => {
 });
 
 describe("registerElementsDnD", () => {
-  /* The container is the Navigator's `[part="content"]` box — `surfaces/navigator-dock.json`'s
+  /* The container is the Navigator's `[part="content"]` box — `surfaces/navigator-dock.jxn`'s
      island, which is where every panel's own markup goes. It was `.panel-body`, which is a class
      the converted dock does not emit; the registration is unchanged, and what it looks for is not. */
   test("no content box is a no-op", async () => {

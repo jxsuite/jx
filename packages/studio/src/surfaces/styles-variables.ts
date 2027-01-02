@@ -9,7 +9,7 @@
  * nothing.
  *
  * **The editor is an ISLAND.** The CSS Variables editor is a surface of its own
- * (`surfaces/settings-css-vars.json`), mounted into a container it is handed, so this document
+ * (`surfaces/settings-css-vars.jxn`), mounted into a container it is handed, so this document
  * renders an empty `editor` node and announces it through `onNodeCreated`, the one seam for an
  * island (studio-ui-guidelines.md §9.4). Nothing here knows what a token is.
  *
@@ -22,7 +22,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import variablesDoc from "./styles-variables.json";
+import variablesDoc from "./styles-variables.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
 

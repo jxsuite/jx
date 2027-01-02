@@ -15,7 +15,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import rawJsonDoc from "./settings-rawjson.json";
+import rawJsonDoc from "./settings-rawjson.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("settings-rawjson", rawJsonDoc);

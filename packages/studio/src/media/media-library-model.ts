@@ -283,7 +283,7 @@ export function tagCounts(
   );
 }
 
-/** The minimum tile width and the gap the grid is laid out with (`surfaces/media-library.json`). */
+/** The minimum tile width and the gap the grid is laid out with (`surfaces/media-library.jxn`). */
 export const TILE_MIN_WIDTH = 132;
 export const TILE_GAP = 12;
 

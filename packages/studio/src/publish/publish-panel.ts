@@ -5,8 +5,8 @@
  * API-token form backed by cf-settings); connected without `build.deploy` → create-and-connect
  * form; connected → deployment status (publishing rides every commit).
  *
- * This module is the FLOW. The panel it draws into is `surfaces/publish.json`, a `jx-dialog`
- * mounted by `surfaces/publish.ts`: the markup, the eight bodies, the ARIA and the styling are the
+ * This module is the FLOW. The panel it draws into is `surfaces/publish.jxn`, a `jx-dialog` mounted
+ * by `surfaces/publish.ts`: the markup, the eight bodies, the ARIA and the styling are the
  * document's, and everything below decides what is true. The template it replaced re-rendered its
  * whole body into the modal slot on every landing, which is what made a five-field form over a
  * mutable `_form` record the surface's only state; the scope holds it now, and a listing that

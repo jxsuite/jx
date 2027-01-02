@@ -32,7 +32,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import elementsDoc from "./panel-elements.json";
+import elementsDoc from "./panel-elements.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("panel-elements", elementsDoc);

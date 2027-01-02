@@ -92,7 +92,7 @@ function childList(el: JxElement): readonly (JxElement | string)[] {
 }
 
 // ─── Markdown element sets ──────────────────────────────────────────────────
-// Source of truth for the `$studio.elements` block in Markdown.class.json — a parser
+// Source of truth for the `$studio.elements` block in Markdown.class.jxn — a parser
 // Test asserts the two stay in sync.
 
 /**

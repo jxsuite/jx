@@ -3,12 +3,20 @@
   "title": "Content & Markdown",
   "description": "File-based content collections with Markdown and CSV formats",
   "classes": {
-    "Markdown": "./src/Markdown.class.json",
-    "Csv": "./src/Csv.class.json",
-    "MarkdownCollection": "./src/MarkdownCollection.class.json",
-    "ContentCollection": "./src/ContentCollection.class.json",
-    "ContentEntry": "./src/ContentEntry.class.json",
-    "Content": "./src/Content.class.json"
+    "Markdown": "./src/Markdown.class.jxn",
+    "Csv": "./src/Csv.class.jxn",
+    "MarkdownCollection": "./src/MarkdownCollection.class.jxn",
+    "ContentCollection": "./src/ContentCollection.class.jxn",
+    "ContentEntry": "./src/ContentEntry.class.jxn",
+    "Content": "./src/Content.class.jxn"
+  },
+  "moved": {
+    "./Content.class.json": "./Content.class.jxn",
+    "./ContentCollection.class.json": "./ContentCollection.class.jxn",
+    "./ContentEntry.class.json": "./ContentEntry.class.jxn",
+    "./MarkdownCollection.class.json": "./MarkdownCollection.class.jxn",
+    "./Markdown.class.json": "./Markdown.class.jxn",
+    "./Csv.class.json": "./Csv.class.jxn"
   },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json",

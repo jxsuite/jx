@@ -285,7 +285,7 @@ describe("edges package.json cannot see", () => {
 
   test("a committed site config retests studio", () => {
     expect(flagsFor("sites/jxsuite.com/project.jxn")).toEqual(["studio"]);
-    expect(flagsFor("sites/test-blank/pages/index.json")).toEqual(["studio"]);
+    expect(flagsFor("sites/test-blank/pages/index.jxn")).toEqual(["studio"]);
   });
 
   test("a site page that is not a project config retests nothing", () => {
@@ -293,11 +293,11 @@ describe("edges package.json cannot see", () => {
   });
 
   test("examples retests the compiler, whose CLI suite compiles it as a fixture", () => {
-    expect(flagsFor("examples/components/todo-app.json")).toEqual(["compiler"]);
+    expect(flagsFor("examples/components/todo-app.jxn")).toEqual(["compiler"]);
   });
 
   test("an example component the parity suite mounts retests the runtime as well", () => {
-    expect(flagsFor("examples/components/user-card.json")).toEqual(["compiler", "runtime"]);
+    expect(flagsFor("examples/components/user-card.jxn")).toEqual(["compiler", "runtime"]);
   });
 
   test("a schema.md edit retests schema alone, and another spec retests nothing", () => {
@@ -334,7 +334,7 @@ describe("edges package.json cannot see", () => {
   });
 
   test("a class descriptor retests every suite that reads it, each through its own edge", () => {
-    const path = "extensions/search/src/SearchIndex.class.json";
+    const path = "extensions/search/src/SearchIndex.class.jxn";
     const flags = flagsFor(path);
     for (const flag of ["catalog", "schema", "search", "studio"]) {
       expect(flags).toContain(flag);

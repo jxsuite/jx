@@ -13,9 +13,9 @@
  *
  * - {@link deployChecklist} is the ordered prerequisite list, each step carrying **the command that
  *   satisfies it** rather than a sentence telling the reader to go and find one;
- * - {@link deployChecklistView} is its projection and {@link syncDeployChecklist} mounts the document
- *   that draws it (`surfaces/panel-deploy-checklist.json`), in the Bottom dock's **Activity** tab
- *   because a deploy is a long operation with a log and the dock cap is four
+ * - {@link deployChecklistView} is its projection and {@link syncDeployChecklist} mounts the
+ *   document that draws it (`surfaces/panel-deploy-checklist.jxn`), in the Bottom dock's
+ *   **Activity** tab because a deploy is a long operation with a log and the dock cap is four
  *   (`studio-ui-guidelines.md` §12.2). It draws in the Activity tab's vocabulary — the same row,
  *   the same ordered steps, the same glyphs — for the same reason: a fifth visual idiom for "an
  *   ordered list of stages that finish" would be a second design of a thing the tab already has;

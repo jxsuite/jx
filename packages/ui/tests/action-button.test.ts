@@ -1,18 +1,18 @@
 import "./with-dom.ts";
 
 import { afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
 import { buildStyleRules } from "@jxsuite/runtime/css";
 import { isJsonObject, isNodeObject } from "@jxsuite/schema/guards";
 import type { JxElement } from "@jxsuite/schema/types";
 
-import actionButtonDoc from "../components/jx-action-button.json";
+import actionButtonDoc from "../components/jx-action-button.jxn?document";
 import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
 import { themeCSS } from "../src/theme.ts";
 import { describeHint } from "./hint-contract.ts";
+import { stylebookPage as readPage } from "./stylebook-page.ts";
+import { propDescription } from "./doc-state.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -72,11 +72,9 @@ const control = (el: Element) => el.querySelector<HTMLButtonElement>('[part="con
 
 /** The stylebook page for this element, read off disk the way the conformance suite reads them. */
 function stylebookPage(): JxElement {
-  const parsed: unknown = JSON.parse(
-    readFileSync(resolve(import.meta.dir, "../stylebook/jx-action-button.json"), "utf8"),
-  );
+  const parsed: unknown = readPage("jx-action-button");
   if (!isNodeObject(parsed)) {
-    throw new TypeError("stylebook/jx-action-button.json is not a document object");
+    throw new TypeError("stylebook/jx-action-button.jxn is not a document object");
   }
   return parsed;
 }
@@ -340,13 +338,13 @@ describe("jx-action-button", () => {
   test("the prop descriptions say the tooltip is a decision, not the name repeated", async () => {
     /* The `title`-falls-back-to-`label` removal is a DECISION with two halves, and the next reader
        will re-derive it as a defect unless both are written down where the props are. */
-    const { state } = actionButtonDoc;
-    expect(state.label.description).toContain("It is NOT also the tooltip");
+    expect(propDescription(actionButtonDoc, "label")).toContain("It is NOT also the tooltip");
     // The half that says `hint === label` is often the RIGHT answer, not a double-naming bug.
-    expect(state.hint.description).toContain("icon-only");
-    expect(state.hint.description).toContain("hint equal to label is the right answer");
+    const hint = propDescription(actionButtonDoc, "hint");
+    expect(hint).toContain("icon-only");
+    expect(hint).toContain("hint equal to label is the right answer");
     // And the half that says why it is no longer automatic.
-    expect(state.hint.description).toContain("already fully visible");
+    expect(hint).toContain("already fully visible");
   });
 
   test("the selection props describe the selection the element actually has", async () => {
@@ -355,11 +353,12 @@ describe("jx-action-button", () => {
        selection needs `toggles`, which is exactly the mistake that costs a `change` the call site
        cannot absorb. And `checked` has to say which way the refusal goes, since a document setting
        both gets one answer rather than an error. */
-    const { state } = actionButtonDoc;
-    expect(state.selected.description).toContain("whoever wrote it");
-    expect(state.selected.description).not.toContain("The pressed state of a toggling button");
-    expect(state.checked.description).toContain("checked wins");
-    expect(state.checked.description).toContain("role=none");
+    const selected = propDescription(actionButtonDoc, "selected");
+    const checked = propDescription(actionButtonDoc, "checked");
+    expect(selected).toContain("whoever wrote it");
+    expect(selected).not.toContain("The pressed state of a toggling button");
+    expect(checked).toContain("checked wins");
+    expect(checked).toContain("role=none");
   });
 
   test("a badge is drawn only while it has something to say", async () => {
@@ -403,9 +402,10 @@ describe("jx-action-button", () => {
        became two on the segment holding it. Not advertising the attribute is what removes the
        trap: writing it now means what the platform means and nothing reaches the control. */
     expect(documents["jx-action-button"].observedAttributes).not.toContain("tabindex");
-    const { tabindex } = actionButtonDoc.state;
+    const tabindex = actionButtonDoc.state?.["tabindex"];
+    expect(tabindex).toBeDefined();
     expect(tabindex).not.toHaveProperty("attribute");
-    expect(tabindex.description).toContain("PROPERTY ONLY");
+    expect(propDescription(actionButtonDoc, "tabindex")).toContain("PROPERTY ONLY");
     const el = await action({ icon: "text-b", label: "Bold", tabindex: "0" });
     expect(control(el).hasAttribute("tabindex")).toBe(false);
     // And the property still works on the same element, which is what the group writes.

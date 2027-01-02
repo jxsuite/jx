@@ -3,7 +3,7 @@ title: "Ember Yoga & Fitness — Boutique yoga, pilates, HIIT & strength"
 state:
   preview:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: classes
     sort:
       field: order

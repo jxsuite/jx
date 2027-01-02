@@ -1,0 +1,279 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id JxSlider
+
+jx-slider .formAssociated=#true oninput=(ref)"#/state/onInput" onchange=(ref)"#/state/onChange" onkeydown=(ref)"#/state/onKeydown" data-disabled="${state.disabled ? '' : null}" {
+    .observedAttributes label labelledby describedby name value min max step valuetext disabled
+    state {
+        label {
+            type string
+            default ""
+            attribute label
+            description #"The accessible name, forwarded to the inner range as aria-label. Required unless labelledby names a visible one: a slider is in the accessibility lint's LABELLED_ROLES, so it may not take its name from anything it contains, and an unnamed track is announced as "slider" and a number."#
+        }
+        labelledby {
+            type string
+            default ""
+            attribute labelledby
+            description "Forwarded to the inner range as aria-labelledby, for a visible label the element does not own."
+        }
+        describedby {
+            type string
+            default ""
+            attribute describedby
+            description "The id of the sentence that describes the control, forwarded as its aria-describedby. A jx-field row writes it for a slider slotted into one."
+        }
+        name {
+            type string
+            default ""
+            attribute name
+            description "The name the value is submitted under, forwarded to the control."
+        }
+        value {
+            type number
+            default 0
+            attribute value
+            description "Where the thumb is, in the track's own units. It is bound to the inner range BOTH ways: as the value property, which is the live value once the reader's first drag has set the control's dirty flag, and as the value attribute, which is the control's default."
+        }
+        min type=number default=0 attribute=min description="The bottom of the range."
+        max type=number default=100 attribute=max description="The top of the range."
+        step {
+            type number
+            default 1
+            attribute step
+            description "The grid the value moves on, for the platform's own arrow keys and for the kit's ten-step Shift+Arrow."
+        }
+        valuetext {
+            type string
+            default ""
+            attribute valuetext
+            description #"What the value is announced as, forwarded to aria-valuetext: "125%" rather than the bare track position. Empty leaves the number to be read, which is right for a track whose units are its position."#
+        }
+        disabled {
+            type boolean
+            default #false
+            attribute disabled
+            description "Cannot be moved or focused. Forwarded to the inner range, so the refusal is the platform's rather than a style that only looks like one."
+        }
+        fill "${state.max > state.min ? Math.min(100, Math.max(0, (state.value - state.min) / (state.max - state.min) * 100)) : 0}"
+        onInput {
+            $prototype Function
+            $src "#client"
+            $export onSliderInput
+            emits {
+                - {
+                    name input
+                    description "The value is moving under the reader's hand. It comes from the ELEMENT, so e.target.value is the number in the track's own units."
+                }
+            }
+            description "Mirrors the inner range into value and re-says the platform's own input from the host."
+        }
+        onChange {
+            $prototype Function
+            $src "#client"
+            $export onSliderChange
+            emits {
+                - name=change description="The reader committed the value; e.target is the element."
+            }
+            description "The same mirror and the same re-say, for the commit."
+        }
+        (export)onKeydown $export=onSliderKeydown description="Shift+Arrow moves ten steps, which no range has of its own. A plain arrow, Home, End and the Page keys are the platform's and are not touched."
+    }
+    style display=block {
+        "&[hidden]" display=none
+        boxSizing border-box
+        inlineSize "100%"
+        minInlineSize "64px"
+        --jx-slider-track-h "4px"
+        --jx-slider-thumb "12px"
+        --jx-slider-fill "${state.fill}%"
+        "&[data-disabled]" opacity="0.5"
+        "& [part=\"input\"]" {
+            appearance none
+            display block
+            boxSizing border-box
+            inlineSize "100%"
+            blockSize "var(--jx-control-h)"
+            margin "0"
+            padding "0"
+            border "0"
+            background transparent
+            font inherit
+            cursor pointer
+            outline none
+            :focus-visible {
+                outline "var(--jx-focus-ring)"
+                outlineOffset "1px"
+                borderRadius "var(--jx-radius-sm)"
+            }
+            :disabled cursor=default
+        }
+        "& [part=\"input\"]::-webkit-slider-runnable-track" {
+            blockSize "var(--jx-slider-track-h)"
+            borderRadius "var(--jx-radius-sm)"
+            background "linear-gradient(to right, var(--jx-accent-solid) var(--jx-slider-fill), var(--jx-border-strong) var(--jx-slider-fill))"
+        }
+        "& [part=\"input\"]::-moz-range-track" {
+            blockSize "var(--jx-slider-track-h)"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--jx-border-strong)"
+        }
+        "& [part=\"input\"]::-moz-range-progress" {
+            blockSize "var(--jx-slider-track-h)"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--jx-accent-solid)"
+        }
+        "& [part=\"input\"]::-webkit-slider-thumb" {
+            appearance none
+            boxSizing border-box
+            inlineSize "var(--jx-slider-thumb)"
+            blockSize "var(--jx-slider-thumb)"
+            marginBlockStart "calc((var(--jx-slider-track-h) - var(--jx-slider-thumb)) / 2)"
+            borderRadius "50%"
+            border "2px solid var(--jx-bg)"
+            boxShadow "0 0 0 1px var(--jx-fg)"
+            background "var(--jx-fg)"
+            cursor inherit
+        }
+        "& [part=\"input\"]::-moz-range-thumb" {
+            appearance none
+            boxSizing border-box
+            inlineSize "var(--jx-slider-thumb)"
+            blockSize "var(--jx-slider-thumb)"
+            borderRadius "50%"
+            border "2px solid var(--jx-bg)"
+            boxShadow "0 0 0 1px var(--jx-fg)"
+            background "var(--jx-fg)"
+            cursor inherit
+        }
+    }
+    input part=input type=range aria-label="${state.label || null}" aria-labelledby="${state.labelledby || null}" aria-describedby="${state.describedby || null}" name="${state.name || null}" aria-valuetext="${state.valuetext || null}" min="${state.min}" max="${state.max}" step="${state.step}" value="${state.value}" disabled=(ref)"#/state/disabled" .value=(ref)"#/state/value"
+    script type=module #"""
+        /**
+         * `jx-slider`'s behaviour: ten steps, and one event contract.
+         *
+         * The element is ONE native `<input type="range">`, so almost nothing is left for this file. The
+         * platform owns the thumb, the drag, the along-axis arrows with their clamping and snapping, Home,
+         * End, PageUp, PageDown, the focus ring, `:disabled`, and every word of `role="slider"` with its
+         * `aria-valuemin`, `aria-valuemax` and `aria-valuenow`. An arrow key with no `Shift` on it returns
+         * from {@link onSliderKeydown} untouched so that stays true.
+         *
+         * Two things are the kit's, and both are `jx-color-slider`'s (its script is the model):
+         * `Shift`+Arrow moves ten steps, which no range has of its own, and the inner control's own `input`
+         * and `change` are STOPPED and re-dispatched from the host, so a listener reads `e.target.value`
+         * off the ELEMENT as a number and never has to ask which node fired. A native `dblclick` is not
+         * touched: it bubbles from the range, and the host document that wants "double-click resets"
+         * listens for it.
+         *
+         * @docs extending/ui-kit
+         */
+
+        import { ARROW_SIGN, snapToStep } from "../src/color.ts";
+
+        /** The tag this script belongs to. */
+        const HOST = "jx-slider";
+
+        /** The reactive scope a `jx-slider` document hands its handlers. */
+        export interface SliderState {
+          /** Where the thumb is, in the track's own units. */
+          value: number;
+          /** The bottom of the range. */
+          min: number;
+          /** The top of the range. */
+          max: number;
+          /** The grid the value moves on. */
+          step: number;
+          /** Whether the element refuses to move. */
+          disabled: boolean;
+        }
+
+        /** The `jx-slider` an event is being handled on. */
+        function hostOf(event: Event): HTMLElement | null {
+          const target = event.currentTarget;
+          return target instanceof HTMLElement && target.localName === HOST ? target : null;
+        }
+
+        /** The element's own native range. */
+        function controlOf(host: HTMLElement): HTMLInputElement | null {
+          return host.querySelector<HTMLInputElement>('input[part="input"]');
+        }
+
+        /** Say the value moved, from the HOST, in the platform's own names. */
+        function announce(host: HTMLElement, ...names: string[]): void {
+          for (const name of names) {
+            host.dispatchEvent(new Event(name, { bubbles: true }));
+          }
+        }
+
+        /**
+         * The inner range's `input`: mirror it, and re-say it from the host.
+         *
+         * @param state - The element's reactive scope.
+         * @param event - The range's own input event.
+         */
+        export function onSliderInput(state: SliderState, event: Event): void {
+          const host = hostOf(event);
+          if (!host || event.target === host) {
+            /* The listener sits on the ROOT so `currentTarget` is the element, which means it also hears
+               the element's own re-dispatch. That one has already been accounted for. */
+            return;
+          }
+          event.stopPropagation();
+          /* SAFETY: the element's only form control is its `input[part="input"]` range, so an `input` event
+             reaching the host from anything other than the host itself was fired by that range. */
+          state.value = Number((event.target as HTMLInputElement).value);
+          announce(host, "input");
+        }
+
+        /**
+         * The inner range's `change`: the same stop, and the commit re-said from the host.
+         *
+         * @param state - The element's reactive scope.
+         * @param event - The range's own change event.
+         */
+        export function onSliderChange(state: SliderState, event: Event): void {
+          const host = hostOf(event);
+          if (!host || event.target === host) {
+            return;
+          }
+          event.stopPropagation();
+          /* SAFETY: the element's only form control is its `input[part="input"]` range, so a `change` event
+             reaching the host from anything other than the host itself was fired by that range. */
+          state.value = Number((event.target as HTMLInputElement).value);
+          announce(host, "change");
+        }
+
+        /**
+         * `Shift`+Arrow: ten steps, cancelled so the platform's own single step does not run on top.
+         *
+         * @param state - The element's reactive scope.
+         * @param event - The keydown.
+         */
+        export function onSliderKeydown(state: SliderState, event: KeyboardEvent): void {
+          const host = hostOf(event);
+          const sign = ARROW_SIGN.get(event.key);
+          if (!host || !sign || !event.shiftKey || state.disabled === true) {
+            return;
+          }
+          event.preventDefault();
+          const min = Number.isFinite(Number(state.min)) ? Number(state.min) : 0;
+          const top = Number(state.max);
+          const max = Number.isFinite(top) && top > min ? top : min + 100;
+          const step =
+            Number(state.step) > 0 && Number.isFinite(Number(state.step)) ? Number(state.step) : 1;
+          const next = snapToStep(Number(state.value) + sign * step * 10, step, min, max);
+          if (next === Number(state.value)) {
+            return;
+          }
+          state.value = next;
+          /* The control follows through its own binding, but the binding is what a RENDER does and the
+             events go out now, so the control is written here too: a host that reads the range back out of
+             `e.target` during the handler must not see the value it had before the key. */
+          const control = controlOf(host);
+          if (control) {
+            control.value = String(next);
+          }
+          announce(host, "input", "change");
+        }
+        """#
+}

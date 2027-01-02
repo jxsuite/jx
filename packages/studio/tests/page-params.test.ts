@@ -416,21 +416,21 @@ describe("paramBoundStateKeys / resolveParamBoundState", () => {
     plain: { just: "data" },
     pricing: {
       $prototype: "ContentEntry",
-      $src: "@jxsuite/parser/ContentEntry.class.json",
+      $src: "@jxsuite/parser/ContentEntry.class.jxn",
       contentType: "pricing",
       field: "sku",
       id: paramRef("sku"),
     },
     product: {
       $prototype: "ContentEntry",
-      $src: "@jxsuite/parser/ContentEntry.class.json",
+      $src: "@jxsuite/parser/ContentEntry.class.jxn",
       contentType: "product",
       field: "sku",
       id: paramRef("sku"),
     },
     unbound: {
       $prototype: "ContentCollection",
-      $src: "@jxsuite/parser/ContentCollection.class.json",
+      $src: "@jxsuite/parser/ContentCollection.class.jxn",
       contentType: "product",
     },
   });

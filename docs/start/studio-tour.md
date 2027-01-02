@@ -4,7 +4,7 @@ description: "A guided map of the Jx Studio window: the Command Bar, the Navigat
 spec:
   - studio.md#3.1
 code:
-  - packages/studio/src/surfaces/commandbar.json
+  - packages/studio/src/surfaces/commandbar.jxn
   - packages/studio/src/surfaces/commandbar.ts
   - packages/studio/src/surfaces/rail.ts
   - packages/studio/src/panels/right-panel.ts

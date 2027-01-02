@@ -3,13 +3,13 @@ import "./with-dom.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 
 import { documentStyleText, mount } from "@jxsuite/runtime";
-import { isExpandedSignal, isString } from "@jxsuite/schema/guards";
+import { isExpandedSignal, isNodeObject, isString } from "@jxsuite/schema/guards";
 import type { JxDocument, JxElement } from "@jxsuite/schema/types";
 
 import { documents } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
-import stylebookTab from "../stylebook/jx-tab.json";
-import { tabsOf } from "../src/behaviors/tabs.ts";
+import stylebookTab from "../stylebook/jx-tab.jxn?document";
+import { tabsOf } from "../components/jx-tabs.jxn";
 
 /** Let the runtime's queued `onMount` settle. */
 const flush = () =>
@@ -40,7 +40,7 @@ async function render(doc: JxDocument): Promise<Mounted> {
   ({ dispose } = await mount(doc, host));
   await flush();
   /* SAFETY: every document strip() builds renders exactly one jx-tabs, which registerUi() in
-     beforeAll defined, and jx-tabs.json declares the `selected` prop TabsEl names. */
+     beforeAll defined, and jx-tabs.jxn declares the `selected` prop TabsEl names. */
   const tabs = host.querySelector("jx-tabs") as TabsEl;
   const changes: string[] = [];
   const closes: string[] = [];
@@ -425,9 +425,9 @@ describe("jx-tab's slots and the keyboard", () => {
     expect(rows[0]!.querySelector('[part="close"]')!.getAttribute("tabindex")).toBe("0");
     expect(rows[1]!.querySelector('[part="close"]')!.getAttribute("tabindex")).toBe("-1");
     expect(
-      stylebookTab.children.some(
+      (Array.isArray(stylebookTab.children) ? stylebookTab.children : []).some(
         (child) =>
-          "textContent" in child &&
+          isNodeObject(child) &&
           isString(child.textContent) &&
           child.textContent.includes("in the tab order only while its tab is the current one"),
       ),

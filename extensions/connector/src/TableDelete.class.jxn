@@ -1,0 +1,98 @@
+/- kdl-version 2
+$schema "https://json-schema.org/draft/2020-12/schema"
+$id "https://jxsuite.com/schemas/connector/TableDelete.class.jxn"
+class TableDelete
+
+description "Delete action: DELETE /_jx/data/<table>/<id> (id: literal, ${...} template, or #/$params ref); lowered to an inline Function handler in compiled sites"
+extends Object
+
+$studio {
+    stateDefaults timing=client
+}
+
+$defs {
+    parameters {
+        table {
+            identifier table
+            type type=string
+            description "Name of a `data` section table"
+        }
+        id {
+            identifier id
+            type {
+                type string integer object
+            }
+            description ##"Row id: a literal, a ${...} template, or { "$ref": "#/$params/<name>" }"##
+        }
+    }
+    constructor {
+        role constructor
+        parameters (ref)"#/$defs/parameters/table" (ref)"#/$defs/parameters/id"
+        body {
+            - "this.config = config;"
+        }
+    }
+    methods {
+        resolve {
+            role method
+            scope instance
+            identifier resolve
+            returnType type=object
+            description "An event handler performing the delete and bumping state._v"
+        }
+        lower {
+            role lower
+            $prototype Function
+            access public
+            scope static
+            identifier lower
+            timing {
+                - compiler
+            }
+            parameters {
+                - {
+                    identifier def
+                    type type=object
+                }
+                - {
+                    identifier context
+                    type type=object
+                }
+            }
+            returnType type=object
+            description "Rewrite into an inline Function def fetching DELETE /_jx/data/<table>/<id>"
+        }
+    }
+}
+
+script type=module #"""
+    /**
+     * Table-delete — the TableDelete action class (DELETE /_jx/data/:table/:id).
+     *
+     * No payload; the id resolves like TableUpdate's. On success `state._v` bumps so lowered queries
+     * refetch. See table-actions.ts for the shared machinery.
+     */
+
+    import { lowerActionDef, makeActionHandler } from "./table-actions.ts";
+    import type { JsonObject } from "@jxsuite/schema/types";
+    import type { ActionDef } from "./table-actions.ts";
+    import type { LowerContext } from "./table-state.ts";
+
+    export class TableDelete {
+      config: ActionDef;
+
+      constructor(config: ActionDef) {
+        this.config = config;
+      }
+
+      /** Resolve to the live delete handler (interpreter path). */
+      resolve() {
+        return makeActionHandler("DELETE", this.config);
+      }
+
+      /** Static `lower` capability: compile away into an inline Function def. */
+      static lower(def: ActionDef, context: LowerContext = {}): JsonObject {
+        return lowerActionDef("DELETE", def, context);
+      }
+    }
+    """#

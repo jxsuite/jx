@@ -573,7 +573,7 @@ export function promptFormatOptions(): [string, string][] {
 /* The second step renders a destination block between the name and the note whose shape depends on
    the platform's `createDestination` (specs/desktop.md §4.5), so positional indexing into the field
    list is not stable. Address each field by its `part` — the wizard is a document now
-   (`src/surfaces/new-project.json`), so it lives in the dialog layer and emits no classes at all,
+   (`src/surfaces/new-project.jxn`), so it lives in the dialog layer and emits no classes at all,
    and what a test reaches for is the native control the kit's field draws inside itself. */
 
 /** A New Project second-step control by the `part` of the kit field around it. */
@@ -742,7 +742,7 @@ export function surfaceOf(el: HTMLElement, paneId = "primary") {
  * @returns {CanvasSurface}
  */
 export function registerPrimaryStage(paneId = "primary") {
-  /* Found by its REGION, not by a class. A pane's stage is `surfaces/pane-grid.json`'s
+  /* Found by its REGION, not by a class. A pane's stage is `surfaces/pane-grid.jxn`'s
      `[part="stage"]` and carries no class at all, while the fixtures this adopts were written when
      it did — so the id both spellings agree on is the one the shots crop. */
   const stage =

@@ -32,7 +32,7 @@ afterEach(() => {
 /** A fresh, unattached `jx-textfield`, typed with the state its document declares. */
 function createTextfield(): JxTextfield {
   /* SAFETY: `registerUi()` in `beforeAll` defined `jx-textfield` from its document before any test
-     runs, so `createElement` constructs that class synchronously, and jx-textfield.json declares
+     runs, so `createElement` constructs that class synchronously, and jx-textfield.jxn declares
      every JxTextfield member (value, invalid, error, multiline, clearable, grows) as a state prop
      the class exposes as a property. */
   return document.createElement("jx-textfield") as JxTextfield;
@@ -302,7 +302,7 @@ describe("jx-textfield", () => {
     expect(iconPath("x", "regular")).not.toBe("");
     /* And the icon resolves when this document is loaded on its own, away from registerUi(),
        which is the only thing the $elements block is for. */
-    expect(documents["jx-textfield"]!.$elements).toEqual([{ $ref: "./jx-icon.json" }]);
+    expect(documents["jx-textfield"]!.$elements).toEqual([{ $ref: "./jx-icon.jxn" }]);
 
     // A field that is not clearable never draws one, however much text it holds.
     const plain = await field({ label: "Name", value: "about" });

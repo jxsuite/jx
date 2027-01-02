@@ -27,7 +27,7 @@
  * it on another account, and Refresh — the user grants access in a GitHub tab, comes back, and
  * reloads the list without losing the dialog.
  *
- * **The dialog is a document.** `surfaces/add-repo.json` draws it and `surfaces/add-repo.ts` mounts
+ * **The dialog is a document.** `surfaces/add-repo.jxn` draws it and `surfaces/add-repo.ts` mounts
  * it; this module keeps the listing, the ordering, the scans, the adoption and the promise. Every
  * way out of it — Escape, Cancel, a programmatic close — is the platform's `cancel` on the dialog,
  * which arrives here as `onClosed`.

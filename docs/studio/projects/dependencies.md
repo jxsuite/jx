@@ -11,9 +11,10 @@ code:
   - packages/studio/src/settings/dependencies-editor.ts
   - packages/studio/src/packages/jxsuite-update.ts
   - packages/studio/src/packages/ensure-deps.ts
+  - packages/studio/src/packages/migration-note.ts
   - packages/studio/src/files/open-sequence.ts
   - packages/studio/src/files/elements.ts
-  - packages/studio/src/surfaces/panel-imports.json
+  - packages/studio/src/surfaces/panel-imports.jxn
   - packages/studio/src/surfaces/panel-imports.ts
   - packages/studio/src/surfaces/jxsuite-update.ts
 ---
@@ -38,6 +39,8 @@ Installs are strict, and an install that fails changes nothing:
 - **Conflicts are reported, not forced.** When two packages need incompatible versions of a third, the install stops and names the conflict.
 - **Only packages from the npm registry can be added.** A Git URL, a local folder or a `workspace:` version is refused before anything is installed.
 - **Only the public registry is used.** Studio does not read `.npmrc`, so a private package (a company scope, GitHub Packages, a registry mirror) fails with a message naming the registry and the answer it gave. Install those from a terminal.
+
+When an update renames something your project refers to, such as a content class from one of Jx's own packages, Studio updates those references for you and says how many files it changed. They show in Source Control like any other edit. If a file can't be updated, Studio names it. From a terminal, [`jx migrate`](/docs/framework/build/cli#jx-migrate) does the same.
 
 When the install at project open (or after a pull) fails, a Problem gives the reason and has a **Reinstall Dependencies** button. Fix what it names, then use that button, or press :kbd[⌘K] and type `>Reinstall Dependencies`.
 

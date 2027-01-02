@@ -11,7 +11,7 @@ $element .title="${state.product.data.title} — Cadence Cycles" {
             contentType product
             field sku
             id (ref)"#/$params/sku"
-            $src "@jxsuite/parser/ContentEntry.class.json"
+            $src "@jxsuite/parser/ContentEntry.class.jxn"
         }
     }
     article {

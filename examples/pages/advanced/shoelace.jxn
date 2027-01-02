@@ -1,0 +1,51 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+$head {
+    link rel=stylesheet href="@shoelace-style/shoelace/dist/themes/light.css"
+}
+$elements {
+    - "@shoelace-style/shoelace/dist/components/alert/alert.js"
+    - "@shoelace-style/shoelace/dist/components/button/button.js"
+    - "@shoelace-style/shoelace/dist/components/card/card.js"
+    - "@shoelace-style/shoelace/dist/components/icon/icon.js"
+    - "@shoelace-style/shoelace/dist/components/input/input.js"
+    - "@shoelace-style/shoelace/dist/components/textarea/textarea.js"
+    - "@shoelace-style/shoelace/dist/components/switch/switch.js"
+}
+
+$element .title="Shoelace — Jx Examples" {
+    div {
+        style maxWidth="640px"
+        h1 "Shoelace Components Demo"
+        sl-card {
+            style marginBottom="1rem"
+            div slot=header {
+                strong Welcome
+            }
+            p "This page demonstrates Shoelace web components imported via $elements."
+            div {
+                style display=flex gap="0.5rem" marginTop="1rem"
+                sl-button variant=primary Primary
+                sl-button variant=success Success
+                sl-button variant=neutral outline="" Outline
+            }
+        }
+        sl-card {
+            style marginBottom="1rem"
+            div slot=header {
+                strong "Form Elements"
+            }
+            div {
+                style display=flex flexDirection=column gap="1rem"
+                sl-input label=Name placeholder="Enter your name"
+                sl-textarea label=Message placeholder="Type a message…" rows="3"
+                sl-switch "Enable notifications"
+                sl-button variant=primary type=submit Submit
+            }
+        }
+        sl-alert variant=primary open="" {
+            sl-icon slot=icon name=info-circle
+            span "This is a Shoelace alert component rendered by the Jx runtime."
+        }
+    }
+}

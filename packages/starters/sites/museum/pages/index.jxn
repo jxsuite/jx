@@ -42,7 +42,7 @@ $element .title="Atrium — City Museum of Art and History" .description="A city
         }
         shows {
             $prototype ContentCollection
-            $src "@jxsuite/parser/ContentCollection.class.json"
+            $src "@jxsuite/parser/ContentCollection.class.jxn"
             contentType exhibitions
             filter {
                 - field=lang op="==" value=en

@@ -4,7 +4,7 @@
  * import the dev server, which stays Bun-only (server.md §1).
  */
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isJsonObject, isNonNullObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue } from "@jxsuite/schema/types";
 
@@ -30,7 +30,7 @@ function readManifest(pkgJsonPath: string): JsonValue {
  * /pages/@scope/pkg/file → @scope/pkg/file).
  *
  * @param {string} root - Absolute project root
- * @param {string} urlPath - URL pathname (e.g. "/pages/@jxsuite/parser/Foo.class.json")
+ * @param {string} urlPath - URL pathname (e.g. "/pages/@jxsuite/parser/Foo.class.jxn")
  * @returns {string | null} Absolute file path or null
  */
 export function resolveNpmPath(rootDir: string, urlPath: string): string | null {
@@ -141,5 +141,34 @@ export function resolveNpmPath(rootDir: string, urlPath: string): string | null 
     }
   } catch {}
 
+  return null;
+}
+
+/**
+ * {@link resolveNpmPath}, then every folder above the project as Node looks for a package: a
+ * project that is one package of a workspace has its dependencies installed at the workspace's
+ * root.
+ *
+ * Only a path that names `node_modules` climbs. Any other path may be a file the project does not
+ * have, and a folder above it that happens to hold a package of that name is no answer to it.
+ *
+ * @param projectRoot - Absolute project root.
+ * @param urlPath - URL pathname, as for {@link resolveNpmPath}.
+ * @returns Absolute file path or null.
+ */
+export function resolveProjectNpmPath(projectRoot: string, urlPath: string): string | null {
+  const own = resolveNpmPath(projectRoot, urlPath);
+  const at = urlPath.lastIndexOf("/node_modules/");
+  if (own !== null || at === -1) {
+    return own;
+  }
+  const specifier = urlPath.slice(at);
+  for (let root = projectRoot; root !== dirname(root);) {
+    root = dirname(root);
+    const found = resolveNpmPath(root, specifier);
+    if (found !== null) {
+      return found;
+    }
+  }
   return null;
 }

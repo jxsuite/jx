@@ -55,7 +55,7 @@ beforeAll(async () => {
         },
       },
       extensions: ["@jxsuite/parser"],
-      imports: { Markdown: "@jxsuite/parser/Markdown.class.json" },
+      imports: { Markdown: "@jxsuite/parser/Markdown.class.jxn" },
       name: "Lastmod Site",
       url: "https://lastmod.example",
     }),

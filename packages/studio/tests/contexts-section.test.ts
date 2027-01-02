@@ -9,7 +9,7 @@
  * the tests cover the whole story: classification, naming, validation, and the two failure modes (a
  * schema refusal and a refused write) that the predecessors dropped on the floor.
  *
- * **The section is a Jx document now** (`src/surfaces/settings-contexts.json`), so three things
+ * **The section is a Jx document now** (`src/surfaces/settings-contexts.jxn`), so three things
  * about this file are deliberate rather than incidental:
  *
  * - The container is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a
@@ -19,8 +19,8 @@
  * - Rendering is awaited. `renderContextsSection` still returns void, as the registry's
  *   `render(container)` seam requires, and mounting is asynchronous underneath it; {@link settle}
  *   is the one place that knows how long that takes.
- * - An edit is made on the NATIVE control inside the kit element, not on the element. That is what a
- *   reader's edit is: `jx-textfield` hears its own input's event and lets it bubble on, so a test
+ * - An edit is made on the NATIVE control inside the kit element, not on the element. That is what
+ *   a reader's edit is: `jx-textfield` hears its own input's event and lets it bubble on, so a test
  *   that wrote the host's `value` property would be moving the control without ever telling it.
  *
  * `jx-validate` is mocked. The real one compiles the project's generated entry document with ajv,
