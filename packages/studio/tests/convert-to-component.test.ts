@@ -17,7 +17,10 @@ import {
 } from "./harness";
 import type { MockPlatformState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { convertToComponent } from "../src/editor/convert-to-component";
+import {
+  convertSelectionToComponent,
+  convertToComponent,
+} from "../src/editor/convert-to-component";
 import { componentRegistry } from "../src/files/components";
 import { setProjectState } from "../src/store";
 import { problems, resetNotifications, toasts } from "../src/services/notify";
@@ -432,6 +435,17 @@ describe("what the selection reads from the page", () => {
     });
     const written = platformState.files.get("components/site-section.jxn") ?? "";
     expect(parseJxn(written)).toMatchObject({ state: { heading: "Brunch" } });
+  });
+
+  test("Add new's current selection is refused the same way, writing nothing", async () => {
+    tab = resetWorkspaceWithTab({
+      children: [{ tagName: "p", textContent: "${$page.title}" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    expect(await convertSelectionToComponent("page-title")).toBeNull();
+    expect(platformState.files.has("components/page-title.jxn")).toBe(false);
+    expect(children()[0]).toMatchObject({ tagName: "p" });
   });
 
   test("a project formula needs nothing passed in", async () => {
