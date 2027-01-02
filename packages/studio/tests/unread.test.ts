@@ -8,6 +8,8 @@ import { openFileInTab, reloadFileInTab } from "../src/files/files";
 import { saveFile } from "../src/files/file-ops";
 import { serializeDocument } from "../src/files/serialize-document";
 import { problems, resetNotifications } from "../src/services/notify";
+import { canUndo, transactDoc } from "../src/tabs/transact";
+import { repairUnread } from "../src/tabs/unread";
 import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { MARKDOWN_FORMAT, mockFormatAction } from "./format-fixture";
 
@@ -88,5 +90,41 @@ describe("a document that does not parse", () => {
 
     expect(activeTab.value).toBeNull();
     expect(problems.at(-1)?.message).toBe(`Could not open ${PATH}.`);
+  });
+});
+
+describe("an unread tab", () => {
+  test("takes no edit, so nothing can write over the stand-in or make the tab look changed", async () => {
+    install({ [PATH]: BROKEN });
+    await openFileInTab(PATH);
+    const tab = activeTab.value!;
+
+    const applied = transactDoc(tab, (t) => {
+      t.doc.document.tagName = "span";
+    });
+
+    expect(applied).toBe(false);
+    expect(tab.doc.dirty).toBe(false);
+  });
+
+  test("is repaired by an edit that is taken, and stays unread when it is refused", async () => {
+    install({ [PATH]: BROKEN });
+    await openFileInTab(PATH);
+    const tab = activeTab.value!;
+
+    expect(repairUnread(tab, () => false)).toBe(false);
+    expect(tab.doc.unread).not.toBeNull();
+
+    expect(
+      repairUnread(tab, () =>
+        transactDoc(tab, (t) => {
+          t.doc.document.tagName = "main";
+        }),
+      ),
+    ).toBe(true);
+    expect(tab.doc.unread).toBeNull();
+    expect(tab.capabilities.modes).toContain("design");
+    expect(unreadProblems()).toHaveLength(0);
+    expect(canUndo(tab)).toBe(false);
   });
 });

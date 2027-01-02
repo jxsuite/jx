@@ -6,11 +6,18 @@
  * @docs studio/interface/problems-and-progress
  */
 
+import { ensureCollab } from "../collab/collab-session";
 import { openTab } from "../workspace/workspace";
+import { formatForPath } from "../format/format-host";
 import { clearProblems, notify } from "../services/notify";
 import { inferModes, unreadProblemKey } from "./tab";
 import { rebaseHistory } from "./transact";
 import type { Tab } from "./tab";
+
+/** Whether a file that fails to parse is still one to open, as text: a format's file, or `.json`. */
+export function opensAsText(path: string): boolean {
+  return Boolean(formatForPath(path)) || path.toLowerCase().endsWith(".json");
+}
 
 /** What opening a file that does not read needs to know. */
 export interface UnreadFile {
@@ -48,6 +55,26 @@ export function openUnreadDocument(file: UnreadFile): Tab {
   return tab;
 }
 
+/**
+ * Run the edit that puts the parsed file into the tab. The tab stops being unread only if the edit
+ * is taken, since nothing else may edit the stand-in.
+ *
+ * @returns Whether the edit was applied.
+ */
+export function repairUnread(tab: Tab, apply: () => boolean): boolean {
+  const reason = tab.doc.unread;
+  tab.doc.unread = null;
+  if (!apply()) {
+    tab.doc.unread = reason;
+    return false;
+  }
+  if (reason !== null) {
+    tab.doc.unread = reason;
+    settleUnread(tab);
+  }
+  return true;
+}
+
 /** The file reads now: it is a document again, and the Problem that said otherwise is withdrawn. */
 export function settleUnread(tab: Tab): void {
   if (tab.doc.unread === null) {
@@ -57,7 +84,10 @@ export function settleUnread(tab: Tab): void {
   tab.capabilities.modes = inferModes(tab.documentPath, tab.doc.sourceFormat);
   // Nothing to undo back to: the entries before this one hold the stand-in, not the file.
   rebaseHistory(tab);
-  withdrawUnread(tab.documentPath ?? "");
+  // The Problem was filed under the path the tab opened at, which a rename since has left behind.
+  withdrawUnread(tab.id);
+  withdrawUnread(tab.documentPath ?? tab.id);
+  ensureCollab(tab);
 }
 
 /** Take the "does not read" Problem for `path` off the list. */

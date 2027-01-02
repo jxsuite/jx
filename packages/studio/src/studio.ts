@@ -241,7 +241,7 @@ import { setProjectAdopter } from "./services/project-adoption";
 import { setImportHandoff } from "./services/import-seed";
 import { watchConnection } from "./services/connection";
 import { commitTabBuffers, tabBufferUnsaved } from "./services/monaco-buffer";
-import { openUnreadDocument } from "./tabs/unread";
+import { opensAsText, openUnreadDocument } from "./tabs/unread";
 import { imageEditorDirty } from "./media/image-editor";
 import { clearTyping } from "./tabs/typing";
 import * as leftPanelMod from "./panels/left-panel";
@@ -879,6 +879,10 @@ function installPaneRenderEffects(paneId: string): void {
       void derived.media;
     }
     if (tab) {
+      // A file that did not parse is drawn from its text, which a change on disk replaces.
+      if (tab.doc.unread !== null) {
+        void tab.doc.source;
+      }
       void tab.doc.mode;
       void tab.session.ui.canvasMode;
       /* A comparison is drawn from the two texts in `shell.git.diffState`, and Review changes'
@@ -1303,7 +1307,7 @@ if (_projectParam) {
           let layout: JsonLayout | null = null;
           await loadFormats();
           const fileFormat = formatForPath(fileRelPath);
-          let refused = "";
+          let parseError = "";
           try {
             if (fileFormat || !fileRelPath.endsWith(".json")) {
               // ParseSourceForPath throws a descriptive error when no format class claims the
@@ -1318,18 +1322,18 @@ if (_projectParam) {
             }
           } catch (error) {
             // A document that does not parse opens as its text, as it does from the file tree.
-            if (!fileFormat && !fileRelPath.endsWith(".json")) {
+            if (!opensAsText(fileRelPath)) {
               throw error;
             }
-            refused = errorMessage(error);
+            parseError = errorMessage(error);
           }
 
           // Open in a tab
-          const opened = refused
+          const opened = parseError
             ? openUnreadDocument({
                 path: fileRelPath,
                 text: content,
-                reason: refused,
+                reason: parseError,
                 sourceFormat: fileFormat?.name ?? null,
               })
             : openTab({

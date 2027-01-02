@@ -87,7 +87,7 @@ import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./fi
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
 import { isProjectConfigPath, projectConfigPath } from "../tabs/tab";
-import { openUnreadDocument, settleUnread, withdrawUnread } from "../tabs/unread";
+import { opensAsText, openUnreadDocument, settleUnread, withdrawUnread } from "../tabs/unread";
 import { reloadProjectConfig } from "../tabs/project-config";
 // The pure half of the differ: order-insensitive equality with no Yjs behind it.
 import { deepEqual } from "@jxsuite/collab/diff-core";
@@ -2669,7 +2669,7 @@ export async function openFileInTab(path: string, opts: OpenFileOpts = {}) {
       }
     }
     // A document that does not parse opens as its text, which is the one way to repair it.
-    if (content && (formatForPath(path) || path.toLowerCase().endsWith(".json"))) {
+    if (content && opensAsText(path)) {
       const tab = openUnreadDocument({
         path,
         text: content,
@@ -2751,13 +2751,13 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
       const platform = getPlatform();
       const wasDirty = tab.doc.dirty;
       const overtaken = () => (!wasDirty && tab.doc.dirty) || isCollabPath(path);
-      let read = "";
+      let diskText = "";
       try {
         const content = await platform.readFile(path);
         if (!content) {
           return;
         }
-        read = content;
+        diskText = content;
         await loadFormats();
         // Everything below is synchronous except the format parse, which checks again after it.
         if (overtaken()) {
@@ -2800,8 +2800,8 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
         tab.doc.dirty = false;
       } catch (error) {
         // A tab that never read takes the file's new text: there is no document to keep.
-        if (tab.doc.unread !== null && read !== "") {
-          tab.doc.source = read;
+        if (tab.doc.unread !== null && diskText !== "") {
+          tab.doc.source = diskText;
           tab.doc.unread = errorMessage(error);
           return;
         }

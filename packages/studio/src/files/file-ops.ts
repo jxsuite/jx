@@ -56,7 +56,7 @@ import {
 } from "../format/format-host";
 import type { StudioFormat } from "../format/format-host";
 import type { Tab } from "../tabs/tab.js";
-import { isFileTab, isProjectConfigPath } from "../tabs/tab";
+import { isFileTab } from "../tabs/tab";
 import { markLocalWrite, noteLocalWrite } from "./fs-events";
 import { saveCoEdited, saveWithBase, writesWithBase } from "./based-writes";
 import { noteBufferRead } from "../project-state/buffer";
@@ -404,7 +404,7 @@ export async function saveFile(tab: Tab | null = activeTab.value): Promise<boole
   }
   /* Text that still does not parse is only in the Code view's buffer. Writing the tab would put the
      old bytes back and call that a save. */
-  if (tab.doc.unread !== null && !isProjectConfigPath(tab.documentPath)) {
+  if (tab.doc.unread !== null) {
     notify.warn(
       `${tab.documentPath ?? tab.id} still has an error, so it was not saved. Fix it in Code view.`,
       atTabPath(tab, { key: saveProblemKey(tab), source: "Save", tier: "problem" }),

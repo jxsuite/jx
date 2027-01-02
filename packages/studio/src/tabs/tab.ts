@@ -346,8 +346,9 @@ export interface Tab {
     /**
      * Why the file's text did not read, or null when it did. While it is set, `document` is empty
      * and `source` holds the text exactly as the file has it, which is what the Code view shows so
-     * the author can fix it (site-architecture.md §2.3). A source-view commit that parses clears
-     * it, and the Problem filed under {@link unreadProblemKey} with it.
+     * the author can fix it (§16.4; site-architecture.md §2.3 for the project file). Text that
+     * parses, typed or read from disk, clears it and the Problem filed under
+     * {@link unreadProblemKey}.
      */
     unread: string | null;
   };
@@ -625,7 +626,7 @@ export function createTab({
 
 /**
  * Allowed modes for a document: a format's own list, or the native `.json` one. A retired mode a
- * format still declares is filtered out by the caller ({@link RETIRED_MODES}).
+ * format still declares is left out ({@link RETIRED_MODES}).
  *
  * @param {string | null | undefined} documentPath
  * @param {string | null} sourceFormat

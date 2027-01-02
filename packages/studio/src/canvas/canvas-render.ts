@@ -96,7 +96,7 @@ import type { SourceTypeCheckInit } from "../services/source-type-check";
 import { outsideOfDocument } from "../services/type-check";
 import { noteTyping } from "../tabs/typing";
 import { normalizeDocument } from "../tabs/bare-repeaters";
-import { settleUnread } from "../tabs/unread";
+import { repairUnread } from "../tabs/unread";
 import { diffModelUrisFor, modelUriFor, monacoLangForPath } from "../services/model-uri";
 import { renderWelcome } from "../surfaces/welcome";
 import { emptyState } from "../surfaces/empty-state";
@@ -932,6 +932,12 @@ async function mountSourceEditor(
     // Must not read disabled over text the commit has not parsed yet.
     writes.markTyped();
     noteTyping(tab.id);
+    /* An unread file has no document to hold what is typed, so the tab keeps the text itself: a
+       half-made repair survives a switch of tabs, and closing asks first. */
+    if (tab.doc.unread !== null) {
+      tab.doc.source = sourceEditor.getValue();
+      tab.doc.dirty = true;
+    }
     writes.arm(BUFFER_COMMIT, 600, async () => {
       /* `tab` is the tab this editor was MOUNTED for, captured above and never re-read. It used to
          be `activeTab.value` — whatever was focused when the timer fired — which is the same
@@ -965,12 +971,13 @@ async function mountSourceEditor(
           const same =
             JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document)) &&
             JSON.stringify(frontmatter) === JSON.stringify(toRaw(tab.doc.content.frontmatter));
-          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document, frontmatter))) {
+          const apply = () =>
+            same || transactDoc(tab, (t) => mutateReplaceDocument(t, document, frontmatter));
+          if (!repairUnread(tab, apply)) {
             return;
           }
           // The buffer is the author's own spelling now, so it is what the next save keeps.
           tab.doc.source = sourceEditor.getValue();
-          settleUnread(tab);
           tab.doc.dirty = true;
           writes.markSettled();
         } catch {
@@ -988,13 +995,13 @@ async function mountSourceEditor(
           // The member form every edit assumes, and the record of the bare repeaters the text wrote.
           tab.doc.bareRepeaters = normalizeDocument(document);
           const same = JSON.stringify(document) === JSON.stringify(toRaw(tab.doc.document));
-          if (!same && !transactDoc(tab, (t) => mutateReplaceDocument(t, document))) {
+          const apply = () => same || transactDoc(tab, (t) => mutateReplaceDocument(t, document));
+          if (!repairUnread(tab, apply)) {
             return;
           }
           tab.doc.layout = parsed.layout;
           // A JSON document's record is its layout; the text it was shown as while unread is done.
           tab.doc.source = null;
-          settleUnread(tab);
           tab.doc.dirty = true;
           writes.markSettled();
         } catch {
