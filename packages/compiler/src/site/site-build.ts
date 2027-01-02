@@ -70,6 +70,7 @@ import {
   isBundleableSrc,
   bundleSource,
   resolveSidecarEntry,
+  scriptSyntaxError,
 } from "./bundler.ts";
 import type { BundleRequest } from "./bundler.ts";
 import { negotiatesRoot } from "./locale-negotiation.ts";
@@ -803,6 +804,13 @@ export async function buildSite(
   const componentDefs = new Map<string, JxElement>(); // TagName → parsed component definition
   // TagName → the absolute path its definition was read from, for what is relative to that file.
   const componentPathByTag = new Map<string, string>();
+  const writtenModules: {
+    content: string;
+    name: string;
+    parent: string;
+    parentKind: string;
+    tag: string;
+  }[] = [];
   /* What this build compiles: every file directly in `components/`, plus every component a page,
      a layout or project.json names by `$ref`, wherever it lives (site-architecture.md §10.3). */
   const {
@@ -996,6 +1004,13 @@ export async function buildSite(
             writeFileSync(resolve(componentOutDir, outName), f.content, "utf8");
             compiledComponentTags.push(f.tagName);
             fileCount += 1;
+            writtenModules.push({
+              content: f.content,
+              name: outName,
+              parent: componentPath,
+              parentKind: caseTag === undefined ? "component" : "case",
+              tag: f.tagName,
+            });
           }
         }
 
@@ -1041,6 +1056,14 @@ export async function buildSite(
       } finally {
         droppedStyles.note(relativeSource(componentPath));
       }
+    }
+    /* Checked once every component has compiled: a `$elements` dependency is first written by its
+       parent, and the error should name the dependency's own file. */
+    for (const module of writtenModules) {
+      const own = componentPathByTag.get(module.tag);
+      const source = relative(projectRoot, own ?? module.parent).replaceAll("\\", "/");
+      const kind = own === undefined ? module.parentKind : "component";
+      await checkScript(`${kind} ${source}`, module.name, module.content, errors);
     }
     /* A shadow component's file carries its own rules and those of every light component it can
        render, because the page's sheet cannot reach into the root (spec.md §16.6). The file is
@@ -1504,6 +1527,8 @@ export async function buildSite(
         mkdirSync(dirname(filePath), { recursive: true });
         writeFileSync(filePath, file.content, "utf8");
         fileCount += 1;
+        const name = relative(outDir, filePath).replaceAll("\\", "/");
+        await checkScript(route.urlPattern, name, file.content, errors);
       }
     } catch (error) {
       const msg = `Error compiling ${route.urlPattern}: ${errorMessage(error)}`;
@@ -1856,6 +1881,7 @@ export async function buildSite(
         writeFileSync(target, file.content);
         if (isString(file.content)) {
           storeMedia?.mention(file.content);
+          await checkScript(`${entry.name}.emit`, file.path, file.content, errors);
         }
         fileCount += 1;
         log(`  ${entry.name} emitted ${file.path}`);
@@ -4075,6 +4101,16 @@ function routeToOutputPath(urlPattern: string, outDir: string, trailingSlash: st
 
   // TrailingSlash: "never" or default
   return join(outDir, `${segments}.html`);
+}
+
+/** Report a `.js` file the build wrote that does not parse, naming what wrote it. */
+async function checkScript(owner: string, name: string, content: string, errors: string[]) {
+  const fault = /\.m?js$/.test(name) ? await scriptSyntaxError(content) : null;
+  if (fault !== null) {
+    const message = `Error compiling ${owner}: its script ${name} does not parse (${fault})`;
+    errors.push(message);
+    console.error(message);
+  }
 }
 
 /** Where a page's own module is written and how the page loads it; empty for the default `app.js`. */
