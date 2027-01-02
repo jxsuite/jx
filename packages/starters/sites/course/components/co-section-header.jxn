@@ -20,13 +20,13 @@ co-section-header {
             margin "0 0 0.9rem"
         }
         span "//" {
-            style color="var(--color-text-faint)"
+            style color="var(--color-text-muted)"
         }
         span "${state.eyebrow}" {
             style color="var(--color-primary)" letterSpacing="0.02em"
         }
         span "· ${state.index}" {
-            style display="${state.index ? 'inline' : 'none'}" color="var(--color-text-faint)"
+            style display="${state.index ? 'inline' : 'none'}" color="var(--color-text-muted)"
         }
     }
     h2 "${state.heading}" {

@@ -439,6 +439,13 @@ describe("the corpus", () => {
       }
       for (const op of ops) {
         const changed = structuredClone(base);
+        // A mapped array or a whole-children template has no list to insert into, so it is refused.
+        if (op.op === "insert-child" && Boolean(children) && !Array.isArray(children)) {
+          // SAFETY: a document this suite read, and the operation names a path found in it.
+          expect(() => applyDocOpToDoc(changed as JxMutableNode, op)).toThrow("mapped-array");
+          expect(changed).toEqual(base);
+          continue;
+        }
         // SAFETY: a document this suite read, and each operation names a path found in it.
         applyDocOpToDoc(changed as JxMutableNode, op);
         const out = serializeJxn(asDoc(changed), source);

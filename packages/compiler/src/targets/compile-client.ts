@@ -210,6 +210,11 @@ export interface CompileClientOptions {
    * (spec.md §14.1). Only a site build has any.
    */
   caseModules?: ReadonlyMap<string, string>;
+  /**
+   * Write no module for a page with nothing for one to do (compiler.md §2.1). The site build sets
+   * it.
+   */
+  dropInertModule?: boolean;
 }
 
 /**
@@ -485,6 +490,16 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     { builtInHelpers, needsRequestUrl },
   );
 
+  /* With nothing to bind, handle, run or import, the module would only declare state that nothing
+     reads (a computed is lazy), and loading it would cost the reactivity runtime for no change to
+     the page (compiler.md §2.1). */
+  const inert =
+    opts.dropInertModule === true &&
+    [bindEntries, onEntries, initBlocks, serverCalls, clientClasses.entries].every(
+      (list) => list.length === 0,
+    ) &&
+    srcImports.eager.size + srcImports.lazy.size === 0;
+
   // The page's import map: lit-html always, since compiled custom elements need it.
   const importMap = pageImportMap({
     litHtmlSrc,
@@ -507,14 +522,14 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   <title>${escapeHtml(title)}</title>
   ${prePaint}${importMap}
   ${styleBlock}
-  <script type="module" src="${moduleSrc}"></script>
+  ${inert ? "" : `<script type="module" src="${moduleSrc}"></script>`}
 </head>
 <body>
   ${bodyContent}
 </body>
 </html>`;
 
-  return { files: [{ content: moduleContent, path: modulePath }], html };
+  return { files: inert ? [] : [{ content: moduleContent, path: modulePath }], html };
 }
 
 // ─── HTML tree walker ─────────────────────────────────────────────────────────

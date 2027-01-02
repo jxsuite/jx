@@ -106,7 +106,7 @@ co-curriculum-accordion {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Toggle Foundations of the Web" onclick=(ref)"#/state/toggle0" {
+        button aria-expanded="${state.open === 0}" type=button aria-label="Toggle Foundations of the Web" onclick=(ref)"#/state/toggle0" {
             style {
                 width "100%"
                 display flex
@@ -241,7 +241,7 @@ co-curriculum-accordion {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Toggle HTML & CSS" onclick=(ref)"#/state/toggle1" {
+        button aria-expanded="${state.open === 1}" type=button aria-label="Toggle HTML & CSS" onclick=(ref)"#/state/toggle1" {
             style {
                 width "100%"
                 display flex
@@ -376,7 +376,7 @@ co-curriculum-accordion {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Toggle JavaScript Programming" onclick=(ref)"#/state/toggle2" {
+        button aria-expanded="${state.open === 2}" type=button aria-label="Toggle JavaScript Programming" onclick=(ref)"#/state/toggle2" {
             style {
                 width "100%"
                 display flex
@@ -511,7 +511,7 @@ co-curriculum-accordion {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Toggle Frontend Frameworks" onclick=(ref)"#/state/toggle3" {
+        button aria-expanded="${state.open === 3}" type=button aria-label="Toggle Frontend Frameworks" onclick=(ref)"#/state/toggle3" {
             style {
                 width "100%"
                 display flex
@@ -646,7 +646,7 @@ co-curriculum-accordion {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Toggle Backend & Databases" onclick=(ref)"#/state/toggle4" {
+        button aria-expanded="${state.open === 4}" type=button aria-label="Toggle Backend & Databases" onclick=(ref)"#/state/toggle4" {
             style {
                 width "100%"
                 display flex
@@ -781,7 +781,7 @@ co-curriculum-accordion {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Toggle Capstone Project" onclick=(ref)"#/state/toggle5" {
+        button aria-expanded="${state.open === 5}" type=button aria-label="Toggle Capstone Project" onclick=(ref)"#/state/toggle5" {
             style {
                 width "100%"
                 display flex

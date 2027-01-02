@@ -24,7 +24,8 @@ $media {
 
 style {
     --color-primary "#f4511e"
-    --color-primary-hover "#d84315"
+    --color-primary-text "#b53812"
+    --color-primary-hover "#9c300f"
     --color-primary-soft "rgba(244, 81, 30, 0.12)"
     --color-ink "#0e1a23"
     --color-steel "#122430"

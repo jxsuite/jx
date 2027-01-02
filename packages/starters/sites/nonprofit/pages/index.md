@@ -59,7 +59,7 @@ Explore all five programs →
 
 ::np-step{props.num="🙌" props.title="Volunteer" props.text="Pack boxes, tutor a student, or tend the garden. Every skill and every hour finds a home here." props.badgeBg="var(--color-primary-soft)" props.badgeColor="var(--color-primary)" props.href="/get-involved/" props.linkText="Find a role"}
 
-::np-step{props.num="🤝" props.title="Partner" props.text="Businesses and faith groups: sponsor a program, host a drive, or open a hiring pipeline." props.badgeBg="var(--color-gold-soft)" props.badgeColor="#b07d1e" props.href="/get-involved/" props.linkText="Partner with us"}
+::np-step{props.num="🤝" props.title="Partner" props.text="Businesses and faith groups: sponsor a program, host a drive, or open a hiring pipeline." props.badgeBg="var(--color-gold-soft)" props.badgeColor="#996d1a" props.href="/get-involved/" props.linkText="Partner with us"}
 ::::
 :::::
 

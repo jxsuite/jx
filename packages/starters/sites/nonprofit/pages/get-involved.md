@@ -14,7 +14,7 @@ title: "Get Involved — Rivertown Foundation"
 
 ::np-step{props.num="🙌" props.title="Volunteer" props.text="Pack pantry boxes, mentor a student, tend the garden, or coach job seekers. Shifts fit any schedule." props.badgeBg="var(--color-primary-soft)" props.badgeColor="var(--color-primary)"}
 
-::np-step{props.num="🎉" props.title="Fundraise" props.text="Host a food drive, run a birthday fundraiser, or rally your workplace for a day of giving." props.badgeBg="var(--color-gold-soft)" props.badgeColor="#b07d1e"}
+::np-step{props.num="🎉" props.title="Fundraise" props.text="Host a food drive, run a birthday fundraiser, or rally your workplace for a day of giving." props.badgeBg="var(--color-gold-soft)" props.badgeColor="#996d1a"}
 
 ::np-step{props.num="🤝" props.title="Partner" props.text="Businesses and faith groups: sponsor a program, hire a graduate, or open a hiring pipeline." props.badgeBg="var(--color-accent-soft)" props.badgeColor="var(--color-accent)"}
 ::::

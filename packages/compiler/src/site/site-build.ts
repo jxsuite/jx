@@ -2658,6 +2658,7 @@ async function compilePage(
     // The page's own module calls the worker's routes, under the same base the worker registers.
     serverBaseUrl: serverRoutePrefix(basePath),
     title,
+    dropInertModule: true,
   };
   const result = await compile(layoutDoc, compileOptions);
 

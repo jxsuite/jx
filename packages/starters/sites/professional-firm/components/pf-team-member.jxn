@@ -36,7 +36,7 @@ pf-team-member {
                 fontWeight "600"
                 textTransform uppercase
                 letterSpacing "0.14em"
-                color "var(--color-accent)"
+                color "var(--color-accent-deep)"
                 marginBottom "0.75rem"
             }
         }

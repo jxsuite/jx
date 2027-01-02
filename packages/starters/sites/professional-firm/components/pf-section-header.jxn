@@ -18,7 +18,7 @@ pf-section-header {
             letterSpacing "0.18em"
         }
         span "${state.eyebrow}" {
-            style display="${state.eyebrow ? 'inline' : 'none'}" color="var(--color-accent)"
+            style display="${state.eyebrow ? 'inline' : 'none'}" color="var(--color-accent-deep)"
         }
         span "${state.index}" {
             style {

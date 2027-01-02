@@ -79,7 +79,7 @@ sa-contact-form {
         }
         button type=submit "Send message" {
             style {
-                backgroundColor "var(--color-primary)"
+                backgroundColor "var(--color-primary-fill)"
                 color "var(--color-text-white)"
                 padding "0.85rem 1.5rem"
                 border none
@@ -89,7 +89,7 @@ sa-contact-form {
                 cursor pointer
                 justifySelf start
                 transition "background-color 0.15s"
-                :hover backgroundColor="var(--color-primary-hover)"
+                :hover backgroundColor="var(--color-primary-fill-hover)"
             }
         }
         p "${state.note}" {

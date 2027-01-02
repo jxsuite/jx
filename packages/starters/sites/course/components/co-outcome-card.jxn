@@ -37,7 +37,7 @@ co-outcome-card {
                 fontFamily "var(--font-mono)"
                 fontSize "0.85rem"
                 fontWeight "600"
-                color "var(--color-text-faint)"
+                color "var(--color-text-muted)"
             }
         }
     }

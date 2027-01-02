@@ -15,7 +15,6 @@ re-contact-form {
                 fontSize "1rem"
                 fontFamily inherit
                 backgroundColor "var(--color-bg-white)"
-                outline none
                 transition "border-color 0.15s, box-shadow 0.15s"
                 :focus {
                     borderColor "var(--color-primary)"
@@ -33,7 +32,6 @@ re-contact-form {
                 fontSize "1rem"
                 fontFamily inherit
                 backgroundColor "var(--color-bg-white)"
-                outline none
                 transition "border-color 0.15s, box-shadow 0.15s"
                 :focus {
                     borderColor "var(--color-primary)"
@@ -55,7 +53,6 @@ re-contact-form {
                     fontSize "1rem"
                     fontFamily inherit
                     backgroundColor "var(--color-bg-white)"
-                    outline none
                     transition "border-color 0.15s, box-shadow 0.15s"
                     :focus {
                         borderColor "var(--color-primary)"
@@ -73,7 +70,6 @@ re-contact-form {
                     fontSize "1rem"
                     fontFamily inherit
                     backgroundColor "var(--color-bg-white)"
-                    outline none
                     transition "border-color 0.15s, box-shadow 0.15s"
                     :focus {
                         borderColor "var(--color-primary)"
@@ -92,7 +88,6 @@ re-contact-form {
                 fontSize "1rem"
                 fontFamily inherit
                 backgroundColor "var(--color-bg-white)"
-                outline none
                 resize vertical
                 transition "border-color 0.15s, box-shadow 0.15s"
                 :focus {
