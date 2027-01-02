@@ -12,7 +12,7 @@ div {
             color "#ffffff"
             padding "0.6rem 1rem"
             transform "translateY(-250%)"
-            :focus transform="translateY(0)"
+            :focus color="#ffffff" transform="translateY(0)"
         }
     }
     style minHeight="100vh" display=flex flexDirection=column backgroundColor="var(--color-paper)"

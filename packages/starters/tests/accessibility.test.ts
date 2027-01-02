@@ -84,19 +84,45 @@ describe.each(listStarters().map((s) => s.id))("%s", (id) => {
   });
 
   test("a button that changes state says which state it is in", () => {
+    // The navigations' menu buttons belong to the navigation's own tests.
+    const components = documents(join(site, "components")).filter(
+      (d) => !d.name.endsWith("-nav.jxn"),
+    );
+    const silent = components.flatMap((component) =>
+      elements(parse(component.path))
+        .filter((n) => n["tagName"] === "button" && n["onclick"] !== undefined)
+        .filter((n) => {
+          const attributes = isJsonObject(n["attributes"]) ? n["attributes"] : {};
+          return !isString(attributes["aria-pressed"] ?? attributes["aria-expanded"]);
+        })
+        .map(() => component.name),
+    );
+    expect(silent).toEqual([]);
+  });
+
+  test("a filtered list announces its count", () => {
     for (const component of documents(join(site, "components"))) {
-      for (const button of elements(parse(component.path)).filter(
-        (n) => n["tagName"] === "button",
-      )) {
-        const style = JSON.stringify(button["style"] ?? {});
-        const attributes = isJsonObject(button["attributes"]) ? button["attributes"] : {};
-        if (/\$\{state\.\w+ === /.test(style)) {
-          const state = attributes["aria-pressed"] ?? attributes["aria-expanded"];
-          expect({ component: component.name, says: isString(state) }).toEqual({
-            component: component.name,
-            says: true,
-          });
-        }
+      const doc = parse(component.path);
+      if (isJsonObject(doc) && isJsonObject(doc["state"]) && "visibleCount" in doc["state"]) {
+        const roles = elements(doc).map((n) =>
+          isJsonObject(n["attributes"]) ? n["attributes"]["role"] : undefined,
+        );
+        expect(roles).toContain("status");
+      }
+    }
+  });
+
+  test("white text reads on the button fills", () => {
+    const project = projectFilePath(site);
+    const { style } = parseProjectSource(read(project), project);
+    for (const name of [
+      "--color-primary-text",
+      "--color-primary-fill",
+      "--color-primary-fill-hover",
+    ]) {
+      const fill = style?.[name];
+      if (isString(fill)) {
+        expect(contrast("#ffffff", fill)).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

@@ -25,6 +25,7 @@ $media {
 style {
     --color-primary "#7c74ff"
     --color-primary-fill "#625ad8"
+    --color-primary-fill-hover "#524ac2"
     --color-primary-hover "#948dff"
     --color-ink "#050509"
     --color-bg-dark "#0a0a14"

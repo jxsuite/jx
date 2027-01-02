@@ -89,7 +89,7 @@ sa-contact-form {
                 cursor pointer
                 justifySelf start
                 transition "background-color 0.15s"
-                :hover backgroundColor="var(--color-primary-hover)"
+                :hover backgroundColor="var(--color-primary-fill-hover)"
             }
         }
         p "${state.note}" {
