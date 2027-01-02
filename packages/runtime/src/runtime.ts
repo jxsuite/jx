@@ -2313,7 +2313,8 @@ export function renderNode(
       bindTemplate(
         def,
         () => {
-          textNode.textContent = evaluateTemplate(def, state);
+          const value = evaluateValueTemplate(def, state);
+          textNode.textContent = value === null || value === undefined ? "" : templateText(value);
         },
         () => {
           textNode.textContent = "";
@@ -2608,7 +2609,8 @@ function renderTemplatedChild(
       const value = evaluateValueTemplate(template, state);
       retire();
       if (!Array.isArray(value)) {
-        anchor.textContent = templateText(value);
+        // One whole expression with no value writes nothing, as a built page does (compiler.md §8.1).
+        anchor.textContent = value === null || value === undefined ? "" : templateText(value);
         return;
       }
       anchor.textContent = "";
@@ -2897,6 +2899,11 @@ function bindProperty(
     // One whole expression keeps its type, as the compiled page does: `hidden` gets a boolean.
     bindTemplate(template, () => {
       const value = evaluateValueTemplate(template, state);
+      // No value takes the attribute off, as for a `$ref`: `src` would otherwise read "undefined".
+      if (value == null && clearProperty(el, key)) {
+        written = false;
+        return;
+      }
       /* A number bound to a text property is written as its text: a DOM converts it anyway, and
          comparing like with like is what lets an equal value be skipped. */
       const isText = isNumber(value) && isString(target[key]);

@@ -760,7 +760,8 @@ export function unescapeTemplateText(text: string): string | null {
  * makes the chip's one whole `${…}` yield a string.
  */
 function interpolated(expr: string): string {
-  return `\${\`\${${expr}}\`}`;
+  // No value is no text, so the chip is empty and drawn as its name, never "undefined" or "null".
+  return `\${((v) => (v == null ? "" : \`\${v}\`))((${expr}))}`;
 }
 
 /**
