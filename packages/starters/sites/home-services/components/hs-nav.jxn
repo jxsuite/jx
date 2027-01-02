@@ -200,6 +200,7 @@ hs-nav {
                     }
                 }
                 div id=hs-nav-menu popover=auto {
+                    (fn)onclick "if (event.target instanceof Element && event.target.closest('a')) event.currentTarget.hidePopover();"
                     style {
                         position fixed
                         inset "0 0 auto 0"

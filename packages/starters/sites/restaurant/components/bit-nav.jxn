@@ -122,7 +122,7 @@ bit-nav {
                 }
                 a href="/menu/" Menu {
                     style {
-                        @--sm display=none
+                        @--md display=none
                         color "var(--color-text-primary)"
                         textDecoration none
                         transition "color 0.15s"
@@ -134,7 +134,7 @@ bit-nav {
                         color "var(--color-text-primary)"
                         textDecoration none
                         transition "color 0.15s"
-                        @--sm display=none
+                        @--md display=none
                         :hover color="var(--color-primary)"
                     }
                 }

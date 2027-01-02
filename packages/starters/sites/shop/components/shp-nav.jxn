@@ -232,7 +232,6 @@ shp-nav {
                     display none
                     alignItems center
                     justifyContent center
-                    marginLeft auto
                     minWidth "2.25rem"
                     marginRight "-0.9rem"
                     flexShrink "0"
@@ -244,6 +243,7 @@ shp-nav {
                     fontSize "1.35rem"
                     cursor pointer
                     @--lg display=inline-flex
+                    @--sm marginLeft=auto
                 }
             }
             nav id=shp-nav-menu popover=auto aria-label="Menu" {

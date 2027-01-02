@@ -125,7 +125,7 @@ np-nav {
                         fontWeight "700"
                         fontSize "0.96rem"
                         transition "color 0.15s"
-                        @--sm display=none
+                        @--md display=none
                         :hover color="var(--color-primary)"
                     }
                 }
