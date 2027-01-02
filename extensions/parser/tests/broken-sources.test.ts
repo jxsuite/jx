@@ -113,6 +113,14 @@ describe("source lines", () => {
     expect(lineAt(text, jsonErrorOffset(text) ?? 0)).toBe(2);
   });
 
+  test("reads a cell of currency signs alone as empty, not zero, and says so", () => {
+    const price = { properties: { n: { type: "number" } }, type: "object" } as const;
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    expect(Csv.parse("n\n$\n", { schema: price })[0]?.data.n).toBeNull();
+    expect(csvProblems("n\n$\n", price).map((problem) => problem.line)).toEqual([2]);
+    warn.mockRestore();
+  });
+
   test("passes a spreadsheet's unnamed columns, and names a part number", () => {
     expect(csvProblems("a,b,,\n1,2,,\n")).toEqual([]);
     const integer = { properties: { n: { type: "integer" } }, type: "object" } as const;

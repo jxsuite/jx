@@ -130,8 +130,10 @@ export interface CsvProblem {
 
 /** The number a cell holds once currency symbols and separators are gone, or null. */
 function csvNumber(raw: string): number | null {
-  const n = Number(raw.replaceAll(/[$€£¥,\s]/g, ""));
-  return Number.isNaN(n) ? null : n;
+  const cleaned = raw.replaceAll(/[$€£¥,\s]/g, "");
+  const n = Number(cleaned);
+  // `Number("")` is 0, so a cell holding only a currency sign would price something at nothing.
+  return cleaned === "" || Number.isNaN(n) ? null : n;
 }
 
 /** Line numbers for offsets asked in rising order, so a long file is counted once. */

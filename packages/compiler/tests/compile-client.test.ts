@@ -761,6 +761,20 @@ describe("compileClient — $ref bindings and attributes", () => {
     expect(files[0]!.content).toContain("() => state.link");
   });
 
+  test("one whole expression on a reflected property binds the attribute, which can be removed", () => {
+    const doc = {
+      children: [
+        { tagName: "p", title: "${state.note}" },
+        { tagName: "p", title: "Note: ${state.note}" },
+      ],
+      state: { note: "" },
+      tagName: "div",
+    };
+    const { html } = compileClient(doc, { title: "Test" });
+    expect(html).toContain(':attr.title="_t0"');
+    expect(html).toContain(':title="_t1"');
+  });
+
   test("template attribute creates :attr binding", () => {
     const doc = {
       children: [

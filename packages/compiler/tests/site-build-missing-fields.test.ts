@@ -49,6 +49,14 @@ function scaffold() {
   );
   write("content/work/quoted.md", '---\ntitle: Quoted\ncover: ""\nlink: ""\n---\n\nBody.\n');
   write(
+    "components/work-note.json",
+    JSON.stringify({
+      children: [{ tagName: "p", textContent: "${state.note}" }],
+      state: { note: { default: "" } },
+      tagName: "work-note",
+    }),
+  );
+  write(
     "pages/work/[slug].json",
     JSON.stringify({
       $head: [
@@ -60,6 +68,7 @@ function scaffold() {
       $paths: { contentType: "work", field: "id", param: "slug" },
       children: [
         { id: "bio", innerHTML: "${state.entry.data.author}", tagName: "div" },
+        { $props: { note: "${state.entry.data.author}" }, tagName: "work-note" },
         { id: "who", tagName: "span", textContent: "${state.entry.data.who.name}" },
         { tagName: "h1", textContent: "${state.entry.data.title}" },
         { id: "author", tagName: "span", textContent: "${state.entry.data.author}" },
@@ -153,8 +162,16 @@ describe("a built entry page with fields missing", () => {
     expect(html).not.toContain("data-bind");
   });
 
+  it.each([["bare"], ["empty"]])("%s hands a component no words for a missing prop", (slug) => {
+    const html = readFileSync(resolve(DIR, "dist/work", slug, "index.html"), "utf8");
+    const note = /<work-note[^>]*>[\s\S]*?<\/work-note>/.exec(html)?.[0] ?? "";
+    expect(note).toContain("<p");
+    expect(note.replaceAll(/<[^>]*>/g, "").trim()).toBe("");
+  });
+
   it("writes the fields an entry does have", async () => {
     const page = await visit("full");
+    expect(readFileSync(resolve(DIR, "dist/work/full/index.html"), "utf8")).toContain(">Ada</p>");
     expect(page.author).toBe("Ada");
     expect(page.date).toBe("May 1");
     expect(page.src).toBe("/a.jpg");
