@@ -12,6 +12,7 @@ import {
   RETIRED_STORAGE_KEYS,
   applyDockLayout,
   forgetRetiredStorage,
+  isDockOpen,
   mountShell,
   persistDocks,
   resetProjectShell,
@@ -388,5 +389,56 @@ describe("retired storage keys", () => {
         Object.defineProperty(globalThis, "localStorage", real);
       }
     }
+  });
+});
+
+describe("a window too narrow for both side docks", () => {
+  // The rail (56), the Navigator (240), the Inspector (280) and a 320px canvas need 896px.
+  const resize = (width: number) => {
+    shell.windowWidth = width;
+  };
+  afterEach(() => {
+    resize(globalThis.innerWidth);
+    shell.dockPriority = "left";
+  });
+
+  test("keeps both docks while they fit", () => {
+    resize(896);
+    expect([isDockOpen("left"), isDockOpen("right")]).toEqual([true, true]);
+  });
+
+  test("shows the Navigator alone and leaves the author's record open", () => {
+    const app = mountApp();
+    resize(640);
+    applyDockLayout();
+    expect([isDockOpen("left"), isDockOpen("right")]).toEqual([true, false]);
+    expect("inspHidden" in app.dataset).toBe(true);
+    expect(shell.docks.right.collapsed).toBe(false);
+  });
+
+  test("gives the room to the dock the author opens", () => {
+    resize(640);
+    toggleDock("right");
+    expect([isDockOpen("left"), isDockOpen("right")]).toEqual([false, true]);
+    toggleDock("left");
+    expect([isDockOpen("left"), isDockOpen("right")]).toEqual([true, false]);
+  });
+
+  test("shows the other dock when the one that has the room is closed", () => {
+    resize(640);
+    toggleDock("left");
+    expect([isDockOpen("left"), isDockOpen("right")]).toEqual([false, true]);
+  });
+
+  test("keeps the dock being resized", () => {
+    resize(896);
+    setDockSize("right", 400);
+    expect([isDockOpen("left"), isDockOpen("right")]).toEqual([false, true]);
+  });
+
+  test("shows both again once the window is wide enough", () => {
+    resize(640);
+    resize(1280);
+    expect([isDockOpen("left"), isDockOpen("right")]).toEqual([true, true]);
   });
 });

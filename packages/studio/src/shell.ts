@@ -517,6 +517,13 @@ export interface ShellState {
    * entry and by the `whileWriting` reflow; cleared when the author reveals the dock.
    */
   frameHidden: Record<FrameDockId, boolean>;
+  /** The window's width in CSS px, which a browser's zoom shrinks. Session state. */
+  windowWidth: number;
+  /**
+   * The side dock that keeps its place when the window cannot hold both: the one the author last
+   * opened or resized. Session state. See {@link yieldsToWindow}.
+   */
+  dockPriority: FrameDockId;
   /**
    * Where the splitter sits between two panes, as the primary's share of the grid — [0.2, 0.8].
    *
@@ -784,6 +791,8 @@ function createShellState(): ShellState {
     focusRegion: "pane",
     lastUsedRegion: "pane",
     frameHidden: { left: false, right: false },
+    windowWidth: windowWidth(),
+    dockPriority: "left",
     paneSplit: clampPaneSplit(saved.paneSplit),
     git: freshGit(),
     publish: freshPublish(),
@@ -1159,12 +1168,45 @@ export function applyChromeTheme(): void {
 
 const FRAME_DOCK_IDS: readonly FrameDockId[] = ["left", "right"];
 
+/** The narrowest pane worth drawing beside both side docks. */
+export const PANE_ROOM = 320;
+
+/** The rail's column (`styles/shell-frame.json`). */
+const RAIL_WIDTH = 56;
+
+/** The window's width, or no limit where there is no window to measure. */
+function windowWidth(): number {
+  return globalThis.innerWidth || Number.POSITIVE_INFINITY;
+}
+
+/** Whether the author and the workspace both want a side dock drawn. */
+function wantsDock(dock: FrameDockId): boolean {
+  return !shell.docks[dock].collapsed && !shell.frameHidden[dock];
+}
+
 /**
- * Whether a dock is drawn: neither collapsed by the author nor hidden by the workspace's frame.
- * Every reader of "is this dock open" asks here, never at the record alone.
+ * Whether a side dock steps aside because the window is too narrow for both and a pane between
+ * them. Derived on every read and never written to the record, so both docks return with the room.
+ */
+function yieldsToWindow(dock: FrameDockId): boolean {
+  if (dock === shell.dockPriority || !wantsDock("left") || !wantsDock("right")) {
+    return false;
+  }
+  const rail = WORKSPACE_PRESETS[shell.workspace].rail ? RAIL_WIDTH : 0;
+  const wanted = rail + shell.docks.left.size + shell.docks.right.size + PANE_ROOM;
+  return wanted > shell.windowWidth;
+}
+
+/**
+ * Whether a dock is drawn: neither collapsed by the author, hidden by the workspace's frame nor
+ * squeezed out by a narrow window. Every reader of "is this dock open" asks here, never at the
+ * record alone.
  */
 export function isDockOpen(dock: DockId): boolean {
-  return !shell.docks[dock].collapsed && (dock === "bottom" || !shell.frameHidden[dock]);
+  if (dock === "bottom") {
+    return !shell.docks.bottom.collapsed;
+  }
+  return wantsDock(dock) && !yieldsToWindow(dock);
 }
 
 /**
@@ -1210,7 +1252,7 @@ export function applyDockLayout(): void {
     app.toggleAttribute(DOCK_ATTR[id], shell.docks[id].collapsed);
   }
   for (const id of FRAME_DOCK_IDS) {
-    app.toggleAttribute(FRAME_HIDDEN_ATTR[id], shell.frameHidden[id]);
+    app.toggleAttribute(FRAME_HIDDEN_ATTR[id], shell.frameHidden[id] || yieldsToWindow(id));
   }
   app.toggleAttribute(RAIL_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].rail);
   app.toggleAttribute(TAB_STRIP_HIDDEN_ATTR, !WORKSPACE_PRESETS[shell.workspace].tabStrip);
@@ -1273,6 +1315,8 @@ export function mountShell(): void {
   for (const surface of _surfaces) {
     surface.mount();
   }
+  shell.windowWidth = windowWidth();
+  globalThis.addEventListener("resize", measureWindow);
   _scope = effectScope();
   _scope.run(() => {
     effect(() => {
@@ -1327,7 +1371,12 @@ export function mountShell(): void {
   });
 }
 
+function measureWindow(): void {
+  shell.windowWidth = windowWidth();
+}
+
 export function unmountShell(): void {
+  globalThis.removeEventListener("resize", measureWindow);
   _scope?.stop();
   _scope = null;
   for (const surface of _surfaces) {
@@ -1347,6 +1396,7 @@ export function setDockCollapsed(dock: DockId, collapsed: boolean): void {
   // Revealing a dock the workspace's frame hides is the author overriding the frame.
   if (!collapsed && dock !== "bottom") {
     shell.frameHidden[dock] = false;
+    shell.dockPriority = dock;
   }
   if (shell.docks[dock].collapsed === collapsed) {
     persistDocks();
@@ -1363,6 +1413,9 @@ export function toggleDock(dock: DockId): void {
 
 /** Resize a dock. Persisting is the caller's call — a drag persists once, on release. */
 export function setDockSize(dock: DockId, size: number): void {
+  if (dock !== "bottom") {
+    shell.dockPriority = dock;
+  }
   shell.docks[dock].size = size;
 }
 

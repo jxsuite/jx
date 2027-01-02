@@ -46,6 +46,8 @@ Four-column layout. Which columns a frame draws is the active workspace's choice
 
 Each dock's collapsed state and width persist to `localStorage` under one record, written by one writer, and are adopted at boot in both directions, so a remembered "open" reopens a dock against a closed default. A stale `chat` entry from an older build is ignored, not resurrected.
 
+A window too narrow to hold both side docks at their widths and still leave the panes 320px draws only one of them (`yieldsToWindow`, `src/shell.ts`): the one last opened or resized, and the Navigator until either has been. The other reads as closed everywhere, and opening it swaps the two. This is a fact about the window and not a choice of the user's, so it writes nothing to the record, and widening the window brings both docks back.
+
 An AI provider key is an application-level setting configured once, so it is not edited from the assistant at all: it lives in **Preferences › Assistant** (§15). With no provider connected, the tab still renders a chat inviting a conversation, with one line and the action that fixes it beneath — it is never replaced by a credentials form.
 
 ### 3.2 Data Flow
