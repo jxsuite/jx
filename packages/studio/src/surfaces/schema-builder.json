@@ -262,6 +262,72 @@
                   {
                     "tagName": "jx-action-button",
                     "attributes": {
+                      "part": "field-up"
+                    },
+                    "$props": {
+                      "label": "Move ${$map.item.label} up",
+                      "hint": "${$map.item.upDisabled ? 'Already the first field' : 'Move up'}",
+                      "icon": "arrow-up",
+                      "quiet": true,
+                      "size": "sm",
+                      "disabled": {
+                        "$ref": "$map/item/upDisabled"
+                      }
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/moveField"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/key"
+                            },
+                            -1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tagName": "jx-action-button",
+                    "attributes": {
+                      "part": "field-down"
+                    },
+                    "$props": {
+                      "label": "Move ${$map.item.label} down",
+                      "hint": "${$map.item.downDisabled ? 'Already the last field' : 'Move down'}",
+                      "icon": "arrow-down",
+                      "quiet": true,
+                      "size": "sm",
+                      "disabled": {
+                        "$ref": "$map/item/downDisabled"
+                      }
+                    },
+                    "onclick": {
+                      "$prototype": "Function",
+                      "body": [
+                        {
+                          "operator": "call",
+                          "target": {
+                            "$ref": "#/state/moveField"
+                          },
+                          "value": [
+                            {
+                              "$ref": "$map/item/key"
+                            },
+                            1
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tagName": "jx-action-button",
+                    "attributes": {
                       "part": "field-delete"
                     },
                     "$props": {
@@ -539,6 +605,78 @@
                                       "textContent": "Req"
                                     }
                                   ]
+                                },
+                                {
+                                  "tagName": "jx-action-button",
+                                  "attributes": {
+                                    "part": "field-up"
+                                  },
+                                  "$props": {
+                                    "label": "Move ${$map.item.parent}.${$map.item.key} up",
+                                    "hint": "${$map.item.upDisabled ? 'Already the first field' : 'Move up'}",
+                                    "icon": "arrow-up",
+                                    "quiet": true,
+                                    "size": "sm",
+                                    "disabled": {
+                                      "$ref": "$map/item/upDisabled"
+                                    }
+                                  },
+                                  "onclick": {
+                                    "$prototype": "Function",
+                                    "body": [
+                                      {
+                                        "operator": "call",
+                                        "target": {
+                                          "$ref": "#/state/moveNested"
+                                        },
+                                        "value": [
+                                          {
+                                            "$ref": "$map/item/parent"
+                                          },
+                                          {
+                                            "$ref": "$map/item/key"
+                                          },
+                                          -1
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tagName": "jx-action-button",
+                                  "attributes": {
+                                    "part": "field-down"
+                                  },
+                                  "$props": {
+                                    "label": "Move ${$map.item.parent}.${$map.item.key} down",
+                                    "hint": "${$map.item.downDisabled ? 'Already the last field' : 'Move down'}",
+                                    "icon": "arrow-down",
+                                    "quiet": true,
+                                    "size": "sm",
+                                    "disabled": {
+                                      "$ref": "$map/item/downDisabled"
+                                    }
+                                  },
+                                  "onclick": {
+                                    "$prototype": "Function",
+                                    "body": [
+                                      {
+                                        "operator": "call",
+                                        "target": {
+                                          "$ref": "#/state/moveNested"
+                                        },
+                                        "value": [
+                                          {
+                                            "$ref": "$map/item/parent"
+                                          },
+                                          {
+                                            "$ref": "$map/item/key"
+                                          },
+                                          1
+                                        ]
+                                      }
+                                    ]
+                                  }
                                 },
                                 {
                                   "tagName": "jx-action-button",

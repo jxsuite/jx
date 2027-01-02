@@ -123,6 +123,60 @@ export interface UnreadableEntry {
   error: string;
 }
 
+/**
+ * Write one entry with its fields changed, keeping what the change does not touch, and answer the
+ * record as it now stands. `change` is given every field and answers the ones to keep.
+ */
+async function saveEntry(
+  path: string,
+  entry: EntryRecord,
+  change: (fields: EntryFields) => EntryFields,
+): Promise<EntryRecord> {
+  const platform = getPlatform();
+  if (entry.formatName === JSON_FORMAT) {
+    // A JSON entry is its document, and the file keeps its layout.
+    const next = change(entry.document);
+    const text = serializeJson(next, entry.layout ?? null);
+    markLocalWrite(path, text);
+    await platform.writeFile(path, text);
+    return { ...entry, document: next, frontmatter: jsonFields(next), rawText: text };
+  }
+  const frontmatter = change(entry.frontmatter);
+  const doc = entry.document;
+  const fullDoc = { ...frontmatter, ...doc, children: doc.children ?? [] };
+  // The entry's own text, so only the changed keys are re-spelled.
+  const text = await formatSerialize(entry.formatName, fullDoc, {
+    mode: "roundtrip",
+    source: entry.rawText,
+  });
+  markLocalWrite(path, text);
+  await platform.writeFile(path, text);
+  return { ...entry, frontmatter, rawText: text };
+}
+
+/**
+ * Change the fields of one entry file from outside a grid: a field renamed across a collection, a
+ * reference that follows a renamed entry. Refuses an entry open with unsaved changes, and reloads a
+ * clean open tab.
+ */
+export async function rewriteEntryFields(
+  path: string,
+  change: (fields: EntryFields) => EntryFields,
+): Promise<void> {
+  const openTab = openTabFor(path);
+  if (openTab?.doc.dirty) {
+    throw new Error("Open in a tab with unsaved changes");
+  }
+  await loadFormats().catch(() => {});
+  const entry = await readEntryRecord(path, await getPlatform().readFile(path));
+  await saveEntry(path, entry, change);
+  if (openTab) {
+    // Dynamic import: files.ts imports the grid modules, so a static one would be a cycle.
+    const { reloadFileInTab } = await import("../../files/files");
+    await reloadFileInTab(path);
+  }
+}
+
 /** A collection's grid source, which also says which of its entries it could not read. */
 export interface CollectionSource extends GridSource {
   /** The entries the last load left out because they would not parse. */
@@ -611,46 +665,19 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
     entry: EntryRecord,
     patches: { field: string; value: GridCellValue }[],
   ): Promise<void> => {
-    const platform = getPlatform();
-    const frontmatter = { ...entry.frontmatter };
-    for (const patch of patches) {
-      if (patch.value === null) {
-        delete frontmatter[patch.field];
-      } else {
-        frontmatter[patch.field] = patch.value;
-      }
-    }
-    if (entry.formatName === JSON_FORMAT) {
-      // A JSON entry is its document: a cleared cell drops the key, and the file keeps its layout.
-      const next: EntryFields = { ...entry.document };
+    const patched = (fields: EntryFields): EntryFields => {
+      const next: EntryFields = { ...fields };
       for (const patch of patches) {
+        // A cleared cell drops the key.
         if (patch.value === null) {
           delete next[patch.field];
         } else {
           next[patch.field] = patch.value;
         }
       }
-      const text = serializeJson(next, entry.layout ?? null);
-      markLocalWrite(path, text);
-      await platform.writeFile(path, text);
-      entries.set(path, {
-        ...entry,
-        document: next,
-        frontmatter: jsonFields(next),
-        rawText: text,
-      });
-      return;
-    }
-    const doc = entry.document;
-    const fullDoc = { ...frontmatter, ...doc, children: doc.children ?? [] };
-    // The entry's own text, so only the patched keys are re-spelled.
-    const text = await formatSerialize(entry.formatName, fullDoc, {
-      mode: "roundtrip",
-      source: entry.rawText,
-    });
-    markLocalWrite(path, text);
-    await platform.writeFile(path, text);
-    entries.set(path, { ...entry, frontmatter, rawText: text });
+      return next;
+    };
+    entries.set(path, await saveEntry(path, entry, patched));
   };
 
   return {

@@ -83,6 +83,7 @@ import { runActiveReported, runReported } from "../commands/run-reported";
 import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
 import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
+import { collectionKeyOfPath, PAGES_COLLECTION } from "../content/content-collections";
 import { componentTagClash } from "./components";
 import { closeDeletedTabs } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
@@ -2351,6 +2352,8 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
     await settleRename(from, to, moved);
     return moved;
   }
+  // Read before the move: afterwards nothing answers to the old name.
+  const repoint = await planEntryRepoint(from);
   markLocalMutation(from, to);
   let report: RenameResult;
   try {
@@ -2369,7 +2372,24 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
   }
   rekeyTabs(from, to);
   await settleRename(from, to, report);
+  // Asked once the rename has landed, and not waited on: the caller reports the rename now.
+  void repoint?.(to);
   return report;
+}
+
+/** What to offer the entries that name `from`, when it is a collection entry that others name. */
+async function planEntryRepoint(from: string): Promise<((to: string) => Promise<void>) | null> {
+  const collection = collectionKeyOfPath(from);
+  if (collection === null || collection === PAGES_COLLECTION) {
+    return null;
+  }
+  try {
+    // Dynamic: the reference reader imports the grid modules, which import this one.
+    const { planRepoint } = await import("../content/referrers");
+    return await planRepoint(from);
+  } catch {
+    return null; // Unreadable collections must not stop a rename.
+  }
 }
 
 /** Re-key the open tab of `from`, and of everything inside it when it is a folder, to `to`. */

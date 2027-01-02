@@ -357,6 +357,13 @@ function buildContext(
       return resolveContextPointer(pointer, resolveOpts);
     },
   };
+  if (sectionKey === "content" && entryKey !== null) {
+    context.confirmFieldChange = async (path, to) => {
+      // Dynamic: the entry reader imports the grid modules, which import this one.
+      const { confirmFieldChange } = await import("../content/field-data");
+      return confirmFieldChange(entryKey, path, to);
+    };
+  }
   if (isFunction(platform.setSecrets)) {
     context.commitSecret = async (key: string, value: string) => {
       const envName = deriveSecretEnvName(sectionKey, entryKey, key);

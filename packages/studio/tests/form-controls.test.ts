@@ -497,6 +497,63 @@ describe("editing a field", () => {
   });
 });
 
+// ─── Order, and fields that entries hold values for ──────────────────────────
+
+describe("the order of fields", () => {
+  const three = () => ({
+    properties: {
+      a: { type: "string" },
+      b: { properties: { x: { type: "string" }, y: { type: "string" } }, type: "object" },
+      c: { type: "string" },
+    },
+    required: ["c"],
+    type: "object",
+  });
+
+  test("the arrows move a field and a sub-field, and stop at the ends", async () => {
+    const m = await mountBuilder(three());
+    pointer(part(fieldPart(m, "c", "field-up"), "control"), "click");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["a", "c", "b"]);
+    pointer(part(fieldPart(m, "a", "field-down"), "control"), "click");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["c", "a", "b"]);
+    pointer(part(nestedPart(m, "b", "y", "field-up"), "control"), "click");
+    await m.settle();
+    const { properties: subFields } = objectSchema(schemaOf(m).properties.b);
+    expect(Object.keys(subFields)).toEqual(["y", "x"]);
+    expect(part(fieldPart(m, "c", "field-up"), "control").hasAttribute("disabled")).toBe(true);
+    expect(part(fieldPart(m, "b", "field-down"), "control").hasAttribute("disabled")).toBe(true);
+    expect(schemaOf(m).required).toEqual(["c"]);
+  });
+
+  test("a rename or delete the person turns down leaves the schema alone", async () => {
+    const asked: [string[], string | null][] = [];
+    let answer = false;
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: async (path, to) => {
+        asked.push([path, to]);
+        return answer;
+      },
+    };
+    const m = await mountBuilder(three(), { ctx });
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    pointer(part(nestedPart(m, "b", "x", "field-delete"), "control"), "click");
+    await m.settle();
+    expect(m.patches).toEqual([]);
+    answer = true;
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["title", "b", "c"]);
+    expect(asked).toEqual([
+      [["a"], "title"],
+      [["b", "x"], null],
+      [["a"], "title"],
+    ]);
+  });
+});
+
 // ─── References ──────────────────────────────────────────────────────────────
 
 describe("reference fields", () => {

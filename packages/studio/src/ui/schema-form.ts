@@ -137,6 +137,11 @@ export interface SchemaFormContext {
    * instead of the value.
    */
   commitSecret?: ((key: string, value: string) => string | Promise<string>) | undefined;
+  /**
+   * Asked before a field of the schema being built is renamed or removed (`to` is then `null`).
+   * Answering `false` leaves the schema as it is. Given only where the schema has entries.
+   */
+  confirmFieldChange?: ((path: string[], to: string | null) => Promise<boolean>) | undefined;
 }
 
 /** Arguments passed to a registered form control. */
@@ -587,6 +592,13 @@ function createController(): FormController {
   const heldText = (prop: string): string =>
     value[prop] === undefined ? "" : JSON.stringify(value[prop]);
 
+  /** A list cell's value as stored, to tell whether it has changed under a draft. */
+  const heldCell = (field: string, row: string, cell: string): string => {
+    const plan = plans.get(field);
+    const held = plan ? cellRows(plan)[Number(row)]?.[cell] : undefined;
+    return held === undefined ? "" : JSON.stringify(held);
+  };
+
   const derive = (): SchemaFormFieldView[] => {
     plans.clear();
     const fields = deriveFields(schema, value, opts, ctx, plans);
@@ -596,6 +608,18 @@ function createController(): FormController {
         row.value = draft.text;
         row.error = "Not saved: this is not valid JSON.";
         row.invalid = true;
+      }
+      // A cell of a list row that holds an object or a list is typed as JSON, the same way.
+      for (const [index, item] of row.rows.entries()) {
+        for (const cell of item.cells) {
+          const held = unparsed.get(draftKey(cell.id));
+          cell.invalid = held?.over === heldCell(row.key, cell.row, cell.key);
+          if (held && cell.invalid) {
+            cell.value = held.text;
+            row.error = `Not saved: “${cell.label}” in row ${index + 1} is not valid JSON.`;
+            row.invalid = true;
+          }
+        }
       }
     }
     return fields;
@@ -774,7 +798,10 @@ function createController(): FormController {
       if (refusedNumber(badInput)) {
         return;
       }
-      now(`${field}/${row}/${cell}`, () => writeCell(field, row, cell, raw));
+      now(`${field}/${row}/${cell}`, () => {
+        writeCell(field, row, cell, raw);
+        holdBadCell(field, row, cell, raw);
+      });
     },
     editCellText: (field: string, row: string, cell: string, raw: string) => {
       later(`${field}/${row}/${cell}`, INPUT_DEBOUNCE, () => writeCell(field, row, cell, raw));
@@ -797,6 +824,13 @@ function createController(): FormController {
         return;
       }
       dropCellTimers(field);
+      // Rows are named by position, so a held draft would move to the row that takes this one's.
+      const cells = draftKey(`${field}/`);
+      for (const key of unparsed.keys()) {
+        if (key.startsWith(cells)) {
+          unparsed.delete(key);
+        }
+      }
       const idx = Number(row);
       patchRows(
         plan,
@@ -805,6 +839,25 @@ function createController(): FormController {
       opts.rerender?.();
     },
   };
+
+  /** Keep text a JSON cell was left holding that does not parse, and say so; drop it once it does. */
+  function holdBadCell(field: string, row: string, cell: string, raw: string): void {
+    const type = plans.get(field)?.itemProps?.[cell]?.type;
+    if (type !== "object" && type !== "array") {
+      return;
+    }
+    const key = draftKey(`${field}/${row}/${cell}`);
+    try {
+      JSON.parse(raw.trim() || "null");
+      if (!unparsed.delete(key)) {
+        return;
+      }
+    } catch {
+      unparsed.set(key, { over: heldCell(field, row, cell), text: raw });
+    }
+    surface.update({ fields: derive() });
+    paintControls();
+  }
 
   function writeCell(field: string, row: string, cell: string, next: JsonValue | undefined): void {
     const plan = plans.get(field);

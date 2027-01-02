@@ -59,6 +59,8 @@ export interface SchemaBuilderActions {
   setTarget: (key: string, value: string) => void;
   setRequired: (key: string, required: boolean) => void;
   removeField: (key: string) => void;
+  moveField: (key: string, step: number) => void;
+  moveNested: (parent: string, key: string, step: number) => void;
   renameNested: (parent: string, key: string, value: string) => void;
   setNestedType: (parent: string, key: string, value: string) => void;
   setNestedFormat: (parent: string, key: string, value: string) => void;
