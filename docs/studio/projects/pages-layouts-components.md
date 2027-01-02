@@ -93,6 +93,7 @@ Every delete, rename and convert confirmation carries that same count, so you ca
 
 - **Deleting** a file tells you how many references stop resolving, and that the files holding them stay exactly where they are. Only the references break.
 - **Renaming** a file tells you how many references will be **updated automatically**. Studio rewrites them across the project, in pages, layouts, components, the project file, and the front matter of content entries. For a component it renames the element tag to match the new filename too.
+- **Unsaved changes** go with the file. If the file you are deleting is open with changes you have not saved, the confirmation says so, and deleting closes the tab.
 
 Renaming a **folder** counts too. If a content collection's `source` points at the folder you are moving, the project file follows it, and so does a file named by the project file's `copy` map, which lists the extra files a build copies into the output. The copy map's destinations are paths inside the built site, so those are left alone: moving a file in your project does not move where the build puts it.
 

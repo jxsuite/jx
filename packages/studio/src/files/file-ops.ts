@@ -27,6 +27,7 @@ import { IMAGE_MODE, imageEditorDirty, saveImage } from "../media/image-editor";
 import { canvasModeOfTab } from "../canvas/canvas-surface";
 import { loadMediaUsages } from "./media-usage";
 import { liveSiteWarning } from "./store-files";
+import { unsavedLostLine } from "./deleted-tabs";
 import { showConfirmDialog } from "../ui/layers";
 import { locateDocument } from "../services/code-services";
 import { errorMessage } from "@jxsuite/schema/parse";
@@ -627,6 +628,7 @@ export async function confirmFileDelete(file: { name: string; path: string }): P
   const question = sentences(
     `Delete ${file.name}? This cannot be undone.`,
     liveSiteWarning(file.path, "delete"),
+    unsavedLostLine([file.path]),
   );
   // `showDialog`'s generic widens to unknown through the confirm wrapper; the dialog only ever
   // Resolves true/false, and Boolean() is the narrowing that says so without a cast.

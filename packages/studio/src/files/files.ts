@@ -83,6 +83,7 @@ import { runActiveReported, runReported } from "../commands/run-reported";
 import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
 import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
+import { closeDeletedTabs } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
@@ -2440,6 +2441,7 @@ async function deleteFile(
     markLocalMutation(entry.path);
     // Naming what it removes, once the host serves the contract (`project-state.md` §5).
     await deletePath(entry.path);
+    closeDeletedTabs(entry.path);
     invalidateUsages();
     forgetCut(entry.path);
     const delPath = entry.path.replaceAll("\\", "/");
