@@ -19,6 +19,7 @@ import type { MockPlatformState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { convertToComponent } from "../src/editor/convert-to-component";
 import { componentRegistry } from "../src/files/components";
+import { setProjectState } from "../src/store";
 import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { initLayers } from "../src/ui/layers";
 import { activeTab } from "../src/workspace/workspace";
@@ -431,6 +432,34 @@ describe("what the selection reads from the page", () => {
     });
     const written = platformState.files.get("components/site-section.jxn") ?? "";
     expect(parseJxn(written)).toMatchObject({ state: { heading: "Brunch" } });
+  });
+
+  test("a project formula needs nothing passed in", async () => {
+    setProjectState({
+      dirs: new Map(),
+      expanded: new Set(),
+      isSiteProject: true,
+      name: "Blog",
+      projectConfig: {
+        state: { money: { $expression: { operator: "??" }, parameters: ["n"] }, site: "x" },
+      },
+      projectDirs: [],
+      projectRoot: ".",
+      searchQuery: "",
+      selectedPath: null,
+    });
+    tab = resetWorkspaceWithTab({
+      children: [{ tagName: "p", textContent: "${state.money(2)}" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    const done = convertToComponent();
+    await flush();
+    confirmDialog();
+    await done;
+    await flush();
+    expect(children()[0]).toEqual({ tagName: "site-p" });
+    setProjectState(null);
   });
 
   test("a function read refuses the conversion and says why", async () => {

@@ -67,7 +67,6 @@ export function convertibleSelection(): { path: JxPath; node: JxMutableNode } | 
 
 /** What the selection reads from the page, or `null` with the reason said when it cannot leave it. */
 function inputsOf(subject: { path: JxPath; node: JxMutableNode }): ComponentInputs | null {
-  /* SAFETY: a document is parsed JSON, and this round trip hands the walk exactly that. */
   const projectEntries = projectState?.projectConfig?.state ?? {};
   /* SAFETY: a document node and the state beside it are parsed JSON, which is all the walk reads. */
   const inputs = componentInputs(jsonClone(subject.node) as JsonValue, {

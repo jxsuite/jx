@@ -82,6 +82,14 @@ describe("componentInputs", () => {
     expect(inputs(node).blocked).toEqual(["count", "a handler kept in another file"]);
   });
 
+  test("reads a body written as a list of lines", () => {
+    const node = {
+      onclick: { $prototype: "Function", body: ["const n = 1;", "state.count += n;"] },
+      tagName: "button",
+    };
+    expect(inputs(node).blocked).toEqual(["count"]);
+  });
+
   test("treats a setting named like a handler as a setting, and quoted words as words", () => {
     const node = {
       $props: { online: { $ref: "#/state/count" } },
