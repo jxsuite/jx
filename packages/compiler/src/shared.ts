@@ -69,6 +69,7 @@ import {
   isNamedFormulaDef,
   isNodeObject,
   isNonNullObject,
+  isPrivateStateKey,
   isNumber,
   isPrototypeDef,
   isPureTypeDef,
@@ -4001,6 +4002,18 @@ export function slotHelperSource(): string {
 export const LIT_PART_GUARD = "<!---->";
 
 /**
+ * Whether a light instance's slot groups are bracketed (compiler.md §8.1): its element has to
+ * recover the given children, on upgrade for a live one and on a later property write for a
+ * finished one that declares a public `state` key.
+ */
+export function keepsSlotBrackets(def: JxElement, isStatic: boolean): boolean {
+  return (
+    definitionHasSlot(def.children) &&
+    (!isStatic || Object.keys(def.state ?? {}).some((key) => !isPrivateStateKey(key)))
+  );
+}
+
+/**
  * Whether a definition's tree draws a `<slot>` anywhere a render can reach: `children`, a
  * `$switch`'s `cases`, or a repeater's `map` (a whole-children repeater included).
  *
@@ -5171,6 +5184,7 @@ export function renderStaticNode(
  *   form, since there is no page stylesheet to append a class rule to from here.
  * - `data-jx-props` when the instance is not static, so the props survive the element's re-render
  *   on upgrade (compiler.md §4.4); `data-jx-static` / `data-jx-prerendered` by the same predicate.
+ *   Slot groups are bracketed by `keepsSlotBrackets`.
  *
  * Termination: a frame equal to one already on the path — same tag, same props — is the instance
  * rendering itself, and a path at the cap is recursion that never settled. Both are the author's
@@ -5250,7 +5264,7 @@ function renderComponentInstance(
       `<link rel="stylesheet" href="${componentStylesheetHref(tag)}">` +
       `${renderInner(def, instanceScope, null, nested)}</template>${light}`;
   } else {
-    slotId = !isStatic && definitionHasSlot(def.children) ? nextSlotId(context) : null;
+    slotId = keepsSlotBrackets(def, isStatic) ? nextSlotId(context) : null;
     const fill = createSlotFill(children, scope, renderChild, slotId);
     innerHTML = renderInner(def, instanceScope, fill, nested);
   }

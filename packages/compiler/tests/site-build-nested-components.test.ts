@@ -91,7 +91,7 @@ describe("buildSite — a component instance inside another component's children
 
   it("expands the slotted instance, as before", () => {
     expect(bodyOf(TMP)).toContain(
-      "<div><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip></div>",
+      "<div><!--jx-slot 1 --><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip><!--/jx-slot 1--></div>",
     );
   });
 
@@ -105,9 +105,9 @@ describe("buildSite — a component instance inside another component's children
     expect(bodyOf(TMP)).toBe(
       "<div>" +
         "<inner-chip data-jx-static><span>[PAGE-LEVEL]</span></inner-chip>" +
-        "<outer-box data-jx-static><h2>Outer</h2>" +
+        '<outer-box data-jx-slots="1" data-jx-static><h2>Outer</h2>' +
         "<inner-chip data-jx-static><span>[NESTED]</span></inner-chip>" +
-        "<div><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip></div>" +
+        "<div><!--jx-slot 1 --><inner-chip data-jx-static><span>[SLOTTED]</span></inner-chip><!--/jx-slot 1--></div>" +
         "</outer-box></div>",
     );
   });
