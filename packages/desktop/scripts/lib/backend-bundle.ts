@@ -148,9 +148,9 @@ export function stageAddon(outdir: string, from = ADDON_DIR): string[] {
 }
 
 /**
- * Static data `@jxsuite/create` and `@jxsuite/starters` read relative to their own location: each
- * is a file or directory staged beside the backend bundle, `from` relative to `packages/desktop`
- * and `to` relative to the directory `index.js` is in.
+ * Static data the inlined modules read at run time: each is a file or directory staged beside the
+ * backend bundle, `from` relative to `packages/desktop` and `to` relative to the directory
+ * `index.js` is in.
  */
 export const BACKEND_DATA: readonly { from: string; to: string }[] = [
   { from: "../create/template", to: "template" },
@@ -165,7 +165,6 @@ export const BACKEND_DATA: readonly { from: string; to: string }[] = [
     "package.json",
     "schema.json",
     "project-schema.json",
-    "class-schema.json",
     "extension-manifest.schema.json",
     "schemas",
   ].map((name) => ({ from: `../schema/${name}`, to: `node_modules/@jxsuite/schema/${name}` })),

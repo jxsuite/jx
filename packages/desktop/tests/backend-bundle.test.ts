@@ -150,8 +150,17 @@ describe("staging and failure", () => {
     const outdir = mkdtempSync(join(tmpdir(), "jx-backend-schema-"));
     try {
       const { entry } = await bundleBackend(outdir, { stageModules: false });
-      const core = createRequire(entry).resolve("@jxsuite/schema/schema.json");
-      expect(core).toBe(join(realpathSync(outdir), "node_modules/@jxsuite/schema/schema.json"));
+      const require = createRequire(entry);
+      for (const file of [
+        "schema.json",
+        "schemas/project.core.schema.json",
+        "schemas/project.fields.schema.json",
+        "schemas/document.paths.schema.json",
+      ]) {
+        expect(require.resolve(`@jxsuite/schema/${file}`)).toBe(
+          join(realpathSync(outdir), "node_modules/@jxsuite/schema", file),
+        );
+      }
     } finally {
       rmSync(outdir, { force: true, recursive: true });
     }
