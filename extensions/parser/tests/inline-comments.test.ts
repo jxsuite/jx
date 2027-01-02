@@ -40,7 +40,7 @@ describe("a comment in a block whose words were edited", () => {
     ["after the edit", "Hello <!-- c --> big world.", "Hello", "Howdy"],
     ["at the end", "Hello big world. <!-- c -->", "Hello", "Howdy"],
     ["at the start", "<!-- c --> Hello big world.", "world", "moon"],
-    ["in a heading", "## Title <!-- c -->", "Title", "Heading"],
+    ["in a heading", "## A longer title <!-- c -->", "longer", "better"],
     ["in a list item", "- one <!-- c -->\n- two", "two", "three"],
     ["on its own line in a list", "- one\n  <!-- c -->\n- two", "one", "first"],
     ["in a quote", "> quoted <!-- c --> words here", "words", "text"],
@@ -70,17 +70,17 @@ describe("a comment in a block whose words were edited", () => {
   });
 
   test("is not taken from a block that holds the same one", () => {
-    const saved = changed("First <!-- T --> here.\n\nSecond <!-- T --> there.\n", (blocks) => {
-      blocks[0] = p("First  edited.");
+    const saved = changed("First <!-- T --> is here.\n\nSecond <!-- T --> there.\n", (blocks) => {
+      blocks[0] = p("First  is edited.");
     });
-    expect(saved).toBe("First <!-- T --> edited.\n\nSecond <!-- T --> there.\n");
+    expect(saved).toBe("First <!-- T --> is edited.\n\nSecond <!-- T --> there.\n");
   });
 
   test("stays when a block is added above and its own is edited", () => {
-    const saved = changed("One <!-- c --> two.\n", (blocks) => {
-      blocks.splice(0, 1, p("New"), p("One  three."));
+    const saved = changed("One <!-- c --> two words.\n", (blocks) => {
+      blocks.splice(0, 1, p("New"), p("One  three words."));
     });
-    expect(saved).toBe("New\n\nOne <!-- c --> three.\n");
+    expect(saved).toBe("New\n\nOne <!-- c --> three words.\n");
   });
 
   test("stays with one half of a block split in two", () => {
@@ -88,13 +88,6 @@ describe("a comment in a block whose words were edited", () => {
       blocks.splice(0, 1, p("One two"), p("three four."));
     });
     expect(saved).toBe("One two<!-- c -->\n\nthree four.\n");
-  });
-
-  test("goes to the end of a block rewritten whole", () => {
-    const saved = changed("Old words <!-- c -->\n", (blocks) => {
-      blocks[0] = p("Entirely different");
-    });
-    expect(saved).toBe("Entirely different<!-- c -->\n");
   });
 
   test("is found again by the next save", () => {
@@ -116,5 +109,63 @@ describe("a comment whose block is gone", () => {
       blocks.splice(0, 2, p("Beta three."));
     });
     expect(saved).toBe("Beta three.\n");
+  });
+});
+
+describe("a comment whose place is in doubt", () => {
+  test.each([
+    ["replaced", "The price is ten dollars <!-- c -->.", "The sale is over, see you."],
+    ["mostly rewritten", "Old words <!-- c -->", "Entirely different"],
+  ])("is left out of a block %s", (_name, source, put) => {
+    const saved = changed(`${source}\n`, (blocks) => {
+      blocks[0] = p(put);
+    });
+    expect(saved).toBe(`${put}\n`);
+  });
+
+  test("is not given to a block like the deleted one", () => {
+    const source = "Intro.\n\nThe price is ten <!-- c --> dollars.\n\nThe cost is five dollars.\n";
+    const saved = changed(source, (blocks) => {
+      blocks.splice(1, 2, p("The price is five dollars."));
+    });
+    expect(saved).toBe("Intro.\n\nThe price is five dollars.\n");
+  });
+
+  test("does not move to another item when its own goes", () => {
+    const source = "- red apple <!-- r -->\n- green pear\n- blue plum\n";
+    const saved = changed(source, (blocks) => {
+      // SAFETY: the one block of this source is a list of three items.
+      const list = blocks[0] as Node;
+      const [first = {}, second = {}] = list.children ?? [];
+      list.children = [second, { textContent: "ripe plum" }, first];
+    });
+    expect(saved).not.toContain("<!-- r -->green");
+  });
+
+  test("is not doubled when the block it was in moved", () => {
+    const source = "## is fox <!-- c -->\n\nfox runs the\n";
+    const saved = changed(source, (blocks) => {
+      blocks.splice(1, 1);
+      blocks.unshift(p("fox runs red"));
+    });
+    expect(saved.split("<!-- c -->")).toHaveLength(2);
+  });
+
+  test("of the same text as one in code is still the one lost", () => {
+    const source = "Use `<!-- x -->` like <!-- x --> this is how we go now.\n";
+    expect(typed(source, "now.", "soon.")).toBe(source.replace("now.", "soon."));
+  });
+
+  test("does not stall a save when it cannot go back", () => {
+    const source = `${Array.from({ length: 300 }, (_, i) => `Word${i} alpha <!-- a${i}\nb --> beta gamma.`).join("\n\n")}\n`;
+    const started = performance.now();
+    changed(source, (blocks) => {
+      for (const [index, block] of blocks.entries()) {
+        // SAFETY: every block of this source is a paragraph node.
+        const heading = { ...(block as Node), tagName: "h2" };
+        blocks[index] = heading;
+      }
+    });
+    expect(performance.now() - started).toBeLessThan(15_000);
   });
 });

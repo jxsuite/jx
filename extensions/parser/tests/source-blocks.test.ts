@@ -38,7 +38,7 @@ describe("a block nobody edited keeps its author's text", () => {
   });
 
   test("writes an edited block from the document, not from the source", () => {
-    const source = "Hello </span> world.\n";
+    const source = "Hello <!-- note --> world.\n";
     const doc = { children: [{ tagName: "p", textContent: "Goodbye." }] };
     expect(serializeJxMarkdown(doc, { source })).toBe("Goodbye.\n");
   });

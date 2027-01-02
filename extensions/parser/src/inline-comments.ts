@@ -1,7 +1,7 @@
 /**
  * A comment inside a block that was edited has no Jx node and no unchanged source block to come
- * back with. The words it stood between are looked for in what is about to be saved, and it goes
- * back beside them.
+ * back with. It goes back into the block that plainly is still that block, beside the words it
+ * stood between. Where that is in doubt it is left out: a comment in the wrong place misleads.
  *
  * @docs framework/site/jx-markdown
  */
@@ -17,9 +17,9 @@ const WORD = /^[\p{L}\p{N}]/u;
 /** The marks a line opens with to say what block it is in. No comment stands by them. */
 const MARKERS = /^[ \t]*(?:(?:>|[-*+](?=\s)|#{1,6}(?=\s)|\d+[.)](?=\s))[ \t]*)+/gm;
 
-/** The share of a block's words that must survive for it to still be that block. */
-const SAME_BLOCK = 0.4;
-/** Past this many token pairs a stretch is not compared, and its comments are left out. */
+/** The share of words two blocks must have in common to be the same block, edited. */
+const SAME_BLOCK = 0.5;
+/** Past this many comparisons the blocks or words are not matched, and comments are left out. */
 const LIMIT = 4_000_000;
 
 interface Token {
@@ -29,7 +29,10 @@ interface Token {
 }
 
 function tokens(source: string, from: number, to: number): Token[] {
-  const text = source.slice(from, to).replaceAll(MARKERS, (marks) => " ".repeat(marks.length));
+  const text = source
+    .slice(from, to)
+    .replaceAll(COMMENT, (comment) => comment.replaceAll(/[^\n]/g, " "))
+    .replaceAll(MARKERS, (marks) => " ".repeat(marks.length));
   return Array.from(text.matchAll(TOKEN), ({ 0: word, index }) => ({
     end: from + index + word.length,
     start: from + index,
@@ -85,63 +88,143 @@ function matches(before: Token[], after: Token[]): (number | undefined)[] {
   return pairs;
 }
 
-/** The blocks between two that did not change, in the source and in the body. */
-interface Stretch {
-  sources: Chunk[];
-  blocks: Chunk[];
+const wordsOf = (markdown: string) =>
+  tokens(markdown, 0, markdown.length).flatMap(({ text }) => (WORD.test(text) ? [text] : []));
+
+/** The share of two blocks' words that both hold. */
+function likeness(one: string[], other: string[]): number {
+  const left = new Map<string, number>();
+  for (const word of one) {
+    left.set(word, (left.get(word) ?? 0) + 1);
+  }
+  let shared = 0;
+  for (const word of other) {
+    const count = left.get(word) ?? 0;
+    if (count > 0) {
+      left.set(word, count - 1);
+      shared += 1;
+    }
+  }
+  return (2 * shared) / Math.max(1, one.length + other.length);
 }
 
-/** `keys` is what each source block would read as in the body, had nobody edited it. */
-function stretches(sources: Chunk[], keys: string[], blocks: Chunk[]): Stretch[] {
-  const pairs = align(
-    keys,
-    blocks.map(({ text }) => text),
-  );
-  const out: Stretch[] = [];
+/** The index of the one best score, or none when two tie or none is good enough. */
+function best(scores: number[]): number | undefined {
+  let top = SAME_BLOCK;
+  for (const score of scores) {
+    top = Math.max(top, score);
+  }
+  const at = scores.indexOf(top);
+  return at === -1 || scores.includes(top, at + 1) ? undefined : at;
+}
+
+/**
+ * Which edited block each block between two unchanged ones became. As many on each side are taken
+ * in order; otherwise each must be the other's one closest.
+ */
+function pairEdited(sources: string[], blocks: string[]): (number | undefined)[] {
+  const one = sources.map((text) => wordsOf(text));
+  const other = blocks.map((text) => wordsOf(text));
+  if (one.length === other.length) {
+    return one.map((words, i) => (likeness(words, other[i] ?? []) >= SAME_BLOCK ? i : undefined));
+  }
+  if (one.length * other.length > LIMIT / 100) {
+    return [];
+  }
+  const scores = one.map((words) => other.map((block) => likeness(words, block)));
+  return scores.map((row, i) => {
+    const at = best(row);
+    return at !== undefined && best(scores.map((each) => each[at] ?? 0)) === i ? at : undefined;
+  });
+}
+
+/** A block split in several is all of them: they are taken as one run of the body. */
+function joined(body: string, source: string, blocks: Chunk[]): Chunk | undefined {
+  const [first, last] = [blocks[0], blocks.at(-1)];
+  if (!first || !last) {
+    return undefined;
+  }
+  const text = body.slice(first.from, last.to);
+  return likeness(wordsOf(source), wordsOf(text)) >= SAME_BLOCK
+    ? { from: first.from, text, to: last.to }
+    : undefined;
+}
+
+/** For each source block, the body block it now is. `keys` is what it would read unedited. */
+function pairBlocks(
+  body: string,
+  sources: Chunk[],
+  keys: string[],
+  blocks: Chunk[],
+): (Chunk | undefined)[] {
+  const texts = blocks.map(({ text }) => text);
+  const same = align(keys, texts);
+  const out: (Chunk | undefined)[] = [];
   let from = 0;
   let next = 0;
   for (let i = 0; i <= sources.length; i++) {
-    const pair = i === sources.length ? blocks.length : pairs[i];
-    if (pair === undefined || (i < sources.length && keys[i] !== blocks[pair]?.text)) {
+    const pair = i === sources.length ? blocks.length : same[i];
+    if (pair === undefined || (i < sources.length && keys[i] !== texts[pair])) {
       continue;
     }
-    out.push({ blocks: blocks.slice(next, pair), sources: sources.slice(from, i) });
-    if (i < sources.length) {
-      out.push({ blocks: [blocks[pair]!], sources: [sources[i]!] });
+    const old = sources[from];
+    if (old && i - from === 1 && pair - next > 1) {
+      out[from] = joined(body, old.text, blocks.slice(next, pair));
+    } else {
+      const edited = pairEdited(
+        sources.slice(from, i).map(({ text }) => text),
+        texts.slice(next, pair),
+      );
+      for (const [k, at] of edited.entries()) {
+        out[from + k] = at === undefined ? undefined : blocks[next + at];
+      }
     }
+    out[i] = blocks[pair];
     from = i + 1;
     next = pair + 1;
   }
   return out;
 }
 
-/** A stretch's words, and which of the body's each of the source's still is. */
-function compare(source: string, body: string, { sources, blocks }: Stretch) {
-  const before: Token[] = [];
-  const chunkOf: number[] = [];
-  for (const [index, { from, to }] of sources.entries()) {
-    const found = commentsIn(source, from, to);
-    const kept = tokens(source, from, to).filter(
-      (token) => !found.some((c) => token.start >= c.from && token.end <= c.to),
-    );
-    before.push(...kept);
-    chunkOf.push(...kept.map(() => index));
-  }
-  const after = blocks.flatMap(({ from, to }) => tokens(body, from, to));
-  return { after, before, chunkOf, pairs: matches(before, after) };
-}
+const lineOf = (source: string, at: number) => source.lastIndexOf("\n", at - 1) + 1;
 
 /** Whether only indentation and quote marks stand before a comment on its line, and nothing after. */
 function ownLine(source: string, { from, to }: Chunk): string | null {
-  const prefix = source.slice(source.lastIndexOf("\n", from - 1) + 1, from);
+  const prefix = source.slice(lineOf(source, from), from);
   const end = source.indexOf("\n", to);
   const rest = source.slice(to, end === -1 ? source.length : end);
   return /^[ \t>]*$/.test(prefix) && rest.trim() === "" ? prefix : null;
 }
 
+/**
+ * Whether most words of the comment's own line are still there. A comment alone on its line speaks
+ * for the line above or below.
+ */
+function lineKept(
+  source: string,
+  comment: Chunk,
+  before: Token[],
+  pairs: (number | undefined)[],
+): boolean {
+  const own = ownLine(source, comment) === null ? lineOf(source, comment.from) : null;
+  const above = before.findLast((token) => token.end <= comment.from);
+  const below = before.find((token) => token.start >= comment.to);
+  const lines =
+    own === null
+      ? [above, below].flatMap((token) => (token ? [lineOf(source, token.start)] : []))
+      : [own];
+  return lines.some((line) => {
+    const words = before.flatMap((token, i) =>
+      WORD.test(token.text) && lineOf(source, token.start) === line ? [i] : [],
+    );
+    return words.filter((i) => pairs[i] !== undefined).length * 2 > words.length;
+  });
+}
+
 /** The spaces, as the writer spells them, that start at `from` or end at `to`. */
-const spacesFrom = (body: string, from: number) => /^(?:&#x20;| )*/.exec(body.slice(from))![0];
-const spacesTo = (body: string, to: number) => /(?:&#x20;| )*$/.exec(body.slice(0, to))![0];
+const spacesFrom = (body: string, from: number) =>
+  /^(?:&#x20;| )*/.exec(body.slice(from))?.[0] ?? "";
+const spacesTo = (body: string, to: number) => /(?:&#x20;| )*$/.exec(body.slice(0, to))?.[0] ?? "";
 
 /**
  * The comment written in place of the spaces at `at`, which are shared out to its two sides as the
@@ -151,101 +234,117 @@ function among(source: string, { text, from, to }: Chunk, at: number, spaces: st
   const n = spaces.match(/&#x20;| /g)?.length ?? 0;
   const before = /\s/.test(source[from - 1] ?? "");
   const after = /\s/.test(source[to] ?? "");
-  const lead = before === after ? Math.ceil(n / 2) : before ? n : 0;
+  const even = Math.ceil(n / 2);
+  const lead = before === after ? even : before ? n : 0;
   return { at, length: spaces.length, text: `${" ".repeat(lead)}${text}${" ".repeat(n - lead)}` };
 }
 
-/** Where a comment goes: beside the token before it, else the token after it. */
-function beside(
-  source: string,
-  comment: Chunk,
-  body: string,
-  previous: Token | undefined,
-  next: Token | undefined,
-): Swap {
+/** Where a comment may go in its block, likeliest first. */
+function places(source: string, body: string, comment: Chunk, chunk: Chunk, block: Chunk): Swap[] {
+  const before = tokens(source, chunk.from, chunk.to);
+  const after = tokens(body, block.from, block.to);
+  const pairs = matches(before, after);
+  if (!lineKept(source, comment, before, pairs)) {
+    return [];
+  }
+  const split = before.filter((token) => token.start < comment.from).length;
+  const previous = before.findLastIndex((_, i) => i < split && pairs[i] !== undefined);
+  const next = before.findIndex((_, i) => i >= split && pairs[i] !== undefined);
+  const left = after[pairs[previous] ?? -1];
+  const right = after[pairs[next] ?? -1];
   const prefix = ownLine(source, comment);
-  if (prefix !== null) {
-    if (previous) {
-      const end = body.indexOf("\n", previous.end);
-      return { at: end === -1 ? body.length : end, length: 0, text: `\n${prefix}${comment.text}` };
-    }
-    const at = body.lastIndexOf("\n", next!.start - 1) + 1;
-    return { at, length: 0, text: `${prefix}${comment.text}\n` };
+  const { text } = comment;
+  const out: Swap[] = [];
+  if (prefix !== null && left) {
+    const end = body.indexOf("\n", left.end);
+    out.push({ at: end === -1 ? body.length : end, length: 0, text: `\n${prefix}${text}` });
+  } else if (prefix !== null && right) {
+    out.push({ at: lineOf(body, right.start), length: 0, text: `${prefix}${text}\n` });
+  } else if (left) {
+    out.push(among(source, comment, left.end, spacesFrom(body, left.end)));
+  } else if (right) {
+    const spaces = spacesTo(body, right.start);
+    out.push(among(source, comment, right.start - spaces.length, spaces));
   }
-  if (previous) {
-    return among(source, comment, previous.end, spacesFrom(body, previous.end));
-  }
-  const spaces = spacesTo(body, next!.start);
-  return among(source, comment, next!.start - spaces.length, spaces);
-}
-
-function atEnd(source: string, comment: Chunk, body: string, { to }: Chunk): Swap {
-  const prefix = ownLine(source, comment);
-  if (prefix !== null) {
-    return { at: to, length: 0, text: `\n${prefix}${comment.text}` };
-  }
-  const spaces = spacesTo(body, to);
-  return among(source, comment, to - spaces.length, spaces);
-}
-
-/** The place a comment most likely belongs, and the end of its block to fall back on. */
-function places(
-  source: string,
-  body: string,
-  comment: Chunk,
-  { sources, blocks }: Stretch,
-  { after, before, chunkOf, pairs }: ReturnType<typeof compare>,
-): Swap[] {
-  const own = sources.findIndex(({ from, to }) => comment.from >= from && comment.to <= to);
-  const words = before.flatMap((token, i) =>
-    chunkOf[i] === own && WORD.test(token.text) ? [i] : [],
+  const spaces = spacesTo(body, block.to);
+  out.push(
+    prefix === null
+      ? among(source, comment, block.to - spaces.length, spaces)
+      : { at: block.to, length: 0, text: `\n${prefix}${text}` },
   );
-  const survived = words.filter((i) => pairs[i] !== undefined).length;
-  let target = blocks[own];
-  if (words.length > 0 && survived >= words.length * SAME_BLOCK) {
-    const cut = before.findIndex((token) => token.start >= comment.to);
-    const split = cut === -1 ? before.length : cut;
-    const kept = (i: number) => chunkOf[i] === own && pairs[i] !== undefined;
-    const previous = before.findLastIndex((_, i) => i < split && kept(i));
-    const next = before.findIndex((_, i) => i >= split && kept(i));
-    const left = previous === -1 ? undefined : after[pairs[previous]!];
-    const right = next === -1 ? undefined : after[pairs[next]!];
-    // A comment that opened its block stays ahead of the words it led.
-    const leads = chunkOf[split - 1] !== own;
-    const anchor = (leads ? right : left) ?? right ?? left;
-    if (anchor) {
-      target = blocks.find(({ from, to }) => anchor.start >= from && anchor.end <= to);
-      const first = beside(source, comment, body, anchor === left ? left : undefined, right);
-      return target ? [first, atEnd(source, comment, body, target)] : [first];
+  return out;
+}
+
+const within = (one: Chunk, { from, to }: Chunk) => one.from >= from && one.to <= to;
+
+/** What a save knows of both texts once it has paired their blocks. */
+interface Save {
+  body: string;
+  source: string;
+  rewrite: SourceBlockTools["rewrite"];
+  comments: Chunk[];
+  /** How many of each comment text the body is short of, and the ones it holds. */
+  spare: Map<string, number>;
+  held: Chunk[];
+  sources: Chunk[];
+  unedited: string[];
+  blocks: Chunk[];
+  pairs: (Chunk | undefined)[];
+}
+
+/** One of several blocks that write alike was added or removed, and which is unknown. */
+function inDoubt({ sources, unedited, blocks }: Save, index: number): boolean {
+  const written = unedited[index];
+  const alike = sources.filter((_, i) => unedited[i] === written);
+  const texts = new Set(alike.map(({ text }) => text));
+  const standing = blocks.filter(({ text }) => text === written || texts.has(text)).length;
+  return texts.size > 1 && standing > 0 && standing !== alike.length;
+}
+
+/** The insertions that put lost comments back, each reading right in its own block. */
+function goingBack(save: Save): Swap[] {
+  const { body, source, rewrite, comments, spare, held, sources, pairs } = save;
+  const read = new Map<Chunk, string>();
+  const found: Swap[] = [];
+  const fitting = (block: Chunk, reading: string, swaps: Swap[]) =>
+    swaps.find(
+      (swap) =>
+        rewrite(applySwaps(block.text, [{ ...swap, at: swap.at - block.from }])) === reading,
+    );
+  let index = 0;
+  for (const comment of comments) {
+    while (index < sources.length - 1 && comment.from >= (sources[index]?.to ?? 0)) {
+      index += 1;
+    }
+    const chunk = sources[index];
+    const block = pairs[index];
+    const left = spare.get(comment.text) ?? 0;
+    if (!chunk || !block || left <= 0 || !within(comment, chunk)) {
+      continue;
+    }
+    // A comment its block still holds is not lost, whichever other one is.
+    const kept = heldBy(held, block, comment.text);
+    if (kept !== -1) {
+      held.splice(kept, 1);
+      continue;
+    }
+    if (inDoubt(save, index)) {
+      continue;
+    }
+    const reading = read.get(block) ?? rewrite(block.text);
+    read.set(block, reading);
+    const fits = fitting(block, reading, places(source, body, comment, chunk, block));
+    if (fits) {
+      found.push(fits);
+      spare.set(comment.text, left - 1);
     }
   }
-  // A block rewritten whole keeps its comment, as long as none was added or removed around it.
-  return target && blocks.length === sources.length ? [atEnd(source, comment, body, target)] : [];
+  return found;
 }
 
-const commentsIn = (source: string, from: number, to: number) =>
-  Array.from(source.slice(from, to).matchAll(COMMENT), ({ 0: text, index }) => ({
-    from: from + index,
-    text,
-    to: from + index + text.length,
-  }));
-
-const count = (list: readonly string[], one: (item: string) => boolean) =>
-  list.filter((item) => one(item)).length;
-
-/** The comments of a stretch's source that its body no longer holds. */
-function lostFrom(comments: Chunk[], body: string, { sources, blocks }: Stretch): Chunk[] {
-  const there = blocks.flatMap(({ from, to }) => commentsIn(body, from, to).map((c) => c.text));
-  return comments
-    .filter((comment) => sources.some(({ from, to }) => comment.from >= from && comment.to <= to))
-    .filter((comment) => {
-      const at = there.indexOf(comment.text);
-      if (at !== -1) {
-        there.splice(at, 1);
-      }
-      return at === -1;
-    });
-}
+/** Where `block` holds a comment of this text, among those the body holds. */
+const heldBy = (held: Chunk[], block: Chunk, text: string) =>
+  held.findIndex((one) => one.text === text && within(one, block));
 
 /**
  * `body` with each comment of `sourceBody` it lost put back beside the words it stood by.
@@ -263,56 +362,41 @@ export function keepInlineComments(
     return body;
   }
   const root = parse(source);
+  const written = parse(body);
+  // Each comment the body still holds accounts for one of the source's, wherever it moved to.
+  const there = new Map<string, number>();
+  const held = commentsOf(body, written);
+  for (const { text } of held) {
+    there.set(text, (there.get(text) ?? 0) + 1);
+  }
   const comments = commentsOf(source, root);
-  const there: string[] = body.match(COMMENT) ?? [];
-  if (
-    comments.every(
-      ({ text }) =>
-        count(there, (one) => one === text) >=
-        count(
-          comments.map((c) => c.text),
-          (one) => one === text,
-        ),
-    )
-  ) {
+  const spare = new Map<string, number>();
+  for (const { text } of comments) {
+    spare.set(text, (spare.get(text) ?? 0) + 1);
+  }
+  for (const [text, count] of spare) {
+    spare.set(text, count - (there.get(text) ?? 0));
+  }
+  if ([...spare.values()].every((count) => count <= 0)) {
     return body;
   }
   const sources = chunks(source, root.children ?? []);
-  const written = sources.map(({ text }) => rewrite(text));
-  const blocks = chunks(body, parse(body).children ?? []);
-  const texts = blocks.map(({ text }) => text);
-  const present = new Set(texts);
-  const keys = sources.map(({ text }, i) => (present.has(text) ? text : written[i]!));
-  const found: Swap[][] = [];
-  for (const stretch of stretches(sources, keys, blocks)) {
-    const lost = lostFrom(comments, body, stretch);
-    if (lost.length === 0 || stretch.blocks.length === 0) {
-      continue;
-    }
-    const words = compare(source, body, stretch);
-    for (const comment of lost) {
-      const own = sources.findIndex(({ from, to }) => comment.from >= from && comment.to <= to);
-      const alike = sources.filter((_, i) => written[i] === written[own]).map(({ text }) => text);
-      // One of several blocks that write alike was added or removed, and which is unknown.
-      if (
-        new Set(alike).size > 1 &&
-        alike.length !== count(texts, (text) => text === written[own] || alike.includes(text))
-      ) {
-        continue;
-      }
-      const swaps = places(source, body, comment, stretch, words);
-      if (swaps.length > 0) {
-        found.push(swaps);
-      }
-    }
-  }
-  const safe = readingSame(
+  const blocks = chunks(body, written.children ?? []);
+  const unedited = sources.map(({ text }) => rewrite(text));
+  const present = new Set(blocks.map(({ text }) => text));
+  const keys = sources.map(({ text }, i) => (present.has(text) ? text : (unedited[i] ?? "")));
+  const pairs = pairBlocks(body, sources, keys, blocks);
+  const found = goingBack({
     body,
-    found.map(([first]) => first!),
+    source,
     rewrite,
-  );
-  const others = found.flatMap(([first, second]) =>
-    second && !safe.includes(first!) ? [second] : [],
-  );
-  return applySwaps(body, [...safe, ...readingSame(body, others, rewrite, safe)]);
+    comments,
+    spare,
+    held,
+    sources,
+    unedited,
+    blocks,
+    pairs,
+  });
+  return applySwaps(body, readingSame(body, found, rewrite));
 }
