@@ -3072,15 +3072,47 @@ function inertValue<Value>(resolved: Value): Value | string {
 }
 
 /**
- * The text a resolved template text child stands for, or `null` when the result is not text: a
- * string, number or boolean is substituted, while `null`, `undefined` and an object keep the
- * template, as `textContent`'s fallback does (compiler.md §2.2).
+ * What a resolved template text child becomes, or `null` to keep the template (compiler.md §2.2). A
+ * string, number or boolean is substituted, and `null` and `undefined` keep the template, as
+ * `textContent`'s fallback does.
  *
- * @param {JxScope[string]} value
- * @returns {string | null}
+ * Any other value keeps it too, outside a row or when the template names only state. One that names
+ * the row of an expanded list cannot be kept, because the page's module has no row to read: an
+ * array is spliced in (spec.md §8.4), and anything else is written as `textContent` writes it.
+ *
+ * @param {string} template
+ * @param {JxScope[string]} value - What the template evaluated to
+ * @param {JxScope} scope - Holds `$map` inside a row, and only there
+ * @returns {(JxElement | string)[] | null}
  */
-function textChildValue(value: JxScope[string]): string | null {
-  return isString(value) || isNumber(value) || isBoolean(value) ? String(value) : null;
+function textChildren(
+  template: string,
+  value: JxScope[string],
+  scope: JxScope,
+): (JxElement | string)[] | null {
+  // The result is data, so a `${` in it is not a template.
+  if (isString(value) || isNumber(value) || isBoolean(value)) {
+    return markLiteral([String(value)]);
+  }
+  if (
+    value === null ||
+    value === undefined ||
+    !isNonNullObject(scope.$map) ||
+    !namesRow(templateBody(template))
+  ) {
+    return null;
+  }
+  if (Array.isArray(value)) {
+    /* SAFETY: a child template that yields an array stands for the children it splices in, which
+       are content: `markLiteral` keeps every template in them text. */
+    return markLiteral(value as (JxElement | string)[]);
+  }
+  try {
+    return markLiteral([`${value}`]);
+  } catch {
+    // A symbol, or an object with no usable `toString`, has no text to write.
+    return [];
+  }
 }
 
 /**
@@ -3103,13 +3135,11 @@ function expandMapTemplate(template: JxElement, scope: JxScope): JxElement {
     if (k === "children" && Array.isArray(template.children)) {
       node.children = template.children.flatMap((child) => {
         if (isString(child)) {
-          const row = isTemplateString(child) ? evaluateMapTemplate(child, scope) : null;
-          if (row?.absent) {
-            return [];
+          if (!isTemplateString(child)) {
+            return [child];
           }
-          const text = row ? textChildValue(row.value) : null;
-          // The text is data, so a `${` in it is not a template (compiler.md §2.2).
-          return text === null ? [child] : markLiteral([text]);
+          const row = evaluateMapTemplate(child, scope);
+          return row.absent ? [] : (textChildren(child, row.value, scope) ?? [child]);
         }
         return [expandMapTemplate(child, scope)];
       });
@@ -3246,6 +3276,13 @@ function namesRow(body: string): boolean {
   return named;
 }
 
+/** The function body a template string is compiled as: its one expression, or the whole text. */
+function templateBody(template: string): string {
+  return isSingleExpression(template)
+    ? `return (${template.slice(2, -1)})`
+    : `return \`${template}\``;
+}
+
 /**
  * Evaluate a template string in the context of a mapped array item. Exposes `item`, `index`,
  * `state`, and `$map` as local variables.
@@ -3259,7 +3296,7 @@ function namesRow(body: string): boolean {
  * @returns The value (null when the expression throws) and whether the row lacks it
  */
 function evaluateMapTemplate(str: string, scope: JxScope): RowRead {
-  const body = isSingleExpression(str) ? `return (${str.slice(2, -1)})` : `return \`${str}\``;
+  const body = templateBody(str);
   try {
     /* SAFETY: `new Function` compiles exactly the four named parameters, and its body returns one
        expression's value, which may be any scope value. */
@@ -3393,18 +3430,17 @@ function resolveDocTemplates(
           i += resolvedNodes.length;
           continue;
         }
-        const resolvedText = textChildValue(resolved);
-        if (resolvedText !== null) {
-          // The text is data, so a `${` in it is not a template (compiler.md §2.2).
-          const parts = markLiteral([resolvedText]);
+        const parts = textChildren(child, resolved, scope);
+        if (parts !== null) {
           node.children.splice(i, 1, ...parts);
           i += parts.length;
           continue;
         }
       }
       // Array pseudo-element among siblings: expand its items in place, on the same rule as the
-      // Whole-children branch above. An empty expansion removes the member and nothing else.
-      if (isMappedArray(child)) {
+      // Whole-children branch above. An empty expansion removes the member and nothing else. A list
+      // Held in spliced content is data, as the rest of that content is.
+      if (isMappedArray(child) && !isLiteralNode(child)) {
         const expanded = expandMappedArrayStatic(child, scope, buildResolved);
         if (expanded) {
           node.children.splice(i, 1, ...expanded);
