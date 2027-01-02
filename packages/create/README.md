@@ -14,7 +14,7 @@ The library half publishes **raw TypeScript**: every `exports` target is a `.ts`
 bun create @jxsuite <directory> [--template <id>] [--yes]
 ```
 
-The first argument that is not part of `--template` is the destination directory; it is required (a bare invocation prints usage and exits 1). `--template <id>` and `--template=<id>` are both accepted. `--yes` (or `-y`) asks nothing and takes every default, and is required when input is not a terminal: without it the CLI exits 1 there. No other flag is recognized. An unrecognized one is taken as the destination.
+The first argument that is not part of `--template` is the destination directory; it is required (a bare invocation prints usage and exits 1). `--template <id>` and `--template=<id>` are both accepted. `--yes` (or `-y`) asks nothing and takes every default, and is required when input is not a terminal: without it the CLI exits 1 there. `--help` (or `-h`) prints the usage line. An unrecognized option, a second positional argument or `--template` without a value is refused with exit code 1, as is a destination that already holds something. Ctrl+C or Ctrl+D at a prompt exits 130 and writes nothing. A production URL typed without a scheme gets `https://`.
 
 Without `--yes`, everything except the destination is asked interactively. The prompts, in order:
 

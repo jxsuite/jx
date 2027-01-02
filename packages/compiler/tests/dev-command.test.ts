@@ -66,6 +66,7 @@ describe("resolveDevEntry", () => {
     try {
       mkdirSync(join(empty, "node_modules"), { recursive: true });
       writeFileSync(join(empty, "package.json"), "{}", "utf8");
+      writeFileSync(join(empty, "project.json"), "{}", "utf8");
       expect(() => resolveDevEntry(empty)).toThrow("Add it to devDependencies");
     } finally {
       rmSync(empty, { force: true, recursive: true });

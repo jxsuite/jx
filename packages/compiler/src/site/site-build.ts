@@ -350,6 +350,13 @@ export async function buildSite(
   // ── 1. Load project configuration ──────────────────────────────────────────
   log("Loading project.json...");
   const { config: projectConfig } = loadProjectConfig(projectRoot);
+  // Caught here by name: the pages would otherwise each fail with only "Invalid URL".
+  if (projectConfig.url && !URL.canParse(projectConfig.url)) {
+    throw new Error(
+      `The url in ${basename(projectFilePath(projectRoot))} is "${projectConfig.url}", which is ` +
+        `not a full web address. Write it with its scheme, as "https://example.com", or leave it empty.`,
+    );
+  }
   /* A reactive style declaration the built page lacks is warned once, after the routes, naming the
      files it was built into. Anything an earlier compile in this process left is not this build's. */
   takeDroppedReactiveStyles();

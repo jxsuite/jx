@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
+import { missingServerMessage } from "./server-command.ts";
 
 /**
  * Resolve the project's `@jxsuite/server/dev` entry module.
@@ -27,10 +28,7 @@ export function resolveDevEntry(projectRoot: string): string {
     const projectRequire = createRequire(join(projectRoot, "package.json"));
     return projectRequire.resolve("@jxsuite/server/dev");
   } catch {
-    throw new Error(
-      `@jxsuite/server is not installed in ${projectRoot}. ` +
-        `Add it to devDependencies (e.g. \`bun add -d @jxsuite/server\`) and retry.`,
-    );
+    throw new Error(missingServerMessage(projectRoot));
   }
 }
 

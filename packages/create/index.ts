@@ -8,6 +8,7 @@
  * a file under `node_modules`, so a bin that names this source crashes wherever Node is installed.
  */
 
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { basename, resolve } from "node:path";
@@ -20,9 +21,20 @@ import type { TemplateId } from "./templates";
 
 // The first non-flag arg is the destination; --template <id> selects a starter (skips the prompt);
 // --yes takes the default for everything else.
-const { dest, template: templateFlag, yes = false } = parseCliArgs(process.argv.slice(2));
-if (!dest) {
-  console.error("Usage: bun create @jxsuite <directory> [--template <id>] [--yes]");
+const {
+  dest,
+  template: templateFlag,
+  yes = false,
+  help,
+  error: argsError,
+} = parseCliArgs(process.argv.slice(2));
+const USAGE = "Usage: bun create @jxsuite <directory> [--template <id>] [--yes]";
+if (help) {
+  console.log(USAGE);
+  process.exit(0);
+}
+if (argsError !== undefined || !dest) {
+  console.error(argsError === undefined ? USAGE : `${argsError}\n${USAGE}`);
   process.exit(1);
 }
 
@@ -38,6 +50,37 @@ if (!yes && !stdin.isTTY) {
 const destPath = resolve(dest);
 const dirName = basename(destPath);
 
+// Said before the questions rather than after all of them have been answered.
+if (
+  existsSync(destPath) &&
+  !(statSync(destPath).isDirectory() && readdirSync(destPath).length === 0)
+) {
+  console.error(
+    `${destPath} already exists and is not an empty folder, so nothing was written. Pick another name.`,
+  );
+  process.exit(1);
+}
+
+/** The production URL as typed, with `https://` added to a bare domain; blank when it is no URL. */
+function siteUrl(typed: string): string {
+  const text = typed.trim();
+  if (!text) {
+    return "";
+  }
+  const url = /^https?:\/\//iu.test(text) ? text : `https://${text}`;
+  if (URL.canParse(url)) {
+    return url;
+  }
+  console.log(
+    `"${text}" is not a web address, so the default is used. Edit \`url\` in project.jxn.`,
+  );
+  return "";
+}
+
+/** A path as a shell takes it in `cd`. */
+const shellPath = (path: string) =>
+  /^[\w./~@-]+$/u.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`;
+
 // The interactive flow runs inside an async function rather than via top-level await: when a test
 // Pulls this entry in with a dynamic import(), Bun's test runtime drops the continuation after a
 // Top-level await (it never resumes on Windows), leaving the prompts and generate step unexecuted.
@@ -50,7 +93,7 @@ async function main() {
 
   const name = (await ask(`Project name (${dirName}): `)) || dirName;
   const description = await ask("Description: ");
-  const url = await ask("Production URL (https://example.com): ");
+  const url = siteUrl(await ask("Production URL (https://example.com): "));
 
   const starters = listStarters();
   const templates = listTemplates();
@@ -109,11 +152,20 @@ Deployment adapter:
 Project created at ${destPath}
 
 Next steps:
-  cd ${dest}
+  cd ${shellPath(dest!)}
   bun install
   bun run dev
 `);
 }
 
 // oxlint-disable-next-line unicorn/prefer-top-level-await
-export const ready = main();
+export const ready = main().catch((error: Error) => {
+  // Ctrl+C or Ctrl+D at a question.
+  if (error.name === "AbortError") {
+    console.error("\nCancelled. Nothing was written.");
+    process.exit(130);
+  } else {
+    console.error(`Could not create the project: ${error.message}`);
+    process.exit(1);
+  }
+});

@@ -31,3 +31,23 @@ describe("parseCliArgs", () => {
     expect(parseCliArgs(["my-site", "-y"])).toEqual({ dest: "my-site", yes: true });
   });
 });
+
+describe("parseCliArgs, on arguments it cannot read", () => {
+  test("refuses an option there is not, rather than making it the directory", () => {
+    expect(parseCliArgs(["--yess", "my-site"]).error).toBe("Unknown option: --yess");
+    expect(parseCliArgs(["my-site", "--tempalte", "blog"]).error).toBe(
+      "Unknown option: --tempalte",
+    );
+  });
+
+  test("refuses a second directory and a --template with no value", () => {
+    expect(parseCliArgs(["my", "site"]).error).toContain("Unexpected argument: site");
+    expect(parseCliArgs(["my-site", "--template"]).error).toBe("--template needs a template id");
+    expect(parseCliArgs(["--template", "--yes", "x"]).error).toBe("--template needs a template id");
+  });
+
+  test("reads --help and -h", () => {
+    expect(parseCliArgs(["--help"])).toEqual({ help: true });
+    expect(parseCliArgs(["-h"])).toEqual({ help: true });
+  });
+});

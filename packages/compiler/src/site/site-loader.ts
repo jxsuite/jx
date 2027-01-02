@@ -83,7 +83,10 @@ export function loadProjectConfig(projectRoot: string) {
   const configPath = projectFilePath(projectRoot);
 
   if (!existsSync(configPath)) {
-    throw new Error(`No project.jxn or project.json in ${projectRoot}`);
+    throw new Error(
+      `No project.jxn or project.json in ${projectRoot}. Run the command in your project folder ` +
+        `or give it that folder's path. \`bun create @jxsuite <folder>\` makes a new project.`,
+    );
   }
 
   let raw: ProjectConfig;

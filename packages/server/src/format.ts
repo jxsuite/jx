@@ -248,6 +248,10 @@ export async function runFormat(
 ): Promise<number> {
   const args = parseFormatArgs(argv);
   if (!args) {
+    const unknown = argv.find(
+      (arg) => arg.startsWith("-") && arg !== "--check" && arg !== "--root",
+    );
+    print(`Unknown option: ${unknown}`);
     print("Usage: jx format [paths…] [--check]");
     return 2;
   }
