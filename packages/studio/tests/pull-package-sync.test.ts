@@ -579,6 +579,38 @@ describe("autoSyncProjectOnOpen", () => {
     expect(statusMessages).toContain("Syncing project…");
   });
 
+  test("says how many commits the open brought into the branch", async () => {
+    let pulled = false;
+    installMockPlatform(
+      {
+        gitPull: async () => {
+          pulled = true;
+        },
+        gitStatus: async () => gitStatusOf(pulled ? { ahead: 2 } : { ahead: 1, behind: 2 }),
+      },
+      { "package.json": PKG_HEAD },
+    );
+    await autoSyncProjectOnOpen();
+    expect(statusMessages).toContain(
+      "Brought 2 new commits from the remote into main. Push to send your own commits up.",
+    );
+  });
+
+  test("says nothing when the pull left the branch behind", async () => {
+    installMockPlatform(
+      { gitStatus: async () => gitStatusOf({ behind: 2 }) },
+      { "package.json": PKG_HEAD },
+    );
+    await autoSyncProjectOnOpen();
+    expect(statusMessages.some((m) => m.startsWith("Brought"))).toBe(false);
+  });
+
+  test("says nothing about commits when there were none to bring", async () => {
+    installMockPlatform({ gitStatus: async () => gitStatusOf() }, { "package.json": PKG_HEAD });
+    await autoSyncProjectOnOpen();
+    expect(statusMessages.some((m) => m.startsWith("Brought"))).toBe(false);
+  });
+
   test("swallows pull failures and reports them as a status message", async () => {
     installMockPlatform({
       gitPull: async () => {
