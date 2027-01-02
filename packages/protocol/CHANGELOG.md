@@ -1,5 +1,14 @@
 # Changelog
 
+## [8.3.2](https://github.com/jxsuite/jx/compare/protocol-v8.3.1...protocol-v8.3.2) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.0.0
+
 ## [8.3.1](https://github.com/jxsuite/jx/compare/protocol-v8.3.0...protocol-v8.3.1) (2027-01-01)
 
 

@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.86-draft\
+**Version:** 0.18.90-draft\
 **Status:** Partial\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -2847,6 +2847,10 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.90-draft** (2027-01-02) — The empty space below the Files tree takes a drop again, and lights while it would (§9.1.1).
+- **0.18.89-draft** (2027-01-02) — §8.2.5: an in-app drag stays with the parent over a canvas, and Esc or a release over nothing applies nothing.
+- **0.18.88-draft** (2027-01-02) — A collection's own page binds the collection's title and image fields, and the Languages panel lists only files that can be translated.
+- **0.18.87-draft** (2027-01-02) — The block action bar's Insert list leaves out objects and lists (§6.9).
 - **0.18.86-draft** (2027-01-01) — The Data panel keeps the definition hint on an expression that declares parameters, as it does on functions and assignments.
 - **0.18.85-draft** (2027-01-01) — An entry's form gives a field to each key its collection does not declare.
 - **0.18.84-draft** (2027-01-01) — Edit Text (F2) puts a caret in the selected block.
@@ -3230,4 +3234,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.86-draft_
+_`@jxsuite/studio` Specification v0.18.90-draft_
