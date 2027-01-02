@@ -3748,8 +3748,8 @@ function expandComponents(
     };
     const isStatic = !hasLive && !isLiveComponent(tagName, def, liveTags);
     const { children } = node;
-    /* Light mode places the children by slot name (spec.md §8.5). A live instance whose definition
-       has a slot is stamped and its groups bracketed, so its element recovers them on upgrade. */
+    /* Light mode places the children by slot name (spec.md §8.5), bracketing the groups where the
+       element may have to recover them (`keepsSlotBrackets`). */
     const slotId = !shadow && keepsSlotBrackets(def, isStatic) ? nextSlotId(context) : null;
     const slotContent = shadow
       ? joinChildren(
