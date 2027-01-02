@@ -2234,6 +2234,68 @@ describe("a page whose template is gone", () => {
   });
 });
 
+describe("a default template that is gone", () => {
+  test("is listed as missing under Default", async () => {
+    setupSitePage();
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { defaults: { layout: "./layouts/gone.json" } },
+    });
+    await draw({ tagName: "div" });
+    await flush();
+    await draw({ tagName: "div" });
+    await flush();
+    const drawn = await draw({ tagName: "div" });
+    expect(section(drawn.host, "layout")!.textContent).toContain("(missing)");
+  });
+});
+
+describe("a template that cannot be checked", () => {
+  /** The read fails, and `listing` answers for the folders. */
+  async function judged(listing: (dir: string) => Promise<DirEntry[]>): Promise<string> {
+    installMockPlatform({
+      listDirectory: listing,
+      readFile: async () => {
+        throw new Error("network");
+      },
+    });
+    resetStudioState({ isSiteProject: true, projectConfig: {} });
+    resetWorkspaceWithTab(undefined, { documentPath: "pages/about.json" });
+    const doc = { $layout: "./layouts/deep/frame.json", tagName: "div" };
+    await draw(doc);
+    await flush(8);
+    await draw(doc);
+    await flush(8);
+    const drawn = await draw(doc);
+    return section(drawn.host, "layout")!.textContent;
+  }
+  const entry = (name: string, path: string, type: DirEntry["type"]): DirEntry => ({
+    name,
+    path,
+    type,
+  });
+
+  test("is not called missing when a folder cannot be listed", async () => {
+    const text = await judged(async () => {
+      throw new Error("offline");
+    });
+    expect(text).not.toContain("does not exist");
+  });
+
+  test("is not called missing when every step of its path is there", async () => {
+    const text = await judged(async (dir) => {
+      if (dir === ".") {
+        return [entry("layouts", "layouts", "directory")];
+      }
+      if (dir === "layouts") {
+        return [entry("deep", "layouts/deep", "directory")];
+      }
+      return [entry("frame.json", "layouts/deep/frame.json", "file")];
+    });
+    expect(text).not.toContain("does not exist");
+  });
+});
+
 describe("a template open on its own", () => {
   test("has no Title or Language to set", async () => {
     setupSitePage("layouts/frame.json");
@@ -2276,6 +2338,27 @@ describe("language", () => {
     resetStudioState({ isSiteProject: true, projectConfig: { i18n: { locales: ["en", "fr"] } } });
     const drawn = await draw({ $lang: "de", tagName: "div" });
     expect(control(section(drawn.host, "page")!, "lang").value).toBe("de");
+  });
+
+  test("its dot removes the language", async () => {
+    setupSitePage();
+    const drawn = await draw({ $lang: "fr", tagName: "div" });
+    clearRow(section(drawn.host, "page")!, "lang");
+    expect(drawn.doc.$lang).toBeUndefined();
+  });
+
+  test("an edit elsewhere on a Markdown page keeps its language", () => {
+    const tab = resetWorkspaceWithTab(undefined, { documentPath: "pages/about.md" });
+    tab.doc.mode = "content";
+    tab.doc.content.frontmatter = { $lang: "fr", title: "About" };
+    applyContentMutation(
+      tab,
+      () => {},
+      (d) => {
+        d.title = "Us";
+      },
+    );
+    expect(tab.doc.content.frontmatter).toEqual({ $lang: "fr", title: "Us" });
   });
 
   test("on a Markdown page it is a frontmatter key", () => {

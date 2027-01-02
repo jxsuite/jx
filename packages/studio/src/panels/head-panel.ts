@@ -1757,8 +1757,10 @@ function layoutSection(
   const row = blankRow("__layout", "layout", "Template");
   row.kind = "select";
   row.isSet = current !== undefined;
+  /* The default can be the one that is gone, and then there is no name of the page's own to mark. */
+  const fallback = defaultLabel ? `Default (${defaultLabel})` : "Default";
   row.options = [
-    { label: defaultLabel ? `Default (${defaultLabel})` : "Default", value: "__default__" },
+    { label: missing && !current ? `${fallback} (missing)` : fallback, value: "__default__" },
     { label: "None", value: "__none__" },
     ...entries.map((l) => ({ label: l.name, value: l.path })),
     ...(missing && current
