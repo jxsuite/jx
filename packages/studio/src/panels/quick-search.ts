@@ -1040,15 +1040,6 @@ function focusInput(): void {
   }, 0);
 }
 
-/**
- * Project the palette's state onto the document's scope.
- *
- * The rows and the highlight are separate fields on purpose: a key moves `activeId` and nothing
- * else, while `rows` changes only when the query or the mode does and the keyed list reconciles.
- * The kit's `jx-listbox` is handed that one id as `active` and its sidecar is the single writer of
- * every `jx-option`'s `selected` — so the highlight costs one attribute write on the list rather
- * than a per-row comparison, and the row a reader hears is the row the field named.
- */
 /** The heading over the list, whether or not it is shown. */
 function sectionLabel(mode: PaletteMode, cut: { drawn: number; of: number } | null): string {
   if (_pending) {
@@ -1063,6 +1054,15 @@ function sectionLabel(mode: PaletteMode, cut: { drawn: number; of: number } | nu
   return mode === "commands" ? "Recently used" : "Recently opened";
 }
 
+/**
+ * Project the palette's state onto the document's scope.
+ *
+ * The rows and the highlight are separate fields on purpose: a key moves `activeId` and nothing
+ * else, while `rows` changes only when the query or the mode does and the keyed list reconciles.
+ * The kit's `jx-listbox` is handed that one id as `active` and its sidecar is the single writer of
+ * every `jx-option`'s `selected` — so the highlight costs one attribute write on the list rather
+ * than a per-row comparison, and the row a reader hears is the row the field named.
+ */
 function renderOverlay() {
   const state = scope();
   if (!_mount) {
