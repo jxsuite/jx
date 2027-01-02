@@ -722,7 +722,10 @@ function emitElementModuleText(
   const mayBeFinished = isComponentFullyStatic(doc);
   /* A later property write draws such an instance from scratch, except under a `<slot>`: the
      finished markup has no brackets to recover the given children from, so it stays. */
-  const mayRedraw = mayBeFinished && bridgedKeys.length > 0 && !definitionHasSlot(doc.children);
+  const mayRedraw =
+    mayBeFinished &&
+    bridgedKeys.length > 0 &&
+    !(shadow === null && definitionHasSlot(doc.children));
   /* An inherited project formula is in the scope and not in the element's interface (spec.md
      §13.4): it is bridged only on an instance that was given a prop of that name. */
   const inheritedKeys = bridgedKeys.filter((key) => inherited.includes(key));
@@ -1152,8 +1155,10 @@ function emitElementModuleText(
 
   /* Read before the property bridge installs its accessors, which would count as supplied. */
   if (mayBeFinished) {
+    /* Own properties only: the attributes a finished host carries are the build's own writing, a
+       root attribute named after a prop included. */
     const supplied =
-      bridgedKeys.length > 0 ? ` && !__jxBridged.some((k) => ${PROP_SUPPLY_HELPER}(this, k))` : "";
+      bridgedKeys.length > 0 ? " && !__jxBridged.some((k) => Object.hasOwn(this, k))" : "";
     lines.push(`    if (_first) this.#finished = this.hasAttribute('data-jx-static')${supplied};`);
   }
 

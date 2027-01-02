@@ -2529,3 +2529,29 @@ describe("compileClient: a lit template writes one style attribute", () => {
     }
   });
 });
+
+describe("a finished instance drawn into a lit region (compiler.md §4.4)", () => {
+  test("keeps its static stamp, except a shadow one, whose module has to draw it", () => {
+    const { files } = compileClient({
+      children: [
+        { $static: true, innerHTML: "<b>Apple</b>", tagName: "x-card" },
+        {
+          $static: true,
+          innerHTML: '<template shadowrootmode="open"><b>Pear</b></template>',
+          tagName: "x-shade",
+        },
+        {
+          $prototype: "Array",
+          items: { $ref: "#/state/rows" },
+          map: { tagName: "p", textContent: "row" },
+        },
+      ],
+      state: { rows: [1] },
+      tagName: "div",
+    });
+    const code = files.map((file) => file.content).join("\n");
+
+    expect(code).toContain("<x-card data-jx-static>");
+    expect(code).not.toContain("<x-shade data-jx-static>");
+  });
+});

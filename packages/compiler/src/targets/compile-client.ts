@@ -1180,6 +1180,13 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
     }
   }
 
+  /* A finished instance drawn into a lit region carries the stamp it has in the page, or the module
+     the region's tag loads would draw it again from its state defaults (compiler.md §4.4). Not a
+     shadow one: a cloned `<template shadowrootmode>` never becomes a root, so its module draws it. */
+  if (def.$static && !String(def.innerHTML).startsWith("<template shadowrootmode")) {
+    attrs += " data-jx-static";
+  }
+
   /* A row can hold a component instance, whose children its slots redistribute; a child part
      there ends at a guard rather than at a sibling that may move (`LIT_PART_GUARD`). */
   const guard = tag.includes("-") ? LIT_PART_GUARD : "";

@@ -1560,9 +1560,11 @@ describe("compiled element: Request fetch", () => {
 
 describe("compiled element — an instance the build finished (compiler.md §4.4)", () => {
   // A fully static definition loads its module where another instance of it is drawn client-side.
-  const load = async (tag: string, slot: boolean) => {
+  const load = async (tag: string, slot: boolean, shadow = false) => {
     const { files } = await compileElement({
-      attributes: { "data-name": "${state.name}" },
+      ...(shadow && { $shadow: "open" as const }),
+      // Named after a prop, so the attribute the build wrote must not read as a supplied one.
+      attributes: { name: "${state.name}" },
       children: [
         { tagName: "b", textContent: "${state.name}" },
         { tagName: "i", textContent: "${state.price}" },
@@ -1575,7 +1577,7 @@ describe("compiled element — an instance the build finished (compiler.md §4.4
     await import(resolve(TMP, `${tag}.js`));
   };
   const finished = (tag: string) => {
-    win.document.body.innerHTML = `<div><${tag} data-name="Apple" data-jx-static><b>Apple</b><i>3</i></${tag}></div>`;
+    win.document.body.innerHTML = `<div><${tag} name="Apple" data-jx-static><b>Apple</b><i>3</i></${tag}></div>`;
     // SAFETY: happy-dom builds the tag as an HTML element, and the module bridges `price` onto it.
     return rendered(win.document.querySelector(tag), tag) as HTMLElement & { price: number };
   };
@@ -1584,7 +1586,7 @@ describe("compiled element — an instance the build finished (compiler.md §4.4
     await load("ls-kept", false);
     const el = finished("ls-kept");
     expect(el.textContent).toBe("Apple3");
-    expect(el.dataset.name).toBe("Apple");
+    expect(el.getAttribute("name")).toBe("Apple");
 
     const parent = el.parentElement!;
     el.remove();
@@ -1608,6 +1610,14 @@ describe("compiled element — an instance the build finished (compiler.md §4.4
     el.price = 9;
 
     expect(el.textContent).toBe("Apple3");
+  });
+
+  test("a shadow definition with a slot draws a property write", async () => {
+    await load("ls-shadowed", true, true);
+    const el = finished("ls-shadowed");
+    el.price = 9;
+
+    expect(el.shadowRoot?.querySelector("i")?.textContent).toBe("9");
   });
 
   test("an instance that arrives without the stamp draws its defaults", async () => {
