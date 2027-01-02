@@ -439,6 +439,12 @@ describe("the corpus", () => {
       }
       for (const op of ops) {
         const changed = structuredClone(base);
+        // A mapped array is an object, with no list to insert into: the applier refuses it.
+        if (op.op === "insert-child" && isJsonObject(children)) {
+          // SAFETY: a document this suite read, and the operation names a path found in it.
+          expect(() => applyDocOpToDoc(changed as JxMutableNode, op)).toThrow("mapped-array");
+          continue;
+        }
         // SAFETY: a document this suite read, and each operation names a path found in it.
         applyDocOpToDoc(changed as JxMutableNode, op);
         const out = serializeJxn(asDoc(changed), source);
