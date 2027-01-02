@@ -3332,6 +3332,34 @@ describe("iframe canvas inline-edit bridge", () => {
       }
     });
 
+    test("a refused commit on a block of literal markup draws the markup again", async () => {
+      resetWorkspaceWithTab({
+        children: [{ innerHTML: "Hi <em>there</em>", tagName: "p" }],
+        tagName: "div",
+      });
+      const surface = surfaceForPane(PRIMARY_PANE);
+      surface.panels.push(stagePanel({ canvas: await mountReady(), ready: true }));
+      channels[0]!.posts.length = 0;
+      setTransactGate(() => "source-canonical");
+      try {
+        channels[0]!.deliver({
+          children: ["Typed"],
+          gen: 1,
+          kind: "editCommit",
+          path: ["children", 0],
+          textContent: null,
+        });
+        const patches = postsOfKind(channels[0]!, "patch");
+        expect(patches).toHaveLength(1);
+        expect(patches[0]!.forwardOps).toEqual([
+          { key: "innerHTML", op: "set-key", path: ["children", 0], value: "Hi <em>there</em>" },
+        ]);
+      } finally {
+        setTransactGate(null);
+        surface.panels.length = 0;
+      }
+    });
+
     test("an ordinary $props edit posts a patch that names nothing to redraw", async () => {
       // The Inspector's edit: the instance takes the write in place (§4.1).
       await withStage((tab) => {

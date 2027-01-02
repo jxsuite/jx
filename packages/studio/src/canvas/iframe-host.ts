@@ -1740,7 +1740,9 @@ function redrawBlock(state: HostState, path: JxPath): boolean {
   try {
     const before = state.pendingPatches;
     // Whichever key holds the block's content: either one redraws a bound block whole.
-    const key = Array.isArray(node.children) ? "children" : "textContent";
+    // Literal markup is content too (§4.5): sending it as text would blank the block.
+    const textKey = "innerHTML" in node ? "innerHTML" : "textContent";
+    const key = Array.isArray(node.children) ? "children" : textKey;
     postPatchToHosts([{ key, op: "set-key", path, value: cloneValue(node[key]) }], tab.id);
     // Held only when THIS canvas was posted to: another pane's answer never arrives here.
     refusedRedraw =
