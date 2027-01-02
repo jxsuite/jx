@@ -48,6 +48,8 @@ Static detection is a single recursive tree walk — no code execution required.
 
 > **Status: Implemented.** `isDynamic()` in `packages/compiler/src/shared.ts` performs complete recursive analysis.
 
+**A dynamic page may still ship no module.** A page can classify as dynamic and hold nothing for the browser to do: its state is read only by what the build already wrote, so no element carries a binding or a handler, nothing is fetched or constructed, no server function is called and no `$src` module is imported. The client target then writes the prerendered HTML with no module script and emits no module file, since a computed that nothing reads never runs and loading it would only cost the reactivity runtime.
+
 ### 2.2 Text Node Children
 
 > **Status: Implemented.** `isDynamic` in `packages/compiler/src/shared.ts`; `resolveDocTemplates` and `expandMapTemplate` in `packages/compiler/src/site/site-build.ts`; `buildClientNode` and `emitClientModule` in `packages/compiler/src/targets/compile-client.ts`; `packages/compiler/tests/compile-client.test.ts`, `client-text-children.test.ts`, `site-build.test.ts`.

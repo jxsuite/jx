@@ -547,8 +547,9 @@ describe("text that looks like a template", () => {
     expect(visibleText(out)).toContain("link text ${y}");
     expect(out).toContain("diagram of $\u200B{HOME}");
     expect(out).toContain('data-title="Use $\u200B{HOME}"');
-    // Nothing is bound, so the hydration script has no expression to evaluate in a browser.
-    expect(readFileSync(join(root, "dist/kb/a/app.js"), "utf8")).toContain("const bind = {};");
+    // Nothing is bound, so the page loads no script at all.
+    expect(existsSync(join(root, "dist/kb/a/app.js"))).toBe(false);
+    expect(out).not.toContain('<script type="module"');
   });
 });
 
