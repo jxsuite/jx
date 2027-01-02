@@ -65,6 +65,20 @@ describe("links to a page that moves", () => {
     }
   });
 
+  test("follow a folder's catch-all page, and count only pages among its files", () => {
+    const docs = move("pages/docs", "pages/help", ["[...path].json", "notes.txt", "_draft.md"]);
+    expect(linked("/docs/a/b/c", docs)).toBe("/help/a/b/c");
+    expect(linked("/docs/notes", move("pages/docs", "pages/help", ["notes.txt"]))).toBe(
+      "/docs/notes",
+    );
+  });
+
+  test("are not matched under a folder that routes nowhere", () => {
+    expect(pageLinkRest("/[lang]/a", "pages/[lang]", ["a.md"])).toBeNull();
+    expect(pageLinkRest("/_parts/a", "pages/_parts", ["a.md"])).toBeNull();
+    expect(pageLinkRest("/other/a", "pages/blog", ["a.md"])).toBeNull();
+  });
+
   test("keep a percent-encoded link encoded", () => {
     expect(linked("/my%20page", move("pages/my page.md", "pages/our page.md"))).toBe("/our%20page");
   });
