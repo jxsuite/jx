@@ -14,6 +14,8 @@ import { initLayers } from "../src/ui/layers";
 import type { StudioFormat } from "../src/format/format-host";
 import type { GridColumn } from "../src/grid/grid-source";
 
+/** Every value the picker was asked to show, in order. */
+const shown: string[] = [];
 /* The real media picker drags in caches/timers — a stub input keeps the contract observable. It is
    MOUNTED into the island host now rather than returned as a template, which is the seam the picker
    gained when it became a document; the double is what proves this module reaches that seam. */
@@ -23,15 +25,17 @@ void mock.module("../src/ui/media-picker.js", () => ({
     _prop: string,
     value: string,
     onCommit: (val: string) => void,
-  ) =>
-    render(
+  ) => {
+    shown.push(value);
+    return render(
       html`<input
         data-testid="media"
         .value=${value}
         @change=${(e: Event) => onCommit(changedValue(e))}
       />`,
       host,
-    ),
+    );
+  },
 }));
 
 /** The value a change on the stub's own `<input>` carries. */
@@ -192,6 +196,25 @@ describe("openCellValuePopover — reference", () => {
 });
 
 describe("openCellValuePopover — image", () => {
+  test("a pick redraws the picker, so the open panel shows what the cell now holds", async () => {
+    installMockPlatform();
+    await openCellValuePopover({
+      anchor: { bottom: 0, left: 0 },
+      column: col("image"),
+      commit: () => {},
+      value: "/img/a.png",
+    });
+    await flush(3);
+    const input = part(panel()!, "picker-host")!.querySelector<HTMLInputElement>(
+      '[data-testid="media"]',
+    )!;
+    shown.length = 0;
+    input.value = " /img/b.png ";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    // As typed: a redraw that trimmed it would eat the space in a half-typed file name.
+    expect(shown).toEqual([" /img/b.png "]);
+  });
+
   test("the media picker is mounted into the island the document drew", async () => {
     installMockPlatform();
     const commits: unknown[] = [];

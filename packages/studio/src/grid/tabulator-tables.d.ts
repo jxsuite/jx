@@ -32,6 +32,11 @@ declare module "tabulator-tables" {
     getCells: () => CellComponent<Value>[][];
   }
 
+  /** One filter in force, as `dataFiltered` reports it. */
+  export interface ActiveFilter {
+    field?: string;
+  }
+
   export interface ColumnComponent {
     getField: () => string;
     getWidth: () => number;

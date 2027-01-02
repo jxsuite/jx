@@ -15,7 +15,7 @@
  * a blocking modal (studio.md §16.4).
  */
 import { effect, onScopeDispose, reactive, toRaw } from "../reactivity";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
 import { setGridHistoryDelegate } from "../tabs/transact";
 import { onForeignDocumentChange } from "../project-state/foreign";
 import { showConfirmDialog } from "../ui/layers";
@@ -44,6 +44,8 @@ export interface GridControllerState {
   /** Committed rows as last loaded/saved — baselines live here. */
   rows: GridRow[];
   total: number;
+  /** Rows left on screen by the filter boxes, or null before the engine has filtered any. */
+  shown: number | null;
   loading: boolean;
   saving: boolean;
   error: string | null;
@@ -170,6 +172,20 @@ export function getGridController(tab: Tab | null): GridController | null {
   return tab ? (_controllers.get(toRaw(tab)) ?? null) : null;
 }
 
+/**
+ * The grid whose save the standing `grid.save` problem reports. One key holds one such problem, so
+ * only the grid it is about may take it down.
+ */
+let failedSaveTabId: string | null = null;
+
+/** Take the grid save problem down, if it is the given tab's. */
+function settleFailedSave(tabId: string): void {
+  if (failedSaveTabId === tabId) {
+    clearProblems((problem) => problem.key === "grid.save");
+    failedSaveTabId = null;
+  }
+}
+
 /** Create and register the controller for a grid tab. One per tab; lives in the tab's scope. */
 export function createGridController(tab: Tab, source: GridSource): GridController {
   const initial: GridControllerState = {
@@ -180,6 +196,7 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
     query: {},
     rows: [],
     saving: false,
+    shown: null,
     total: 0,
   };
   const state: GridControllerState = reactive(initial);
@@ -385,12 +402,15 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
       const batch = buffer.buildBatch();
       const changeCount = batch.cells.length + batch.inserts.length + batch.deletes.length;
       if (changeCount === 0) {
+        // Undoing or discarding the refused edits settles the problem as much as saving them does.
+        settleFailedSave(tab.id);
         notify.info("No grid changes to save.", { key: "grid.save" });
         return;
       }
       const violations = requiredViolations(batch);
       if (violations) {
         buffer.applyCommitResult(violations);
+        failedSaveTabId = tab.id;
         notify.warn("Required cells are empty — fix the marked rows, then save again.", {
           key: "grid.save",
           source: "Data",
@@ -424,6 +444,7 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
         slow.handle.step(phase);
       }, SAVE_ACTIVITY_DELAY_MS);
       const reportFailure = (message: string, lines: string[]) => {
+        failedSaveTabId = tab.id;
         if (slow.handle) {
           for (const line of lines) {
             slow.handle.log(line);
@@ -473,6 +494,8 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
         const staleCount =
           result.cells.filter((r) => r.stale).length + result.deletes.filter((r) => r.stale).length;
         if (failed === 0) {
+          // The rows the last attempt held back are saved now, so its problem is over.
+          settleFailedSave(tab.id);
           const sentence = `Saved ${okCount} change(s).`;
           if (slow.handle) {
             slow.handle.done(sentence);
@@ -601,6 +624,7 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
     onScopeDispose(() => {
       setGridHistoryDelegate(tab, null);
       _controllers.delete(toRaw(tab));
+      settleFailedSave(tab.id);
       source.dispose?.();
     });
   });

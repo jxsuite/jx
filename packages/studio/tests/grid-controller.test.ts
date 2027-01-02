@@ -436,6 +436,64 @@ describe("save", () => {
     expect(statusCalls.at(-1)).toContain("1 failed");
   });
 
+  test("a save that goes through takes down the problem its failed attempt raised", async () => {
+    installMockPlatform();
+    const { problems } = await import("../src/services/notify");
+    let refuse = true;
+    const source = stubSource({
+      commit: (batch) => ({
+        cells: batch.cells.map((c) => ({ field: c.field, ok: !refuse, rowKey: c.rowKey })),
+        deletes: [],
+        inserts: [],
+      }),
+    });
+    const controller = createGridController(openGridTab(), source);
+    await controller.load();
+    controller.buffer.setCell("a", "title", "X");
+    await controller.save();
+    // The mock records the report without storing it, so the standing problem is put there.
+    problems.push({
+      at: 0,
+      id: "p",
+      key: "grid.save",
+      message: "x",
+      severity: "error",
+      tier: "problem",
+    });
+
+    refuse = false;
+    await controller.save();
+    expect(problems.filter((p) => p.key === "grid.save")).toEqual([]);
+  });
+
+  test("undoing the refused edit and saving takes its problem down", async () => {
+    installMockPlatform();
+    const { problems } = await import("../src/services/notify");
+    const source = stubSource({
+      commit: (batch) => ({
+        cells: batch.cells.map((c) => ({ field: c.field, ok: false, rowKey: c.rowKey })),
+        deletes: [],
+        inserts: [],
+      }),
+    });
+    const controller = createGridController(openGridTab(), source);
+    await controller.load();
+    controller.buffer.setCell("a", "title", "X");
+    await controller.save();
+    problems.push({
+      at: 0,
+      id: "p",
+      key: "grid.save",
+      message: "x",
+      severity: "error",
+      tier: "problem",
+    });
+
+    controller.buffer.undo();
+    await controller.save();
+    expect(problems.filter((p) => p.key === "grid.save")).toEqual([]);
+  });
+
   describe("a save that runs long", () => {
     /** A stand-in clock, typed as the global it replaces. */
     const stubSetTimeout = (

@@ -24,8 +24,8 @@
       "flexShrink": "0"
     },
     "& [part=\"filter\"]": {
-      "width": "200px",
-      "flex": "0 0 auto"
+      "flex": "0 1 200px",
+      "minWidth": "80px"
     },
     "& [part=\"spacer\"]": {
       "flex": "1"
@@ -52,6 +52,7 @@
     },
     "& [part=\"views\"]": {
       "$description": "The applied view's name, which an author may have made long. It ellipses rather than pushing the count off the end, and the `hint` carries the whole of it.",
+      "flexShrink": "0",
       "maxWidth": "160px",
       "overflow": "hidden",
       "textOverflow": "ellipsis",
