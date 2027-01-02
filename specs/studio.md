@@ -604,7 +604,7 @@ Each file row displays:
 
 #### Branch Management
 
-Publish › Branches lists every local branch, and every branch that exists only on a remote under the name a local copy would take (switching to it creates a local branch that tracks the remote one, never a detached HEAD), the current one marked with its ahead/behind, and **Switch** on every other. **Create Branch…** (`git.createBranch`) opens a New Branch dialog (`showPromptDialog`, studio-ui-guidelines.md §8.7) and creates and checks out the branch on confirm. On a host where a branch is a session of its own (`StudioPlatform.gitHosted`, the cloud), a checkout reloads the window into that branch's session, so the button reads **Switch and reload** and the switch is confirmed first. Cloning a repository asks for its URL through the same dialog.
+Publish › Branches lists every local branch, and every branch that exists only on a remote under the name a local copy would take (switching to it creates a local branch that tracks the remote one, never a detached HEAD), the current one marked with its ahead/behind, and **Switch** on every other. **Create Branch…** (`git.createBranch`) opens a New Branch dialog (`showPromptDialog`, studio-ui-guidelines.md §8.7) and creates and checks out the branch on confirm, with each run of spaces in the name turned into a hyphen, because git refuses a space. On a host where a branch is a session of its own (`StudioPlatform.gitHosted`, the cloud), a checkout reloads the window into that branch's session, so the button reads **Switch and reload** and the switch is confirmed first. Cloning a repository asks for its URL through the same dialog.
 
 #### Server Endpoints
 
