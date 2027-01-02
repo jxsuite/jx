@@ -614,7 +614,9 @@ export function syncCanvasOverlayCss(doc: Document): void {
   const style = doc.createElement("style");
   style.id = CANVAS_OVERLAY_STYLE_ID;
   style.textContent = CANVAS_OVERLAY_CSS;
-  doc.head.append(style);
+  /* FIRST in the head, so `jx-canvas-ua` is declared before any layer a page's own CSS names. The
+     earlier a layer is declared the weaker it is, and these rules stand in for the browser's. */
+  doc.head.prepend(style);
 }
 
 /** Id of the injected git-diff change-mark stylesheet. */

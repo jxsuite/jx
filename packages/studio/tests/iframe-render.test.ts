@@ -2073,6 +2073,15 @@ describe("syncCanvasOverlayCss", () => {
     sheet()?.remove();
   });
 
+  test("it goes in ahead of the page's CSS, so a page's own cascade layers beat it", () => {
+    const page = document.createElement("style");
+    page.textContent = "@layer base { a { color: red } }";
+    document.head.append(page);
+    syncCanvasOverlayCss(document);
+    expect(document.head.firstElementChild).toBe(sheet()!);
+    page.remove();
+  });
+
   test("every render of every mode installs it, because every mode de-links", async () => {
     // The invariant this file exists to hold: an attribute renamed without its substitute rule is
     // An overlay that can never be drawn. `setCanvasDelinkPopovers`/`setCanvasDelinkCommands` are
