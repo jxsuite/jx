@@ -31,7 +31,7 @@ A grid's tab has no page settings, so the Inspector's Page tab stays empty there
 - **A content collection**: open it in the **[Content workspace](/docs/studio/projects/browse)** and click **Edit in grid**, or right-click the collection's folder in **Files** and choose **Edit Collection in Grid**.
 - **All pages**: right-click the `pages` folder and choose **Edit Pages in Grid**.
 - **The redirect table**: press :kbd[⌘K] and type `>Edit Redirects`. Your site's redirect rules are a table, so they open as one; everything on this page applies to them. The rules themselves are described in **[Project settings](/docs/studio/projects/settings)**.
-- **From Project settings**: the **Open Data Grid** button in the data sections opens a picker that lists pages, every collection, and connected database tables in one place.
+- **From Project settings**: the **Open Data Grid** button in the data sections opens a picker that lists pages, every collection kept as a folder of entries, and connected database tables in one place. A collection stored in one CSV file opens from **Edit in grid** on its Content home.
 
 ## Edit cells
 
