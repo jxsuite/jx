@@ -439,6 +439,21 @@ describe("the document draws the four kinds", () => {
     expect(host?.querySelector('[part="expression"]')).toBeTruthy();
   });
 
+  test("every card's operand is filled, not only the last one mounted", async () => {
+    const m = await mount([
+      { operator: "=", target: { $ref: "#/state/count" }, value: 1 },
+      { if: { $ref: "#/state/count" }, then: [{ operator: "=", target: { $ref: "" }, value: 2 }] },
+      { dispatchEvent: "done", detail: { $ref: "#/state/count" } },
+    ]);
+    const slots = [...m.host.querySelectorAll<HTMLElement>('[part="control-host"]')];
+    expect(slots.map((slot) => slot.querySelector('[part="expression"]') !== null)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
   test("if card renders the test operand, a Then lane, and an Add else action", async () => {
     const m = await mount([{ if: { $ref: "#/state/count" }, then: [] }]);
     expect(m.host.querySelector('[data-prop="if"] [part="control-host"]')).toBeTruthy();
@@ -1063,6 +1078,19 @@ describe("the region id names the HOST, not the control", () => {
     expect(clickEditors).toHaveLength(1);
     expect(inputEditors).toHaveLength(1);
     expect(clickEditors[0]).not.toBe(inputEditors[0]);
+  });
+
+  test("two handlers painted before their hosts are in the page both draw their cards", async () => {
+    // The Events panel fills each handler's host from `onNodeCreated`, so neither is attached yet.
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    for (const host of [first, second]) {
+      mountStatementEditor(host, [{ dispatchEvent: "done" }], () => {}, DEFAULT_OPTS);
+    }
+    document.body.append(first, second);
+    hosts.push(first, second);
+    await flush(6);
+    expect([cards(first).length, cards(second).length]).toEqual([1, 1]);
   });
 
   test("a third host cannot appear without naming itself", async () => {

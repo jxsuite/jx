@@ -1534,3 +1534,17 @@ describe("the panel's own parts never reach into the kit's", () => {
     expect(surface).not.toContain(String.raw`& [part=\"categories\"]`);
   });
 });
+
+describe("a function entry's statement cards", () => {
+  test("the row's own Delete waits for hover; the Delete on each card inside it does not", async () => {
+    const { panel } = await drawSignals({
+      go: { $prototype: "Function", body: [{ dispatchEvent: "done" }] },
+    });
+    await openEntry(panel, "go");
+    const visibility = (el: Element) => getComputedStyle(el).visibility;
+    const rowDelete = requireEl(entryRow(panel, "go"), ':scope > [part="delete"]');
+    expect(visibility(rowDelete)).toBe("hidden");
+    const cardDelete = requireEl(panel, '[part="card"] [part="delete"]');
+    expect(visibility(cardDelete)).not.toBe("hidden");
+  });
+});
