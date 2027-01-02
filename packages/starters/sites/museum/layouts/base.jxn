@@ -10,6 +10,8 @@ div {
         railNote "City Museum of Art & History · Open today 10:00–18:00"
         languageNavLabel Language
         mainNavLabel Main
+        openMenuLabel "Open menu"
+        closeMenuLabel "Close menu"
         navExhibitions Exhibitions
         navVisit Visit
         navAbout About
@@ -158,6 +160,7 @@ div {
                 }
                 a href="${state.exhibitionsHref}" "${state.navExhibitions}" {
                     style {
+                        @--sm display=none
                         color "var(--color-ink)"
                         textDecoration none
                         paddingBlock "0.35rem"
@@ -171,6 +174,7 @@ div {
                 }
                 a href="${state.visitHref}" "${state.navVisit}" {
                     style {
+                        @--sm display=none
                         color "var(--color-ink)"
                         textDecoration none
                         paddingBlock "0.35rem"
@@ -180,6 +184,53 @@ div {
                             color "var(--color-pigment)"
                             borderBlockEnd "2px solid var(--color-pigment)"
                         }
+                    }
+                }
+                button "☰" type=button popovertarget=mu-nav-menu aria-label="${state.openMenuLabel}" {
+                    style {
+                        display none
+                        alignItems center
+                        justifyContent center
+                        minWidth "2.25rem"
+                        margin "-0.5rem -0.5rem"
+                        flexShrink "0"
+                        minHeight "2.75rem"
+                        padding "0"
+                        border "0"
+                        backgroundColor transparent
+                        color inherit
+                        fontSize "1.35rem"
+                        cursor pointer
+                        @--sm display=inline-flex
+                    }
+                }
+                div id=mu-nav-menu popover=auto {
+                    style {
+                        position fixed
+                        inset "0 0 auto 0"
+                        width auto
+                        margin "0"
+                        padding "0.75rem 1.5rem 1.25rem"
+                        border "0"
+                        borderBottom "1px solid var(--color-hairline)"
+                        backgroundColor "var(--color-card)"
+                        color "var(--color-ink)"
+                        textTransform none
+                        letterSpacing normal
+                        fontSize "1rem"
+                        :popover-open display=flex flexDirection=column
+                    }
+                    button "✕" type=button popovertarget=mu-nav-menu popovertargetaction=hide aria-label="${state.closeMenuLabel}" {
+                        style alignSelf=flex-end minWidth="2.75rem" minHeight="2.75rem" border="0" backgroundColor=transparent color=inherit fontSize="1.2rem" cursor=pointer
+                    }
+                    a href="${state.exhibitionsHref}" "${state.navExhibitions}" {
+                        style display=block padding="0.7rem 0" color="var(--color-ink)" textDecoration=none fontWeight="600"
+                    }
+                    a href="${state.visitHref}" "${state.navVisit}" {
+                        style display=block padding="0.7rem 0" color="var(--color-ink)" textDecoration=none fontWeight="600"
+                    }
+                    a href="${state.aboutHref}" "${state.navAbout}" {
+                        style display=block padding="0.7rem 0" color="var(--color-ink)" textDecoration=none fontWeight="600"
                     }
                 }
                 a href="${state.aboutHref}" "${state.navAbout}" {
