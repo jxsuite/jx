@@ -5,8 +5,8 @@
  * the tab's effectScope so everything (dirty mirroring, history delegate, fs subscription, the
  * registry entry) tears down when the tab closes. The buffer's dirtiness mirrors onto
  * `tab.doc.dirty`, which makes the existing tab-strip dot and close-confirm flows work unchanged;
- * undo/redo registers as the tab's HistoryDelegate, so Cmd-Z and the toolbar buttons route here
- * without any shortcut edits.
+ * undo/redo registers as the tab's grid history delegate, so Cmd-Z and the toolbar buttons reach
+ * the buffer first, then the document's own history, without any shortcut edits.
  *
  * Save is explicit and batched: validate required cells → confirm deletes → commit through the
  * source → clear/re-baseline what succeeded, keep failures dirty with errors, mark stale rows. The
@@ -586,6 +586,7 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
             : tab.session.ui.canvasMode;
         return mode === "grid" || mode === "entry";
       },
+      locked: () => buffer.isLocked(),
       canRedo: () => buffer.canRedo(),
       canUndo: () => buffer.canUndo(),
       redo: () => {

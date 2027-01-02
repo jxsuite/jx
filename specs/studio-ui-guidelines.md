@@ -814,7 +814,7 @@ tab.doc.document.children[0].style.color = "red";
 
 ### 9.2 History
 
-> **Status: Implemented.** `packages/studio/src/tabs/transact.ts`; `packages/studio/tests/transact-history.test.ts`, `tests/transact-batch.test.ts`, `tests/transact-gaps.test.ts`, `tests/transact-seams.test.ts`, `tests/collab-undo.test.ts`.
+> **Status: Implemented.** `packages/studio/src/tabs/transact.ts`; `packages/studio/tests/transact-history.test.ts`, `tests/transact-batch.test.ts`, `tests/transact-gaps.test.ts`, `tests/transact-seams.test.ts`, `tests/collab-undo.test.ts`, `tests/grid-document-undo.test.ts`.
 
 - One linear stack per tab, at most 100 entries. Past the cap the oldest entry is dropped, and the entry that becomes the oldest is made a checkpoint first, so every state still in the stack can be rebuilt.
 - An **entry** records one transaction: its forward and inverse ops, its frontmatter changes, and the selection before and after it. `undo(tab)` replays the inverses and restores the selection before; `redo(tab)` replays the forwards. A replay the gate refuses (§9.1) moves nothing. A transaction that changed nothing, because every op wrote back the value it found, pushes no entry.
@@ -822,6 +822,7 @@ tab.doc.document.children[0].style.color = "red";
 - A structural command over a selection is one transaction, and so one entry (`studio.md` §6.7). Successive transactions that pass the same `coalesceKey` fold into one entry, whose inverse still restores the state before the first of them.
 - A **batch** is one actor's run of writes (an assistant turn) through a lane, `openBatchLane(owner)` (`ai.md` §3.3). The transactions of the lane's owner join one segment per tab, and the segment becomes one entry on that tab, tagged with the actor and the turn, pushed when the lane is flushed or closed, or when anyone else writes the tab. Only the batch's own tabs are held: an edit to another tab meanwhile is that tab's own entry. A segment that wrote nothing pushes no entry.
 - A tab attached to a collaboration session hands undo and redo to the session's undo manager, which tracks only local-origin edits (`collab.md` §3). `project.json` never has one (`studio.md` §17.1).
+- While the focused pane shows a grid's rows, as the table or as the record form, undo and redo step the grid's pending cells first, and the document's history when the cells have no step to take. Neither moves while a grid save is running.
 - `undo(tab)`, `redo(tab)`, `canUndo(tab)` and `canRedo(tab)` live in `src/tabs/transact.ts`.
 
 **History covers project documents too.** `project.json` is a Tab (`studio.md` §17), so a settings mistake is undone with the same chord as a document mistake. This is not a convenience: it is the precondition for making configuration non-modal at all. A surface that can change the file defining the project, with no undo behind it, is more dangerous the easier it is to reach — so recoverability lands before, not after.
