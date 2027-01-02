@@ -18,14 +18,14 @@
  * store needs a new route on every backend, where the address needs none. What an address costs is
  * that anyone can write one, so the values are held to four rules:
  *
- * - **Keyed.** A component that binds a prop into `innerHTML` or an `href` runs what the value says,
- *   and this origin's pages hold its resolver credential. So values are applied only when the
+ * - **Keyed.** A component that binds a prop into `innerHTML` or an `href` runs what the value
+ *   says, and this origin's pages hold its resolver credential. So values are applied only when the
  *   address also carries this origin's harness key ({@link HARNESS_KEY_PARAM}), which the server
  *   mints per origin and adds itself to an address its own opener asked for (`live-preview.ts`).
  *   Without it the component renders with its declared defaults and the page says why. An address
  *   with no values reflects nothing, so it needs no key.
- * - **Bounded.** The query is refused past {@link HARNESS_QUERY_MAX} characters, well inside what an
- *   HTTP request line carries.
+ * - **Bounded.** The query is refused past {@link HARNESS_QUERY_MAX} characters, well inside what
+ *   an HTTP request line carries.
  * - **Plain data only.** A value reaches the instance as `$props`, where the runtime reads a string
  *   holding `${` as a template and an object holding `$ref` as a binding. Either would let an
  *   address run an expression on this origin, so a value holding one anywhere is left out and the

@@ -1,6 +1,6 @@
 /**
  * The Inspector's **Content** tab — `src/panels/properties-panel.ts`, the flow, and
- * `src/surfaces/properties-panel.json`, the document it mounts.
+ * `src/surfaces/properties-panel.jxn`, the document it mounts.
  *
  * Everything is addressed by `part`, by `data-prop` and by `data-section`, because the tab is a
  * document: there is no `sp-textfield`, no `sp-picker`, no `.style-row` and no `.provenance-chip`
@@ -26,7 +26,6 @@ import {
   resetWorkspaceWithTab,
 } from "./harness";
 import { hintOf } from "./kit-readers";
-import { readFileSync } from "node:fs";
 import { REFUSAL, publishRefusing } from "./refusing-registry";
 import { problems, resetNotifications } from "../src/services/notify";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -60,6 +59,7 @@ import {
 } from "../src/workspace/workspace";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue, JxAttributeValue, JxMutableNode } from "@jxsuite/schema/types";
+import { readDocument } from "./surface-files";
 
 installMockPlatform();
 
@@ -131,9 +131,9 @@ type SectionEl = HTMLElement & { label: string; open: boolean };
 
 /** A `[data-section]` node, seen through the accordion item's public state. */
 function asSection(el: Element): SectionEl {
-  /* SAFETY: every `[data-section]` node in surfaces/properties-panel.json is a
+  /* SAFETY: every `[data-section]` node in surfaces/properties-panel.jxn is a
      `jx-accordion-item`, which declares `label` (string, default "") and `open` (boolean) as public
-     state the kit exposes as properties (ui/components/jx-accordion-item.json); the kit compiles
+     state the kit exposes as properties (ui/components/jx-accordion-item.jxn); the kit compiles
      components at runtime, so there is no class type to narrow to instead. */
   return el as SectionEl;
 }
@@ -1988,11 +1988,9 @@ describe("html attribute sections", () => {
       ["children", 0],
     );
     const c = await renderPanel();
-    const surface: unknown = JSON.parse(
-      readFileSync(new URL("../src/surfaces/properties-panel.json", import.meta.url), "utf8"),
-    );
+    const surface: unknown = readDocument("properties-panel");
     if (!isJsonObject(surface) || !isJsonObject(surface.style)) {
-      throw new TypeError("properties-panel.json has no style object");
+      throw new TypeError("properties-panel.jxn has no style object");
     }
     const key = Object.keys(surface.style).find((k) =>
       k.includes('[part="row-slot"] > [part="row"]'),
@@ -2238,7 +2236,7 @@ function pageRoutesSetup() {
       if (dir === "pages") {
         return [
           { name: "index.json", path: "pages/index.json", type: "file" },
-          { name: "about.json", path: "pages/about.json", type: "file" },
+          { name: "about.jxn", path: "pages/about.jxn", type: "file" },
           { name: "notes.txt", path: "pages/notes.txt", type: "file" },
           { name: "blog", path: "pages/blog", type: "directory" },
         ];

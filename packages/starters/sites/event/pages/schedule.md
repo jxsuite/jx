@@ -3,7 +3,7 @@ title: "Schedule — Horizon Conf 2026"
 state:
   mainStage:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: sessions
     filter:
       - field: track
@@ -14,7 +14,7 @@ state:
       order: asc
   workshops:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: sessions
     filter:
       - field: track
@@ -25,7 +25,7 @@ state:
       order: asc
   design:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: sessions
     filter:
       - field: track

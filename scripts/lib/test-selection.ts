@@ -64,7 +64,7 @@ export interface Selection {
  */
 export const DECLARED_READERS = {
   "packages/studio/tests/format-fixture.ts":
-    "extensions/parser/src/Markdown.class.json, resolved through @jxsuite/parser's exports",
+    "extensions/parser/src/Markdown.class.jxn, resolved through @jxsuite/parser's exports",
 } satisfies Record<string, string>;
 
 /** Files that change how every module in a workspace resolves, loads or is measured. */

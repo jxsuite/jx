@@ -175,7 +175,7 @@ function sourceGroups(
  * Source picker — one dialog listing every grid-able source: pages, content collections, and (when
  * the platform serves the data surface) each connection's tables.
  *
- * The dialog is `ui/layers.ts`'s, and the list inside it is `surfaces/grid-open.json`. Nothing here
+ * The dialog is `ui/layers.ts`'s, and the list inside it is `surfaces/grid-open.jxn`. Nothing here
  * draws a headline or a cancel button: a second answer to "what is a dialog" is a defect
  * (specs/studio-ui-guidelines.md §12.5), and what this surface genuinely owns is the grouping.
  */

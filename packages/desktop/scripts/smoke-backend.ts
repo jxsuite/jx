@@ -332,7 +332,7 @@ const checks: Check[] = [
   { name: "discoverComponents", params: {}, rpc: "discoverComponents", verify: isArray },
   {
     name: "fetchPluginSchema",
-    params: { src: "@jxsuite/parser/ContentCollection.class.json" },
+    params: { src: "@jxsuite/parser/ContentCollection.class.jxn" },
     rpc: "fetchPluginSchema",
     verify: isObject,
   },

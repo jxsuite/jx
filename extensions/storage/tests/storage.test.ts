@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { JsonObject } from "@jxsuite/schema/types";
 import type { HostEnvironment, ImplementationExport } from "@jxsuite/schema/format-registry";
 import type { StorageProvider, StoreConnection } from "../src/provider.ts";
-import { Storage } from "../src/storage.ts";
+import { Storage } from "../src/Storage.class.jxn";
 import { MemoryBackend } from "./memory-provider.ts";
 
 const opened: [StoreConnection, HostEnvironment][] = [];

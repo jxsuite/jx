@@ -103,7 +103,7 @@ const AUTHOR_CONFIG = {
  * Draw one reference field into `container`.
  *
  * The schema form is a document now, and so is the control it dispatches to
- * (`surfaces/reference-field.json`), so what the engine hands back is the element the form lives in
+ * (`surfaces/reference-field.jxn`), so what the engine hands back is the element the form lives in
  * rather than a template: the container is ATTACHED (a kit element renders on connect) and the host
  * is placed in it. Re-mounting under the same key is what the control's own `rerender` hook does.
  */

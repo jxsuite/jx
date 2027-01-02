@@ -4,7 +4,7 @@ project "Jx Suite"
 
 url "https://jxsuite.com"
 
-defaults layout="./layouts/base.json" lang=en
+defaults layout="./layouts/base.jxn" lang=en
 
 images {
     optimize #true
@@ -33,7 +33,7 @@ $media {
 }
 
 style {
-    "@font-face" {
+    @font-face {
         fontFamily "'Host Grotesk'"
         fontStyle normal
         fontWeight "400 700"
@@ -174,9 +174,9 @@ content {
         source "../../docs"
         format Markdown
         $elements {
-            - (ref)"./components/doc-note.json"
-            - (ref)"./components/doc-warning.json"
-            - (ref)"./components/doc-tip.json"
+            - (ref)"./components/doc-note.jxn"
+            - (ref)"./components/doc-warning.jxn"
+            - (ref)"./components/doc-tip.jxn"
         }
         schema {
             type object

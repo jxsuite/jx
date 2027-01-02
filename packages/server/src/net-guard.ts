@@ -124,8 +124,8 @@ export type FetchPolicy = "strict" | "embeddable";
  * Under `strict`:
  *
  * - `same-origin` and `none` — the served page and a typed URL. Allowed.
- * - `cross-site` — allowed **only** for a top-level document navigation, which is a person following
- *   a link. A cross-site _subresource_ or form POST is the CSRF this gate exists for.
+ * - `cross-site` — allowed **only** for a top-level document navigation, which is a person
+ *   following a link. A cross-site _subresource_ or form POST is the CSRF this gate exists for.
  * - `same-site` — **denied**, which is stricter than the standard's Resource Isolation Policy and
  *   deliberate: on `127.0.0.1` there is no meaningful "site" wider than the origin, so `same-site`
  *   means _a different port on this machine_ — precisely the other-local-process threat a loopback

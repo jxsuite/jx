@@ -3,8 +3,8 @@
  * The Command Bar — the `commandbar/*` placements of `studio-ui-guidelines.md` §12.1, rendered FROM
  * the registry, as a document.
  *
- * `surfaces/commandbar.json` is the band; this module is its adapter. Every control in the band is
- * a command, so what the document is handed is a PROJECTION of the registry rather than a list of
+ * `surfaces/commandbar.jxn` is the band; this module is its adapter. Every control in the band is a
+ * command, so what the document is handed is a PROJECTION of the registry rather than a list of
  * buttons: `primary` is `forPlacement("commandbar/primary")` (capped at five by
  * `scripts/check-chrome-budget.ts`), `docks` is the three dock records with the shell's state
  * beside them, `workspaces` is the five-workspace switcher with `shell.workspace` selected, the ⚙
@@ -15,9 +15,9 @@
  *
  * What is decided here, and nowhere in the document:
  *
- * - {@link commandTooltip}: the title, plus its chord formatted for THIS platform by `keymap.format`,
- *   or plus the `requires` sentence when the record is off — so no control is ever permanently dead
- *   with no explanation.
+ * - {@link commandTooltip}: the title, plus its chord formatted for THIS platform by
+ *   `keymap.format`, or plus the `requires` sentence when the record is off — so no control is ever
+ *   permanently dead with no explanation.
  * - The **Command Center pill** is the app's address bar: `◈ project › document › selection`,
  *   right-aligned ⌘K, each segment opening the palette pre-scoped. It gives Studio a persistent
  *   project name — the desktop titlebar is `titleBarStyle:"hidden"`.
@@ -75,7 +75,7 @@ import {
 } from "../i18n/working-language";
 import type { WorkingLanguageOption } from "../i18n/working-language";
 import type { WorkspaceId } from "../workspace/workspace-ids";
-import commandbarDoc from "./commandbar.json";
+import commandbarDoc from "./commandbar.jxn?document";
 import type { PresenceProjection } from "../collab/presence-chips";
 import type { MenuHandle, MenuRowProjection } from "./menu";
 import type { SurfaceHandle } from "../ui/surface";

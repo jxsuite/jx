@@ -1,35 +1,34 @@
 ---
-title: "Download Jx Studio for macOS, Windows or Linux"
+title: Download Jx Studio for macOS, Windows or Linux
 $head:
   - tagName: meta
     attributes:
       name: description
-      content: "Download Jx Studio for macOS, Windows or Linux. A free, open-source visual IDE that saves your site as plain files. Or install from the command line."
+      content: Download Jx Studio for macOS, Windows or Linux. A free, open-source visual IDE that saves your site as plain files. Or install from the command line.
   - tagName: meta
     attributes:
       property: og:title
-      content: "Download Jx Studio"
+      content: Download Jx Studio
   - tagName: meta
     attributes:
       property: og:description
-      content: "Free, open-source desktop app for macOS, Windows and Linux. Or install from the command line."
+      content: Free, open-source desktop app for macOS, Windows and Linux. Or install from the command line.
   - tagName: meta
     attributes:
       property: og:type
       content: website
 $elements:
-  - $ref: ../components/cta-button.json
-  - $ref: ../components/page-hero.json
-  - $ref: ../components/site-section.json
-  - $ref: ../components/fact-item.json
-  - $ref: ../components/text-link.json
-  - $ref: ../components/site-close.json
+  - $ref: ../components/cta-button.jxn
+  - $ref: ../components/page-hero.jxn
+  - $ref: ../components/site-section.jxn
+  - $ref: ../components/fact-item.jxn
+  - $ref: ../components/text-link.jxn
+  - $ref: ../components/site-close.jxn
 ---
 
-:::page-hero{props.heading="Download Jx Studio" props.lead="The desktop app is free and open source. It runs on your own machine, on a folder of plain files, and it needs no account."}
-:::
+::page-hero{props.heading="Download Jx Studio" props.lead="The desktop app is free and open source. It runs on your own machine, on a folder of plain files, and it needs no account."}
 
-:::::site-section{id="installers" props.ground="alt" props.heading="Installers for three systems" props.lead=""}
+:::::site-section{#installers props.ground="alt" props.heading="Installers for three systems" props.lead}
 ::::div{style.display="grid" style.gridTemplateColumns="repeat(3, 1fr)" style.gap="2rem" style.--md.gridTemplateColumns="1fr"}
 :::fact-item{props.title="macOS" props.text="Signed and notarized. Apple Silicon, macOS 12 or later."}
 ::cta-button{props.href="https://github.com/jxsuite/jx/releases/latest/download/macos-arm64-JxStudio.dmg" props.label="Download for Apple Silicon" props.variant="primary" props.newTab="true"}
@@ -51,7 +50,7 @@ Checksums, older versions and every build are on the [GitHub releases page](http
 :::
 :::::
 
-:::::site-section{id="other" props.heading="Two ways to skip the installer" props.lead=""}
+:::::site-section{#other props.heading="Two ways to skip the installer" props.lead}
 ::::div{style.display="grid" style.gridTemplateColumns="1fr 1fr" style.gap="2rem clamp(2rem, 4vw, 4rem)" style.--md.gridTemplateColumns="1fr"}
 :::fact-item{props.title="Jx Cloud, in a browser" props.text="The same editor at studio.jxsuite.com, with nothing to install. Sign in with GitHub. It is a subscription with a 30-day free trial."}
 ::text-link{props.href="/cloud" props.label="See what Jx Cloud covers"}

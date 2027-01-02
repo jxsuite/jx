@@ -1,9 +1,9 @@
 /**
  * Content.js — ContentCollection and ContentEntry class implementations
  *
- * Provides the $implementation sidecar for ContentCollection.class.json and
- * ContentEntry.class.json. Also exports the pure query functions (evaluateFilterRule,
- * queryContentType, findEntry) used by both the classes and the server endpoint.
+ * Provides the $implementation sidecar for ContentCollection.class.jxn and ContentEntry.class.jxn.
+ * Also exports the pure query functions (evaluateFilterRule, queryContentType, findEntry) used by
+ * both the classes and the server endpoint.
  */
 
 import { isJsonObject, isNonNullObject, isRef, isString } from "@jxsuite/schema/guards";
@@ -19,14 +19,14 @@ import type { ContentSectionData } from "./content-data.ts";
 import { parseComparable } from "./dates.ts";
 import type { ContentLoaderEntry } from "./types.ts";
 
-/** One filter rule, as `ContentCollection.class.json` declares an item of its `filter` parameter. */
+/** One filter rule, as `ContentCollection.class.jxn` declares an item of its `filter` parameter. */
 export interface FilterRule {
   field: string;
   op: string;
   value?: ContentFieldValue | undefined;
 }
 
-/** One sort key, as `ContentCollection.class.json` declares an item of its `sort` parameter. */
+/** One sort key, as `ContentCollection.class.jxn` declares an item of its `sort` parameter. */
 export interface SortRule {
   field: string;
   order?: string;

@@ -1,7 +1,7 @@
 /**
  * Studio's chrome is not text, and the few places that are text say so by name.
  *
- * `styles/tokens.json` sets `user-select: none` on the root, so a drag across the window highlights
+ * `styles/tokens.jxn` sets `user-select: none` on the root, so a drag across the window highlights
  * no label, button or heading, and restates it on `dialog`, because Chromium's UA sheet gives a
  * MODAL dialog `user-select: text` and every Studio modal is opened with showModal(). What a reader
  * genuinely copies opts back in, one named part at a time, from its own surface document.
@@ -22,6 +22,7 @@ import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { documents } from "@jxsuite/ui/documents";
 
 import type { JsonObject, JsonValue, JxDocument } from "@jxsuite/schema/types";
+import { documentsIn, readDocument } from "./surface-files";
 
 /** One place a style block sets `user-select` to something other than `none`. */
 type OptIn = readonly [file: string, rule: string, value: string];
@@ -52,32 +53,32 @@ const ALLOWED: readonly OptIn[] = [
   /* The literal request: the message itself in a message dialog, and its island form. The island
      entry names the island's own PROSE, not the island: it is also where the Open Grid picker and
      Push Schema mount whole documents, and `user-select` inherits into them. */
-  ["src/surfaces/dialog.json", '& [part="message"]', "text"],
+  ["src/surfaces/dialog.jxn", '& [part="message"]', "text"],
   [
-    "src/surfaces/dialog.json",
+    "src/surfaces/dialog.jxn",
     '& [part="island"] > p, & [part="island"] > span, & [part="island"] > strong, & [part="island"] > em, & [part="island"] > code',
     "text",
   ],
   // The device code the reader carries to GitHub; `all` selects it whole on one click.
-  ["src/surfaces/github-auth.json", '& [part="code"]', "all"],
+  ["src/surfaces/github-auth.jxn", '& [part="code"]', "all"],
   // The Assistant's transcript bodies.
-  ["src/surfaces/ai-chat.json", '& [part="user-body"]', "text"],
-  ["src/surfaces/ai-chat.json", '& [part="md"]', "text"],
-  ["src/surfaces/ai-chat.json", '& [part="streaming"]', "text"],
-  ["src/surfaces/ai-chat.json", '& [part="import-log"]', "text"],
+  ["src/surfaces/ai-chat.jxn", '& [part="user-body"]', "text"],
+  ["src/surfaces/ai-chat.jxn", '& [part="md"]', "text"],
+  ["src/surfaces/ai-chat.jxn", '& [part="streaming"]', "text"],
+  ["src/surfaces/ai-chat.jxn", '& [part="import-log"]', "text"],
   // The captured logs a reader pastes into a bug report.
-  ["src/surfaces/panel-activity.json", '& [part="log"]', "text"],
-  ["src/surfaces/panel-problems.json", '& [part="detail"]', "text"],
+  ["src/surfaces/panel-activity.jxn", '& [part="log"]', "text"],
+  ["src/surfaces/panel-problems.jxn", '& [part="detail"]', "text"],
   /* The boot refusal's two diagnostic blocks: the launcher's verbatim error, which may be a stack,
      and the version and platform facts a support thread asks for. This surface is what Studio draws
      INSTEAD of the frame, so it is the one screen where nothing else can be reached to read them
      from. */
-  ["src/surfaces/boot-failure.json", '& [part="detail"]', "text"],
-  ["src/surfaces/boot-failure.json", '& [part="facts"]', "text"],
+  ["src/surfaces/boot-failure.jxn", '& [part="detail"]', "text"],
+  ["src/surfaces/boot-failure.jxn", '& [part="facts"]', "text"],
   /* About's values and package list: this dialog's body IS its message, and it is the one place a
      bug report's version, commit and resolved `@jxsuite/*` numbers can be read from. */
-  ["src/surfaces/about.json", '& [part="meta-value"]', "text"],
-  ["src/surfaces/about.json", '& [part="package-row"]', "text"],
+  ["src/surfaces/about.jxn", '& [part="meta-value"]', "text"],
+  ["src/surfaces/about.jxn", '& [part="package-row"]', "text"],
 ];
 
 /**
@@ -144,8 +145,10 @@ function optInsOf(file: string, doc: JsonValue): OptIn[] {
   return found;
 }
 
-/** A JSON file's tree. `JSON.parse` can only ever produce a JSON value. */
-const readJson = (path: string): JsonValue => JSON.parse(readFileSync(path, "utf8"));
+/** A document's tree, read off disk. */
+const readJson = (path: string): JsonValue =>
+  /* SAFETY: a document read from its file is JSON by construction. */
+  readDocument(path) as JsonValue;
 
 /** `value[key]` when `value` is an object, else `undefined`: a step down a tree read off disk. */
 const valueAt = (value: JsonValue | undefined, key: string): JsonValue | undefined =>
@@ -159,14 +162,14 @@ const listAt = (value: JsonValue | undefined, key: string): JsonValue[] => {
 
 /** A kit document as the JSON tree it was imported from. */
 const asJsonTree = (doc: JxDocument): JsonObject =>
-  /* SAFETY: every entry of `documents` is `kitDocument(<components/*.json import>)`, which only
+  /* SAFETY: every entry of `documents` is `kitDocument(<components/*.jxn import>)`, which only
      retypes the imported JSON object, so the value really is a plain JSON tree. */
   doc as JsonObject;
 
 /**
  * A source file with its comments removed, so the guards below judge code and not prose.
  *
- * The policy's own rationale is the exact text they scan for: `tokens.json`, the generated
+ * The policy's own rationale is the exact text they scan for: `tokens.jxn`, the generated
  * `tokens.css` header and `STYLING.md` all explain that Chromium's UA sheet gives a modal dialog
  * `user-select: text`. Written as a JSDoc in any Studio source, that sentence used to read as an
  * inline opt-in and turn this file red. Line comments are cut only where `//` follows whitespace or
@@ -184,11 +187,6 @@ const paintsSelectionInline = (source: string): boolean => {
     /userSelect\s*(?:=|:)\s*["'`](?:text|all|auto|contain)["'`]/.test(text)
   );
 };
-
-const jsonIn = (dir: string): string[] =>
-  readdirSync(dir)
-    .filter((name) => name.endsWith(".json"))
-    .toSorted();
 
 const byKey = (a: OptIn, b: OptIn) => a.join("\0").localeCompare(b.join("\0"));
 
@@ -216,7 +214,7 @@ function partsOf(value: JsonValue, into = new Set<string>()): Set<string> {
 
 describe("the selection policy", () => {
   test("the root turns selection off, and a modal dialog is told again", () => {
-    const style = valueAt(readJson(join(STYLES, "tokens.json")), "style");
+    const style = valueAt(readJson(join(STYLES, "tokens.jxn")), "style");
     expect(valueAt(style, "user-select")).toBe("none");
     const dialogRule = valueAt(style, "& dialog");
     expect(valueAt(dialogRule, "user-select")).toBe("none");
@@ -226,10 +224,12 @@ describe("the selection policy", () => {
 
   test("only the listed parts turn selection back on, in any surface or stylesheet source", () => {
     const found: OptIn[] = [
-      ...jsonIn(SURFACES).flatMap((name) =>
+      ...documentsIn(SURFACES).flatMap((name) =>
         optInsOf(`src/surfaces/${name}`, readJson(join(SURFACES, name))),
       ),
-      ...jsonIn(STYLES).flatMap((name) => optInsOf(`styles/${name}`, readJson(join(STYLES, name)))),
+      ...documentsIn(STYLES).flatMap((name) =>
+        optInsOf(`styles/${name}`, readJson(join(STYLES, name))),
+      ),
     ];
     expect(found.toSorted(byKey)).toEqual([...ALLOWED].toSorted(byKey));
   });
@@ -246,7 +246,7 @@ describe("the selection policy", () => {
   });
 
   test("the dialog's message and island are where the opt-in selectors find them", () => {
-    const children = listAt(readJson(join(SURFACES, "dialog.json")), "children");
+    const children = listAt(readJson(join(SURFACES, "dialog.jxn")), "children");
     const slot = children.find(
       (child) => valueAt(valueAt(child, "attributes"), "part") === "message-slot",
     );
@@ -267,14 +267,14 @@ describe("the selection policy", () => {
        `div`, which is what tells the two forms apart. */
     const rule = ALLOWED.find(
       ([file, selector]) =>
-        file === "src/surfaces/dialog.json" && selector.includes('[part="island"] >'),
+        file === "src/surfaces/dialog.jxn" && selector.includes('[part="island"] >'),
     )!;
     for (const member of rule[1].split(",")) {
       expect(member.trim(), "an island child selector must be text-level").toMatch(
         /> (?:p|span|strong|em|code)$/,
       );
     }
-    for (const guest of ["grid-open.json", "push-plan.json"]) {
+    for (const guest of ["grid-open.jxn", "push-plan.jxn"]) {
       const root = readJson(join(SURFACES, guest));
       expect(valueAt(root, "tagName"), guest).toBe("div");
     }
@@ -313,7 +313,7 @@ describe("the selection policy", () => {
     /* The scan above is the one guard whose input is prose as well as code, and the sentence it
        looks for is the sentence the policy is explained with. A source file that says why the
        restatement exists must not read as an opt-in. */
-    const jsdoc = `/**\n * Chromium's UA sheet gives a modal dialog \`user-select: text\`, which\n * \`tokens.json\` restates.\n */\nexport const open = () => dialog.showModal();\n`;
+    const jsdoc = `/**\n * Chromium's UA sheet gives a modal dialog \`user-select: text\`, which\n * \`tokens.jxn\` restates.\n */\nexport const open = () => dialog.showModal();\n`;
     expect(paintsSelectionInline(jsdoc)).toBe(false);
     expect(paintsSelectionInline('// style.userSelect = "text" is what we must never do\n')).toBe(
       false,

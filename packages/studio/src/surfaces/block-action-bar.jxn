@@ -1,0 +1,450 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioBlockActionBar
+$description "The floating action bar over the canvas selection (studio.md §4.4, studio-ui-guidelines.md §8.6), as a Jx document over the kit. ONE SHAPE is the whole rule this markup exists to keep: the parent selector, the element badge, the drag handle and every verb are drawn on every selection, and a control that cannot act is DISABLED rather than removed — a toolbar whose buttons move under the cursor is worse than one with a greyed button. Nothing here decides what a verb is called, whether it can act or what its chord reads: `panels/block-action-bar.ts` projects the command registry into `verbs` and `formats`, already resolved to a glyph, a name, a tooltip and a refusal, and this document draws them. The toolbar role, the roving caret and the arrow keys are `jx-action-group`'s, so no keyboard code rides along; it claims Enter, Space and Escape, the keys a button and a toolbar give a meaning of their own, so the editor's dispatcher never resolves them behind the bar. Escape leaves the bar for wherever the keyboard came from, which only the host knows. The drag handle is an ISLAND (studio-ui-guidelines.md §9.4): the document draws the node and `surfaces/block-action-bar.ts` attaches the pragmatic-dnd registration to it through `onNodeCreated`. Position is a DECISION measured against the selection rect, so it arrives as two numbers the flow projects — `barX` and `barY` — rather than as a layout this document could compute; the `style` object below binds them, because a style declaration may read state like any other value (spec.md §9.1)."
+$switch (ref)"#/state/visible"
+
+div part=root role=none {
+    style {
+        $description #"""
+            The `.block-action-bar` rules that used to live in `styles/canvas.css`, re-valued onto the kit's tokens. The bar is `position: fixed` because its anchor is a rect in viewport space that crossed the iframe bridge; the layer it sits in has no clipping, which is why the host clamps it rather than letting overflow do it.
+
+            The two placement properties are declared HERE, bound to the flow's measured numbers. They used to travel as a `style` ATTRIBUTE the flow assembled into one string, on the belief that a document cannot bind a style declaration to state. It can, and always could: a reactive value on a custom property in a rule targeting the element itself is written inline under the author's own name (spec.md §9.1), which is precisely the attribute that string was hand-writing. The bar reads them by name through the ordinary cascade — the root is `display: contents`, so a custom property set on it inherits down — and `panels/block-action-bar.ts` overrides `--jx-bar-x` on the bar itself when it clamps, because a value set on an element beats one it inherits — which is also why that clamp releases its own previous write before it measures, or the bar would be pinned at the right edge for the rest of the session.
+            """#
+        display contents
+        --jx-bar-x "${state.barX}px"
+        --jx-bar-y "${state.barY}px"
+        "& [part=\"bar\"]" {
+            position fixed
+            left "var(--jx-bar-x, 0px)"
+            top "var(--jx-bar-y, 0px)"
+            zIndex "100"
+            pointerEvents auto
+            display flex
+            alignItems center
+            gap "2px"
+            padding "2px var(--jx-space-2)"
+            background "var(--jx-bg-panel)"
+            border "1px solid var(--jx-border)"
+            borderRadius "var(--jx-radius-sm)"
+            boxShadow "var(--jx-shadow-popover)"
+            whiteSpace nowrap
+            fontSize "var(--jx-text-xs)"
+        }
+        "& [part=\"bar\"][data-offscreen]" {
+            $description "The anchor scrolled out of the stage. Hidden by `visibility` rather than by the `visible` switch, so the drag registration and the caret survive a scroll that will bring the anchor straight back."
+            visibility hidden
+        }
+        "& [part=\"tools\"]" display=flex alignItems=center gap="2px"
+        "& [part=\"tag\"] > [part=\"control\"]" {
+            $description "The element badge. It is a button on every selection and disabled where the tag cannot be changed — a component instance, a repeater — which is studio-ui-guidelines.md §8.6's rule applied to the one control that used to change shape."
+            minWidth "0"
+            minHeight "0"
+            maxWidth "140px"
+            padding "0 var(--jx-space-2)"
+            border none
+            borderRadius "var(--jx-radius-xs)"
+            background "var(--jx-tag)"
+            color "var(--jx-accent-fg)"
+            fontSize "var(--jx-text-xs)"
+            overflow hidden
+            textOverflow ellipsis
+            display block
+            :hover background="var(--jx-accent)" color="var(--jx-accent-fg)"
+            :disabled opacity="1" background="var(--jx-tag)" cursor=default
+        }
+        "& [part=\"tag-text\"]" overflow=hidden textOverflow=ellipsis display=block
+        "& [part=\"drag-handle\"]" {
+            display inline-flex
+            alignItems center
+            padding "0 var(--jx-space-2)"
+            lineHeight "1"
+            color "var(--jx-fg-dim)"
+            cursor grab
+            opacity "0.7"
+            userSelect none
+            :hover opacity="1"
+            :active cursor=grabbing
+        }
+        "& [part=\"drag-handle\"][aria-disabled=\"true\"]" {
+            $description "ONE shape (studio-ui-guidelines.md §8.6): the handle is greyed on the document root, never removed — a toolbar whose controls move under the cursor is worse than one with a dead affordance."
+            cursor default
+            opacity "0.3"
+        }
+        "& jx-divider" height="20px" margin="0 2px"
+        "& [part=\"verb\"][data-destructive] > [part=\"control\"]" color="var(--jx-danger)"
+        "& [part=\"cmd-label\"]" {
+            $description "A record with no icon draws its title instead of a blank button."
+            padding "0 2px"
+            fontSize "var(--jx-text-xs)"
+        }
+        "& [part=\"format\"], & [part=\"overflow-slot\"], & [part=\"format-slot\"]" display=contents
+        "& [part=\"link\"]" {
+            $description "No display here. A closed popover is hidden by the platform's own `[popover]:not(:popover-open)` rule, which the kit lets through with `display: revert-layer`; a `display` declared on the part beats it, and the closed panel stayed laid out at the viewport origin, invisible at opacity 0 and still taking every click and the text cursor meant for the workspace tabs beneath it."
+            padding "var(--jx-space-3)"
+        }
+        "& [part=\"link-field\"]" width="200px"
+        "& [part=\"pills-slot\"], & [part=\"rows-slot\"], & [part=\"case-slot\"], & [part=\"pills\"], & [part=\"rows\"], & [part=\"case\"]" {
+            display contents
+        }
+        "& [part=\"pill\"] > [part=\"control\"]" {
+            $description "A Bound pill (studio.md §6.9): one per bound property of the selected block, naming the property and the value it reads, and after the fourth one more that counts the rest and opens them as a list. Drawn in the binding colour the canvas outlines a bound block with, so the pill and the outline read as one thing; it is the block's bound label, drawn here on the host's own surface and no longer as a pseudo-element of the block."
+            minHeight "0"
+            maxWidth "200px"
+            padding "0 var(--jx-space-2)"
+            border "1px solid color-mix(in srgb, var(--jx-tag) 45%, transparent)"
+            borderRadius "999px"
+            background "color-mix(in srgb, var(--jx-tag) 14%, transparent)"
+            color "var(--jx-fg)"
+            fontSize "var(--jx-text-xs)"
+            display block
+            overflow hidden
+            textOverflow ellipsis
+        }
+        "& [part=\"pill-text\"]" overflow=hidden textOverflow=ellipsis display=block
+    }
+    .cases {
+        "true" {
+            div part=bar data-jx-region=overlay.menu:block-action-bar data-offscreen="${state.offscreen ? '' : null}" onmousedown=(ref)"#/state/guardFocus" {
+                (fn)onkeydown {
+                    - {
+                        $switch (ref)"event#/key"
+                        cases {
+                            Escape {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/leaveBar"
+                                    (array)value
+                                }
+                                - preventDefault=#true
+                                - stopPropagation=#true
+                            }
+                            Enter {
+                                - stopPropagation=#true
+                            }
+                            " " {
+                                - stopPropagation=#true
+                            }
+                        }
+                    }
+                }
+                jx-action-group part=tools {
+                    $props selects=none compact=#false label="Block actions" orientation=horizontal
+                    jx-action-button part=parent data-command-id=selection.selectParent {
+                        $props {
+                            size sm
+                            quiet #true
+                            icon arrow-elbow-left-up
+                            label (ref)"#/state/parentLabel"
+                            hint (ref)"#/state/parentHint"
+                            disabled (ref)"#/state/parentDisabled"
+                        }
+                        (fn)onclick {
+                            - stopPropagation=#true
+                            - {
+                                operator call
+                                target (ref)"#/state/selectParent"
+                                (array)value
+                            }
+                        }
+                    }
+                    jx-action-button part=tag onclick=(ref)"#/state/openTagMenu" {
+                        $props {
+                            size sm
+                            quiet #true
+                            label (ref)"#/state/tagLabel"
+                            hint (ref)"#/state/tagHint"
+                            haspopup (ref)"#/state/tagPopup"
+                            expanded (ref)"#/state/tagOpen"
+                            disabled (ref)"#/state/tagDisabled"
+                        }
+                        span part=tag-text "${state.tagLabel}"
+                    }
+                    span part=drag-handle role=button aria-label="Drag to reorder" aria-disabled="${state.canDrag ? null : 'true'}" title="${state.dragHint}" ⠿
+                    jx-divider {
+                        $props orientation=vertical
+                    }
+                    $array items=(ref)"#/state/verbs" key=(ref)"$map/item/id" {
+                        jx-action-button part=verb data-command-id="${$map.item.id}" data-destructive="${$map.item.destructive ? '' : null}" {
+                            $props {
+                                size sm
+                                quiet #true
+                                icon (ref)"$map/item/icon"
+                                label (ref)"$map/item/title"
+                                hint (ref)"$map/item/tooltip"
+                                disabled (ref)"$map/item/disabled"
+                            }
+                            (fn)onclick {
+                                - stopPropagation=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/run"
+                                    value {
+                                        - (ref)"$map/item/id"
+                                    }
+                                }
+                            }
+                            span part=label-slot role=none $switch=(ref)"$map/item/hasIcon" {
+                                style display=contents
+                                .cases {
+                                    "false" {
+                                        span part=cmd-label "${$map.item.title}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    span part=overflow-slot role=none $switch=(ref)"#/state/hasOverflow" {
+                        .cases {
+                            "true" {
+                                jx-action-button part=overflow onclick=(ref)"#/state/openOverflow" {
+                                    $props {
+                                        size sm
+                                        quiet #true
+                                        icon dots-three-vertical
+                                        label "More block actions"
+                                        hint "More block actions"
+                                        haspopup menu
+                                        expanded (ref)"#/state/overflowOpen"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    span part=format-slot role=none $switch=(ref)"#/state/showFormat" {
+                        .cases {
+                            "true" {
+                                span part=format role=none {
+                                    jx-divider {
+                                        $props orientation=vertical
+                                    }
+                                    $array items=(ref)"#/state/formats" key=(ref)"$map/item/id" {
+                                        jx-action-button part=format-button data-command-id="${$map.item.id}" data-tag="${$map.item.value}" {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                emphasized #true
+                                                toggles #true
+                                                icon (ref)"$map/item/icon"
+                                                label (ref)"$map/item/title"
+                                                hint (ref)"$map/item/tooltip"
+                                                selected (ref)"$map/item/selected"
+                                                disabled (ref)"$map/item/disabled"
+                                            }
+                                            (fn)onclick {
+                                                - stopPropagation=#true
+                                            }
+                                            (fn)onchange {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/run"
+                                                    value {
+                                                        - (ref)"$map/item/id"
+                                                    }
+                                                }
+                                            }
+                                            span part=label-slot role=none $switch=(ref)"$map/item/hasIcon" {
+                                                style display=contents
+                                                .cases {
+                                                    "false" {
+                                                        span part=cmd-label "${$map.item.title}"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    jx-action-button part=insert-data data-jx-region="overlay.menu:block-action-bar/insertData" onclick=(ref)"#/state/openMergeTags" {
+                                        $props {
+                                            size sm
+                                            quiet #true
+                                            icon brackets-curly
+                                            label "Insert dynamic tag"
+                                            hint (ref)"#/state/insertHint"
+                                            disabled (ref)"#/state/insertDisabled"
+                                            haspopup menu
+                                            expanded (ref)"#/state/insertOpen"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    span part=pills-slot role=none $switch=(ref)"#/state/hasPills" {
+                        .cases {
+                            "true" {
+                                span part=pills role=none {
+                                    jx-divider {
+                                        $props orientation=vertical
+                                    }
+                                    $array items=(ref)"#/state/pills" key=(ref)"$map/item/key" {
+                                        jx-action-button part=pill data-tag="${$map.item.key}" data-property="${$map.item.property}" onclick=(ref)"#/state/openPill" {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                label (ref)"$map/item/label"
+                                                hint (ref)"$map/item/hint"
+                                                haspopup (ref)"$map/item/popup"
+                                                expanded (ref)"$map/item/open"
+                                            }
+                                            span part=pill-text "${$map.item.text}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    span part=rows-slot role=none $switch=(ref)"#/state/rowState" {
+                        .cases {
+                            shown {
+                                span part=rows role=none {
+                                    jx-divider {
+                                        $props orientation=vertical
+                                    }
+                                    jx-action-button part=row-prev {
+                                        $props {
+                                            size sm
+                                            quiet #true
+                                            icon caret-left
+                                            label "Previous row"
+                                            hint (ref)"#/state/rowPrevHint"
+                                            disabled (ref)"#/state/rowPrevDisabled"
+                                        }
+                                        (fn)onclick {
+                                            - stopPropagation=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/stepRow"
+                                                value {
+                                                    - -1
+                                                }
+                                            }
+                                        }
+                                    }
+                                    jx-action-button part=row-count onclick=(ref)"#/state/openRowsMenu" {
+                                        $props {
+                                            size sm
+                                            quiet #true
+                                            label (ref)"#/state/rowsHint"
+                                            hint ""
+                                            haspopup menu
+                                            expanded (ref)"#/state/rowsOpen"
+                                        }
+                                        span part=cmd-label "${state.rowLabel}"
+                                    }
+                                    jx-action-button part=row-next {
+                                        $props {
+                                            size sm
+                                            quiet #true
+                                            icon caret-right
+                                            label "Next row"
+                                            hint (ref)"#/state/rowNextHint"
+                                            disabled (ref)"#/state/rowNextDisabled"
+                                        }
+                                        (fn)onclick {
+                                            - stopPropagation=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/stepRow"
+                                                value {
+                                                    - 1
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    span part=case-slot role=none $switch=(ref)"#/state/caseState" {
+                        .cases {
+                            shown {
+                                span part=case role=none {
+                                    jx-divider {
+                                        $props orientation=vertical
+                                    }
+                                    jx-action-button part=case-pick onclick=(ref)"#/state/openCaseMenu" {
+                                        $props {
+                                            size sm
+                                            quiet #true
+                                            icon git-branch
+                                            label (ref)"#/state/caseHint"
+                                            hint ""
+                                            haspopup menu
+                                            expanded (ref)"#/state/caseOpen"
+                                        }
+                                        span part=cmd-label "${state.caseLabel}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                jx-popover part=link {
+                    $props label="Link URL" x=(ref)"#/state/linkX" y=(ref)"#/state/linkY"
+                    jx-textfield part=link-field oninput=(ref)"#/state/linkInput" {
+                        $props {
+                            size sm
+                            type url
+                            label "Link URL"
+                            placeholder "https://..."
+                            value (ref)"#/state/linkValue"
+                        }
+                        (fn)onkeydown {
+                            - {
+                                $switch (ref)"event#/key"
+                                cases {
+                                    Enter {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/applyLink"
+                                            (array)value
+                                        }
+                                        - preventDefault=#true
+                                    }
+                                    Escape {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/closeLink"
+                                            (array)value
+                                        }
+                                        - preventDefault=#true
+                                        - stopPropagation=#true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    jx-action-button part=link-apply {
+                        $props size=sm label=(ref)"#/state/linkApplyLabel"
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/applyLink"
+                                (array)value
+                            }
+                        }
+                        span "${state.linkApplyLabel}"
+                    }
+                    span part=link-remove-slot role=none $switch=(ref)"#/state/linkExisting" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                jx-action-button part=link-remove {
+                                    $props size=sm label=Remove
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/removeLink"
+                                            (array)value
+                                        }
+                                    }
+                                    span Remove
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

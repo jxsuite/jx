@@ -23,7 +23,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import localesDoc from "./settings-locales.json";
+import localesDoc from "./settings-locales.jxn?document";
 import type { SurfaceHandle, SurfaceOption, TaggedLabel } from "../ui/surface";
 import type { Listed } from "../ui/surface-states";
 import { listedWhen } from "../ui/surface-states";

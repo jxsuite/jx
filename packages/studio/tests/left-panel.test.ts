@@ -2,7 +2,7 @@
  * Left panel orchestrator — mount/unmount lifecycle, per-tab routing (files/git/blocks/layers/
  * imports/state/data/head), the content-mode head applyMutation bridge, and error recovery.
  *
- * The dock's own box is `src/surfaces/navigator-dock.json` now, so the host is addressed by `part`
+ * The dock's own box is `src/surfaces/navigator-dock.jxn` now, so the host is addressed by `part`
  * and by the region grammar rather than by `.panel-body` / `.panel-content`. The panel BODIES are
  * still lit — a `PanelRecord`'s `render` returns a template — so every selector that belongs to a
  * panel rather than to the Navigator is untouched, which is the line this file is drawn along.
@@ -127,7 +127,7 @@ describe("left panel — the shared scroller", () => {
 });
 
 describe("left panel — project-level tabs", () => {
-  /* Files is a Jx document too (`surfaces/files-panel.json`), mounted by the record's own
+  /* Files is a Jx document too (`surfaces/files-panel.jxn`), mounted by the record's own
      `afterRender` — so there is no injected `renderFilesTemplate` left to capture and no DnD pass
      for the host to run. What belongs HERE is that the tab routes to the panel at all, and that the
      panel's document went into the box this dock drew for it. */
@@ -217,7 +217,7 @@ describe("left panel — document tabs", () => {
 
   test("stylebook canvas mode mounts the Project Styles catalogue instead", async () => {
     /* One panel, two bodies, and only the tree is lit's. The catalogue is
-       `surfaces/panel-stylebook-layers.json` and is addressed by `part`; what belongs HERE is that
+       `surfaces/panel-stylebook-layers.jxn` and is addressed by `part`; what belongs HERE is that
        this canvas mode reaches it at all, and that the tree's own branch stays out of the way.
        What the catalogue contains is `tests/stylebook-layers-panel.test.ts`. */
     await mountWith({ getCanvasMode: () => "stylebook" });
@@ -240,7 +240,7 @@ describe("left panel — document tabs", () => {
   test("the packages tab routes to the Packages panel, which mounts its own document", async () => {
     /* This file is the ORCHESTRATOR's test: which panel a tab routes to. The panel used to be drawn
        through an injected `renderImportsTemplate`, so the injection was also where its context
-       could be inspected — the panel is `surfaces/panel-imports.json` now and returns `nothing`,
+       could be inspected — the panel is `surfaces/panel-imports.jxn` now and returns `nothing`,
        so there is no template to capture. What that assertion was really about, the document's
        `$elements` and a transact-backed `applyMutation` reaching the panel, is tested against the
        panel itself in `tests/imports-panel.test.ts`; what belongs here is that this tab reaches
@@ -263,7 +263,7 @@ describe("left panel — document tabs", () => {
      * from different reads — which is what a row carrying BOTH its badge and its resolved type is
      * evidence of.
      *
-     * It is drawn as a document (`surfaces/panel-signals.json`), so lit renders nothing here and
+     * It is drawn as a document (`surfaces/panel-signals.jxn`), so lit renders nothing here and
      * the assertion is against the mounted DOM rather than against an injected stub.
      */
     activeTab.value!.doc.document.state = { count: { default: 0 } };
@@ -351,7 +351,7 @@ describe("left panel — document tabs", () => {
 
 /*
  * `describe("left panel — page panel")` lived here and read the arguments the Navigator handed a lit
- * renderer. The Page panel is a document now (`src/surfaces/panel-page.json`) and its record mounts
+ * renderer. The Page panel is a document now (`src/surfaces/panel-page.jxn`) and its record mounts
  * in `afterRender`, so there is no injected renderer left to capture. The four assertions moved to
  * `tests/head-panel.test.ts` — "the Page panel record" — where the same contract is read off the
  * mounted document: which document a pane's panel is drawn for, and where each commit lands. What

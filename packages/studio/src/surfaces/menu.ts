@@ -2,10 +2,10 @@
  * The menu surface: a `jx-menu` of command-record projections, mounted into a popover layer slot.
  *
  * This is the first Studio surface rendered as a Jx document (studio-ui-guidelines.md §6, §9.3):
- * `menu.json` is the markup, ARIA and style, and this adapter is the decisions — which records,
- * what they print, where the panel opens, what runs on select. The kit owns the menu contract
- * (roving focus, typeahead, submenus, light dismissal, Escape) through the platform's own popover,
- * so nothing here binds a key, and the one window listener is the record of which pointers are held
+ * `menu.jxn` is the markup, ARIA and style, and this adapter is the decisions — which records, what
+ * they print, where the panel opens, what runs on select. The kit owns the menu contract (roving
+ * focus, typeahead, submenus, light dismissal, Escape) through the platform's own popover, so
+ * nothing here binds a key, and the one window listener is the record of which pointers are held
  * ({@link pointersReleased}): a menu asked for mid-press is shown on the release.
  *
  * Every menu opens in a `getLayerSlot("popover", id)` slot (inside the opener's dialog when the
@@ -28,7 +28,7 @@ import { clearLayerSlot, getLayerSlot } from "../ui/layers";
 import { whenOwnReady } from "../ui/own-ready";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
-import menuDoc from "./menu.json";
+import menuDoc from "./menu.jxn?document";
 import type { AriaBoolean } from "../ui/surface-states";
 
 registerSurface("menu", menuDoc);
@@ -161,7 +161,7 @@ export type ProjectedRow = Omit<
   children: ProjectedRow[];
 };
 
-/** The scope shape `menu.json` reads. */
+/** The scope shape `menu.jxn` reads. */
 export interface MenuScope {
   rows: ProjectedRow[];
   label: string;
@@ -276,8 +276,8 @@ export function openMenu(options: OpenMenuOptions): MenuHandle {
     placement: placementOf(options),
     rows: options.rows.map((row) => project(row)),
     select: (_scope: JxScope, event: Event) => {
-      /* SAFETY: `menu.json` binds this handler to `onselect` alone, and a row's `select` is raised
-         by the runtime's `dispatchEvent` statement in `jx-menu-item.json`, which always constructs
+      /* SAFETY: `menu.jxn` binds this handler to `onselect` alone, and a row's `select` is raised
+         by the runtime's `dispatchEvent` statement in `jx-menu-item.jxn`, which always constructs
          a `CustomEvent` whose `detail` is the row's value. */
       const id = String((event as CustomEvent).detail);
       const row = rowById(scope.rows, id);
@@ -322,7 +322,7 @@ export function openMenu(options: OpenMenuOptions): MenuHandle {
     ({ dispose } = mounted);
     // The document's root IS the menu, and a custom element connects asynchronously: `jx-ready` is
     // The menu saying its `popover` attribute is on and it may be shown.
-    // SAFETY: `menu.json`'s root definition carries `tagName: "jx-menu"`, so the mounted root is
+    // SAFETY: `menu.jxn`'s root definition carries `tagName: "jx-menu"`, so the mounted root is
     // The kit's menu element, which reflects `open`, `x` and `y` and inherits `showPopover`.
     menu = mounted.root as MenuElement;
     menu.addEventListener("toggle", (event) => {

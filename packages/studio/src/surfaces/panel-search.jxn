@@ -1,0 +1,208 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioPanelSearch
+$description "The Search panel: words found across the project's documents, grouped by file. The adapter hands in one projection (the query, whether a project is open, a progress line, the summary sentence and the groups with every hit already cut into its before, match and after spans) and three things a control can ask for. Nothing here reads the index, the tabs or the registry: a field edit, an Open Project press and a hit or file press are all values handed back to the panel, which owns what each one does."
+
+div part=panel {
+    style {
+        $description "Keyed on `part`, with the token layer the other Navigator panels use. The empty state is this document's own copy of the §11.2 block, because a document cannot call the lit helper."
+        display flex
+        flexDirection column
+        minHeight "0"
+        fontFamily "var(--jx-font-sans)"
+        color "var(--fg)"
+        "& [part=\"body\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-3)"
+        }
+        "& [part=\"progress\"], & [part=\"summary\"]" {
+            margin "0"
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"group\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"file\"]" {
+            display flex
+            justifyContent space-between
+            gap "var(--jx-space-3)"
+            width "100%"
+            margin "0"
+            padding "2px 0"
+            border none
+            background none
+            color "var(--jx-heading-color)"
+            font inherit
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+            textAlign left
+            cursor pointer
+            :hover textDecoration=underline
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="2px"
+        }
+        "& [part=\"file-name\"]" {
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"file-count\"]" flex=none color="var(--fg-dim)"
+        "& [part=\"list\"]" display=flex flexDirection=column margin="0" padding="0" listStyle=none
+        "& [part=\"hit\"]" {
+            display flex
+            flexDirection column
+            gap "2px"
+            width "100%"
+            margin "0"
+            padding "4px var(--jx-space-3)"
+            border none
+            borderRadius "var(--jx-radius-xs)"
+            background none
+            color "var(--fg)"
+            font inherit
+            fontSize "var(--jx-text-md)"
+            textAlign left
+            cursor pointer
+            :hover background="var(--hover-bg)"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        }
+        "& [part=\"snippet\"]" overflowWrap=anywhere
+        "& [part=\"match\"]" {
+            background "var(--accent-bg, var(--hover-bg))"
+            color "var(--fg)"
+            fontWeight "700"
+            borderRadius "var(--jx-radius-xs)"
+        }
+        "& [part=\"hit-detail\"]" color="var(--fg-dim)" fontSize="var(--jx-text-sm)"
+        "& [part=\"empty\"]" {
+            display flex
+            flexDirection column
+            alignItems center
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-6)"
+            textAlign center
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"empty\"][data-compact=\"true\"]" {
+            alignItems flex-start
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-3) var(--jx-space-4)"
+            textAlign left
+        }
+        "& [part=\"empty-message\"], & [part=\"empty-detail\"]" {
+            margin "0"
+            maxWidth "34ch"
+            lineHeight "1.5"
+        }
+        "& [part=\"empty-detail\"]" fontSize="var(--jx-text-sm)" opacity="0.8"
+        "@(forced-colors: active)" {
+            "& [part=\"match\"]" outline="1px solid Highlight"
+        }
+    }
+    div part=project-slot role=none $switch=(ref)"#/state/hasProject" {
+        style display=contents
+        .cases {
+            "false" {
+                div part=empty {
+                    p part=empty-message "Search a project's pages once one is open."
+                    jx-button part=open-project {
+                        $props size=sm
+                        (fn)onclick {
+                            - operator=call target=(ref)"#/state/openProject"
+                        }
+                        span "Open Project…"
+                    }
+                }
+            }
+            "true" {
+                div part=body {
+                    jx-textfield part=query {
+                        $props {
+                            size sm
+                            type search
+                            clearable #true
+                            label "Search the project"
+                            placeholder "Search the project…"
+                            value (ref)"#/state/query"
+                        }
+                        (fn)oninput {
+                            - {
+                                operator call
+                                target (ref)"#/state/setQuery"
+                                value {
+                                    - (ref)"event#/target/value"
+                                }
+                            }
+                        }
+                    }
+                    div part=view-slot role=none $switch=(ref)"#/state/view" {
+                        style display=contents
+                        .cases {
+                            idle {
+                                div part=empty data-compact="true" {
+                                    p part=empty-message "Find words across every page, layout, component and content file in this project."
+                                    p part=empty-detail "Matches text, attribute and component values, element names and page titles, including unsaved edits in open tabs."
+                                }
+                            }
+                            results {
+                                div part=results {
+                                    div part=progress-slot role=none $switch=(ref)"#/state/hasProgress" {
+                                        style display=contents
+                                        .cases {
+                                            "true" {
+                                                p part=progress "${state.progress}"
+                                            }
+                                        }
+                                    }
+                                    p part=summary role=status "${state.summary}"
+                                    $array items=(ref)"#/state/groups" key=(ref)"$map/item/file" {
+                                        section part=group data-file="${$map.item.file}" {
+                                            button part=file type=button title="${$map.item.fileTitle}" {
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/openFile"
+                                                        value {
+                                                            - (ref)"$map/item/file"
+                                                        }
+                                                    }
+                                                }
+                                                span part=file-name "${$map.item.file}"
+                                                span part=file-count "${$map.item.count}"
+                                            }
+                                            ul part=list {
+                                                $array items=(ref)"$map/item/hits" key=(ref)"$map/item/id" {
+                                                    li {
+                                                        button part=hit type=button title="${$map.item.title}" {
+                                                            (fn)onclick {
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/openHit"
+                                                                    value {
+                                                                        - (ref)"$map/item/id"
+                                                                    }
+                                                                }
+                                                            }
+                                                            span part=snippet {
+                                                                span part=before "${$map.item.before}"
+                                                                span part=match "${$map.item.match}"
+                                                                span part=after "${$map.item.after}"
+                                                            }
+                                                            span part=hit-detail "${$map.item.detail}"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

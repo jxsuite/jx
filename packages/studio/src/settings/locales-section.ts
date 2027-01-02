@@ -12,7 +12,7 @@
  * of the same merge is how the command and the form would come to disagree about what happens to
  * `defaultLocale` when the first locale is added.
  *
- * **The form is a document.** The markup and the styling are `surfaces/settings-locales.json`, its
+ * **The form is a document.** The markup and the styling are `surfaces/settings-locales.jxn`, its
  * mount is `surfaces/settings-locales.ts`, and what is left here is the part that was always this
  * module's: what the file says, what a tag is allowed to be, and what each edit writes back. The
  * section renderer is still `renderLocalesSection`, because a section is a contribution to

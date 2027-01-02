@@ -1,0 +1,9 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+$elements {
+    - (ref)"../../components/contact-form.jxn"
+}
+
+$element .title="Form — Jx Examples" {
+    contact-form
+}

@@ -408,14 +408,14 @@ data[data-jx-tag][${STATUS_ATTR}]:empty::before {
  * A chip (`data[data-jx-tag]`) has NO rule at rest: it is an inline element with the text around
  * it, so the page reads as the page. Three states draw it:
  *
- * - One holding ELEMENTS is a computed list, and takes no box of its own (`display: contents`), so a
- *   flex or grid parent lays the list's nodes out as its own children. That one rule is in
+ * - One holding ELEMENTS is a computed list, and takes no box of its own (`display: contents`), so
+ *   a flex or grid parent lays the list's nodes out as its own children. That one rule is in
  *   `CANVAS_OVERLAY_CSS`, because chips are drawn in every mode the document is prepared for
  *   (Project Styles and a diff side included), not only where it is edited.
  * - One that resolved to nothing draws its name, dimmed, so a binding with no value yet (no sample
  *   row, an empty field) still says what goes there instead of collapsing to nothing.
- * - While the caret is in its block (`[data-jx-active-block]`) it is a named token: tinted, with its
- *   name before its value, and a pointer over it, since a press there opens the tag (§6.9). No
+ * - While the caret is in its block (`[data-jx-active-block]`) it is a named token: tinted, with
+ *   its name before its value, and a pointer over it, since a press there opens the tag (§6.9). No
  *   padding and no border, so only the name's own width moves text.
  *
  * `data-jx-binding-display="names"` on the root is `canvas.setBindingDisplay`: every text chip
@@ -803,7 +803,7 @@ export const STYLEBOOK_STYLE_ID = "jx-canvas-stylebook-css";
  * Card/section chrome for the stylebook specimen document, ported from the parent editor stylesheet
  * with self-contained fallback values (the parent theme vars don't exist in the iframe).
  * Deliberately OMITS the Insert palette's `pointer-events: none` on `[part="element-card-preview"]`
- * (`surfaces/panel-elements.json`) — the iframe owns hit-testing and needs real hits on the
+ * (`surfaces/panel-elements.jxn`) — the iframe owns hit-testing and needs real hits on the
  * specimens.
  */
 export const STYLEBOOK_CSS = `

@@ -24,7 +24,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import githubPublishDoc from "./github-publish.json";
+import githubPublishDoc from "./github-publish.jxn?document";
 import type { DialogLayerHandle, SurfaceHandle } from "../ui/surface";
 import type { RepoOptions } from "../github/github-auth-status";
 

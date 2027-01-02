@@ -1,8 +1,6 @@
 import "./with-dom.ts";
 
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
 import { findA11yDefects } from "@jxsuite/schema/a11y";
 import { isExpandedSignal, isJsonObject, isNodeObject } from "@jxsuite/schema/guards";
@@ -17,9 +15,10 @@ import {
   onToolbarKeydown,
   onToolbarReady,
   syncRoving,
-} from "../src/behaviors/toolbar.ts";
+} from "../components/jx-toolbar.jxn";
 import { documents, INVOKER_TAGS, POPOVER_TAGS } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
+import { STYLEBOOK_PAGES, stylebookPage, stylebookText } from "./stylebook-page.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -36,11 +35,9 @@ type JxToolbar = HTMLElement & { label: string; orientation: string };
 
 /** The stylebook page for the element, read off disk as the consumer document it is. */
 function loadPage(): JxElement {
-  const parsed = JSON.parse(
-    readFileSync(resolve(import.meta.dir, "../stylebook/jx-toolbar.json"), "utf8"),
-  );
+  const parsed: unknown = stylebookPage("jx-toolbar");
   if (!isNodeObject(parsed)) {
-    throw new Error("stylebook/jx-toolbar.json is not a Jx element document");
+    throw new Error("stylebook/jx-toolbar.jxn is not a Jx element document");
   }
   return parsed;
 }
@@ -176,7 +173,7 @@ function makeControl(spec: string): HTMLElement {
 /** A toolbar whose children are described by {@link makeControl}'s spelling. */
 function build(attrs: Record<string, string>, specs: string[]): JxToolbar {
   /* SAFETY: `registerUi()` in `beforeAll` defined `jx-toolbar` from its document before any test
-     runs, so `createElement` constructs that class synchronously, and jx-toolbar.json declares
+     runs, so `createElement` constructs that class synchronously, and jx-toolbar.jxn declares
      `label` and `orientation` as state props the class exposes as properties. */
   const el = document.createElement("jx-toolbar") as JxToolbar;
   for (const [k, v] of Object.entries(attrs)) {
@@ -240,7 +237,7 @@ type JxStrip = HTMLElement & { tabindex: string; selected: string };
 /** A `jx-action-group` of labelled buttons: `"label!"` is disabled, and `chosen` is checked. */
 function makeGroup(label: string, labels: string[], chosen = ""): JxGroup {
   /* SAFETY: `registerUi()` in `beforeAll` defined `jx-action-group` from its document before any
-     test runs, so `createElement` constructs that class synchronously, and jx-action-group.json
+     test runs, so `createElement` constructs that class synchronously, and jx-action-group.jxn
      declares `tabindex` as a state prop the class exposes as a property. */
   const group = document.createElement("jx-action-group") as JxGroup;
   group.setAttribute("label", label);
@@ -263,7 +260,7 @@ function makeGroup(label: string, labels: string[], chosen = ""): JxGroup {
 /** A `jx-tabs` strip with one tab per value, optionally closable. */
 function makeStrip(values: string[], selected: string, closable = false): JxStrip {
   /* SAFETY: `registerUi()` in `beforeAll` defined `jx-tabs` from its document before any test runs,
-     so `createElement` constructs that class synchronously, and jx-tabs.json declares `tabindex`
+     so `createElement` constructs that class synchronously, and jx-tabs.jxn declares `tabindex`
      and `selected` as state props the class exposes as properties. */
   const strip = document.createElement("jx-tabs") as JxStrip;
   strip.setAttribute("label", "Views");
@@ -1082,7 +1079,7 @@ describe("jx-toolbar", () => {
   // ─── the contract in the document ─────────────────────────────────────────
 
   test("it owns no selection, emits nothing of its own, and has no overflow menu", () => {
-    /* Overflow is deliberately NOT here (§5.5). `surfaces/tab-strip.json` already answers it — the
+    /* Overflow is deliberately NOT here (§5.5). `surfaces/tab-strip.jxn` already answers it — the
        HOST measures, projects the list and opens `surfaces/menu.ts` — and a second answer in the
        kit could not build the rows anyway: an overflow menu is a list of COMMANDS, and §2 principle
        4 makes the host the only thing that may say what one is called or whether it can act. */
@@ -1121,10 +1118,9 @@ describe("jx-toolbar", () => {
        with no tab-order collapse and no arrow keys under it, which is the exact shape `jx-toolbar`
        replaces. They are `jx-toolbar`s now, and so is every Studio surface that had one. A ratchet
        rather than a note: the next hand-rolled row reddens here instead of shipping. */
-    const dir = resolve(import.meta.dir, "../stylebook");
     const offenders: string[] = [];
-    for (const name of readdirSync(dir).filter((file) => file.endsWith(".json"))) {
-      const text = readFileSync(resolve(dir, name), "utf8");
+    for (const name of STYLEBOOK_PAGES) {
+      const text = stylebookText(name);
       if (/"role":\s*"toolbar"/u.test(text)) {
         offenders.push(name);
       }

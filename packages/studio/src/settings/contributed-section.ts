@@ -10,7 +10,7 @@
  *   projectState.projectConfig and rewrite project.json through the platform.
  *
  * **The markup left.** The section is the `settings-contributed` surface
- * (`surfaces/settings-contributed.json`), mounted by `surfaces/settings-contributed.ts`; what is
+ * (`surfaces/settings-contributed.jxn`), mounted by `surfaces/settings-contributed.ts`; what is
  * here is the section itself — what an entry may be named, what reaches `project.json`, and what
  * the validator said about it. `renderContributedSection` is unchanged as a contract: the registry
  * hands a container to a `render`, and this one mounts a document into it instead of rendering

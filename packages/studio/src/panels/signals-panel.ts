@@ -2,7 +2,7 @@
 /**
  * The Data panel's flow — what a state entry IS, and every transaction that edits one.
  *
- * The markup is `surfaces/panel-signals.json`, mounted by `surfaces/panel-signals.ts`. What is left
+ * The markup is `surfaces/panel-signals.jxn`, mounted by `surfaces/panel-signals.ts`. What is left
  * here is the half a document cannot hold: which category an entry falls in, what its badge and its
  * one-line summary say, WHICH CONTROL each field of a `$prototype` gets, what a commit is worth,
  * what a rename collides with, and the four foreign surfaces that arrive as islands.

@@ -2,8 +2,8 @@ import "./with-dom.ts";
 
 import { getNestedStyle } from "@jxsuite/schema/guards";
 import { buildSiteStyleCSS } from "@jxsuite/site/site-style";
-import project from "../project.json";
-import accordionItem from "../components/jx-accordion-item.json";
+import project from "../project.jxn?document";
+import accordionItem from "../components/jx-accordion-item.jxn?document";
 
 import { describe, expect, test } from "bun:test";
 
@@ -16,6 +16,7 @@ import {
   themeTokenNames,
   themeTokens,
 } from "../src/theme.ts";
+import type { JxStyle } from "@jxsuite/schema/types";
 
 /** The semantic names Studio's own token layer aliases; they are the kit's public contract. */
 const SEMANTIC = [
@@ -115,8 +116,8 @@ function declarationsIn(css: string): [string, string][] {
 }
 
 /** The raw `style` block, to prove the layer is a key in the document rather than a string here. */
-function themeStyleBlock(): typeof project.style {
-  return project.style;
+function themeStyleBlock(): JxStyle {
+  return project.style ?? {};
 }
 
 describe("theme", () => {
@@ -228,7 +229,7 @@ describe("theme", () => {
   });
 
   test("this module and the site builder agree about the same block", () => {
-    /* The divergence that made this a third emitter. Both read `project.json`'s `style`; the site
+    /* The divergence that made this a third emitter. Both read `project.jxn`'s `style`; the site
        builder splits it by target (`--` and `color-scheme` to `:root`, the rest to `body`), and
        this one puts it all on `:root`. What must never differ is WHICH DECLARATIONS survive and
        what each one says — a token dropped or renamed by one and not the other is a page that

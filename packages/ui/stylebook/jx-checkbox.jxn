@@ -1,0 +1,92 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookCheckbox
+$elements (ref)"../components/jx-field.jxn" (ref)"../components/jx-checkbox.jxn"
+
+main {
+    state included=#true
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            color "var(--jx-fg-dim)"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems flex-start
+            flexWrap wrap
+            gap "var(--jx-space-4)"
+            margin "0 0 var(--jx-space-4)"
+        }
+        "& [role=\"group\"] > span" color="var(--jx-fg-muted)" fontSize="var(--jx-text-sm)"
+        "& code" fontFamily="var(--jx-font-mono)" color="var(--jx-tag)"
+    }
+    h1 jx-checkbox
+    p "A native checkbox inside the label that names it. Ticked, clear and mixed are properties of the control, so a host write still moves the box after the reader has touched it."
+    h2 "Bound state"
+    div role=group aria-label="Bound state" {
+        jx-checkbox "Include in the build" {
+            $props checked=(ref)"#/state/included"
+            (fn)onchange {
+                - operator="=" target=(ref)"#/state/included" value=(ref)"event#/target/checked"
+            }
+        }
+        span "${state.included ? 'included' : 'left out'}"
+    }
+    h2 "In a field row"
+    p "The row is jx-field. It mints the id its label carries and hands it to the box as labelledby, so nothing here writes an id."
+    jx-field data-prop=visible {
+        $props label=Visible description="A hidden layer is still exported."
+        jx-checkbox {
+            $props checked=#true
+        }
+    }
+    h2 States
+    div role=group aria-label=States {
+        jx-checkbox Clear
+        jx-checkbox Ticked {
+            $props checked=#true
+        }
+        jx-checkbox Mixed {
+            $props indeterminate=#true
+        }
+        jx-checkbox Disabled {
+            $props disabled=#true
+        }
+        jx-checkbox "Ticked and disabled" {
+            $props checked=#true disabled=#true
+        }
+    }
+    h2 Sizes
+    div role=group aria-label=Sizes {
+        jx-checkbox Small {
+            $props size=sm checked=#true
+        }
+        jx-checkbox Medium {
+            $props checked=#true
+        }
+        jx-checkbox Large {
+            $props size=lg checked=#true
+        }
+    }
+    h2 "Slotted markup, and a bare box"
+    div role=group aria-label="Slotted markup" {
+        jx-checkbox {
+            - "Register "
+            code <my-element>
+        }
+        jx-checkbox {
+            $props label="Select every row"
+        }
+        span "The bare box has no slotted text, so its label collapses and its name is the label prop."
+    }
+}

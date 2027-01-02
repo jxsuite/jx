@@ -7,7 +7,7 @@
  * `layouts/`, the collection each dynamic page expands over and how many entries it has, how many
  * pages use each template, the component registry, the media cache), hands them to
  * `panels/site-model.ts` for ordering and labels, and owns what every control does. The markup is
- * `surfaces/site-panel.json`, mounted by `surfaces/site-panel.ts`.
+ * `surfaces/site-panel.jxn`, mounted by `surfaces/site-panel.ts`.
  *
  * **A drag from this panel is an insert the canvas already understands.** A component card drags `{
  * type: "block", fragment: buildComponentInstance(component) }` and a media thumbnail drags `{

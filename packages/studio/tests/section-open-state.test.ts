@@ -1,22 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { Glob } from "bun";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
+import { readDocument, surfaceFiles } from "./surface-files";
 
 /**
  * `studio-ui-guidelines.md` §5.3, held structurally: every `jx-accordion-item` a surface draws
  * binds `open` to a projected value and hands the kit's `toggle` detail to a setter that writes the
  * new state. The file needs no DOM, because the binding is a property of the documents.
  */
-const SURFACES = join(import.meta.dir, "..", "src", "surfaces");
 
 /**
  * A transient dialog's own disclosure is not a section of the open document: it is built fresh each
  * time the dialog opens, so it has no session to belong to.
  */
-const EXEMPT = new Set(["dynamic-tag.json"]);
+const EXEMPT = new Set(["dynamic-tag.jxn"]);
 
 interface Found {
   node: JsonObject;
@@ -41,8 +38,8 @@ function items(node: JsonValue | undefined, path: string, found: Found[]): void 
 
 function surfaceItems(file: string): Found[] {
   const found: Found[] = [];
-  const text = readFileSync(join(SURFACES, file), "utf8");
-  items(JSON.parse(text), "$", found);
+  /* SAFETY: a document read from its file is JSON by construction. */
+  items(readDocument(file) as JsonValue, "$", found);
   return found;
 }
 
@@ -88,7 +85,7 @@ function violation(node: JsonObject): string | null {
 describe("every section a surface draws is driven by a setter the toggle feeds", () => {
   test("no accordion item breaks the binding", () => {
     const offenders: string[] = [];
-    for (const file of new Glob("*.json").scanSync({ cwd: SURFACES })) {
+    for (const file of surfaceFiles()) {
       if (EXEMPT.has(file)) {
         continue;
       }
@@ -104,11 +101,11 @@ describe("every section a surface draws is driven by a setter the toggle feeds",
 
   test("the walker finds items in every surface that has sections", () => {
     for (const file of [
-      "style-panel.json",
-      "properties-panel.json",
-      "logic-panel.json",
-      "panel-elements.json",
-      "panel-signals.json",
+      "style-panel.jxn",
+      "properties-panel.jxn",
+      "logic-panel.jxn",
+      "panel-elements.jxn",
+      "panel-signals.jxn",
     ]) {
       expect(surfaceItems(file).length).toBeGreaterThan(0);
     }

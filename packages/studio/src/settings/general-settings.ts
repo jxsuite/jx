@@ -10,7 +10,7 @@
  * levels.
  *
  * **The markup left too.** The section is the `settings-overview` surface
- * (`surfaces/settings-overview.json`), mounted by `surfaces/settings-overview.ts`; what is here is
+ * (`surfaces/settings-overview.jxn`), mounted by `surfaces/settings-overview.ts`; what is here is
  * the section itself — what a value means, what is refused, what reaches `project.json`, and what a
  * failed write says. `renderGeneralSettings` is unchanged as a contract: the registry hands a
  * container to a `render`, and this one mounts a document into it instead of rendering lit.

@@ -1,7 +1,7 @@
 /**
  * The Outline, mounted the way the Navigator mounts it.
  *
- * The panel's body is a Jx document now (`src/surfaces/panel-outline.json`), so a suite cannot
+ * The panel's body is a Jx document now (`src/surfaces/panel-outline.jxn`), so a suite cannot
  * render a template and read the result: it mounts the surface into the `.panel-body` /
  * `.panel-content` pair the Navigator paints and waits for the runtime. Everything here is
  * addressed by `part`, `role` and `data-*` — there is no `.layer-row` any more, and no rule of that

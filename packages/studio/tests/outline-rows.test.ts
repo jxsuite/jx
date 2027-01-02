@@ -6,7 +6,7 @@
  * always-visible action buttons on every one of them, and a tree no keyboard could reach.
  *
  * **Everything is addressed by `part`, `role` and `data-*`.** The panel's body is a Jx document
- * (`src/surfaces/panel-outline.json`), which emits no classes at all, so the questions that used to
+ * (`src/surfaces/panel-outline.jxn`), which emits no classes at all, so the questions that used to
  * be asked of `.layer-row` and `sp-action-button` are asked of `[part="row"]` and `[part="action"]`
  * — and the two that named a Spectrum attribute are re-asked of the kit's own `[part="control"]`,
  * which is where a `jx-action-button` puts `disabled` and the tooltip.

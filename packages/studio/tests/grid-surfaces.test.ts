@@ -3,9 +3,9 @@
  *
  * Two contracts live here, and both are races a flow test cannot reach reliably:
  *
- * 1. **A mount disposed before it lands leaves nothing behind.** Every island adapter starts an async
- *    mount and hands back a handle immediately, so a dialog cancelled or a panel repainted in the
- *    same turn disposes something that does not exist yet. The `.then` has to notice.
+ * 1. **A mount disposed before it lands leaves nothing behind.** Every island adapter starts an
+ *    async mount and hands back a handle immediately, so a dialog cancelled or a panel repainted in
+ *    the same turn disposes something that does not exist yet. The `.then` has to notice.
  * 2. **A popover surface owns its own slot.** They used to share a NAMED layer slot per id, and the
  *    platform's own stacking made that fatal: showing a second `popover=auto` hides the first, the
  *    first's `toggle` runs its teardown, and the teardown cleared the slot the second was already
@@ -219,7 +219,7 @@ describe("the grid toolbar is the kit's toolbar", () => {
     expect(bar.getAttribute("aria-label")).toBe("Grid actions");
     expect(bar.getAttribute("aria-orientation")).toBe("horizontal");
     // The document itself writes neither the role nor a tabindex any more.
-    const module_ = await import("../src/surfaces/grid-panel.json");
+    const module_ = await import("../src/surfaces/grid-panel.jxn?document");
     const source = JSON.stringify(module_.default);
     expect(source).not.toContain('"role":"toolbar"');
     expect(source).not.toContain("tabindex");

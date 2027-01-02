@@ -25,7 +25,7 @@
  * Enter runs the row, ArrowRight reaches every child, and every child is also in Project Settings'
  * own nav.
  *
- * The menu is the `menu` surface (`surfaces/menu.json`, through `surfaces/menu.ts`). What is left
+ * The menu is the `menu` surface (`surfaces/menu.jxn`, through `surfaces/menu.ts`). What is left
  * here is the projection — which records, which sections, what each row runs — and where the panel
  * hangs: below the gear, right-aligned to it. The gear moved from the rail's foot to the top bar
  * because the rail is drawn only in the Design workspace, and the settings are every workspace's.

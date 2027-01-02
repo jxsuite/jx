@@ -9,7 +9,7 @@
  * over it.
  *
  * **The markup left.** The section is the `settings-css-vars` surface
- * (`surfaces/settings-css-vars.json`), mounted by `surfaces/settings-css-vars.ts`; what is here is
+ * (`surfaces/settings-css-vars.jxn`), mounted by `surfaces/settings-css-vars.ts`; what is here is
  * the part that was always this module's — what a row shows, what an edit writes, and what a failed
  * write says. `renderCssVarsEditor` is unchanged as a contract: it is handed a container and mounts
  * a document into it instead of rendering lit.

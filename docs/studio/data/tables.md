@@ -2,14 +2,14 @@
 title: "Data tables"
 description: "Define database tables in Jx Studio's Data Tables section: the visual field schema, ids, indexes, permissions, and the additive, dry-run Push Schema flow."
 code:
-  - extensions/connector/src/Data.class.json
+  - extensions/connector/src/Data.class.jxn
   - extensions/connector/src/columns.ts
   - extensions/connector/src/ddl.ts
   - extensions/connector/src/worker.ts
   - extensions/connector/src/include.ts
   - extensions/connector/src/table-node.ts
-  - extensions/connector/src/TableQuery.class.json
-  - extensions/connector/src/TableEntry.class.json
+  - extensions/connector/src/TableQuery.class.jxn
+  - extensions/connector/src/TableEntry.class.jxn
   - packages/studio/src/panels/data-grid.ts
   - packages/studio/src/ui/form-controls.ts
   - packages/studio/src/surfaces/schema-builder.ts

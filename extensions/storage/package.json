@@ -10,27 +10,22 @@
   },
   "files": [
     "src/",
-    "dist",
     "jx-extension.json",
     "schemas/"
   ],
   "type": "module",
   "exports": {
-    ".": "./src/storage.ts",
     "./provider": "./src/kit.ts",
     "./conformance": "./src/conformance.ts",
     "./jx-extension.json": "./jx-extension.json",
     "./schemas/project.fragment.schema.json": "./schemas/project.fragment.schema.json",
-    "./media-folders": "./src/media-folders.ts",
-    "./Storage.class.json": "./src/Storage.class.json",
-    "./MediaFolders.class.json": "./src/MediaFolders.class.json"
+    "./Storage.class.jxn": "./src/Storage.class.jxn",
+    "./MediaFolders.class.jxn": "./src/MediaFolders.class.jxn"
   },
   "publishConfig": {
     "provenance": true
   },
   "scripts": {
-    "prepare": "bun build src/storage.ts src/media-folders.ts --outdir=dist --format=esm --target=node",
-    "build": "bun run prepare",
     "test": "bun test --isolate",
     "test:coverage": "bun test --isolate --coverage",
     "upgrade": "bun update --latest && bun install"

@@ -13,7 +13,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import formatDoc from "./settings-format.json";
+import formatDoc from "./settings-format.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("settings-format", formatDoc);

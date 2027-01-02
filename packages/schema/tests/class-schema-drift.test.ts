@@ -9,7 +9,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CLASS_METHOD_ROLES } from "../defs/class-def.schema";
 import { EXTENSION_CAPABILITIES } from "../src/format-registry";
+import { isClassFilePath } from "../src/document-scripts";
 import { isJsonObject, isString } from "../src/guards";
+import { parseClassFile } from "../src/jxn";
 import {
   MEDIA_TYPE_BY_EXTENSION,
   mediaTypeEssence,
@@ -96,20 +98,24 @@ describe("class schema ↔ format-registry drift guard", () => {
         continue;
       }
       for (const name of names) {
-        if (name.endsWith(".class.json")) {
+        if (isClassFilePath(name)) {
           classFiles.push(join(srcDir, name));
         }
       }
     }
-    expect(classFiles.length).toBeGreaterThan(0);
+    expect(classFiles.length).toBeGreaterThan(25);
     for (const file of classFiles) {
-      const doc: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const doc: unknown = parseClassFile(readFileSync(file, "utf8"), file);
       if (!isJsonObject(doc)) {
         throw new Error(`${file} is not a JSON object`);
       }
       const { errors, valid } = await validateClass(doc);
       if (!valid) {
         throw new Error(`${file} failed class-schema validation: ${JSON.stringify(errors)}`);
+      }
+      // A `.ts` name here (compiler.md §5.4) fails under Node, which loads the built `.js`.
+      if (isString(doc.$implementation)) {
+        expect(doc.$implementation).toEndWith(".js");
       }
     }
   });
@@ -171,7 +177,7 @@ describe("class schema ↔ format-registry drift guard", () => {
 
   test("no shipped class method declares returns", () => {
     for (const file of shippedClassFiles()) {
-      const doc: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const doc: unknown = parseClassFile(readFileSync(file, "utf8"), file);
       const defs = isJsonObject(doc) && isJsonObject(doc.$defs) ? doc.$defs : {};
       const methods = isJsonObject(defs.methods) ? defs.methods : {};
       for (const [name, method] of Object.entries(methods)) {
@@ -199,11 +205,8 @@ describe("class schema ↔ format-registry drift guard", () => {
    * markdown they are — which is the whole point of RFC 7763's `variant`. This is the join.
    */
   test("the served media type for an extension matches the class that claims it", () => {
-    const classFile = resolve(
-      import.meta.dir,
-      "../../../extensions/parser/src/Markdown.class.json",
-    );
-    const classDoc: unknown = JSON.parse(readFileSync(classFile, "utf8"));
+    const classFile = resolve(import.meta.dir, "../../../extensions/parser/src/Markdown.class.jxn");
+    const classDoc: unknown = parseClassFile(readFileSync(classFile, "utf8"), classFile);
     const format = isJsonObject(classDoc) ? classDoc.format : undefined;
     const declared =
       isJsonObject(format) && isString(format.mediaType) ? format.mediaType : undefined;
@@ -217,11 +220,8 @@ describe("class schema ↔ format-registry drift guard", () => {
   });
 
   test("the parser's declared markdown type is served byte-for-byte as the core table's .md entry", () => {
-    const classFile = resolve(
-      import.meta.dir,
-      "../../../extensions/parser/src/Markdown.class.json",
-    );
-    const classDoc: unknown = JSON.parse(readFileSync(classFile, "utf8"));
+    const classFile = resolve(import.meta.dir, "../../../extensions/parser/src/Markdown.class.jxn");
+    const classDoc: unknown = parseClassFile(readFileSync(classFile, "utf8"), classFile);
     const format = isJsonObject(classDoc) ? classDoc.format : undefined;
     const declared =
       isJsonObject(format) && isString(format.mediaType) ? format.mediaType : undefined;

@@ -300,7 +300,7 @@ function dockTarget(dock: DockId, axis: Axis, grow: 1 | -1): ResizeTarget {
 
 /**
  * The fixed tracks on each dock's side of its handle, in px of the frame's grid
- * (`styles/shell-frame.json`): the rail's `56px` column before the Navigator, nothing after the
+ * (`styles/shell-frame.jxn`): the rail's `56px` column before the Navigator, nothing after the
  * Inspector, and the status bar's `24px` row below the Bottom dock. Constants here because they are
  * constants there, and the two must agree — a test holds them to the generated sheet.
  */

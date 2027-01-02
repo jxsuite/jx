@@ -1,23 +1,24 @@
 /**
  * Tests for src/ui/form-controls.ts — the built-in "schema-builder" and "secret" form controls.
  *
- * **The schema-builder is a document now** (`src/surfaces/schema-builder.json`), so four things
+ * **The schema-builder is a document now** (`src/surfaces/schema-builder.jxn`), so four things
  * about the first half of this file are deliberate rather than incidental:
  *
  * - It is registered as a MOUNT, not as a template. `builder.mount(host, args)` is called once and
  *   every later paint of the form reaches it through `handle.update(args)` — which is what the
  *   engine does, and what {@link mountBuilder} imitates for a host of its own.
- * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a detached
- *   host gets `<jx-textfield>` tags with nothing inside them and every assertion about a control
- *   reads `null` — a failure that looks like a missing element rather than a missing connection.
+ * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a
+ *   detached host gets `<jx-textfield>` tags with nothing inside them and every assertion about a
+ *   control reads `null` — a failure that looks like a missing element rather than a missing
+ *   connection.
  * - Everything is addressed by `part` and by the field's `data-field` key. There is no
  *   `.schema-field-card` or `sp-picker` to find, and a card is never addressed by its position.
- * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit hears
- *   its own input's event and lets it bubble on, so writing the host's `value` property would be
- *   moving the control without telling it.
+ * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit
+ *   hears its own input's event and lets it bubble on, so writing the host's `value` property would
+ *   be moving the control without telling it.
  *
- * The secret control is a document too (`src/surfaces/secret-field.json`), so the same four apply
- * to the second half of this file — with one addition it is the whole reason that control exists: a
+ * The secret control is a document too (`src/surfaces/secret-field.jxn`), so the same four apply to
+ * the second half of this file — with one addition it is the whole reason that control exists: a
  * surface never renders back the secret it describes, and the test that says so drives the field
  * rather than reading a template.
  */

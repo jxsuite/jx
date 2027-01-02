@@ -3,8 +3,8 @@
  *
  * Three refusals and one no-op that nothing else exercised:
  *
- * - `attachJumpBarHost` handed the host it already has must keep the painted bar rather than tear it
- *   down and build it again — the status bar re-hands its slot whenever its document re-mounts.
+ * - `attachJumpBarHost` handed the host it already has must keep the painted bar rather than tear
+ *   it down and build it again — the status bar re-hands its slot whenever its document re-mounts.
  * - The rename field's "you typed the name it already has" case, which has to CLEAR a standing
  *   refusal instead of reporting the entry as colliding with itself.
  * - `document.openSeo` over no document, which refuses by name rather than opening an empty modal.
@@ -54,7 +54,7 @@ describe("attachJumpBarHost", () => {
     return el;
   }
 
-  /* Parts, not classes: the bar is `src/surfaces/jump-bar.json` now, and a document emits none. */
+  /* Parts, not classes: the bar is `src/surfaces/jump-bar.jxn` now, and a document emits none. */
   function crumbsIn(el: HTMLElement): string[] {
     return [...el.querySelectorAll('[part="crumb"]')].map((c) => c.textContent.trim());
   }

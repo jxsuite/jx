@@ -3,7 +3,7 @@ title: "Shop Bikes & Gear — Cadence Cycles"
 state:
   products:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: product
     sort:
       field: order

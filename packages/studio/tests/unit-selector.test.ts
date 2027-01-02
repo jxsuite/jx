@@ -2,7 +2,7 @@
  * The CSS length grammar the Style tab parses a typed value with.
  *
  * What this file used to test as well — the display value, the placeholder, the unit menu and the
- * two commit paths — is the Style tab's own now: the control is `surfaces/style-panel.json`'s
+ * two commit paths — is the Style tab's own now: the control is `surfaces/style-panel.jxn`'s
  * `group` widget over the kit, so those contracts are asserted in `style-panel.test.ts` against the
  * row that draws them. What is left here is the grammar itself, which is a decision rather than a
  * rendering and is read three times over by the panel.

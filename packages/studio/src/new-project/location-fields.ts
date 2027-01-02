@@ -13,7 +13,7 @@
  * This module owns the destination state AND the name-derived slug's label, so the field order
  * reads naturally in both shapes (Location → Directory, versus Owner → Repository → Visibility).
  *
- * **It draws nothing.** `surfaces/new-project.json` renders both shapes and branches on
+ * **It draws nothing.** `surfaces/new-project.jxn` renders both shapes and branches on
  * {@link LocationView.destination}; what is left here is the state, the validation, and one
  * projection of both. The four `sp-*` controls it used to build — and the five property bindings
  * that had to be `live()` to survive a repaint — went with the template.

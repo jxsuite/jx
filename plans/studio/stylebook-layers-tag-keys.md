@@ -82,7 +82,7 @@ studio.md §7.3 → Implemented, its census marker deleted. §7.4's readers para
    - The `stylebook` record on the host state (line 236) and `mountStylebookCanvas`'s `generated` parameter (line 3108) gain `partToNodePath: ReadonlyMap<string, (string | number)[]>`. The assignment at line 3116 copies it.
    - `requestStylebookSelection`: measure `host.stylebook?.partToNodePath.get(tag) ?? host.stylebook?.tagToCardPath.get(tag)`. Its docblock: a part outlines its first specimen node, an element or component its card.
    - `panToStylebookTag`: code unchanged. Its docblock adds that a part pans to its element's card.
-4. `packages/studio/src/surfaces/panel-stylebook-layers.json` `$description`: "or knows what a `& tag` style key is" becomes "or knows how a tag's style key is spelled". In `surfaces/panel-stylebook-layers.ts`, `StylebookRowView.key`'s docblock example becomes "for a part its tag path (`"ul li"`, `"table td"`)".
+4. `packages/studio/src/surfaces/panel-stylebook-layers.jxn` `$description`: "or knows what a `& tag` style key is" becomes "or knows how a tag's style key is spelled". In `surfaces/panel-stylebook-layers.ts`, `StylebookRowView.key`'s docblock example becomes "for a part its tag path (`"ul li"`, `"table td"`)".
 5. Unchanged: `selectStylebookTag` (`src/panels/stylebook-panel.ts`), the hit handler in `src/studio.ts`, `src/panels/style-panel.ts`.
 6. Plan housekeeping: delete this file, and delete the "Spec-wide decisions" bullet of `plans/studio/README.md` on the Stylebook tag-rule shape, which `plan:studio/stylebook-editing-text` left citing this plan.
 

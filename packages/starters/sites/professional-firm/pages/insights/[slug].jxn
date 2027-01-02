@@ -6,7 +6,7 @@ $element .title="${state.entry.data.title} — Meridian Advisory" {
     state {
         entry {
             $prototype ContentEntry
-            $src "@jxsuite/parser/ContentEntry.class.json"
+            $src "@jxsuite/parser/ContentEntry.class.jxn"
             contentType insights
             field id
             id (ref)"#/$params/slug"

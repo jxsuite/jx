@@ -1,0 +1,416 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioGridPanel
+$description #"The spreadsheet grid's frame: the toolbar, the row count, and the empty box Tabulator is handed. **The engine is an island and stays one** (studio-ui-guidelines.md §9.4): `[part="host"]` is drawn empty and `grid/grid-panel.ts` attaches Tabulator into it through `onNodeCreated`, so nothing here knows what a column or a range is. What converted is the CHROME — every control in the toolbar, and the two popovers and the cell editor that hang off it, each its own document. The host node's identity across a repaint used to be guaranteed by a lit `guard()` and is now guaranteed by construction: a document reconciles its tree in place, so a Save-badge tick cannot destroy the node Tabulator owns."#
+
+div part=grid {
+    style {
+        $description "The frame's own layout and the engine's theme, and nothing that was a class. The toolbar is a single row that never wraps: the chrome budget (studio-ui-guidelines.md §12.2) caps what may stand in it, and the count is the only thing pinned to the far end."
+        display flex
+        flexDirection column
+        height "100%"
+        minHeight "0"
+        background "var(--bg)"
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--fg)"
+        "& [part=\"toolbar\"]" {
+            $description "The band the toolbar sits in, and nothing about the row itself: `display: flex`, `align-items: center` and the `--jx-space-2` gap left with the `<div>` that used to carry them, because `jx-toolbar` declares all three in its own definition. What is left is what a BAND is — its inset, its hairline, its panel fill, and its refusal to shrink."
+            padding "6px var(--jx-space-3)"
+            borderBottom "1px solid var(--border)"
+            background "var(--bg-panel)"
+            flexShrink "0"
+        }
+        "& [part=\"filter\"]" width="200px" flex="0 0 auto"
+        "& [part=\"spacer\"]" flex="1"
+        "& [part=\"note\"]" {
+            $description "A fact about the grid that the rows themselves cannot show — the grouping in force, or that saving will rewrite frontmatter. `cursor: help` because the whole of it is in the tooltip."
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            padding "1px 6px"
+            cursor help
+            whiteSpace nowrap
+        }
+        "& [part=\"pager\"]" display=flex alignItems=center gap="var(--jx-space-2)"
+        "& [part=\"count\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)" whiteSpace=nowrap
+        "& [part=\"views\"]" {
+            $description "The applied view's name, which an author may have made long. It ellipses rather than pushing the count off the end, and the `hint` carries the whole of it."
+            maxWidth "160px"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"host\"]" flex="1" minHeight="0"
+        "& [part=\"missing\"]" margin="0" padding="var(--jx-space-6)" color="var(--fg-dim)"
+        "& .tabulator" {
+            $description "Tabulator's own DOM, styled from inside the document. The engine is an ISLAND (studio-ui-guidelines.md §9.4): it builds this subtree itself, so its own class names are the only hook there is — the document emits none of them. These rules were `.jx-grid .tabulator …` in styles/overlays.css and are dead there now, because the frame that carried `.jx-grid` is this document and it carries no class at all."
+            background "var(--bg)"
+            color "var(--fg)"
+            border none
+            fontSize "var(--jx-text-sm)"
+            height "100%"
+        }
+        "& .tabulator .tabulator-header" {
+            background "var(--bg-panel)"
+            color "var(--fg)"
+            borderBottom "1px solid var(--border)"
+        }
+        "& .tabulator .tabulator-header .tabulator-col" {
+            background "var(--bg-panel)"
+            borderRight "1px solid var(--border)"
+        }
+        "& .tabulator .tabulator-header .tabulator-col .tabulator-col-title" {
+            color "var(--fg)"
+            fontWeight "600"
+        }
+        "& .tabulator .tabulator-header .tabulator-header-filter input" {
+            background "var(--bg)"
+            color "var(--fg)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "1px 4px"
+            font inherit
+        }
+        "& .tabulator .tabulator-tableholder" background="var(--bg)"
+        "& .tabulator .tabulator-row" {
+            background "var(--bg)"
+            color "var(--fg)"
+            borderBottom "1px solid color-mix(in srgb, var(--border) 55%, transparent)"
+            minHeight "26px"
+        }
+        "& .tabulator .tabulator-row.tabulator-row-even" {
+            background "color-mix(in srgb, var(--bg-panel) 45%, var(--bg))"
+        }
+        "& .tabulator .tabulator-row.tabulator-selected" {
+            background "color-mix(in srgb, var(--accent) 16%, var(--bg))"
+        }
+        "& .tabulator .tabulator-row .tabulator-cell" {
+            borderRight "1px solid color-mix(in srgb, var(--border) 55%, transparent)"
+            padding "3px 8px"
+        }
+        "& .tabulator .tabulator-row .tabulator-cell.tabulator-frozen" {
+            background "var(--bg-panel)"
+            borderRight "1px solid var(--border)"
+        }
+        "& .tabulator .tabulator-row .tabulator-cell.tabulator-range-row-header" {
+            $description "With `selectableRangeRows` and no declared row header, Tabulator makes the FIRST column the range row header, and its stock sheet paints that cell for a light theme: a light grey under black text on the row holding the active range, a mid blue under white on a selected row. The background lost to the frozen rule above on some rows and the black text never lost at all, so the first column of the selected row went black-on-dark. Every state of the row header is restated here, text colour included."
+            color "var(--fg)"
+        }
+        "& .tabulator .tabulator-row.tabulator-range-highlight .tabulator-cell.tabulator-range-row-header" {
+            background "color-mix(in srgb, var(--accent) 14%, var(--bg-panel))"
+            color "var(--fg)"
+        }
+        "& .tabulator .tabulator-row.tabulator-range-selected .tabulator-cell.tabulator-range-row-header" {
+            background "color-mix(in srgb, var(--accent) 30%, var(--bg-panel))"
+            color "var(--fg)"
+        }
+        "& .tabulator .tabulator-header .tabulator-col.tabulator-range-highlight" {
+            $description "The column-header counterpart of the row header above: Tabulator's stock light grey and mid blue under the header's own light title text."
+            background "color-mix(in srgb, var(--accent) 14%, var(--bg-panel))"
+            color "var(--fg)"
+        }
+        "& .tabulator .tabulator-header .tabulator-col.tabulator-range-selected" {
+            background "color-mix(in srgb, var(--accent) 30%, var(--bg-panel))"
+            color "var(--fg)"
+        }
+        "& .tabulator .tabulator-row .tabulator-cell.tabulator-range-selected:not(.tabulator-range-only-cell-selected):not(.tabulator-range-row-header)" {
+            $description "A multi-cell range. Tabulator's stock fill is a pale blue under this theme's light text."
+            background "color-mix(in srgb, var(--accent) 22%, var(--bg))"
+            color "var(--fg)"
+        }
+        "& .tabulator .tabulator-row .tabulator-cell.tabulator-editing .jx-grid-checkbox" {
+            $description "Tabulator's editing rule strips `border` and `background` from every input in an editing cell, which is right for a text field and leaves a checkbox as a faint square. The checkbox keeps the UA's box."
+            background revert
+            border revert
+        }
+        "& .tabulator .tabulator-range" {
+            border "1px solid var(--accent)"
+            background "color-mix(in srgb, var(--accent) 10%, transparent)"
+        }
+        "& .tabulator .tabulator-range-overlay .tabulator-range-cell-active" {
+            border "2px solid var(--accent)"
+        }
+        "& .tabulator .tabulator-placeholder .tabulator-placeholder-contents" {
+            color "var(--fg-dim)"
+            background transparent
+        }
+        "& .tabulator-cell.jx-grid-cell--dirty" {
+            $description "The edit buffer's paint. `grid-view.ts` toggles these names on Tabulator's cells and rows, which is the island writing to its own DOM; the document only says what they look like."
+            boxShadow "inset 2px 0 0 var(--accent)"
+            background "color-mix(in srgb, var(--accent) 8%, transparent)"
+        }
+        "& .tabulator-cell.jx-grid-cell--error" {
+            boxShadow "inset 2px 0 0 var(--danger)"
+            background "color-mix(in srgb, var(--danger) 12%, transparent)"
+        }
+        "& .tabulator-cell.jx-grid-cell--stale" opacity="0.65"
+        "& .tabulator-row.jx-grid-row--pending-delete .tabulator-cell" {
+            textDecoration line-through
+            opacity "0.55"
+        }
+        "& .tabulator-row.jx-grid-row--pending-insert" {
+            background "color-mix(in srgb, var(--success, var(--accent)) 10%, var(--bg))"
+        }
+        "& .tabulator-row.jx-grid-row--stale" {
+            outline "1px dashed var(--fg-dim)"
+            outlineOffset "-1px"
+        }
+        "& [part=\"load-error\"]" color="var(--danger)"
+    }
+    div part=view-slot role=none $switch=(ref)"#/state/view" {
+        style display=contents
+        .cases {
+            missing {
+                p part=missing data-view=missing "This tab has no grid source."
+            }
+            grid {
+                div part=frame role=none {
+                    style display=contents
+                    jx-toolbar $description=#"The kit's toolbar, which is what the four lines this node used to carry have become: a hand-written `role="toolbar"`, a hand-written `aria-label`, no tab-order collapse at all, and no arrow keys. `jx-action-group` could not be it — that element roves `jx-action-button` and nothing else, and this row holds a `jx-button`, a `jx-divider` and the filter `jx-textfield` beside its action buttons, so it would have found two of the controls and left the rest as five more tab stops. The field keeps its own arrows while its caret has text to walk, which is the one thing that makes a text box legal in a toolbar at all (ui.md §5.5)."# part=toolbar {
+                        $props label="Grid actions"
+                        jx-button part=save {
+                            $props {
+                                variant accent
+                                size sm
+                                disabled (ref)"#/state/saveDisabled"
+                                loading (ref)"#/state/saving"
+                                hint (ref)"#/state/saveHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/save"
+                                    (array)value
+                                }
+                            }
+                            span "${state.saveLabel}"
+                        }
+                        jx-action-button part=refresh {
+                            $props {
+                                size sm
+                                quiet #true
+                                label Refresh
+                                hint (ref)"#/state/refreshHint"
+                                disabled (ref)"#/state/refreshDisabled"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/refresh"
+                                    (array)value
+                                }
+                            }
+                            span Refresh
+                        }
+                        jx-divider part=divider {
+                            $props orientation=vertical
+                        }
+                        span part=insert-slot role=none $switch=(ref)"#/state/canInsert" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    jx-action-button part=add-row {
+                                        $props {
+                                            size sm
+                                            quiet #true
+                                            label "Add Row"
+                                            hint (ref)"#/state/addHint"
+                                            disabled (ref)"#/state/editDisabled"
+                                        }
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/addRow"
+                                                (array)value
+                                            }
+                                        }
+                                        span "Add Row"
+                                    }
+                                }
+                            }
+                        }
+                        span part=delete-slot role=none $switch=(ref)"#/state/canDelete" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    jx-action-button part=delete-rows {
+                                        $props {
+                                            size sm
+                                            quiet #true
+                                            label "Delete Rows"
+                                            hint (ref)"#/state/deleteHint"
+                                            disabled (ref)"#/state/editDisabled"
+                                        }
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/deleteRows"
+                                                (array)value
+                                            }
+                                        }
+                                        span "Delete Rows"
+                                    }
+                                }
+                            }
+                        }
+                        jx-action-button part=fill-down {
+                            $props {
+                                size sm
+                                quiet #true
+                                label "Fill Down"
+                                hint (ref)"#/state/fillHint"
+                                disabled (ref)"#/state/editDisabled"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/fillDown"
+                                    (array)value
+                                }
+                            }
+                            span "Fill Down"
+                        }
+                        jx-action-button part=replace {
+                            $props {
+                                size sm
+                                quiet #true
+                                label Replace
+                                hint (ref)"#/state/replaceHint"
+                                disabled (ref)"#/state/editDisabled"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/openReplace"
+                                    value {
+                                        - (ref)"event#/currentTarget"
+                                    }
+                                }
+                            }
+                            span Replace
+                        }
+                        jx-action-button part=views $description="One control for the four facets a saved view is made of, because they are only ever adjusted together (studio-ui-guidelines.md §12.2). Its label is the applied view's name, so the toolbar says what is on screen before the panel is opened." {
+                            $props {
+                                size sm
+                                quiet #true
+                                label "${state.viewLabel}"
+                                hint "Saved views, columns, sort and grouping"
+                                haspopup dialog
+                                expanded (ref)"#/state/viewsOpen"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/openViews"
+                                    value {
+                                        - (ref)"event#/currentTarget"
+                                    }
+                                }
+                            }
+                            span "${state.viewLabel}"
+                        }
+                        jx-textfield part=filter {
+                            $props {
+                                type search
+                                size sm
+                                label "Filter rows"
+                                placeholder "Filter rows"
+                                clearable #true
+                                value (ref)"#/state/filter"
+                            }
+                            (fn)oninput {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/setFilter"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                        span part=spacer role=none
+                        span part=group-slot role=none $switch=(ref)"#/state/groupState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    span part=note data-note=grouping title="Rows are ordered so each group is contiguous." "${state.groupNote}"
+                                }
+                            }
+                        }
+                        span part=lossy-slot role=none $switch=(ref)"#/state/lossyState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    span part=note data-note=lossy title="Saving keeps key order and unchanged fields. Changing or clearing a field can drop comments beside it." "rewrites frontmatter"
+                                }
+                            }
+                        }
+                        span part=pager-slot role=none $switch=(ref)"#/state/pagerState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    span part=pager {
+                                        jx-action-button part=prev {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                label "Previous page"
+                                                hint (ref)"#/state/prevHint"
+                                                disabled (ref)"#/state/prevDisabled"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/prevPage"
+                                                    (array)value
+                                                }
+                                            }
+                                            span "‹ Prev"
+                                        }
+                                        span part=count "${state.pageRange}"
+                                        jx-action-button part=next {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                label "Next page"
+                                                hint (ref)"#/state/nextHint"
+                                                disabled (ref)"#/state/nextDisabled"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/nextPage"
+                                                    (array)value
+                                                }
+                                            }
+                                            span "Next ›"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        span part=count {
+                            span part=count-slot role=none $switch=(ref)"#/state/countState" {
+                                style display=contents
+                                .cases {
+                                    loading {
+                                        span part=count-text Loading…
+                                    }
+                                    error {
+                                        span part=load-error role=alert "${state.error}"
+                                    }
+                                    total {
+                                        span part=count-text "${state.countLabel}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div $description="Tabulator's node. Empty in the document, and filled by the adapter the moment it is created — a rendered child here would be destroyed by the engine's first build." part=host
+                }
+            }
+        }
+    }
+}

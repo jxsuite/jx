@@ -2,7 +2,7 @@
  * Right panel — the Inspector dock: three text-labelled tabs (Page · Element · Assistant), five
  * leaves, one dock, one column (§6).
  *
- * The dock is `src/surfaces/inspector-dock.json` now, so everything here is addressed by ROLE, by
+ * The dock is `src/surfaces/inspector-dock.jxn` now, so everything here is addressed by ROLE, by
  * `part` or by the region grammar: there is no `sp-tabs`, no `sp-tab` and no `.panel-body` to find.
  * That is not a translation of the old selectors — the strip is a real `tablist` with real
  * `tabpanel`s on the other end, which it never was, and the pairing between the two is what several
@@ -19,6 +19,7 @@ import { INSPECTOR_TAB_IDS, setLayoutSelection, shell } from "../src/shell";
 import { INSPECTOR_STRIP, INSPECTOR_TABS } from "../src/commands/defaults";
 
 import type { LayoutHit } from "../src/canvas/iframe-protocol";
+import { readDocument } from "./surface-files";
 
 /** The shell's Inspector cell, which `initShellRefs()` found before these tests run. */
 function inspectorHost(): HTMLElement {
@@ -312,7 +313,7 @@ describe("the three tabs", () => {
 
 describe("the Page tab's title says what the document is (§6)", () => {
   const cases: [string, string][] = [
-    ["pages/about.json", "Page"],
+    ["pages/about.jxn", "Page"],
     ["layouts/base.json", "Template"],
     ["components/site-card.json", "Component"],
     ["styles/notes.json", "Document"],
@@ -442,16 +443,16 @@ describe("the header names its target", () => {
   });
 
   test("the Page tab names the document even while a node is selected", async () => {
-    const tab = resetWorkspaceWithTab(undefined, { documentPath: "pages/about.json" });
+    const tab = resetWorkspaceWithTab(undefined, { documentPath: "pages/about.jxn" });
     tab.session.selection = [["children", 0]];
     mount(makeCtx());
     setInspectorTab("properties");
     await flush(4);
-    expect(headerTarget()).not.toBe("about.json");
+    expect(headerTarget()).not.toBe("about.jxn");
     setInspectorTab("page");
     await flush(4);
     expect(headerTitle()).toBe("Page");
-    expect(headerTarget()).toBe("about.json");
+    expect(headerTarget()).toBe("about.jxn");
   });
 
   test("with no selection it names the document, and with no document says so", async () => {
@@ -665,9 +666,9 @@ describe("lifecycle", () => {
 describe("how the dock hides what is not showing", () => {
   test("a hidden tab panel and an inactive leaf keep their style, and stay unfocusable", async () => {
     // SAFETY: a surface document's `style` is an object of rule objects whose values are strings.
-    const dock = (await Bun.file(
-      new URL("../src/surfaces/inspector-dock.json", import.meta.url),
-    ).json()) as { style: Record<string, Record<string, string>> };
+    const dock = readDocument("inspector-dock") as {
+      style: Record<string, Record<string, string>>;
+    };
     for (const rule of [
       '& > [part="panel"][hidden]',
       '& [part="panel-body"][data-active="false"]',
@@ -689,9 +690,9 @@ describe("how the dock hides what is not showing", () => {
 describe("the dock's tab panel rules stop at its own tab panels", () => {
   test("a leaf's own part=panel is not one of them", async () => {
     // SAFETY: a surface document's `style` is an object of rule objects whose values are strings.
-    const dock = (await Bun.file(
-      new URL("../src/surfaces/inspector-dock.json", import.meta.url),
-    ).json()) as { style: Record<string, Record<string, string>> };
+    const dock = readDocument("inspector-dock") as {
+      style: Record<string, Record<string, string>>;
+    };
     const rules = Object.keys(dock.style).filter((key) => key.includes('[part="panel"]'));
     expect(rules.length).toBeGreaterThan(0);
 

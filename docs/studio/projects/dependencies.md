@@ -13,7 +13,7 @@ code:
   - packages/studio/src/packages/ensure-deps.ts
   - packages/studio/src/files/open-sequence.ts
   - packages/studio/src/files/elements.ts
-  - packages/studio/src/surfaces/panel-imports.json
+  - packages/studio/src/surfaces/panel-imports.jxn
   - packages/studio/src/surfaces/panel-imports.ts
   - packages/studio/src/surfaces/jxsuite-update.ts
 ---

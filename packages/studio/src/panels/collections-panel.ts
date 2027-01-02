@@ -9,12 +9,12 @@
  *   `browse/library-pane.ts`) and its saved grid views beneath it (`grid/grid-layout.ts`), and **+
  *   New collection** at the foot. Choosing one shows it in the Content home
  *   (`content.showCollection`); choosing a saved view opens the collection's grid on it.
- * - **One collection's entries**, while an entry of it is the focused document: thumbnail, title and
- *   status (`content/entry-summaries.ts`), under **‹ <Collection>** to go back, with **+ New
+ * - **One collection's entries**, while an entry of it is the focused document: thumbnail, title
+ *   and status (`content/entry-summaries.ts`), under **‹ <Collection>** to go back, with **+ New
  *   <item>** at the foot. Choosing one opens it where it is written (`content/entry-open.ts`).
  *
- * The markup is `surfaces/collections-panel.json`; this module is the flow. It is registered with
- * no rail button: Content has no rail, and the workspace's frame opens the Navigator on it
+ * The markup is `surfaces/collections-panel.jxn`; this module is the flow. It is registered with no
+ * rail button: Content has no rail, and the workspace's frame opens the Navigator on it
  * (`shell.ts`'s `WORKSPACE_PRESETS`).
  *
  * @docs studio/projects/browse

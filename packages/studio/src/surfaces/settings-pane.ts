@@ -20,7 +20,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import settingsPaneDoc from "./settings-pane.json";
+import settingsPaneDoc from "./settings-pane.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle, SurfaceTab } from "../ui/surface";
 

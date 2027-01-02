@@ -47,10 +47,11 @@
  * imports there ships in the repository, passes every per-document check, and is not an element at
  * runtime. That is the same failure one step along, and it is gated where it now lives:
  * `packages/ui/tests/conformance.test.ts`'s "every authored component is a registered document"
- * holds `components/*.json` and `documents` to the same set, and each key to the tag its document
+ * holds `components/*.jxn` and `documents` to the same set, and each key to the tag its document
  * declares. Re-aiming rule 2 here would mean this script reading another package's registry to
  * re-prove what that package's own suite proves.
  */
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { ICON_NAMES } from "@jxsuite/ui/icons";
@@ -61,6 +62,7 @@ import { classDefFrom } from "@jxsuite/schema/format-registry";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue } from "@jxsuite/schema/types";
 import { toPosixPath } from "./lib/posix-path";
+import { surfaceSource } from "./lib/surface-source";
 
 const STUDIO = fileURLToPath(new URL("..", import.meta.url));
 
@@ -73,9 +75,9 @@ const STUDIO = fileURLToPath(new URL("..", import.meta.url));
  */
 export function kitTagsUsed(root: string): Map<string, string[]> {
   const used = new Map<string, string[]>();
-  for (const rawRel of new Glob("surfaces/**/*.json").scanSync(root)) {
+  for (const rawRel of new Glob("surfaces/**/*.jxn").scanSync(root)) {
     const rel = toPosixPath(rawRel);
-    const text = readFileSync(join(root, rel), "utf8");
+    const { text } = surfaceSource(readFileSync(join(root, rel), "utf8"));
     for (const m of text.matchAll(/"tagName":\s*"(jx-[a-z0-9-]+)"/g)) {
       const at = used.get(m[1]!);
       if (at) {
@@ -155,14 +157,15 @@ export function iconKeysDeclared(root: string): Map<string, string> {
  */
 export function surfaceIconNames(root: string): Map<string, string> {
   const found = new Map<string, string>();
-  for (const rawRel of new Glob("surfaces/**/*.json").scanSync(root)) {
+  for (const rawRel of new Glob("surfaces/**/*.jxn").scanSync(root)) {
     const rel = toPosixPath(rawRel);
     const collect = (name: JsonValue | undefined) => {
       if (isString(name) && name !== "" && !name.includes("${")) {
         found.set(`${rel} "${name}"`, name);
       }
     };
-    JSON.parse(readFileSync(join(root, rel), "utf8"), (key, value: JsonValue) => {
+    const { text } = surfaceSource(readFileSync(join(root, rel), "utf8"));
+    JSON.parse(text, (key, value: JsonValue) => {
       if (key === "icon") {
         collect(value);
       }
@@ -186,11 +189,10 @@ export function surfaceIconNames(root: string): Map<string, string> {
  */
 export function extensionIconKeys(root: string): Map<string, string> {
   const found = new Map<string, string>();
-  for (const rawRel of new Glob("*/src/**/*.class.json").scanSync(root)) {
+  for (const rawRel of new Glob("*/src/**/*.class.{json,jxn}").scanSync(root)) {
     const rel = toPosixPath(rawRel);
-    // The class descriptor is a JSON file this walk only reads two optional strings from.
     const text = readFileSync(join(root, rel), "utf8");
-    const studio = classDefFrom(JSON.parse(text)).$studio;
+    const studio = classDefFrom(parseClassFile(text, rel)).$studio;
     if (isString(studio?.icon)) {
       found.set(`${rel} $studio.icon`, studio.icon);
     }

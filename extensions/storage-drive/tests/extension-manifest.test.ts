@@ -6,9 +6,11 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import type { ExtensionManifest } from "@jxsuite/schema/extension-registry";
+import { classDefFrom } from "@jxsuite/schema/format-registry";
 import type { ClassDefLike } from "@jxsuite/schema/format-registry";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { Drive } from "../src/drive.ts";
+import { Drive } from "../src/Drive.class.jxn";
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(import.meta.dir, "..");
@@ -18,7 +20,9 @@ const read = <T>(path: string) => JSON.parse(readFileSync(resolve(ROOT, path), "
 const ajv = () => new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
 
 const manifest = read<ExtensionManifest>("jx-extension.json");
-const descriptor = read<ClassDefLike>("src/Drive.class.json");
+const CLASS_FILE = "src/Drive.class.jxn";
+const classText = readFileSync(resolve(ROOT, CLASS_FILE), "utf8");
+const descriptor: ClassDefLike = classDefFrom(parseClassFile(classText, CLASS_FILE));
 
 test("the manifest is valid and names files the package exports", () => {
   const validate = ajv().compile(
@@ -30,7 +34,7 @@ test("the manifest is valid and names files the package exports", () => {
   for (const path of Object.values(pkg.exports)) {
     expect(existsSync(resolve(ROOT, path))).toBe(true);
   }
-  expect(Object.values(manifest.classes!)).toEqual([pkg.exports["./Drive.class.json"]!]);
+  expect(Object.values(manifest.classes!)).toEqual([pkg.exports["./Drive.class.jxn"]!]);
 });
 
 test("the descriptor is a storage provider whose methods the class has", () => {

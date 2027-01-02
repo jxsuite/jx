@@ -45,7 +45,7 @@
  * family was registered — sit in the template and start rendering the day its command arrived, with
  * no edit here. The one readout that is NOT a button is the stylebook selector.
  *
- * The bar is the `statusbar` surface (`surfaces/statusbar.json`): this module is the projection —
+ * The bar is the `statusbar` surface (`surfaces/statusbar.jxn`): this module is the projection —
  * fields of items, each item a button with a command or a readout without — and the surface draws
  * it. The scope is reactive, so one effect recomputes the projection from the state the bar
  * renders; nothing repaints.
@@ -74,7 +74,7 @@ import {
 } from "../panels/zoom-control";
 import type { ZoomProjection } from "../panels/zoom-control";
 import { mountSurface, registerSurface } from "../ui/surface";
-import statusbarDoc from "./statusbar.json";
+import statusbarDoc from "./statusbar.jxn?document";
 import type { CommandArgValues } from "../commands/command-args";
 import type { CommandRegistry } from "../commands/registry";
 import type { EffectScope } from "@vue/reactivity";

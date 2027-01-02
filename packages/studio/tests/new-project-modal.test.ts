@@ -1,6 +1,6 @@
 /**
  * New Project wizard tests — `src/new-project/new-project-modal.ts` (the flow) and
- * `src/surfaces/new-project.json` (the dialog it draws into): the source tab strip, the starter
+ * `src/surfaces/new-project.jxn` (the dialog it draws into): the source tab strip, the starter
  * gallery and its single "Start from scratch" card, the Next/Back/Cancel transitions, the Name +
  * Location step with directory-slug derivation, the destination block (Location + Browse…, on a
  * `createDestination: "path"` platform), validation, platform createProject success/failure, and

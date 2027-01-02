@@ -2,7 +2,7 @@
  * The Outline's rows: what each badge says, which nodes get a row at all, the move verbs, collapse,
  * inline rename, and the empty state.
  *
- * The panel's body is a Jx document (`src/surfaces/panel-outline.json`), so every question here is
+ * The panel's body is a Jx document (`src/surfaces/panel-outline.jxn`), so every question here is
  * asked of a `part`, a `role` or a `data-*` — there is no `.layer-row`, no `.layer-tag` and no
  * `sp-action-button`. The two assertions that named Spectrum attributes are re-asked of the kit's
  * own `[part="control"]`, which is where a `jx-action-button` puts `disabled` and its tooltip, and

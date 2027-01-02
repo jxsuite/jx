@@ -3,7 +3,7 @@ title: "Summit Heating & Cooling — HVAC repair & installation in Northern Colo
 state:
   featured:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: services
     sort:
       field: order

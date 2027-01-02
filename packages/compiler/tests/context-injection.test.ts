@@ -48,7 +48,7 @@ describe("injectContext with the prototype resolver", () => {
   test("resolves ContentEntry with missing content type gracefully", async () => {
     const doc: JxDocument = {
       imports: {
-        ContentEntry: "@jxsuite/parser/ContentEntry.class.json",
+        ContentEntry: "@jxsuite/parser/ContentEntry.class.jxn",
       },
       state: {
         post: {

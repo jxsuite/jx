@@ -1,8 +1,8 @@
 import "./with-dom.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { documentStyleText } from "@jxsuite/runtime";
-import { isString } from "@jxsuite/schema/guards";
-import document_ from "../components/jx-number-field.json";
+import { getNestedStyle, isString } from "@jxsuite/schema/guards";
+import document_ from "../components/jx-number-field.jxn?document";
 import { registerUi } from "../src/index.ts";
 import {
   onNumberChange,
@@ -10,7 +10,7 @@ import {
   onStepDown,
   onStepUp,
   stepBy,
-} from "../src/behaviors/number-field.ts";
+} from "../components/jx-number-field.jxn";
 
 const tick = () =>
   new Promise((r) => {
@@ -45,7 +45,7 @@ afterEach(() => {
 async function field(attrs: Record<string, string> = {}): Promise<JxNumberField> {
   const outer = document.createElement("div");
   /* SAFETY: registerUi() in beforeAll defined jx-number-field, so createElement returns the
-     upgraded element, and jx-number-field.json declares every prop JxNumberField names. */
+     upgraded element, and jx-number-field.jxn declares every prop JxNumberField names. */
   const el = document.createElement("jx-number-field") as JxNumberField;
   for (const [k, v] of Object.entries(attrs)) {
     el.setAttribute(k, v);
@@ -194,7 +194,7 @@ describe("jx-number-field", () => {
   test("a form reset is a no-op, which is the price of the value attribute mirror", async () => {
     const form = document.createElement("form");
     /* SAFETY: registerUi() in beforeAll defined jx-number-field, so createElement returns the
-       upgraded element, and jx-number-field.json declares every prop JxNumberField names. */
+       upgraded element, and jx-number-field.jxn declares every prop JxNumberField names. */
     const el = document.createElement("jx-number-field") as JxNumberField;
     el.setAttribute("label", "Opacity");
     el.setAttribute("value", "3");
@@ -631,7 +631,10 @@ describe("jx-number-field as a form control", () => {
     expect(sheet.some((line) => /:user-invalid\s*\{/u.test(line))).toBe(false);
     expect(
       isString(
-        document_.style['& [part="input"]:user-invalid:is(:out-of-range, :required)'].$description,
+        getNestedStyle(
+          document_.style,
+          '& [part="input"]:user-invalid:is(:out-of-range, :required)',
+        )?.$description,
       ),
     ).toBe(true);
   });

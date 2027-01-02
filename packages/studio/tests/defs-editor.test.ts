@@ -2,7 +2,7 @@
  * Tests for src/settings/defs-editor.ts — Project Settings › Data Shapes, the editor for
  * project-level `$defs`.
  *
- * **The section is a Jx document now** (`src/surfaces/settings-defs.json`), so four things about
+ * **The section is a Jx document now** (`src/surfaces/settings-defs.jxn`), so four things about
  * this file are deliberate rather than incidental:
  *
  * - The container is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a
@@ -12,9 +12,9 @@
  * - Rendering is awaited. `renderDefsEditor` still returns void, as the registry's
  *   `render(container)` seam requires, and mounting is asynchronous underneath it; {@link settle}
  *   is the one place that knows how long that takes.
- * - An edit is made on the NATIVE control inside the kit element, never on the element. That is what
- *   a reader's edit is: the kit hears its own input's event and lets it bubble on, so a test that
- *   wrote the host's `value` property would be moving the control without telling it.
+ * - An edit is made on the NATIVE control inside the kit element, never on the element. That is
+ *   what a reader's edit is: the kit hears its own input's event and lets it bubble on, so a test
+ *   that wrote the host's `value` property would be moving the control without telling it.
  * - The selection, the two forms and the per-object add-row drafts are kept PER CONTAINER, so each
  *   test's fresh container starts cold. The lit version kept them per module, which is why the file
  *   it replaced had to drive selection through the list in a fixed order.

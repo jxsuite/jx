@@ -17,6 +17,7 @@
 
 import { join } from "node:path";
 import type { BuildConfig } from "bun";
+import { documentScriptsPlugin } from "@jxsuite/schema/bun-plugin";
 import { writeAssetManifest } from "../src/hosting/stage.ts";
 
 /** The studio package root, derived from this file's location. */
@@ -65,6 +66,9 @@ export const studioBundleOptions = {
     chunk: "chunks/[name]-[hash].[ext]",
     entry: "[name].[ext]",
   },
+  /* The surfaces and the kit are `.jxn` documents, imported with `?document` (spec.md §23.2). The
+     bundler reads no such file itself, so a build without this plugin fails on the first one. */
+  plugins: [documentScriptsPlugin],
   sourcemap: "linked",
   /*
    * Splitting is what makes the ~18 `await import()` sites in studio src defer PAYLOAD rather than

@@ -1,0 +1,49 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioToasts
+$description "The notification stack: a jx-toast-host of one jx-toast per toast record. The stack and every toast are the kit's (ui.md §5.2); this surface only projects records. ui/layers.ts supplies each record's variant, its rest time as the toast's timeout, and the recovery command's title and gate; a toast's close retires its record in the notification service, which owns the cap and the severity rest times. The host is silent (live off) because notify() announces every record once (studio-ui-guidelines.md §13.1a)."
+
+jx-toast-host part=stack live=off label=Notifications hotkey="" {
+    style insetBlockEnd="36px" {
+        "& [part=\"action-wrap\"]" display=contents
+    }
+    $array items=(ref)"#/state/toasts" key=(ref)"$map/item/id" {
+        jx-toast dismiss-label="Dismiss notification" {
+            $props open=#true variant=(ref)"$map/item/variant" timeout=(ref)"$map/item/timeout"
+            (fn)onclose {
+                - {
+                    operator call
+                    target (ref)"#/state/closed"
+                    value {
+                        - (ref)"$map/item/id"
+                    }
+                }
+            }
+            span "${$map.item.message}"
+            span slot=action role=none part=action-wrap $switch=(ref)"$map/item/hasAction" {
+                .cases {
+                    "true" {
+                        jx-button part=action title="${$map.item.actionTitle}" {
+                            $props {
+                                size sm
+                                quiet #true
+                                disabled (ref)"$map/item/actionDisabled"
+                                hint (ref)"$map/item/actionHint"
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/runAction"
+                                    value {
+                                        - (ref)"$map/item/id"
+                                    }
+                                }
+                            }
+                            span "${$map.item.actionLabel}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

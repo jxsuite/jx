@@ -47,7 +47,7 @@
  * (`files/file-ops.ts`), and a delete that empties an upload destination (`public/media/`, a
  * collection's `images/`) takes the folder the upload created with it.
  *
- * **This module is the flow; `surfaces/media-library.json` is the markup.** Every decision is made
+ * **This module is the flow; `surfaces/media-library.jxn` is the markup.** Every decision is made
  * here and handed to the document as strings and discriminants.
  *
  * @docs studio/projects/media

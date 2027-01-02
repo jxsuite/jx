@@ -25,7 +25,8 @@ import type { SettingsPaneMount } from "../src/panels/settings-pane";
 import "../src/settings/settings-document";
 import { refreshFormats } from "../src/format/format-host";
 import type { ExtensionContributionInfo, ExtensionsInfo } from "../src/types";
-import contentClass from "@jxsuite/parser/Content.class.json";
+import { classDefFrom } from "@jxsuite/schema/format-registry";
+import contentClass from "@jxsuite/parser/Content.class.jxn?document";
 
 // ─── Environment setup ───────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ let pane: SettingsPaneMount | null = null;
 /**
  * Mount the settings editor on a throwaway host and read its nav.
  *
- * The chrome is a document (`surfaces/settings-pane.json`) and its lists are real vertical
+ * The chrome is a document (`surfaces/settings-pane.jxn`) and its lists are real vertical
  * `tablist`s, so a row is addressed by `part` and names itself with `label`, and the mount is
  * asynchronous, which is why three turns rather than one.
  */
@@ -314,7 +315,7 @@ describe("syncExtensionSettingsSections", () => {
     expect(settingsSectionKeys()).toContain("guestbook");
     setSettingsSection("guestbook");
     await navLabels();
-    /* The section is a Jx document (`src/surfaces/settings-contributed.json`) mounted into the host
+    /* The section is a Jx document (`src/surfaces/settings-contributed.jxn`) mounted into the host
        the pane hands it, and the schema form inside it is one of its own — so the assertion is on
        `part` and `data-prop`, and the mount needs more turns than a lit render. */
     await flush(8);
@@ -377,7 +378,7 @@ describe("syncExtensionSettingsSections", () => {
     const derived = deriveSettingsSection({
       ...guestbookContribution,
       project: { key: "content", title: "Content Types" },
-      studio: contentClass.$studio,
+      studio: classDefFrom(contentClass).$studio ?? null,
     });
     expect(derived?.intro).toContain("collection");
     expect(derived?.contribution.settings.entry?.noun).toBe("content type");

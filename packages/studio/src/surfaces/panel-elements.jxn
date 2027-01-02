@@ -1,0 +1,381 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioPanelElements
+$description "The Insert panel: the palette a page is built out of. Two tabs, Elements and Components, then one filter for whichever is showing, then that tab's cards: the HTML elements in an accordion of categories, or the project's components in sections by scope. The adapter (`surfaces/panel-elements.ts`) is handed cards that are already filtered, already named in the reader's language and already sorted into sections that know whether they are open, so nothing here asks what an element is called, which npm components the document has enabled, or what the filter means. A card is inserted by CLICK from this document and by DRAG from `panels/dnd.ts`, which registers against the painted card. The cards are parts this document styles, and `panels/dnd.ts` finds them by those parts."
+
+div part=palette {
+    style {
+        $description "What this block does NOT contain is most of the conversion. `.elements-list` and `.elements-list sp-accordion-item` are gone rather than moved: the first removed a border Spectrum's accordion drew and the kit's does not, and the second drew the hairline between two sections and set an 11px header — `jx-accordion` draws that separator itself (`& > :not([hidden]) ~ *`) and `jx-accordion-item` owns its own summary, so transcribing either would be re-deciding something the kit has already decided. The card parts (`components-section`, `element-card`, `element-card-preview`, `element-card-label`) are this palette's own: the stylebook draws its specimens in the canvas iframe and styles them with its own copy, so the palette's rules have one reader. An element card's preview is drawn EMPTY for the same reason: `dnd.ts` fills it with the element rendered live, and it fills only a preview it finds with no children in it. What is left below is what belongs to the palette alone."
+        display flex
+        flexDirection column
+        minHeight "0"
+        fontFamily "var(--jx-font-sans)"
+        color "var(--fg)"
+        "& [part=\"filter\"]" {
+            $description "The filter is inset from the panel's edges; `.panel-body` sets `padding: 0`, so the field sat flush against three of them. It stretches because the palette is a flex column, which is also what `sp-search` got for free from being a block."
+            margin "var(--jx-space-2)"
+        }
+        "& [part=\"empty\"]" {
+            $description "The one empty-state pattern (`panels/empty-state.ts`), drawn here because a document cannot render a lit helper. It is drawn here because the shared renderer's markup is a document of its own. Its 13px was the one value with no token behind it; the kit's `--jx-text-md` is the scale this chrome is on."
+            display flex
+            flexDirection column
+            alignItems center
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-6)"
+            textAlign center
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"empty-message\"]" margin="0" maxWidth="34ch" lineHeight="1.5"
+        "& [part=\"component-tag\"]" {
+            $description "What a component card shows until `panels/dnd.ts` replaces it with the component rendered live. It was an inline `style=` reading `--spectrum-font-size-50` with an 11px fallback — a name that resolves only inside `<sp-theme>`, and this document is mounted into the Navigator's panel body, where that element is not an ancestor — so the size is the kit's scale and the colour the studio layer's."
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+            fontStyle italic
+        }
+        "& [part=\"tabs\"]" {
+            $description "Two words in the Navigator's column. Each tab takes half the strip rather than the kit tab's own width, so the pair reads as a switch between two halves of one palette, not as two documents."
+            flex "0 0 auto"
+            gap "0"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"tab\"]" {
+            flex "1 1 0"
+            justifyContent center
+            minWidth "0"
+            maxWidth none
+            padding "var(--jx-space-1) var(--jx-space-2)"
+        }
+        "& [part=\"panel\"]" {
+            $description "The kit's tab panel pads itself for a dialog; here the filter above it already sets the inset, and the accordion runs edge to edge as it did before the tabs."
+            padding "0"
+            minHeight "0"
+        }
+        "& [part=\"element-card\"]" {
+            cursor grab
+            display flex
+            flexDirection column
+            width "100%"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            overflow hidden
+            marginBottom "6px"
+        }
+        "& [part=\"element-card\"]:hover" borderColor="var(--accent)"
+        "& [part=\"element-card\"]:focus-visible" {
+            outline "var(--jx-focus-ring)"
+            outlineOffset "-2px"
+        }
+        "& [part=\"element-card-preview\"]" {
+            $description "The box `panels/dnd.ts` fills with the element rendered live. The text colour sits here, not on each child, so it reaches every specimen by inheritance and a live component's own `[data-jx]` colour still wins."
+            background white
+            padding "6px 8px"
+            minHeight "32px"
+            maxHeight "120px"
+            display flex
+            alignItems center
+            overflow hidden
+            pointerEvents none
+            color "var(--canvas-fg-2)"
+        }
+        "& [part=\"element-card-preview\"]::part(preview)" {
+            $description "A component preview's render is in a shadow root inside this box's own (`browse/preview-root.ts`), and the site's own `body` rules reach the element that root is attached to as `:host`; this is the outer rule there, so the card stays on the light surface whatever the site's page background is."
+            background white
+            color "var(--canvas-fg-2)"
+        }
+        "& [part=\"element-card-preview\"] > *" maxWidth="100%"
+        "& [part=\"element-card-preview\"] > :not([data-jx], [part])" {
+            $description "The specimens `dnd.ts` creates, and only those. Moving the rule from a linked sheet to this adopted one lifts its weight, so a plain `> *` would beat a live component's own `[data-jx]` rules and tie the `component-tag` colour, both of which won before. A custom element has no UA margin or padding, so leaving live components out changes nothing they draw."
+            color "var(--canvas-fg-2)"
+            margin "0"
+            padding "0"
+        }
+        "& [part=\"element-card-preview\"] > hr" {
+            width "100%"
+            border none
+            borderTop "1px solid var(--canvas-muted)"
+        }
+        "& [part=\"element-card-preview\"] > :is(input, textarea, select, button, progress, meter)" {
+            fontSize "var(--jx-text-xs)"
+        }
+        "& [part=\"element-card-label\"]" {
+            padding "2px 6px"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+            background "var(--bg-input)"
+            textAlign center
+            fontFamily "var(--font-mono)"
+        }
+        "& [part=\"element-name\"]" {
+            $description "A card's caption leads with the element's name in the reader's language, in the chrome's own type. `element-card-label` is monospace for the tag it used to hold alone; the name is prose, so it takes the sans face back."
+            fontFamily "var(--jx-font-sans)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg)"
+        }
+        "& [part=\"element-tag\"]" {
+            $description "The tag rides beside the name, dimmer, for the author who knows HTML and for the filter, which matches it too."
+            marginInlineStart "var(--jx-space-1)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"empty-actions\"]" {
+            display flex
+            flexWrap wrap
+            justifyContent center
+            gap "var(--jx-space-2)"
+        }
+    }
+    jx-tabs part=tabs selected="${state.tab}" {
+        $props label=Insert
+        (fn)onchange {
+            - {
+                operator call
+                target (ref)"#/state/selectTab"
+                value {
+                    - (ref)"event#/detail"
+                }
+            }
+        }
+        jx-tab part=tab id=insert-tab-elements data-tab=elements value=elements label=Elements panel=insert-panel-elements
+        jx-tab part=tab id=insert-tab-components data-tab=components value=components label=Components panel=insert-panel-components
+    }
+    jx-textfield part=filter {
+        $props {
+            size sm
+            type search
+            clearable #true
+            label "${state.filterLabel}"
+            placeholder "${state.filterLabel}…"
+            value (ref)"#/state/filter"
+        }
+        (fn)oninput {
+            - {
+                operator call
+                target (ref)"#/state/setFilter"
+                value {
+                    - (ref)"event#/target/value"
+                }
+            }
+        }
+    }
+    jx-tab-panel part=panel id=insert-panel-elements data-tab=elements {
+        $props active=(ref)"#/state/elementsShowing" labelledby=insert-tab-elements
+        div part=empty-slot role=none $switch=(ref)"#/state/elementsEmpty" {
+            style display=contents
+            .cases {
+                filtered {
+                    div part=empty {
+                        p part=empty-message "Nothing here matches “${state.filter}”."
+                        div part=empty-actions {
+                            jx-button part=clear-filter {
+                                $props size=sm
+                                (fn)onclick {
+                                    - operator=call target=(ref)"#/state/clearFilter"
+                                }
+                                span "Clear the filter"
+                            }
+                            div part=other-tab-slot role=none $switch=(ref)"#/state/hasOtherMatches" {
+                                style display=contents
+                                .cases {
+                                    "true" {
+                                        jx-button part=show-other-tab {
+                                            $props size=sm
+                                            (fn)onclick {
+                                                - operator=call target=(ref)"#/state/showOtherTab"
+                                            }
+                                            span "${state.otherMatches}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                empty {
+                    div part=empty {
+                        p part=empty-message "Elements you can drop onto the page live here: headings, text, images, layout containers and more."
+                    }
+                }
+            }
+        }
+        jx-accordion part=list {
+            $array items=(ref)"#/state/categories" key=(ref)"$map/item/name" {
+                jx-accordion-item data-section="${$map.item.key}" {
+                    $props label=(ref)"$map/item/name" open=(ref)"$map/item/open"
+                    (fn)ontoggle {
+                        - {
+                            operator call
+                            target (ref)"#/state/setSectionOpen"
+                            value (ref)"$map/item/key" (ref)"event#/detail"
+                        }
+                    }
+                    $array items=(ref)"$map/item/elements" key=(ref)"$map/item/tag" {
+                        div part=element-card data-block-tag="${$map.item.tag}" title="${$map.item.description}" role=button tabindex="0" aria-label="${$map.item.name}, <${$map.item.tag}>" {
+                            (fn)onkeydown {
+                                - {
+                                    $switch (ref)"event#/key"
+                                    cases {
+                                        Enter {
+                                            - preventDefault=#true
+                                            - stopPropagation=#true
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/insertElement"
+                                                value {
+                                                    - (ref)"$map/item/tag"
+                                                }
+                                            }
+                                        }
+                                        " " {
+                                            - preventDefault=#true
+                                            - stopPropagation=#true
+                                            - {
+                                                $switch (ref)"event#/repeat"
+                                                cases {
+                                                    "false" {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/insertElement"
+                                                            value {
+                                                                - (ref)"$map/item/tag"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/insertElement"
+                                    value {
+                                        - (ref)"$map/item/tag"
+                                    }
+                                }
+                            }
+                            div part=element-card-preview inert=""
+                            div part=element-card-label {
+                                span part=element-name "${$map.item.name}"
+                                span part=element-tag "<${$map.item.tag}>"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    jx-tab-panel part=panel id=insert-panel-components data-tab=components {
+        $props active=(ref)"#/state/componentsShowing" labelledby=insert-tab-components
+        div part=empty-slot role=none $switch=(ref)"#/state/componentsEmpty" {
+            style display=contents
+            .cases {
+                filtered {
+                    div part=empty {
+                        p part=empty-message "Nothing here matches “${state.filter}”."
+                        div part=empty-actions {
+                            jx-button part=clear-filter {
+                                $props size=sm
+                                (fn)onclick {
+                                    - operator=call target=(ref)"#/state/clearFilter"
+                                }
+                                span "Clear the filter"
+                            }
+                            div part=other-tab-slot role=none $switch=(ref)"#/state/hasOtherMatches" {
+                                style display=contents
+                                .cases {
+                                    "true" {
+                                        jx-button part=show-other-tab {
+                                            $props size=sm
+                                            (fn)onclick {
+                                                - operator=call target=(ref)"#/state/showOtherTab"
+                                            }
+                                            span "${state.otherMatches}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                empty {
+                    div part=empty {
+                        p part=empty-message "Components you make live here. Right-click a block and choose Convert to Component, or create one with Add new."
+                    }
+                }
+            }
+        }
+        jx-accordion part=components-list {
+            $array items=(ref)"#/state/componentSections" key=(ref)"$map/item/key" {
+                jx-accordion-item data-section="${$map.item.key}" {
+                    $props label=(ref)"$map/item/label" open=(ref)"$map/item/open"
+                    (fn)ontoggle {
+                        - {
+                            operator call
+                            target (ref)"#/state/setSectionOpen"
+                            value (ref)"$map/item/key" (ref)"event#/detail"
+                        }
+                    }
+                    div part=components-section {
+                        $array items=(ref)"$map/item/cards" key=(ref)"$map/item/tagName" {
+                            div part=element-card data-component-tag="${$map.item.tagName}" title="${$map.item.title}" role=button tabindex="0" aria-label="${$map.item.tagName}" {
+                                (fn)onkeydown {
+                                    - {
+                                        $switch (ref)"event#/key"
+                                        cases {
+                                            Enter {
+                                                - preventDefault=#true
+                                                - stopPropagation=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/insertComponent"
+                                                    value {
+                                                        - (ref)"$map/item/tagName"
+                                                    }
+                                                }
+                                            }
+                                            " " {
+                                                - preventDefault=#true
+                                                - stopPropagation=#true
+                                                - {
+                                                    $switch (ref)"event#/repeat"
+                                                    cases {
+                                                        "false" {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/insertComponent"
+                                                                value {
+                                                                    - (ref)"$map/item/tagName"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/insertComponent"
+                                        value {
+                                            - (ref)"$map/item/tagName"
+                                        }
+                                    }
+                                }
+                                div part=element-card-preview inert="" {
+                                    span part=component-tag "<${$map.item.tagName}>"
+                                }
+                                div part=element-card-label {
+                                    span part=element-name "${$map.item.tagName}"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

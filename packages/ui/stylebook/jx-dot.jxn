@@ -1,0 +1,77 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookDot
+$elements (ref)"../components/jx-dot.jxn" (ref)"../components/jx-divider.jxn"
+
+main {
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-3)"
+            margin "0 0 var(--jx-space-4)"
+        }
+        "& [role=\"group\"] > span" {
+            width "120px"
+            color "var(--jx-fg-muted)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [data-crowded]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            width "140px"
+            padding "var(--jx-space-1) var(--jx-space-2)"
+            border "1px solid var(--jx-border)"
+            borderRadius "var(--jx-radius-sm)"
+            margin "0 0 var(--jx-space-5)"
+        }
+        "& [data-crowded] > span" whiteSpace=nowrap overflow=hidden textOverflow=ellipsis
+    }
+    h1 jx-dot
+    p "A six-pixel status disc. tone recolours it and nothing else; it carries no name of its own, so a row that means something by it says so in its own text or names the dot at the usage site."
+    div role=group aria-label="Every tone" {
+        span tones
+        jx-dot
+        jx-dot {
+            $props tone=danger
+        }
+        jx-dot {
+            $props tone=success
+        }
+        jx-dot {
+            $props tone=warning
+        }
+        jx-dot {
+            $props tone=unknown
+        }
+    }
+    div role=group aria-label="Beside a label" {
+        span "in a row"
+        jx-dot {
+            $props tone=success
+        }
+        span Connected
+        jx-divider {
+            $props orientation=vertical
+        }
+        jx-dot {
+            $props tone=danger
+        }
+        span "Three errors"
+    }
+    div data-crowded="" role=group aria-label="Crowded out of its own row" {
+        span "A section title far too long for this box"
+        jx-dot {
+            $props tone=warning
+        }
+    }
+}

@@ -13,14 +13,14 @@
  * That is why the parent selector, the badge, the drag handle and every verb render unconditionally
  * and take their disabled state (and its one-sentence reason) from the record's own `enablement`.
  *
- * **The markup left this file.** The bar is `surfaces/block-action-bar.json`, a Jx document over
- * the UI kit (studio-ui-guidelines.md §1, §6, §9.3), mounted once by
- * `surfaces/block-action-bar.ts`; what stays here is every DECISION — which records are placed,
- * whether each can act, where the bar belongs against the selection rect, when it steps aside, and
- * what a press does. The toolbar role, the roving caret and the ←/→/Home/End contract are
- * `jx-action-group`'s, so the hand-written `[data-toolbar-item]` ring is gone with the template
- * that needed it; the `⋮` menu is the kit menu every other Studio surface opens
- * (studio-ui-guidelines.md §12.5), so there is no second list of actions.
+ * **The markup left this file.** The bar is `surfaces/block-action-bar.jxn`, a Jx document over the
+ * UI kit (studio-ui-guidelines.md §1, §6, §9.3), mounted once by `surfaces/block-action-bar.ts`;
+ * what stays here is every DECISION — which records are placed, whether each can act, where the bar
+ * belongs against the selection rect, when it steps aside, and what a press does. The toolbar role,
+ * the roving caret and the ←/→/Home/End contract are `jx-action-group`'s, so the hand-written
+ * `[data-toolbar-item]` ring is gone with the template that needed it; the `⋮` menu is the kit menu
+ * every other Studio surface opens (studio-ui-guidelines.md §12.5), so there is no second list of
+ * actions.
  *
  * This module is also the single definition site for the structural selection verbs — move
  * up/down/in/out and the component pair — because their implementations live here.
@@ -1129,11 +1129,11 @@ export function dismissBlockBarOverflow(): void {
 /**
  * Show the `⋮` menu under `anchor`. Rows carry the same names, chords and refusals as the buttons.
  *
- * Shared by the block action bar and the Outline rows, and it is the KIT menu
- * (`surfaces/menu.json`, studio-ui-guidelines.md §12.5) rather than a list of this surface's own:
- * one popover, one roving caret, one typeahead, one Escape. `target` (the Outline row's node) is
- * captured per row and re-applied when a row is chosen, because a row action acts on the row's node
- * and the hovered row is not the selected one.
+ * Shared by the block action bar and the Outline rows, and it is the KIT menu (`surfaces/menu.jxn`,
+ * studio-ui-guidelines.md §12.5) rather than a list of this surface's own: one popover, one roving
+ * caret, one typeahead, one Escape. `target` (the Outline row's node) is captured per row and
+ * re-applied when a row is chosen, because a row action acts on the row's node and the hovered row
+ * is not the selected one.
  */
 export function showCommandOverflow(
   anchor: HTMLElement,

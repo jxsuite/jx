@@ -3,7 +3,7 @@
  * formatting, and the one sentence a row says about when a chat was last touched and how big it
  * is.
  *
- * The rows themselves are `surfaces/ai-chat.json` now, and what a row DOES — open, delete, and the
+ * The rows themselves are `surfaces/ai-chat.jxn` now, and what a row DOES — open, delete, and the
  * `assistant.newChat` record its header runs — is asserted against the mounted document in
  * `tests/ai-panel.test.ts`. This file is what is left when the markup goes: two pure functions.
  */

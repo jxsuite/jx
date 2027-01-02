@@ -252,7 +252,7 @@ export function coerceCSVRows(
  * resolve) and the format capability contract (static parse / discover / load).
  *
  * @example
- *   { "$prototype": "Csv", "$src": "@jxsuite/parser/Csv.class.json", "src": "./products.csv" }
+ *   { "$prototype": "Csv", "$src": "@jxsuite/parser/Csv.class.jxn", "src": "./products.csv" }
  */
 export class Csv {
   config: { src: string; basePath?: string } & CsvOptions;

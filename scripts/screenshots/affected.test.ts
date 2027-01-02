@@ -72,7 +72,7 @@ describe("decide", () => {
   test("fixture projects narrow the same way starters do", () => {
     // 22 of the 61 shots open a fixture, and every one of them sits under the widest entry in
     // The paths filter, `scripts/screenshots/**`. Narrowing them is most of the win.
-    const d = decide(["scripts/screenshots/fixtures/counter/project.json"], FIXTURE);
+    const d = decide(["scripts/screenshots/fixtures/counter/project.jxn"], FIXTURE);
     expect(d.mode).toBe("subset");
     expect(d.shots).toEqual(["delta"]);
   });
@@ -104,7 +104,7 @@ describe("decide", () => {
       shot("outer", "scripts/screenshots/fixtures/first-collection"),
       shot("inner", "scripts/screenshots/fixtures/first-collection-state"),
     ]);
-    const d = decide(["scripts/screenshots/fixtures/first-collection-state/project.json"], m);
+    const d = decide(["scripts/screenshots/fixtures/first-collection-state/project.jxn"], m);
     expect(d.shots).toEqual(["inner"]);
   });
 

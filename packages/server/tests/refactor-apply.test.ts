@@ -642,8 +642,8 @@ describe("applyRename — write-back capabilities", () => {
   async function workspaceRegistry() {
     return buildFormatRegistry(
       {
-        Csv: join(PARSER_SRC, "Csv.class.json"),
-        Markdown: join(PARSER_SRC, "Markdown.class.json"),
+        Csv: join(PARSER_SRC, "Csv.class.jxn"),
+        Markdown: join(PARSER_SRC, "Markdown.class.jxn"),
       },
       createNodeFormatIO(root),
     );

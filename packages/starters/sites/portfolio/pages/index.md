@@ -3,7 +3,7 @@ title: "Aperture Studio — Photography & Creative Studio"
 state:
   featured:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: projects
     sort:
       field: order

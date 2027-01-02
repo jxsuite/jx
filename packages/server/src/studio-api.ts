@@ -12,7 +12,7 @@ import { resolveProjectPaths } from "./resolve.ts";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { componentMetaFrom } from "@jxsuite/schema/component-meta";
 import { discoverNpmComponents } from "@jxsuite/schema/npm-components";
-import { errorMessage, parseClassDef, parseJxDocument } from "@jxsuite/schema/parse";
+import { errorMessage, parseJxDocument } from "@jxsuite/schema/parse";
 import { isClassFilePath, parseClassFile } from "@jxsuite/schema/jxn";
 import { mkdir, readFile, readdir, rename, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -1727,24 +1727,26 @@ export async function handleStudioApi(
       }
     }
 
-    // Sibling .class.json auto-discovery: check for <ClassName>.class.json next to the .js module
+    // Sibling class file auto-discovery: <ClassName>.class.jxn or .class.json next to the .js module
     const exportName = prototype || src;
-    const classJsonPath = resolve(dirname(moduleAbsPath), `${exportName}.class.json`);
-    if (existsSync(classJsonPath)) {
+    const classFilePath = [".class.jxn", ".class.json"]
+      .map((ending) => resolve(dirname(moduleAbsPath), `${exportName}${ending}`))
+      .find((candidate) => existsSync(candidate));
+    if (classFilePath !== undefined) {
       try {
-        const content = readFileSync(classJsonPath, "utf8");
+        const content = readFileSync(classFilePath, "utf8");
         /* SAFETY: every ClassJsonDef member is optional and extractStudioSchema guards or relays
            each one it reads; a malformed file throws and falls through to the module import. */
-        const classDef = parseClassDef(content, classJsonPath) as ClassJsonDef;
+        const classDef = parseClassFile(content, classFilePath) as ClassJsonDef;
         return Response.json({
-          schema: extractStudioSchema(classDef, classJsonPath),
+          schema: extractStudioSchema(classDef, classFilePath),
         });
       } catch {
         // Fall through to JS module import
       }
     }
 
-    // Fallback: import JS module (backwards compat for classes without .class.json)
+    // Fallback: import JS module (backwards compat for classes without a class file)
     try {
       /* SAFETY: import() only ever resolves to a module namespace object, and PluginExport names
          every kind of value (primitive, function, object) a string-keyed member can hold. */

@@ -19,7 +19,7 @@
 import { reactive } from "../reactivity";
 import { openPopoverSurface } from "../ui/popover-surface";
 import { registerSurface } from "../ui/surface";
-import gridViewsDoc from "./grid-views.json";
+import gridViewsDoc from "./grid-views.jxn?document";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";
 import type { SurfaceOption } from "../ui/surface";
 import type { Listed } from "../ui/surface-states";

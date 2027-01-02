@@ -1,0 +1,1014 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioLogicPanel
+$description #"The Inspector's **Logic** tab — everything about how the selected element BEHAVES, as a Jx document over the kit. The Inspector is split by task rather than by data type (§6): wiring a `$switch`, wiring a repeater to a collection and wiring a click handler are one job, and they were three, split across two tabs because a `$switch` is stored as a property and a click handler as a property-shaped function. So there are four sections here — Repeating list, Condition, Events, and a custom element's outward contract (Observed Attributes · CSS Properties · CSS Parts) — and each of them is a projection. The adapter (`panels/events-panel.ts`) keeps every decision: what the selection is, which rungs a position permits, what a handler currently holds, which elements of a multi-selection disagree about a key, and what a commit writes. Nothing here reads the document, asks the schema a question or knows what a Value Source is. Two islands, both through `onNodeCreated` (studio-ui-guidelines.md §9.4): `[part="control-host"]` receives the expression editor, which is a lit surface of its own, and `[part="statements-host"]` receives the `statements` surface, which is a mounted document of its own. Every bindable row carries `data-prop`, which is what `inspector/field:<prop>` addresses."#
+
+div part=logic {
+    style {
+        $description "The tab's own layout, and nothing else. `.style-sidebar` and `.style-section-body` are NOT transcribed: the first was a scroll container the dock already provides, and the second existed to put padding inside a Spectrum accordion item, which `jx-accordion-item` does itself. What is left is the two vocabularies this tab has that no other surface does — a declared event, and an event binding — plus the one empty state a document cannot borrow from `panels/empty-state.ts`."
+        display block
+        minWidth "0"
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--fg)"
+        "& [part=\"empty\"]" {
+            $description "The one empty-state pattern (studio-ui-guidelines.md §11.2), drawn here because a document cannot render a lit helper. It is a copy rather than a move — every panel still lit renders through that helper — and it goes when the last of them converts."
+            display flex
+            flexDirection column
+            alignItems center
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-6)"
+            textAlign center
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"empty-message\"]" margin="0" maxWidth="34ch" lineHeight="1.5"
+        "& [part=\"section-body\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+        "& [part=\"field\"]" minWidth="0"
+        "& [part=\"field\"] > [part=\"label\"]:empty" {
+            $description "A row whose control names itself — an expression editor draws its own Operator / Target / Value rows — has no second label to draw. `jx-field` takes the empty label out of the accessible name by leaving it empty; this takes it out of the layout."
+            display none
+        }
+        "& [part=\"value\"]" display=flex alignItems=center gap="var(--jx-space-2)" minWidth="0"
+        "& [part=\"widget\"]" flex="1 1 auto" minWidth="0"
+        "& [part=\"control-host\"]" display=block minWidth="0"
+        "& [part=\"subhead\"]" {
+            margin "var(--jx-space-2) 0 0"
+            fontSize "var(--jx-text-sm)"
+            fontWeight "600"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"case\"]" display=flex alignItems=center gap="var(--jx-space-2)" minWidth="0"
+        "& [part=\"case-name\"]" flex="1 1 auto" minWidth="0"
+        "& [part=\"declared\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-1)"
+            minWidth "0"
+        }
+        "& [part=\"declared-row\"]" {
+            display flex
+            alignItems baseline
+            gap "var(--jx-space-2)"
+            minWidth "0"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"event-code\"]" fontFamily="var(--font-mono, monospace)" color="var(--accent)"
+        "& [part=\"declared-from\"]" color="var(--fg-dim)"
+        "& [part=\"event-type\"]" {
+            marginInlineStart auto
+            color "var(--fg-dim)"
+            fontFamily "var(--font-mono, monospace)"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"binding\"]" {
+            $description "One `on*` key and whatever produces it. A box, for the reason a statement card is one: a handler CONTAINS a body, and the border is what says where one binding stops and the next begins."
+            boxSizing border-box
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            minWidth "0"
+            padding "var(--jx-space-2)"
+            border "1px solid var(--jx-border)"
+            borderRadius "var(--jx-radius-sm)"
+        }
+        "& [part=\"binding-head\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+        "& [part=\"event-name\"]" flex="1 1 auto" minWidth="0"
+        "& [part=\"binding-body\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+        "& [part=\"body-toggle\"]" display=flex justifyContent=flex-end minWidth="0"
+        "& [part=\"body-row\"]" {
+            display flex
+            alignItems flex-start
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+        "& [part=\"body-field\"], & [part=\"expression-host\"], & [part=\"statements-host\"]" {
+            flex "1 1 auto"
+            minWidth "0"
+        }
+        "& [part=\"kv\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            minWidth "0"
+            fontSize "var(--jx-text-sm)"
+            flexWrap wrap
+        }
+        "& [part=\"kv-name\"]" fontFamily="var(--font-mono, monospace)" color="var(--fg)"
+        "& [part=\"kv-detail\"], & [part=\"kv-value\"], & [part=\"kv-tags\"]" color="var(--fg-dim)"
+        "& [part=\"kv-value\"]" {
+            marginInlineStart auto
+            fontFamily "var(--font-mono, monospace)"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"empty-actions\"]" {
+            display flex
+            flexWrap wrap
+            justifyContent center
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"kv-note\"]" flexBasis="100%" color="var(--warning)"
+        "& [part=\"kv\"][data-tone=\"warning\"] [part=\"kv-name\"]" color="var(--warning)"
+        "& [part=\"kv-fix\"]" marginInlineStart=auto
+        "& [part=\"ref-row\"]" {
+            $description "A handler bound by name: the picker, and under it the bound entry's own settings when its class has some (an email message's recipients and body), so the entry is edited where it is bound."
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+    }
+    div part=body-slot role=none $switch=(ref)"#/state/state" {
+        style display=contents
+        .cases {
+            empty {
+                div part=empty {
+                    p part=empty-message "${state.emptyMessage}"
+                    div part=empty-actions-slot role=none $switch=(ref)"#/state/hasEmptyActions" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                div part=empty-actions {
+                                    $array items=(ref)"#/state/emptyActions" key=(ref)"$map/item/id" {
+                                        jx-button part=empty-action {
+                                            $props size=sm
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/runEmptyAction"
+                                                    value {
+                                                        - (ref)"$map/item/id"
+                                                    }
+                                                }
+                                            }
+                                            span "${$map.item.label}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ready {
+                jx-accordion part=sections {
+                    $props multiple=#true
+                    div $description=##"Repeating list. Filter and Sort are always drawn: they used to hide behind `+ Add filter`, which seeded `{ $ref: "#/state/" }` — a binding to the empty pointer, which is not a signal — so the row opened already bound to nothing and the only way to type a literal was to cycle the mode ring twice (§6.6). A repeater has exactly three inputs, and an empty row states that better than a button does."## part=repeater-slot role=none hidden="${state.hasRepeater ? null : ''}" $switch=(ref)"#/state/hasRepeater" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                jx-accordion-item data-section=repeater {
+                                    $props label="Repeating list" open=(ref)"#/state/repeaterOpen"
+                                    (fn)ontoggle {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setSection"
+                                            value repeater (ref)"event#/detail"
+                                        }
+                                    }
+                                    div part=section-body {
+                                        $array items=(ref)"#/state/repeaterFields" key=(ref)"$map/item/key" {
+                                            jx-field $description="A bindable value as a first-class field row. Every position it serves is a single-line expression — a collection, a filter, a sort key, a `$switch` — so it draws one widget rather than dispatching over a widget type: the textarea and checkbox arms the lit version carried had no caller in either tab. The set dot clears the position outright and is disabled where the position is mandatory; the source chip opens the rung picker rather than cycling, so any rung the position permits is one action away (§6.6)." part=field data-prop="${$map.item.prop}" {
+                                                $props label=(ref)"$map/item/label" span=#true
+                                                div part=value {
+                                                    jx-action-button part=source data-source="${$map.item.source}" {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            haspopup menu
+                                                            expanded (ref)"$map/item/sourceOpen"
+                                                            label "${$map.item.sourceHint}"
+                                                            hint (ref)"$map/item/sourceTip"
+                                                            disabled (ref)"$map/item/sourceLocked"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/pickSource"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                    - (ref)"event#/currentTarget"
+                                                                }
+                                                            }
+                                                        }
+                                                        span "${$map.item.sourceLabel}"
+                                                    }
+                                                    div part=widget role=none $switch=(ref)"$map/item/kind" {
+                                                        .cases {
+                                                            control {
+                                                                div part=control-host data-field="${$map.item.key}"
+                                                            }
+                                                            text {
+                                                                jx-textfield part=text {
+                                                                    $props {
+                                                                        size sm
+                                                                        label (ref)"$map/item/label"
+                                                                        value (ref)"$map/item/value"
+                                                                        placeholder (ref)"$map/item/placeholder"
+                                                                        mono (ref)"$map/item/mono"
+                                                                    }
+                                                                    (fn)oninput {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/editField"
+                                                                            value {
+                                                                                - (ref)"$map/item/key"
+                                                                                - (ref)"event#/target/value"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    (fn)onchange {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/setField"
+                                                                            value {
+                                                                                - (ref)"$map/item/key"
+                                                                                - (ref)"event#/target/value"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            select {
+                                                                jx-select part=select {
+                                                                    $props {
+                                                                        size sm
+                                                                        label (ref)"$map/item/label"
+                                                                        value (ref)"$map/item/value"
+                                                                        options (ref)"$map/item/options"
+                                                                    }
+                                                                    (fn)onchange {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/setField"
+                                                                            value {
+                                                                                - (ref)"$map/item/key"
+                                                                                - (ref)"event#/target/value"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    jx-action-button part=set {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            label "${$map.item.clearTitle}"
+                                                            hint (ref)"$map/item/clearHint"
+                                                            disabled (ref)"$map/item/clearLocked"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/clearField"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                }
+                                                            }
+                                                        }
+                                                        jx-dot part=dot data-state="${$map.item.dotState}" {
+                                                            $props tone=(ref)"$map/item/tone"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div part=template-slot role=none $switch=(ref)"#/state/hasTemplate" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    jx-action-button part=edit-template onclick=(ref)"#/state/editTemplate" {
+                                                        $props size=sm label="Edit template"
+                                                        span "Edit template →"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div $description="Condition. A `$switch` discriminant is a `$ref` and nothing else, so From data… is its only rung — de-escalating it would delete the key and demote the node — and the adapter says so by locking the row's source chip rather than by this document knowing what a `SwitchDef` is." part=condition-slot role=none hidden="${state.hasCondition ? null : ''}" $switch=(ref)"#/state/hasCondition" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                jx-accordion-item data-section=condition {
+                                    $props label=Condition open=(ref)"#/state/conditionOpen"
+                                    (fn)ontoggle {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setSection"
+                                            value condition (ref)"event#/detail"
+                                        }
+                                    }
+                                    div part=section-body {
+                                        $array items=(ref)"#/state/conditionFields" key=(ref)"$map/item/key" {
+                                            jx-field $description="A bindable value as a first-class field row. Every position it serves is a single-line expression — a collection, a filter, a sort key, a `$switch` — so it draws one widget rather than dispatching over a widget type: the textarea and checkbox arms the lit version carried had no caller in either tab. The set dot clears the position outright and is disabled where the position is mandatory; the source chip opens the rung picker rather than cycling, so any rung the position permits is one action away (§6.6)." part=field data-prop="${$map.item.prop}" {
+                                                $props label=(ref)"$map/item/label" span=#true
+                                                div part=value {
+                                                    jx-action-button part=source data-source="${$map.item.source}" {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            haspopup menu
+                                                            expanded (ref)"$map/item/sourceOpen"
+                                                            label "${$map.item.sourceHint}"
+                                                            hint (ref)"$map/item/sourceTip"
+                                                            disabled (ref)"$map/item/sourceLocked"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/pickSource"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                    - (ref)"event#/currentTarget"
+                                                                }
+                                                            }
+                                                        }
+                                                        span "${$map.item.sourceLabel}"
+                                                    }
+                                                    div part=widget role=none $switch=(ref)"$map/item/kind" {
+                                                        .cases {
+                                                            control {
+                                                                div part=control-host data-field="${$map.item.key}"
+                                                            }
+                                                            text {
+                                                                jx-textfield part=text {
+                                                                    $props {
+                                                                        size sm
+                                                                        label (ref)"$map/item/label"
+                                                                        value (ref)"$map/item/value"
+                                                                        placeholder (ref)"$map/item/placeholder"
+                                                                        mono (ref)"$map/item/mono"
+                                                                    }
+                                                                    (fn)oninput {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/editField"
+                                                                            value {
+                                                                                - (ref)"$map/item/key"
+                                                                                - (ref)"event#/target/value"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    (fn)onchange {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/setField"
+                                                                            value {
+                                                                                - (ref)"$map/item/key"
+                                                                                - (ref)"event#/target/value"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            select {
+                                                                jx-select part=select {
+                                                                    $props {
+                                                                        size sm
+                                                                        label (ref)"$map/item/label"
+                                                                        value (ref)"$map/item/value"
+                                                                        options (ref)"$map/item/options"
+                                                                    }
+                                                                    (fn)onchange {
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/setField"
+                                                                            value {
+                                                                                - (ref)"$map/item/key"
+                                                                                - (ref)"event#/target/value"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    jx-action-button part=set {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            label "${$map.item.clearTitle}"
+                                                            hint (ref)"$map/item/clearHint"
+                                                            disabled (ref)"$map/item/clearLocked"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/clearField"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                }
+                                                            }
+                                                        }
+                                                        jx-dot part=dot data-state="${$map.item.dotState}" {
+                                                            $props tone=(ref)"$map/item/tone"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        p part=subhead Cases
+                                        $array items=(ref)"#/state/cases" key=(ref)"$map/item/key" {
+                                            jx-field part=field data-prop="${$map.item.prop}" {
+                                                $props label=Case span=#true
+                                                div part=case {
+                                                    jx-textfield part=case-name {
+                                                        $props {
+                                                            size sm
+                                                            label "Case value"
+                                                            value (ref)"$map/item/name"
+                                                        }
+                                                        (fn)onchange {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/renameCase"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                    - (ref)"event#/target/value"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    jx-action-button part=case-open {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            icon arrow-right
+                                                            label "${$map.item.openTitle}"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/openCase"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    jx-action-button part=case-remove {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            icon trash
+                                                            label "${$map.item.removeTitle}"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/removeCase"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=add-case onclick=(ref)"#/state/addCase" {
+                                            $props size=sm quiet=#true icon=plus label="Add case"
+                                            span "Add case"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div $description="Events. A repeater is not an element — it has no `on*` position to bind, and offering Add Event on one writes a handler onto a node the renderer never mounts — so the adapter withholds the whole section rather than this document asking what a repeater is." part=events-slot role=none hidden="${state.hasEvents ? null : ''}" $switch=(ref)"#/state/hasEvents" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                jx-accordion-item data-section=events {
+                                    $props label=Events open=(ref)"#/state/eventsOpen"
+                                    (fn)ontoggle {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setSection"
+                                            value events (ref)"event#/detail"
+                                        }
+                                    }
+                                    div part=section-body {
+                                        div part=declared-slot role=none $switch=(ref)"#/state/hasDeclared" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    div part=declared {
+                                                        p part=subhead "Declared Events"
+                                                        $array items=(ref)"#/state/declared" key=(ref)"$map/item/key" {
+                                                            div part=declared-row title="${$map.item.title}" {
+                                                                code part=event-code "${$map.item.name}"
+                                                                span part=declared-from "${$map.item.source}"
+                                                                span part=event-type hidden="${$map.item.type ? null : ''}" "${$map.item.type}"
+                                                            }
+                                                        }
+                                                        jx-divider
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        div part=bindings-head-slot role=none $switch=(ref)"#/state/hasBindings" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    p part=subhead "Event Bindings"
+                                                }
+                                            }
+                                        }
+                                        $array items=(ref)"#/state/bindings" key=(ref)"$map/item/key" {
+                                            div $description="One `on*` key. The Mixed contract (§6.7) splits in two and this row shows both halves: which events exist, how each is produced, and its removal are properties of the BATCH — binding one handler to six buttons is a single decision, so those three controls write to every selected element in one transaction — while what a handler CONTAINS is the PRIMARY's, because six elements do not share one body and broadcasting a keystroke into six of them would destroy five. The dot says `mixed` when the selected elements disagree; the body below it stays the primary's." part=binding data-event="${$map.item.key}" {
+                                                div part=binding-head {
+                                                    jx-action-button $description="The event NAME, and it is free-form rather than a list of ten. The menu offers what this element already binds plus the ten worth suggesting, and its last row asks for any other name through the one prompt dialog Studio has — so `ondragover`, `onpointerdown` and every custom event a component emits are bindable, which is exactly what §6.1 asks for and what the closed picker refused." part=event-name {
+                                                        $props {
+                                                            size sm
+                                                            haspopup menu
+                                                            expanded (ref)"$map/item/nameOpen"
+                                                            label "${$map.item.nameTitle}"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/pickEventName"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                    - (ref)"event#/currentTarget"
+                                                                }
+                                                            }
+                                                        }
+                                                        span "${$map.item.name}"
+                                                    }
+                                                    jx-action-button $description=#"The same ladder every other bindable position in Studio offers, in the same four words. It used to read Inline code / Expression / Existing function — a fourth private dialect for the one ladder §6.6 collapses, so a user who learned "Formula" on a property row met "Expression" here and had no reason to think they were the same thing."# part=event-source data-source="${$map.item.source}" {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            haspopup menu
+                                                            expanded (ref)"$map/item/handlerOpen"
+                                                            label "${$map.item.sourceHint}"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/pickHandler"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                    - (ref)"event#/currentTarget"
+                                                                }
+                                                            }
+                                                        }
+                                                        span "${$map.item.sourceLabel}"
+                                                    }
+                                                    jx-action-button part=event-clear {
+                                                        $props {
+                                                            size sm
+                                                            quiet #true
+                                                            icon trash
+                                                            label "${$map.item.clearTitle}"
+                                                        }
+                                                        (fn)onclick {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/clearEvent"
+                                                                value {
+                                                                    - (ref)"$map/item/key"
+                                                                }
+                                                            }
+                                                        }
+                                                        jx-dot part=dot data-state="${$map.item.dotState}" {
+                                                            $props tone=(ref)"$map/item/tone"
+                                                        }
+                                                    }
+                                                }
+                                                div part=binding-body {
+                                                    div $description="Statements or Code, for an inline function only. A structured body is a `JxStatement[]` and a code body is a string, so the toggle is a change of REPRESENTATION rather than of view — which is why it is drawn beside the body it rewrites rather than in the source ladder above it." part=toggle-slot role=none $switch=(ref)"$map/item/showToggle" {
+                                                        style display=contents
+                                                        .cases {
+                                                            "true" {
+                                                                div part=body-toggle {
+                                                                    jx-action-group {
+                                                                        $props {
+                                                                            compact #true
+                                                                            selects single
+                                                                            label "Handler body"
+                                                                        }
+                                                                        jx-action-button part=body-statements {
+                                                                            $props {
+                                                                                size sm
+                                                                                label Statements
+                                                                                checked (ref)"$map/item/statementsChecked"
+                                                                            }
+                                                                            (fn)onclick {
+                                                                                - {
+                                                                                    operator call
+                                                                                    target (ref)"#/state/setBodyMode"
+                                                                                    value {
+                                                                                        - (ref)"$map/item/key"
+                                                                                        - statements
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            span Statements
+                                                                        }
+                                                                        jx-action-button part=body-code {
+                                                                            $props {
+                                                                                size sm
+                                                                                label Code
+                                                                                checked (ref)"$map/item/codeChecked"
+                                                                            }
+                                                                            (fn)onclick {
+                                                                                - {
+                                                                                    operator call
+                                                                                    target (ref)"#/state/setBodyMode"
+                                                                                    value {
+                                                                                        - (ref)"$map/item/key"
+                                                                                        - code
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            span Code
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    div part=body-slot role=none $switch=(ref)"$map/item/body" {
+                                                        style display=contents
+                                                        .cases {
+                                                            statements {
+                                                                div $description="An island: `surfaces/statements.ts` mounts its own document in here, named by the handler it edits (`inspector/statements:<key>`), because a node with two structured handlers stamped one id on two elements and `resolveRegion` took the second." part=statements-host data-event="${$map.item.key}"
+                                                            }
+                                                            code {
+                                                                div part=body-row {
+                                                                    jx-textfield part=body-field {
+                                                                        $props {
+                                                                            size sm
+                                                                            multiline #true
+                                                                            grows #true
+                                                                            mono #true
+                                                                            label "Handler body"
+                                                                            placeholder "// handler body"
+                                                                            value (ref)"$map/item/code"
+                                                                        }
+                                                                        (fn)oninput {
+                                                                            - {
+                                                                                operator call
+                                                                                target (ref)"#/state/editCode"
+                                                                                value {
+                                                                                    - (ref)"$map/item/key"
+                                                                                    - (ref)"event#/target/value"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                        (fn)onchange {
+                                                                            - {
+                                                                                operator call
+                                                                                target (ref)"#/state/setCode"
+                                                                                value {
+                                                                                    - (ref)"$map/item/key"
+                                                                                    - (ref)"event#/target/value"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    jx-action-button part=open-editor {
+                                                                        $props {
+                                                                            size sm
+                                                                            quiet #true
+                                                                            icon code
+                                                                            label "${$map.item.openTitle}"
+                                                                        }
+                                                                        (fn)onclick {
+                                                                            - {
+                                                                                operator call
+                                                                                target (ref)"#/state/openEditor"
+                                                                                value {
+                                                                                    - (ref)"$map/item/key"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            expression {
+                                                                div part=body-row {
+                                                                    div part=expression-host data-event="${$map.item.key}"
+                                                                    jx-action-button part=open-editor {
+                                                                        $props {
+                                                                            size sm
+                                                                            quiet #true
+                                                                            icon align-bottom
+                                                                            label "${$map.item.openTitle}"
+                                                                        }
+                                                                        (fn)onclick {
+                                                                            - {
+                                                                                operator call
+                                                                                target (ref)"#/state/openEditor"
+                                                                                value {
+                                                                                    - (ref)"$map/item/key"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            ref {
+                                                                div part=ref-row {
+                                                                    jx-select part=event-handler {
+                                                                        $props {
+                                                                            size sm
+                                                                            label Handler
+                                                                            value (ref)"$map/item/refValue"
+                                                                            options (ref)"$map/item/refOptions"
+                                                                        }
+                                                                        (fn)onchange {
+                                                                            - {
+                                                                                operator call
+                                                                                target (ref)"#/state/setHandlerRef"
+                                                                                value {
+                                                                                    - (ref)"$map/item/key"
+                                                                                    - (ref)"event#/target/value"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    div part=entry-host data-event="${$map.item.key}"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=add-event onclick=(ref)"#/state/addEvent" {
+                                            $props size=sm quiet=#true icon=plus label="Add Event"
+                                            span "Add Event"
+                                        }
+                                        $array items=(ref)"#/state/handlerActions" key=(ref)"$map/item/id" {
+                                            jx-action-button part=handler-action {
+                                                $props {
+                                                    size sm
+                                                    quiet #true
+                                                    icon lightning
+                                                    label "${$map.item.label}"
+                                                }
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/runHandlerAction"
+                                                        value {
+                                                            - (ref)"$map/item/id"
+                                                        }
+                                                    }
+                                                }
+                                                span "${$map.item.label}"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div $description="The custom element's outward contract: what a page may set from markup, what it may override, and what it may reach into. The first section edits the component's observed attributes; the other two list what the Style and Content tabs declare and route each row there. Drawn only on a component's root." part=observed-slot role=none hidden="${state.hasObserved ? null : ''}" $switch=(ref)"#/state/hasObserved" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                jx-accordion-item data-section=observed {
+                                    $props {
+                                        label "Observed Attributes"
+                                        open (ref)"#/state/observedOpen"
+                                    }
+                                    (fn)ontoggle {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setSection"
+                                            value observed (ref)"event#/detail"
+                                        }
+                                    }
+                                    div part=section-body {
+                                        div part=observed-empty-slot role=none $switch=(ref)"#/state/observedEmpty" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    div part=empty {
+                                                        p part=empty-message "Attributes let a page set this component from markup. Add one to choose which values a page can write in HTML."
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        $array items=(ref)"#/state/observed" key=(ref)"$map/item/key" {
+                                            div $description="A name and what it maps to, with whatever the row can do: a warning note, a fix, the control it opens, a way to remove it. Each button draws only when its label is not empty." part=kv data-prop="${$map.item.prop}" data-tone="${$map.item.tone}" {
+                                                span part=kv-name "${$map.item.name}"
+                                                span part=kv-detail hidden="${$map.item.detail ? null : ''}" "${$map.item.detail}"
+                                                span part=kv-tags hidden="${$map.item.tags ? null : ''}" "${$map.item.tags}"
+                                                span part=kv-value hidden="${$map.item.value ? null : ''}" "${$map.item.value}"
+                                                span part=kv-note hidden="${$map.item.note ? null : ''}" "${$map.item.note}"
+                                                jx-action-button part=kv-fix hidden="${$map.item.fixLabel ? null : ''}" {
+                                                    $props {
+                                                        size sm
+                                                        quiet #true
+                                                        label "${$map.item.fixLabel}"
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/fixObserved"
+                                                            value {
+                                                                - (ref)"$map/item/key"
+                                                            }
+                                                        }
+                                                    }
+                                                    span "${$map.item.fixLabel}"
+                                                }
+                                                jx-action-button part=kv-remove hidden="${$map.item.removeTitle ? null : ''}" {
+                                                    $props {
+                                                        size sm
+                                                        quiet #true
+                                                        label "${$map.item.removeTitle}"
+                                                        icon trash
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/removeObserved"
+                                                            value {
+                                                                - (ref)"$map/item/key"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=add-observed {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                icon plus
+                                                label "Add attribute"
+                                                haspopup menu
+                                                expanded (ref)"#/state/observedMenuOpen"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/addObserved"
+                                                    value {
+                                                        - (ref)"event#/currentTarget"
+                                                    }
+                                                }
+                                            }
+                                            span "Add attribute"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=cssprops-slot role=none hidden="${state.hasCssProps ? null : ''}" $switch=(ref)"#/state/hasCssProps" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                jx-accordion-item data-section=cssprops {
+                                    $props label="CSS Properties" open=(ref)"#/state/cssPropsOpen"
+                                    (fn)ontoggle {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setSection"
+                                            value cssprops (ref)"event#/detail"
+                                        }
+                                    }
+                                    div part=section-body {
+                                        div part=cssprops-empty-slot role=none $switch=(ref)"#/state/cssPropsEmpty" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    div part=empty {
+                                                        p part=empty-message "Custom properties a page may override. Add a --name to this component's root style to list one here."
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        $array items=(ref)"#/state/cssProps" key=(ref)"$map/item/key" {
+                                            div $description="A name and what it maps to, with whatever the row can do: a warning note, a fix, the control it opens, a way to remove it. Each button draws only when its label is not empty." part=kv data-prop="${$map.item.prop}" data-tone="${$map.item.tone}" {
+                                                span part=kv-name "${$map.item.name}"
+                                                span part=kv-detail hidden="${$map.item.detail ? null : ''}" "${$map.item.detail}"
+                                                span part=kv-tags hidden="${$map.item.tags ? null : ''}" "${$map.item.tags}"
+                                                span part=kv-value hidden="${$map.item.value ? null : ''}" "${$map.item.value}"
+                                                span part=kv-note hidden="${$map.item.note ? null : ''}" "${$map.item.note}"
+                                                jx-action-button part=kv-open hidden="${$map.item.openTitle ? null : ''}" {
+                                                    $props {
+                                                        size sm
+                                                        quiet #true
+                                                        label "${$map.item.openTitle}"
+                                                        icon arrow-right
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/openCssProp"
+                                                            value {
+                                                                - (ref)"$map/item/key"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=open-style onclick=(ref)"#/state/openStyle" {
+                                            $props {
+                                                size sm
+                                                quiet #true
+                                                icon arrow-right
+                                                label "Open in Style"
+                                            }
+                                            span "Open in Style"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=cssparts-slot role=none hidden="${state.hasCssParts ? null : ''}" $switch=(ref)"#/state/hasCssParts" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                jx-accordion-item data-section=cssparts {
+                                    $props label="CSS Parts" open=(ref)"#/state/cssPartsOpen"
+                                    (fn)ontoggle {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/setSection"
+                                            value cssparts (ref)"event#/detail"
+                                        }
+                                    }
+                                    div part=section-body {
+                                        div part=cssparts-empty-slot role=none $switch=(ref)"#/state/cssPartsEmpty" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    div part=empty {
+                                                        p part=empty-message "Parts a page may style with ::part(). Give an element a part attribute on the Content tab to list it here."
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        $array items=(ref)"#/state/cssParts" key=(ref)"$map/item/key" {
+                                            div $description="A name and what it maps to, with whatever the row can do: a warning note, a fix, the control it opens, a way to remove it. Each button draws only when its label is not empty." part=kv data-prop="${$map.item.prop}" data-tone="${$map.item.tone}" {
+                                                span part=kv-name "${$map.item.name}"
+                                                span part=kv-detail hidden="${$map.item.detail ? null : ''}" "${$map.item.detail}"
+                                                span part=kv-tags hidden="${$map.item.tags ? null : ''}" "${$map.item.tags}"
+                                                span part=kv-value hidden="${$map.item.value ? null : ''}" "${$map.item.value}"
+                                                span part=kv-note hidden="${$map.item.note ? null : ''}" "${$map.item.note}"
+                                                jx-action-button part=kv-open hidden="${$map.item.openTitle ? null : ''}" {
+                                                    $props {
+                                                        size sm
+                                                        quiet #true
+                                                        label "${$map.item.openTitle}"
+                                                        icon arrow-right
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/openCssPart"
+                                                            value {
+                                                                - (ref)"$map/item/key"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

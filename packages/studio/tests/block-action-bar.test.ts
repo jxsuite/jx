@@ -1,7 +1,7 @@
 /**
  * Tests for the block action bar — the floating toolbar above the selected element.
  *
- * The bar is a Jx document (`src/surfaces/block-action-bar.json`) mounted over the kit by
+ * The bar is a Jx document (`src/surfaces/block-action-bar.jxn`) mounted over the kit by
  * `src/surfaces/block-action-bar.ts`, and `src/panels/block-action-bar.ts` is the flow that decides
  * what it says. So every assertion here addresses a ROLE, a PART or a command id — never a class,
  * and never a Spectrum tag: `[part="bar"]`, `[part="tag"]`, `[data-command-id="selection.moveUp"]`.
@@ -277,7 +277,7 @@ function linkButtons(): HTMLElement[] {
 /**
  * The slash menu's rows, once its document has reconciled.
  *
- * The menu is a listbox (`surfaces/slash-menu.json`) rather than a `jx-menu`: it filters a caret
+ * The menu is a listbox (`surfaces/slash-menu.jxn`) rather than a `jx-menu`: it filters a caret
  * that stays in the canvas, so it marks its active row instead of taking focus.
  */
 async function slashRows(): Promise<HTMLElement[]> {
@@ -698,7 +698,7 @@ describe("block action bar", () => {
     const targets = getConvertTargets("p", false);
     press(part("tag"));
     expect(isSlashMenuOpen()).toBe(true);
-    // The slash menu is a listbox document now (`surfaces/slash-menu.json`): its rows are
+    // The slash menu is a listbox document now (`surfaces/slash-menu.jxn`): its rows are
     // `[part="option"]`, and they land a couple of turns after the press that asked for them.
     const shown = await slashRows();
     expect(shown.length).toBe(targets.length);

@@ -1,0 +1,22 @@
+/- kdl-version 2
+$description "An inline action that is not a button: accent text with an underline that thickens on hover."
+
+text-link {
+    state href="/" label="Read it"
+    style display=inline-block
+    a href="${state.href}" "${state.label}" {
+        style {
+            display inline-flex
+            alignItems center
+            minHeight "2.75rem"
+            color "var(--color-accent)"
+            fontWeight "500"
+            fontSize "1rem"
+            textDecoration underline
+            textDecorationThickness "1px"
+            textUnderlineOffset "0.25em"
+            transition "color 0.15s"
+            :hover color="var(--color-accent-hover)" textDecorationThickness="2px"
+        }
+    }
+}

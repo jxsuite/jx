@@ -26,7 +26,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import paneGridDoc from "./pane-grid.json";
+import paneGridDoc from "./pane-grid.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { SurfaceHandle } from "../ui/surface";
@@ -47,7 +47,7 @@ export const PANE_PART = "pane";
 /**
  * The `part` a pane's STAGE carries — the canvas's host, and the id nine screenshots crop.
  *
- * `pane-stage` rather than `stage`, and the qualifier is load-bearing: `surfaces/canvas-stage.json`
+ * `pane-stage` rather than `stage`, and the qualifier is load-bearing: `surfaces/canvas-stage.jxn`
  * mounts INTO this box and its own root is `part="stage"`, as are the media pane's and the git
  * panel's. This name is resolved with `closest()` from outside the surface, so it has to be one no
  * other document can answer — see the surface's own test.

@@ -8,9 +8,9 @@ spec:
 code:
   - packages/compiler/src/site/section-push.ts
   - packages/compiler/src/site/state-class-entries.ts
-  - extensions/auth/src/Auth.class.json
-  - extensions/auth/src/worker.ts
-  - extensions/connector/src/Data.class.json
+  - extensions/auth/src/Auth.class.jxn
+  - extensions/auth/src/Auth.class.jxn
+  - extensions/connector/src/Data.class.jxn
   - extensions/connector/src/worker.ts
   - packages/schema/src/server-actions.ts
 ---
@@ -23,18 +23,18 @@ This page covers the declaration, the handler contract, how mounts cooperate thr
 
 ## The server block
 
-The auth extension's section class, `extensions/auth/src/Auth.class.json`, declares its mount in one line:
+The auth extension's section class, `extensions/auth/src/Auth.class.jxn`, declares its mount in one line. It names no `module`, because the class file carries the handler itself:
 
-```json
-"server": { "basePath": "/_jx/auth", "order": 10, "module": "@jxsuite/auth/worker" }
+```kdl
+server basePath="/_jx/auth" order=10
 ```
 
-| Key            | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `basePath`     | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `order`        | Mount order (ascending). Earlier mounts run first and may populate the shared context.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `stateClasses` | The titles of the classes whose state entries this mount serves. See [State entries a mount serves](#state-entries-a-mount-serves).                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `module`       | The import specifier the generated worker imports your class from, by its `title`, resolved from the project root: a package export such as `@jxsuite/auth/worker`, or a project-relative path for a local extension. Leave it out when the class is a `.class.jxn` file carrying its own TypeScript: the worker then imports that script. Otherwise the site build requires it and stops before writing `dist/` without it, and `jx dev` runs that build before it serves, so a missing one stops `jx dev` too, even though the dev server itself runs your class through `$implementation`. |
+| Key            | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `basePath`     | The route subtree this mount owns. Must be under `/_jx/`. Conflicts are a registry error.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `order`        | Mount order (ascending). Earlier mounts run first and may populate the shared context.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `stateClasses` | The titles of the classes whose state entries this mount serves. See [State entries a mount serves](#state-entries-a-mount-serves).                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `module`       | The import specifier the generated worker imports your class from, by its `title`, resolved from the project root: a package export such as `@jxsuite/connector/worker`, or a project-relative path for a local extension. Leave it out when the class is a `.class.jxn` file carrying its own TypeScript: the worker then imports that script. Otherwise the site build requires it and stops before writing `dist/` without it, and `jx dev` runs that build before it serves, so a missing one stops `jx dev` too, even though the dev server itself runs your class through `$implementation`. |
 
 Every mount lives under `/_jx/` (the reserved subtree for extension routes on a running site), and each `basePath` has exactly one owner. Two extensions claiming the same subtree fail the registry build instead of shadowing each other.
 
@@ -53,7 +53,7 @@ You need no HTTP framework: the generated worker wraps each handler itself (`app
 - `options`: JSON inlined at generation time, plus host-provided values: the section manifest, resolved class constructors, and `references`, the entries of every file-based section the mount's own section points into. Because it is baked into the worker, it may carry identifiers and `projectData` output only, never secret values. See [Security and secrets](/docs/extending/extensions/security).
 - `ctx`: the shared server context, described below.
 
-Here is the auth extension's real mount, abbreviated from `extensions/auth/src/worker.ts`:
+Here is the auth extension's real mount, abbreviated from `extensions/auth/src/Auth.class.jxn`:
 
 ```ts
 export const Auth = {
@@ -170,7 +170,7 @@ deploySchema(sectionValue, projectConfig, { env, dryRun?, connection?, connector
 - When a push is filtered to a `connection` the section does not live on, return empty steps before opening its database.
 - A section owner that throws does not stop the push: the host reports its error beside the plan.
 
-Hosts stay extension-agnostic throughout: registry dispatch only, no extension imports, no hardcoded section names. `Auth.deploySchema` in `extensions/auth/src/worker.ts` is the working reference.
+Hosts stay extension-agnostic throughout: registry dispatch only, no extension imports, no hardcoded section names. `Auth.deploySchema` in `extensions/auth/src/Auth.class.jxn` is the working reference.
 
 ## Related
 

@@ -7,7 +7,7 @@
  * addressed by REGION id — `pane.primary/tabs`, `pane.secondary/tabs` — rather than by element id,
  * so the shell can move or rename the divs without touching this file.
  *
- * **This file is the FLOW; the markup is a document.** `surfaces/tab-strip.json` owns the strip's
+ * **This file is the FLOW; the markup is a document.** `surfaces/tab-strip.jxn` owns the strip's
  * structure, its ARIA, its keyboard and every value in its style, and `surfaces/tab-strip.ts`
  * mounts one per host (studio-ui-guidelines.md §6, §9.3). What stays here is the part that is a
  * decision: which pane a host is drawing, what each tab is called, what its tooltip says, whether
@@ -1152,7 +1152,7 @@ function placedTabItems(tab: Tab): MenuRowProjection[] {
  * overflow chevron makes one section up.
  *
  * The `preventDefault` and the `stopPropagation` a right-click needs are the DOCUMENT's, written
- * beside the gesture that needs them (`surfaces/tab-strip.json`), so what arrives here is the tab
+ * beside the gesture that needs them (`surfaces/tab-strip.jxn`), so what arrives here is the tab
  * and the point — which is everything a menu is a function of.
  *
  * **The rows go to the kit menu** (`surfaces/menu.ts`, `studio-ui-guidelines.md` §12.5), which is

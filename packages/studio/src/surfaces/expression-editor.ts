@@ -31,7 +31,7 @@
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { keepOpen } from "./keep-open";
-import expressionEditorDoc from "./expression-editor.json";
+import expressionEditorDoc from "./expression-editor.jxn?document";
 import type { SurfaceHandle, SurfaceOption, SurfaceOptionGroup } from "../ui/surface";
 
 registerSurface("expression-editor", expressionEditorDoc);

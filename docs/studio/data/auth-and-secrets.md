@@ -6,11 +6,11 @@ code:
   - packages/studio/src/ui/form-controls.ts
   - packages/studio/src/surfaces/secret-field.ts
   - packages/studio/src/services/data-service.ts
-  - extensions/auth/src/Auth.class.json
-  - extensions/auth/src/Session.class.json
-  - extensions/auth/src/AuthActions.class.json
+  - extensions/auth/src/Auth.class.jxn
+  - extensions/auth/src/Session.class.jxn
+  - extensions/auth/src/AuthActions.class.jxn
   - extensions/auth/src/session.ts
-  - extensions/auth/src/actions.ts
+  - extensions/auth/src/AuthActions.class.jxn
   - extensions/auth/src/config.ts
   - extensions/auth/schemas/project.fragment.schema.json
 ---

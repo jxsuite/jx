@@ -27,7 +27,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { selectValue } from "@jxsuite/ui/behaviors/textfield";
-import dialogDoc from "./dialog.json";
+import dialogDoc from "./dialog.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { SelectionExtent } from "@jxsuite/ui/behaviors/textfield";
 
@@ -155,8 +155,8 @@ interface DialogScope {
  * before its own template existed, and everything the caller does with that answer — stamping the
  * screenshot region on `dialog[part="dialog"]`, calling `showModal()` — found no `<dialog>` and
  * silently did nothing: the body was all there, correctly styled, and never shown. The wizard in
- * `surfaces/new-project.json` is the first document to put a tab strip inside a dialog, which is
- * why this only surfaced now.
+ * `surfaces/new-project.jxn` is the first document to put a tab strip inside a dialog, which is why
+ * this only surfaced now.
  */
 export function whenReady(element: HTMLElement): Promise<HTMLElement> {
   if (element.querySelector('[part="dialog"]')) {

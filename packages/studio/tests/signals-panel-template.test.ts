@@ -1,5 +1,5 @@
 /**
- * The Navigator's Data panel, as the document draws it — `src/surfaces/panel-signals.json`, mounted
+ * The Navigator's Data panel, as the document draws it — `src/surfaces/panel-signals.jxn`, mounted
  * by `src/surfaces/panel-signals.ts` and projected by `src/panels/signals-panel.ts`.
  *
  * Category grouping, row expansion, add and delete, and the per-category editors (state, computed,
@@ -52,7 +52,7 @@ import { shell } from "../src/shell";
 import { pluginSchemaCache } from "../src/services/code-services";
 import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { readFileSync } from "node:fs";
+import { documentText, readDocument } from "./surface-files";
 
 beforeEach(() => {
   resetStudioState();
@@ -622,7 +622,7 @@ describe("the value editor", () => {
     expect(host).not.toBeNull();
     expect(host!.childNodes.length).toBeGreaterThan(0);
 
-    /* The picker's own text control, addressed by part: it is `surfaces/media-field.json` over the
+    /* The picker's own text control, addressed by part: it is `surfaces/media-field.jxn` over the
        kit now, so the value lives on the native input inside `[part="value"]` rather than on an
        `<sp-textfield>`'s own property. */
     const field = host!.querySelector<HTMLInputElement>('[part="value"] [part="input"]');
@@ -1516,9 +1516,7 @@ describe("the panel's own parts never reach into the kit's", () => {
     /* The preview is `[part="summary"]` and so is `jx-accordion-item`'s `<summary>`. A bare
        descendant selector capped BOTH at 64px, which cut every category heading to "Stat…" and
        "Dat…". Qualifying the rule with the preview's own tag is the whole fix. */
-    const style: unknown = JSON.parse(
-      readFileSync(new URL("../src/surfaces/panel-signals.json", import.meta.url), "utf8"),
-    ).style;
+    const style: unknown = readDocument("panel-signals").style;
     const keys = JSON.stringify(style).match(/"[^"]*\[part=\\"summary\\"\][^"]*":/g) ?? [];
     expect(keys.length).toBeGreaterThan(0);
     expect(
@@ -1527,10 +1525,7 @@ describe("the panel's own parts never reach into the kit's", () => {
   });
 
   test("the categories stack keeps the kit's hairline: no rule strikes a border its container never draws", () => {
-    const surface = readFileSync(
-      new URL("../src/surfaces/panel-signals.json", import.meta.url),
-      "utf8",
-    );
+    const surface = documentText("panel-signals");
     expect(surface).not.toContain(String.raw`& [part=\"categories\"]`);
   });
 });

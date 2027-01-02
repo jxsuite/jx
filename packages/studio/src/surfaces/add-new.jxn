@@ -1,0 +1,651 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioAddNew
+$description "Add new: the one dialog that creates a page, a collection, a template, a component, a collection entry or an upload (`specs/studio.md` §9.1.1). One `jx-dialog`, so the platform owns modality, Escape, the backdrop and focus restoration. The kinds run down the left as a radiogroup and the chosen kind's name and options fill the right; the line above the buttons is the derived result, the same `deriveCreation` the write performs, so what it says is what is written. Nothing here composes a path, judges a name or knows a format: `create/add-new-flow.ts` keeps every decision and hands this document rows that are already strings, flags that are already booleans and a refusal that is already a sentence."
+$props {
+    headline "Add new"
+    confirmLabel (ref)"#/state/cta"
+    confirmDisabled (ref)"#/state/blocked"
+    cancelLabel Cancel
+    size lg
+}
+
+jx-dialog part=add-new data-kind="${state.kind}" {
+    (fn)onconfirm {
+        - {
+            operator call
+            target (ref)"#/state/confirm"
+            (array)value
+        }
+    }
+    (fn)oncancel {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    (fn)onclose {
+        - {
+            operator call
+            target (ref)"#/state/closed"
+            (array)value
+        }
+    }
+    (fn)ondragover {
+        - preventDefault=#true
+    }
+    (fn)ondrop {
+        - preventDefault=#true
+        - {
+            operator call
+            target (ref)"#/state/drop"
+            value {
+                - (ref)"event#/dataTransfer/files"
+            }
+        }
+    }
+    style {
+        $description "The board's two columns in the kit's scale. The kinds take a fixed gutter so the right side does not move under the reader as they switch kinds, and the options column scrolls on its own so a long template list never pushes the result line and the buttons off the dialog. No part here is named `field`, `label`, `body`, `error`, `text` or `actions`: the kit is light DOM, and `jx-textfield`, `jx-select` and `jx-dialog` each draw internal nodes under those names inside this same tree."
+        "& [part=\"sheet\"]" display=flex gap="var(--jx-space-5)" minHeight="360px"
+        "& [part=\"kinds-column\"]" {
+            flex "0 0 208px"
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            borderRight "1px solid var(--border)"
+            paddingRight "var(--jx-space-3)"
+        }
+        "& [part=\"kinds\"]" {
+            display flex
+            flexDirection column
+            alignItems stretch
+            gap "var(--jx-space-1)"
+        }
+        "& [part=\"kind\"]" display=block
+        "& [part=\"kind\"] > [part=\"control\"]" {
+            $description "A kind is a row with its own two lines, so the button's box stretches across the gutter and starts its content at the left edge rather than centring an icon."
+            width "100%"
+            height auto
+            justifyContent flex-start
+            alignItems flex-start
+            textAlign start
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            gap "var(--jx-space-3)"
+        }
+        "& [part=\"kind-text\"]" display=flex flexDirection=column gap="2px"
+        "& [part=\"kind-name\"]" fontSize="var(--jx-text-md)" color="var(--fg)"
+        "& [part=\"kind-hint\"], & [part=\"choice-note\"]" {
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            whiteSpace normal
+        }
+        "& [part=\"chord-note\"], & [part=\"note\"], & [part=\"kind-intro\"], & [part=\"drop-summary\"]" {
+            margin "0"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"chord-note\"]" marginTop=auto
+        "& [part=\"detail\"]" {
+            flex "1"
+            minWidth "0"
+            display flex
+            flexDirection column
+            gap "var(--jx-space-4)"
+            maxHeight "60vh"
+            overflowY auto
+        }
+        "& [part=\"options\"]" display=flex flexDirection=column gap="var(--jx-space-3)"
+        "& [part=\"name-slot\"], & [part=\"options-slot\"], & [part=\"url-slot\"], & [part=\"own-page-slot\"], & [part=\"copy-slot\"], & [part=\"locale-slot\"], & [part=\"localized-slot\"]" {
+            $description "Branch hosts are structure rather than layout: `display: contents` puts what they carry straight into the column, so one gap rule spaces every row whether it is drawn or not."
+            display contents
+        }
+        "& [part=\"group-label\"]" margin="0" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"url-row\"], & [part=\"pattern-row\"]" {
+            display flex
+            flexWrap wrap
+            alignItems center
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"url-label\"]" fontSize="var(--jx-text-sm)" color="var(--fg-dim)"
+        "& [part=\"route\"], & [part=\"pattern\"]" {
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg)"
+        }
+        "& [part=\"start-row\"]" display=flex flexDirection=column gap="var(--jx-space-2)"
+        "& [part=\"start-from\"], & [part=\"wrap-in\"], & [part=\"component-start\"]" {
+            display flex
+            flexWrap wrap
+            gap "var(--jx-space-2)"
+        }
+        "& [part=\"choice-card\"] > [part=\"control\"]" {
+            $description "A choice is a card with a name and a note, as the board draws it: its own two lines inside one radio, so the reader hears one name and sees both."
+            minWidth "132px"
+            height auto
+            flexDirection column
+            alignItems flex-start
+            textAlign start
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            gap "2px"
+        }
+        "& [part=\"choice-name\"]" display=block fontSize="var(--jx-text-md)" color="var(--fg)"
+        "& [part=\"choice-note\"]" display=block
+        "& [part=\"presets\"]" display=flex flexWrap=wrap gap="var(--jx-space-2)"
+        "& [part=\"drop\"]" {
+            display flex
+            flexDirection column
+            alignItems center
+            justifyContent center
+            gap "var(--jx-space-2)"
+            minHeight "200px"
+            padding "var(--jx-space-5)"
+            border "1px dashed var(--border)"
+            borderRadius "var(--radius)"
+            textAlign center
+        }
+        "& [part=\"drop\"][data-drop=\"true\"]" {
+            borderColor "var(--accent)"
+            background "var(--accent-10)"
+        }
+        "& [part=\"drop-title\"]" margin="0" fontSize="var(--jx-text-md)" color="var(--fg)"
+        "& [part=\"browse\"]" {
+            display inline-flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-1) var(--jx-space-3)"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            color "var(--fg)"
+            cursor pointer
+        }
+        "& [part=\"browse\"]:focus-within" outline="var(--jx-focus-ring)" outlineOffset="2px"
+        "& [part=\"browse-input\"]" {
+            $description "Visually hidden, never `display: none`: the input is the control, and a hidden-from-layout one cannot take focus from the keyboard. The label around it is what is drawn and what is clicked."
+            position absolute
+            width "1px"
+            height "1px"
+            opacity "0"
+            overflow hidden
+        }
+        "& [part=\"saved\"]" {
+            margin "0"
+            paddingTop "var(--jx-space-3)"
+            borderTop "1px solid var(--border)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            overflowWrap anywhere
+        }
+    }
+    div part=sheet {
+        div part=kinds-column {
+            jx-action-group part=kinds {
+                $props selects=single label="What to create" orientation=vertical compact=#false
+                $array items=(ref)"#/state/kinds" key=(ref)"$map/item/id" {
+                    jx-action-button part=kind data-kind="${$map.item.id}" {
+                        $props {
+                            label (ref)"$map/item/label"
+                            icon (ref)"$map/item/icon"
+                            checked (ref)"$map/item/checked"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/pickKind"
+                                value {
+                                    - (ref)"$map/item/id"
+                                }
+                            }
+                        }
+                        span part=kind-text {
+                            span part=kind-name "${$map.item.label}"
+                            span part=kind-hint "${$map.item.hint}"
+                        }
+                    }
+                }
+            }
+            p part=chord-note "${state.chordNote}"
+        }
+        section part=detail aria-label="${state.kindLabel}" {
+            p part=kind-intro "${state.kindHint}"
+            div part=name-slot role=none $switch=(ref)"#/state/named" {
+                .cases {
+                    "true" {
+                        jx-field part=name-row {
+                            $props {
+                                span #true
+                                label (ref)"#/state/nameLabel"
+                                invalid (ref)"#/state/invalid"
+                            }
+                            jx-textfield part=name {
+                                $props {
+                                    value (ref)"#/state/name"
+                                    placeholder (ref)"#/state/placeholder"
+                                    invalid (ref)"#/state/invalid"
+                                    error (ref)"#/state/error"
+                                    required #true
+                                    autocomplete off
+                                }
+                                (fn)oninput {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/setName"
+                                        value {
+                                            - (ref)"event#/target/value"
+                                        }
+                                    }
+                                }
+                                (fn)onkeydown {
+                                    - {
+                                        $switch (ref)"event#/key"
+                                        cases {
+                                            Enter {
+                                                - preventDefault=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/confirm"
+                                                    (array)value
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            div part=options-slot role=none $switch=(ref)"#/state/kind" {
+                .cases {
+                    page {
+                        div part=options role=none {
+                            div part=locale-slot role=none $switch=(ref)"#/state/localeShown" {
+                                .cases {
+                                    "true" {
+                                        jx-field part=locale-row {
+                                            $props span=#true label=Language
+                                            jx-select part=locale {
+                                                $props {
+                                                    size sm
+                                                    label Language
+                                                    options (ref)"#/state/localeOptions"
+                                                    value (ref)"#/state/locale"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/pickLocale"
+                                                        value {
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div part=url-row {
+                                span part=url-label URL
+                                code part=route "${state.route}"
+                                jx-action-button part=edit-url {
+                                    $props {
+                                        label "Edit URL"
+                                        toggles #true
+                                        selected (ref)"#/state/editingUrl"
+                                        size sm
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/toggleUrl"
+                                            (array)value
+                                        }
+                                    }
+                                    span Edit
+                                }
+                            }
+                            div part=url-slot role=none $switch=(ref)"#/state/editingUrl" {
+                                .cases {
+                                    "true" {
+                                        jx-field part=url-row-field {
+                                            $props span=#true label=URL
+                                            jx-textfield part=url {
+                                                $props {
+                                                    size sm
+                                                    mono #true
+                                                    value (ref)"#/state/url"
+                                                    placeholder "/pricing"
+                                                }
+                                                (fn)oninput {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/setUrl"
+                                                        value {
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                                (fn)onkeydown {
+                                                    - {
+                                                        $switch (ref)"event#/key"
+                                                        cases {
+                                                            Enter {
+                                                                - preventDefault=#true
+                                                                - {
+                                                                    operator call
+                                                                    target (ref)"#/state/confirm"
+                                                                    (array)value
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div part=start-row {
+                                p part=group-label "Start from"
+                                jx-action-group part=start-from {
+                                    $props selects=single label="Start from" compact=#false
+                                    $array items=(ref)"#/state/startChoices" key=(ref)"$map/item/value" {
+                                        jx-action-button part=choice-card data-value="${$map.item.value}" {
+                                            $props {
+                                                label (ref)"$map/item/label"
+                                                checked (ref)"$map/item/checked"
+                                                disabled (ref)"$map/item/disabled"
+                                                hint (ref)"$map/item/reason"
+                                                quiet #false
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/pickStart"
+                                                    value {
+                                                        - (ref)"$map/item/value"
+                                                    }
+                                                }
+                                            }
+                                            span part=choice-name "${$map.item.label}"
+                                            span part=choice-note "${$map.item.note}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    collection {
+                        div part=options role=none {
+                            p part=group-label "Each ${state.itemNoun} has"
+                            jx-action-group part=presets {
+                                $props selects=multiple label=Fields compact=#false
+                                $array items=(ref)"#/state/presets" key=(ref)"$map/item/id" {
+                                    jx-action-button part=preset data-preset="${$map.item.id}" {
+                                        $props {
+                                            label (ref)"$map/item/label"
+                                            toggles #true
+                                            selected (ref)"$map/item/selected"
+                                            quiet #false
+                                            size sm
+                                            icon (ref)"$map/item/icon"
+                                        }
+                                        (fn)onchange {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/togglePreset"
+                                                value {
+                                                    - (ref)"$map/item/id"
+                                                }
+                                            }
+                                        }
+                                        span "${$map.item.label}"
+                                    }
+                                }
+                            }
+                            p part=note "You can add or change fields later."
+                            div part=localized-slot role=none $switch=(ref)"#/state/localizable" {
+                                .cases {
+                                    "true" {
+                                        jx-checkbox part=localized {
+                                            $props checked=(ref)"#/state/localized"
+                                            (fn)onchange {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/setLocalized"
+                                                    value {
+                                                        - (ref)"event#/target/checked"
+                                                    }
+                                                }
+                                            }
+                                            span "One folder per language (${state.localeSummary})"
+                                        }
+                                    }
+                                }
+                            }
+                            jx-checkbox part=own-page {
+                                $props checked=(ref)"#/state/ownPage"
+                                (fn)onchange {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/setOwnPage"
+                                        value {
+                                            - (ref)"event#/target/checked"
+                                        }
+                                    }
+                                }
+                                span "Give each ${state.itemNoun} its own page"
+                            }
+                            div part=own-page-slot role=none $switch=(ref)"#/state/ownPage" {
+                                .cases {
+                                    "true" {
+                                        div part=pattern-row {
+                                            span part=url-label at
+                                            code part=pattern "${state.pattern}"
+                                            span part=url-label using
+                                            jx-select part=page-template {
+                                                $props {
+                                                    size sm
+                                                    label "Template for each page"
+                                                    options (ref)"#/state/templateOptions"
+                                                    value (ref)"#/state/pageTemplate"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/pickPageTemplate"
+                                                        value {
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    template {
+                        div part=options role=none {
+                            p part=group-label "Wrap it in"
+                            jx-action-group part=wrap-in {
+                                $props selects=single label="Wrap it in" compact=#false
+                                $array items=(ref)"#/state/wrapChoices" key=(ref)"$map/item/value" {
+                                    jx-action-button part=choice-card data-value="${$map.item.value}" {
+                                        $props {
+                                            label (ref)"$map/item/label"
+                                            checked (ref)"$map/item/checked"
+                                            disabled (ref)"$map/item/disabled"
+                                            hint (ref)"$map/item/reason"
+                                            quiet #false
+                                        }
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/pickWrap"
+                                                value {
+                                                    - (ref)"$map/item/value"
+                                                }
+                                            }
+                                        }
+                                        span part=choice-name "${$map.item.label}"
+                                        span part=choice-note "${$map.item.note}"
+                                    }
+                                }
+                            }
+                            p part=note "Pages placed in this template fill its Content area. You can add more named areas later."
+                        }
+                    }
+                    component {
+                        div part=options role=none {
+                            p part=group-label "Start from"
+                            jx-action-group part=component-start {
+                                $props selects=single label="Start from" compact=#false
+                                $array items=(ref)"#/state/componentChoices" key=(ref)"$map/item/value" {
+                                    jx-action-button part=choice-card data-value="${$map.item.value}" {
+                                        $props {
+                                            label (ref)"$map/item/label"
+                                            checked (ref)"$map/item/checked"
+                                            disabled (ref)"$map/item/disabled"
+                                            hint (ref)"$map/item/reason"
+                                            quiet #false
+                                        }
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/pickComponentStart"
+                                                value {
+                                                    - (ref)"$map/item/value"
+                                                }
+                                            }
+                                        }
+                                        span part=choice-name "${$map.item.label}"
+                                        span part=choice-note "${$map.item.note}"
+                                    }
+                                }
+                            }
+                            div part=copy-slot role=none $switch=(ref)"#/state/copying" {
+                                .cases {
+                                    "true" {
+                                        jx-field part=copy-row {
+                                            $props span=#true label="Copy of"
+                                            jx-select part=copy-of {
+                                                $props {
+                                                    size sm
+                                                    label "Component to copy"
+                                                    options (ref)"#/state/copyOptions"
+                                                    value (ref)"#/state/copyOf"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/pickCopy"
+                                                        value {
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            p part=note "It appears under Components in the Site panel, ready to drag onto any page."
+                        }
+                    }
+                    entry {
+                        div part=options role=none {
+                            jx-field part=collection-row {
+                                $props span=#true label=Collection
+                                jx-select part=collection {
+                                    $props {
+                                        size sm
+                                        label Collection
+                                        options (ref)"#/state/collectionOptions"
+                                        value (ref)"#/state/collection"
+                                    }
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/pickCollection"
+                                            value {
+                                                - (ref)"event#/target/value"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div part=locale-slot role=none $switch=(ref)"#/state/localeShown" {
+                                .cases {
+                                    "true" {
+                                        jx-field part=locale-row {
+                                            $props span=#true label=Language
+                                            jx-select part=locale {
+                                                $props {
+                                                    size sm
+                                                    label Language
+                                                    options (ref)"#/state/localeOptions"
+                                                    value (ref)"#/state/locale"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/pickLocale"
+                                                        value {
+                                                            - (ref)"event#/target/value"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    media {
+                        div part=drop data-drop="${state.dropActive}" {
+                            (fn)ondragover {
+                                - preventDefault=#true
+                                - {
+                                    operator call
+                                    target (ref)"#/state/dragOver"
+                                    (array)value
+                                }
+                            }
+                            (fn)ondragleave {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/dragOut"
+                                    (array)value
+                                }
+                            }
+                            jx-icon part=drop-glyph {
+                                $props name=upload-simple
+                            }
+                            p part=drop-title "Drop images, video or documents"
+                            label part=browse {
+                                input part=browse-input type=file multiple=#true accept="${state.uploadAccept}" {
+                                    (fn)onchange {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/choose"
+                                            value {
+                                                - (ref)"event#/target"
+                                            }
+                                        }
+                                    }
+                                }
+                                span "Browse files"
+                            }
+                            p part=drop-summary "${state.fileSummary}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    p part=saved aria-live=polite "${state.saved}"
+}

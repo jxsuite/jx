@@ -1,0 +1,9 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+$elements {
+    - (ref)"../../components/router.jxn"
+}
+
+$element .title="Switch — Jx Examples" {
+    router-demo
+}

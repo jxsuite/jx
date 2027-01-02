@@ -7,17 +7,17 @@
  *
  * **What was invisible.** Three things:
  *
- * - **The source-canonical freeze.** While a peer holds the code view, structural edits are refused.
- *   The whole rendering of that was a three-second grey status line the moment you tried — which is
- *   precisely what a bug looks like. It gets a persistent indicator, so the refusal has a visible
- *   cause standing beside it for as long as it is true.
- * - **Read-only guests.** Their edits applied locally and were dropped at the publish gate. They now
- *   get a banner that says so before they type, not a silence after. The banner itself lives in
- *   `surfaces/pane-context.json`, drawn from `collabState(tab)` by the pane's own chrome: the
+ * - **The source-canonical freeze.** While a peer holds the code view, structural edits are
+ *   refused. The whole rendering of that was a three-second grey status line the moment you tried —
+ *   which is precisely what a bug looks like. It gets a persistent indicator, so the refusal has a
+ *   visible cause standing beside it for as long as it is true.
+ * - **Read-only guests.** Their edits applied locally and were dropped at the publish gate. They
+ *   now get a banner that says so before they type, not a silence after. The banner itself lives in
+ *   `surfaces/pane-context.jxn`, drawn from `collabState(tab)` by the pane's own chrome: the
  *   sentence has to stand above the editing surface and inside the band the stage is offset by, and
  *   that band is a document now. What stays here is everything the TOOLBAR draws.
- * - **A failed attach.** It set `status = "detached"` — the same value a solo document carries — so a
- *   dead relay was indistinguishable from nobody having shared the file. `"failed"` and
+ * - **A failed attach.** It set `status = "detached"` — the same value a solo document carries — so
+ *   a dead relay was indistinguishable from nobody having shared the file. `"failed"` and
  *   `"unavailable"` are now separate states with separate sentences, and the failed one's title
  *   says Share tries again (collab.md §4).
  *

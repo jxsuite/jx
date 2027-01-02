@@ -3,7 +3,7 @@ title: "Classes & Schedule — Ember Yoga & Fitness"
 state:
   schedule:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: classes
     sort:
       field: order

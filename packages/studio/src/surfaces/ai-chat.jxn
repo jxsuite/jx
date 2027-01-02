@@ -1,0 +1,1127 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioAiChat
+$description #"The assistant — the Inspector dock's fourth tab — as a Jx document over the kit. The adapter (`panels/ai-panel.ts`) keeps every decision: which pane is showing, what the chat state holds, how a tool call turned out, what a turn changed, which `Assistant:` records the registry offers and what a send does. This document is handed one flat projection — rows already keyed by message id, chips already told their outcome, commands already resolved to a glyph, a label, a tooltip and whether they are refused — and it draws it. Nothing here parses a tool's arguments, reads the write ledger or asks the registry a question. Two islands: `[part="md"]` is filled with sanitized model output by `ai-chat/chat-markdown.ts`, and `[part="composer-picker"]` receives the model picker's own mounted surface — both through `onNodeCreated` (specs/studio-ui-guidelines.md §9.4). The transcript is a keyed `$map` on the message id and nothing below a row is keyed by position, so a token appended to the tail reconciles one text node instead of rebuilding the list under the reader's caret."#
+
+div part=assistant {
+    style {
+        $description "Fifty-odd `.ai-*` rules in `styles/shell.css`, keyed on `part` and carried here rather than moved: the stylesheet is outside this change's blast radius, so those rules are left behind as dead text for a central sweep. Three Spectrum names could not come with the declarations and are the kit's instead, at the same values — `--spectrum-font-size-50` (11px) is `--jx-text-sm`, `--spectrum-font-size-75` (12px) is `--jx-text-md`, and the 11px literals are `--jx-text-xs`. Four things changed on purpose. A SESSION ROW IS A BUTTON: it was a `<div>` with a click handler and no role, so the chat history could not be reached from the keyboard at all. THE TRANSCRIPT AND THE IMPORT LOG ARE FOCUSABLE, because a scroll region a pointer can reach and a keyboard cannot is one a keyboard reader cannot read. THE TYPING INDICATOR ANNOUNCES ITSELF as a status rather than being three decorative spans. And THE COMPOSER GROWS WITHOUT MEASURING: `field-sizing: content` over a one-row box replaces the per-keystroke `scrollHeight` write the lit composer ran, with `rows` as the height an engine without it keeps."
+        display flex
+        flexDirection column
+        flex "1"
+        minHeight "0"
+        overflow hidden
+        fontFamily "var(--jx-font-sans)"
+        color "var(--fg)"
+        "& [part=\"chat\"], & [part=\"sessions\"]" {
+            display flex
+            flexDirection column
+            flex "1"
+            minHeight "0"
+            overflow hidden
+        }
+        "& [part=\"header\"]" {
+            flexShrink "0"
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-2) 6px"
+            minWidth "0"
+            borderBottom "1px solid var(--border)"
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"title\"]" {
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontWeight "600"
+        }
+        "& [part=\"spacer\"]" flex="1"
+        "& [part=\"tokens\"]" {
+            $description "The conversation's share of the model's context. Quiet until it matters: past half the window the assistant starts dropping the oldest turns, and this is the only thing that says so."
+            fontSize "var(--jx-text-xs)"
+            fontVariantNumeric tabular-nums
+            color "var(--fg-dim)"
+            padding "0 var(--jx-space-2)"
+            borderRadius "var(--jx-radius-sm)"
+        }
+        "& [part=\"tokens\"][data-tone=\"warn\"]" {
+            color "var(--warning)"
+            background "color-mix(in srgb, var(--warning) 14%, transparent)"
+        }
+        "& [part=\"messages\"]" {
+            $description #"THE chat scroller — bounded by `min-height: 0` at every flex level above it. It carries `tabindex="0"` because a scrollable region a pointer can reach and a keyboard cannot is one a keyboard reader cannot read at all, and the ring below is what that costs."#
+            flex "1 1 0"
+            minHeight "0"
+            overflowY auto
+            overscrollBehavior contain
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-3)"
+            fontSize "var(--jx-text-md)"
+            lineHeight "1.5"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        }
+        "& [part=\"empty\"]" {
+            margin "0"
+            color "var(--fg-dim)"
+            textAlign center
+            padding "var(--jx-space-6) var(--jx-space-4)"
+        }
+        "& [part=\"row\"]" alignSelf=stretch minWidth="0"
+        "& [part=\"row\"][data-kind=\"user\"]" {
+            alignSelf flex-end
+            maxWidth "85%"
+            background "var(--accent-15)"
+            borderRadius "8px 8px var(--jx-radius-xs) 8px"
+            padding "6px 10px"
+        }
+        "& [part=\"row\"][data-kind=\"tool-error\"]" {
+            background "var(--hover-bg)"
+            borderLeft "2px solid var(--danger)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"user-body\"]" {
+            $description "The transcript is content, not interface, and the panel offers no copy action, so each message body opts back in to selection against the root's `user-select: none`: this bubble, the model's `md`, the `streaming` text and the `import-log`. The header, the chips and the composer's buttons around them stay unselectable."
+            whiteSpace pre-wrap
+            overflowWrap anywhere
+            userSelect text
+        }
+        "& [part=\"md\"]" {
+            $description "The island `panels/ai-chat/chat-markdown.ts` fills — the app's ONE injection sink, and the markup reaching it has been through `markdownToHtml` and the Trusted Types policy that asserts it did. The document renders the host node and nothing inside it (specs/studio-ui-guidelines.md §9.4). A reply is the text a reader most often copies out of this panel, code blocks included, so it is selectable."
+            overflowWrap anywhere
+            userSelect text
+        }
+        "& [part=\"md\"] > *:first-child" marginTop="0"
+        "& [part=\"md\"] > *:last-child" marginBottom="0"
+        "& [part=\"md\"] code" {
+            background "rgba(0, 0, 0, 0.3)"
+            padding "1px var(--jx-space-2)"
+            borderRadius "var(--jx-radius-sm)"
+            fontSize "var(--jx-text-sm)"
+            fontFamily "var(--font-mono)"
+        }
+        "& [part=\"md\"] pre" {
+            background "rgba(0, 0, 0, 0.3)"
+            padding "var(--jx-space-3)"
+            borderRadius "var(--jx-radius-sm)"
+            overflowX auto
+            margin "6px 0"
+        }
+        "& [part=\"md\"] pre code" background=none padding="0"
+        "& [part=\"md\"] table" borderCollapse=collapse margin="6px 0"
+        "& [part=\"md\"] th, & [part=\"md\"] td" {
+            border "1px solid var(--border)"
+            padding "var(--jx-space-1) 6px"
+        }
+        "& [part=\"streaming\"]" {
+            $description #"The reply while it arrives, selectable for the reason `[part="md"]` is. The cursor is generated content, which no selection ever includes."#
+            whiteSpace pre-wrap
+            overflowWrap anywhere
+            userSelect text
+            ::after {
+                content #""▋""#
+                color "var(--accent)"
+                animation "jx-ai-cursor 1s steps(2) infinite"
+            }
+        }
+        "@keyframes jx-ai-cursor" {
+            "50%" opacity="0"
+        }
+        "& [part=\"typing\"]" {
+            display flex
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-2) var(--jx-space-1)"
+        }
+        "& [part=\"typing-dot\"]" {
+            width "6px"
+            height "6px"
+            borderRadius "50%"
+            background "var(--fg-dim)"
+            animation "jx-ai-typing 1.2s infinite"
+        }
+        "& [part=\"typing-dot\"]:nth-child(2)" animationDelay="0.2s"
+        "& [part=\"typing-dot\"]:nth-child(3)" animationDelay="0.4s"
+        "@keyframes jx-ai-typing" {
+            "0%, 60%, 100%" opacity="0.3"
+            "30%" opacity="1"
+        }
+        "& [part=\"tools\"]" {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            marginTop "6px"
+        }
+        "& [part=\"tool-chip\"]" {
+            display inline-flex
+            alignItems center
+            gap "6px"
+            alignSelf flex-start
+            maxWidth "100%"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            background "var(--hover-bg)"
+            borderLeft "2px solid var(--accent)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "3px var(--jx-space-3)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            fontFamily "var(--font-mono)"
+        }
+        "& [part=\"tool-glyph\"]" --jx-icon-size="12px"
+        "& [part=\"tool-chip-name\"]" flex="0 0 auto"
+        "& [part=\"tool-chip-outcome\"]" {
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            fontFamily "var(--jx-font-sans)"
+        }
+        "& [part=\"tool-chip\"][data-outcome=\"ok\"]" borderLeftColor="var(--success)"
+        "& [part=\"tool-chip\"][data-outcome=\"failed\"]" {
+            borderLeftColor "var(--danger)"
+            color "var(--danger)"
+        }
+        "& [part=\"ask\"]" {
+            $description "A question the assistant is waiting on. Deliberately louder than a tool chip and quieter than an error: it is the one thing in the transcript that will not proceed without the reader."
+            display flex
+            flexDirection column
+            gap "6px"
+            alignSelf stretch
+            background "var(--hover-bg)"
+            borderLeft "2px solid var(--accent)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "var(--jx-space-3) 10px"
+        }
+        "& [part=\"ask\"]:not([data-outcome=\"pending\"])" borderLeftColor="var(--border)"
+        "& [part=\"ask-question\"]" {
+            margin "0"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg)"
+            lineHeight "1.5"
+        }
+        "& [part=\"ask-context\"]" {
+            margin "0"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            lineHeight "1.5"
+        }
+        "& [part=\"ask-options\"]" display=flex flexWrap=wrap alignItems=center gap="6px"
+        "& [part=\"ask-skip\"]" marginInlineStart=auto
+        "& [part=\"ask-answer\"]" {
+            margin "0"
+            alignSelf flex-start
+            maxWidth "100%"
+            background "var(--accent)"
+            color "var(--accent-fg)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "3px var(--jx-space-3)"
+            fontSize "var(--jx-text-sm)"
+            overflowWrap anywhere
+        }
+        "& [part=\"ask-outcome\"]" {
+            margin "0"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            lineHeight "1.5"
+        }
+        "& [part=\"import\"]" {
+            $description "An import, under the chip that started it. It reports for minutes and then stays: the summary line is the run's outcome once it has one, and the log below is a scroller the reader owns — it follows the newest line until they scroll away from it, and stops following while they read."
+            alignSelf stretch
+            background "var(--bg-input)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "6px var(--jx-space-3)"
+        }
+        "& [part=\"import-head\"]" {
+            display flex
+            alignItems center
+            gap "6px"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg)"
+            cursor pointer
+            listStyle none
+            ::-webkit-details-marker display=none
+        }
+        "& [part=\"import-spinner\"]" flex="0 0 auto"
+        "& [part=\"import-message\"]" {
+            flex "1"
+            minWidth "0"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"import-count\"]" {
+            $description "How many lines are folded away, so a collapsed run still says how much it has to show."
+            flex "0 0 auto"
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-xs)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"import-phase\"]" {
+            color "var(--fg-dim)"
+            fontFamily "var(--font-mono)"
+            flex "0 0 auto"
+            marginRight "var(--jx-space-2)"
+        }
+        "& [part=\"import-log\"]" {
+            $description "A captured log, kept selectable against the root's `user-select: none`: its lines are what a reader pastes into a bug report, and nothing here offers to copy them."
+            userSelect text
+            marginTop "var(--jx-space-2)"
+            maxHeight "40vh"
+            overflowY auto
+            overscrollBehavior contain
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-xs)"
+            lineHeight "1.6"
+            color "var(--fg-dim)"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        }
+        "& [part=\"import-log-line\"]" {
+            $description "Wraps rather than ellipses: a phase line names a page, a count or a file, and the end of it is usually the part worth reading."
+            overflowWrap anywhere
+            whiteSpace pre-wrap
+        }
+        "& [part=\"changes\"]" {
+            $description "The turn's changed-files summary. Collapsed by default because the headline is the part that must never be missed; the list is for when it is."
+            marginTop "6px"
+            borderLeft "2px solid var(--border)"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--hover-bg)"
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"changes-summary\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-3)"
+            cursor pointer
+        }
+        "& [part=\"changes-list\"]" {
+            margin "6px 0 var(--jx-space-1)"
+            paddingLeft "14px"
+            display flex
+            flexDirection column
+            gap "3px"
+        }
+        "& [part=\"change\"]" display=flex flexWrap=wrap gap="6px" alignItems=baseline
+        "& [part=\"change\"][data-ok=\"false\"]" color="var(--danger)"
+        "& [part=\"change-caveat\"]" {
+            $description "The undo caveat, rendered to the person holding the undo chord rather than appended to the model-facing tool summary."
+            color "var(--warning)"
+            fontStyle normal
+        }
+        "& [part=\"error-card\"]" {
+            $description #"The failed turn's card. It is `error-card` rather than `error` because the model picker mounted into the composer is a `jx-select`, and every kit field draws a permanent, empty `[part="error"]` of its own in this same light-DOM tree: under that name this rule, padding and wash drew an 18×12 red bar over the picker's top-left corner that took the click. Its children keep the `error-` prefix, which the kit does not use."#
+            borderLeft "2px solid var(--danger)"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--hover-bg)"
+            padding "6px var(--jx-space-3)"
+            color "var(--danger)"
+        }
+        "& [part=\"error-message\"], & [part=\"error-advice\"]" margin="0"
+        "& [part=\"error-advice\"]" marginTop="var(--jx-space-2)" color="var(--fg-dim)"
+        "& [part=\"error-actions\"]" marginTop="6px"
+        "& [part=\"context-chips\"]" {
+            display flex
+            flexWrap wrap
+            gap "var(--jx-space-2)"
+            marginTop "6px"
+        }
+        "& [part=\"context-chip\"], & [part=\"composer-chip\"]" {
+            display inline-flex
+            alignItems center
+            gap "var(--jx-space-1)"
+            maxWidth "100%"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            background "var(--bg-input)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "1px 6px"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"composer\"]" {
+            flexShrink "0"
+            display flex
+            flexDirection column
+            gap "6px"
+            padding "var(--jx-space-3)"
+            borderTop "1px solid var(--border)"
+        }
+        "& [part=\"composer-chips\"]" display=flex flexWrap=wrap gap="var(--jx-space-2)"
+        "& [part=\"composer-input\"]" {
+            $description #"A textarea the surface owns outright rather than a `jx-textfield`, for the reason `palette.json` gives about its own combobox: the field needs a ceiling (120px, then it scrolls) and the kit field exposes no token for one, so binding it would mean styling another component's `[part="input"]` from outside. `field-sizing: content` is what grows it — no measurement and no handler per keystroke, where the lit composer wrote `scrollHeight` back on every input."#
+            width "100%"
+            boxSizing border-box
+            resize none
+            fieldSizing content
+            minHeight "30px"
+            maxHeight "120px"
+            overflowY auto
+            background "var(--bg-input)"
+            color "var(--fg)"
+            border "1px solid var(--border)"
+            borderRadius "var(--jx-radius-sm)"
+            padding "6px var(--jx-space-3)"
+            fontSize "var(--jx-text-md)"
+            fontFamily inherit
+            lineHeight "1.4"
+            ::placeholder color="var(--fg-dim)"
+            :focus borderColor="var(--accent)"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="1px"
+        }
+        "& [part=\"composer-row\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            minWidth "0"
+        }
+        "& [part=\"composer-note\"]" {
+            $description "The chat-only-model note, under the picker that caused it. Advisory weight on purpose: the assistant still answers, it just cannot edit."
+            margin "0"
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+            lineHeight "1.3"
+        }
+        "& [part=\"setup\"]" {
+            $description "The in-panel residue of the retired credentials gate: one sentence and the action that fixes it, between the transcript and the composer."
+            flexShrink "0"
+            display flex
+            alignItems center
+            justifyContent space-between
+            gap "var(--jx-space-3)"
+            padding "6px var(--jx-space-3)"
+            borderTop "1px solid var(--border)"
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"session-list\"]" {
+            flex "1 1 0"
+            minHeight "0"
+            overflowY auto
+            margin "0"
+            padding "0"
+            listStyle none
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"sessions-empty\"]" {
+            margin "0"
+            color "var(--fg-dim)"
+            textAlign center
+            padding "var(--jx-space-6) var(--jx-space-4)"
+        }
+        "& [part=\"session-row\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            minWidth "0"
+            borderBottom "1px solid var(--border)"
+            padding "0 var(--jx-space-3) 0 0"
+            :hover background="var(--hover-bg)"
+            ":hover [part=\"session-delete\"]" visibility=visible
+        }
+        "& [part=\"session-open\"]" {
+            $description "A BUTTON, where the lit row was a `<div>` with a click handler and no role: the chat history could not be reached from the keyboard at all."
+            flex "1"
+            minWidth "0"
+            display flex
+            flexDirection column
+            alignItems flex-start
+            gap "1px"
+            margin "0"
+            padding "6px var(--jx-space-3)"
+            border none
+            background none
+            color inherit
+            font inherit
+            textAlign left
+            cursor pointer
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        }
+        "& [part=\"session-title\"]" {
+            maxWidth "100%"
+            fontWeight "600"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"session-meta\"]" color="var(--fg-dim)" fontSize="var(--jx-text-sm)"
+        "& [part=\"session-delete\"]" flex="0 0 auto" visibility=hidden {
+            :focus-within visibility=visible
+        }
+        "@(forced-colors: active)" {
+            $description "Every author colour is replaced by one from the user's palette in forced colours, so the washes behind a user bubble, a question card and an error collapse into the page. A border is what is left, and each is given a palette colour of its own so the three still read apart."
+            "& [part=\"row\"][data-kind=\"user\"]" border="1px solid CanvasText"
+            "& [part=\"ask\"]" borderLeftColor=Highlight
+            "& [part=\"tool-chip\"][data-outcome=\"failed\"]" borderLeftColor=LinkText
+            "& [part=\"error-card\"]" borderLeftColor=LinkText
+        }
+        "@(prefers-reduced-motion: reduce)" {
+            "& [part=\"streaming\"]::after" animation=none
+            "& [part=\"typing-dot\"]" animation=none opacity="0.6"
+        }
+    }
+    div part=view-slot role=none $switch=(ref)"#/state/view" {
+        style display=contents
+        .cases {
+            chat {
+                div part=chat {
+                    header part=header {
+                        $array items=(ref)"#/state/headLead" key=(ref)"$map/item/key" {
+                            jx-action-button part=head-button data-command="${$map.item.id}" {
+                                $props {
+                                    size sm
+                                    quiet #true
+                                    icon (ref)"$map/item/icon"
+                                    label (ref)"$map/item/label"
+                                    hint (ref)"$map/item/hint"
+                                    disabled (ref)"$map/item/disabled"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/run"
+                                        value {
+                                            - (ref)"$map/item/id"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        span part=title "${state.title}"
+                        span part=spacer role=none
+                        div part=tokens-slot role=none $switch=(ref)"#/state/tokensState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    span part=tokens data-tone="${state.tokensTone}" title="${state.tokensHint}" "${state.tokens}"
+                                }
+                            }
+                        }
+                        div part=streaming-slot role=none $switch=(ref)"#/state/streaming" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    jx-spinner part=busy {
+                                        $props size=sm label="The assistant is replying"
+                                    }
+                                }
+                            }
+                        }
+                        $array items=(ref)"#/state/headTrail" key=(ref)"$map/item/key" {
+                            jx-action-button part=head-button data-command="${$map.item.id}" {
+                                $props {
+                                    size sm
+                                    quiet #true
+                                    icon (ref)"$map/item/icon"
+                                    label (ref)"$map/item/label"
+                                    hint (ref)"$map/item/hint"
+                                    disabled (ref)"$map/item/disabled"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/run"
+                                        value {
+                                            - (ref)"$map/item/id"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=messages role=log aria-label=Conversation tabindex="0" {
+                        (fn)onscroll description="The reader moved the transcript. The adapter records whether they are still at the newest message; a reader who has scrolled up is reading something, and pinning them back on every token is what makes a live transcript unreadable." {
+                            - operator=call target=(ref)"#/state/scrolled"
+                        }
+                        div part=empty-slot role=none $switch=(ref)"#/state/emptyState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    p part=empty "Ask the assistant to build or edit this page — it can add sections, restyle elements, and wire up components."
+                                }
+                            }
+                        }
+                        $array items=(ref)"#/state/rows" key=(ref)"$map/item/key" {
+                            div part=row data-kind="${$map.item.kind}" data-message="${$map.item.key}" {
+                                div part=body-slot role=none $switch=(ref)"$map/item/kind" {
+                                    style display=contents
+                                    .cases {
+                                        user {
+                                            div part=user-body "${$map.item.body}"
+                                        }
+                                        assistant {
+                                            div part=md
+                                        }
+                                        streaming {
+                                            span part=streaming "${$map.item.body}"
+                                        }
+                                        typing {
+                                            div part=typing role=status aria-label="The assistant is replying" {
+                                                span part=typing-dot
+                                                span part=typing-dot
+                                                span part=typing-dot
+                                            }
+                                        }
+                                        tool-error {
+                                            div part=tool-error "${$map.item.body}"
+                                        }
+                                    }
+                                }
+                                div part=context-slot role=none $switch=(ref)"$map/item/hasContextChips" {
+                                    style display=contents
+                                    .cases {
+                                        "true" {
+                                            div part=context-chips {
+                                                $array items=(ref)"$map/item/contextChips" key=(ref)"$map/item/key" {
+                                                    span part=context-chip "${$map.item.label}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                div part=tools-slot role=none $switch=(ref)"$map/item/hasChips" {
+                                    style display=contents
+                                    .cases {
+                                        "true" {
+                                            div part=tools {
+                                                $array items=(ref)"$map/item/chips" key=(ref)"$map/item/key" {
+                                                    div part=chip data-tool="${$map.item.tool}" {
+                                                        style display=contents
+                                                        div part=chip-slot role=none $switch=(ref)"$map/item/kind" {
+                                                            style display=contents
+                                                            .cases {
+                                                                chip {
+                                                                    span part=tool-chip data-outcome="${$map.item.outcome}" title="${$map.item.hint}" {
+                                                                        jx-icon part=tool-glyph {
+                                                                            $props {
+                                                                                name gear-six
+                                                                                label "Tool call"
+                                                                            }
+                                                                        }
+                                                                        span part=tool-chip-name "${$map.item.label}"
+                                                                        div part=tool-outcome-slot role=none $switch=(ref)"$map/item/outcomeState" {
+                                                                            style display=contents
+                                                                            .cases {
+                                                                                shown {
+                                                                                    span part=tool-chip-outcome "${$map.item.mark} ${$map.item.outcomeText}"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                                ask {
+                                                                    div part=ask data-outcome="${$map.item.outcome}" {
+                                                                        p part=ask-question "${$map.item.question}"
+                                                                        div part=ask-context-slot role=none $switch=(ref)"$map/item/hasContext" {
+                                                                            style display=contents
+                                                                            .cases {
+                                                                                "true" {
+                                                                                    p part=ask-context "${$map.item.context}"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                        div part=ask-state-slot role=none $switch=(ref)"$map/item/askState" {
+                                                                            style display=contents
+                                                                            .cases {
+                                                                                pending {
+                                                                                    div part=ask-options role=group aria-label="Answers the assistant offered" {
+                                                                                        $array items=(ref)"$map/item/options" key=(ref)"$map/item/key" {
+                                                                                            jx-button part=ask-option {
+                                                                                                $props {
+                                                                                                    size sm
+                                                                                                    variant secondary
+                                                                                                }
+                                                                                                (fn)onclick {
+                                                                                                    - {
+                                                                                                        operator call
+                                                                                                        target (ref)"#/state/answer"
+                                                                                                        value {
+                                                                                                            - (ref)"$map/item/label"
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                                span "${$map.item.label}"
+                                                                                            }
+                                                                                        }
+                                                                                        jx-action-button part=ask-skip {
+                                                                                            $props {
+                                                                                                size sm
+                                                                                                quiet #true
+                                                                                                label "You decide"
+                                                                                                hint "Let the assistant decide"
+                                                                                            }
+                                                                                            (fn)onclick {
+                                                                                                - {
+                                                                                                    operator call
+                                                                                                    target (ref)"#/state/skip"
+                                                                                                    (array)value
+                                                                                                }
+                                                                                            }
+                                                                                            span "You decide"
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                                approval {
+                                                                                    div part=ask-options role=group aria-label="Whether to allow this action" {
+                                                                                        $array items=(ref)"$map/item/options" key=(ref)"$map/item/key" {
+                                                                                            jx-button part=ask-option {
+                                                                                                $props {
+                                                                                                    size sm
+                                                                                                    variant secondary
+                                                                                                }
+                                                                                                (fn)onclick {
+                                                                                                    - {
+                                                                                                        operator call
+                                                                                                        target (ref)"#/state/answer"
+                                                                                                        value {
+                                                                                                            - (ref)"$map/item/label"
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                                span "${$map.item.label}"
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                                unanswered {
+                                                                                    p part=ask-outcome "This question was still open when the session was reloaded — reply below to carry on."
+                                                                                }
+                                                                                answered {
+                                                                                    p part=ask-answer "${$map.item.answer}"
+                                                                                }
+                                                                                failed {
+                                                                                    p part=ask-outcome "${$map.item.outcomeText}"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        div part=import-slot role=none $switch=(ref)"$map/item/importState" {
+                                                            style display=contents
+                                                            .cases {
+                                                                run {
+                                                                    details part=import .open=(ref)"$map/item/importOpen" {
+                                                                        summary part=import-head {
+                                                                            div part=import-spinner-slot role=none $switch=(ref)"$map/item/importSpinner" {
+                                                                                style {
+                                                                                    display contents
+                                                                                }
+                                                                                .cases {
+                                                                                    busy {
+                                                                                        jx-spinner part=import-spinner {
+                                                                                            $props {
+                                                                                                size sm
+                                                                                                label Importing
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                    progress {
+                                                                                        jx-spinner part=import-spinner {
+                                                                                            $props {
+                                                                                                size sm
+                                                                                                label Importing
+                                                                                                value (ref)"$map/item/importProgress"
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            div part=import-phase-slot role=none $switch=(ref)"$map/item/hasPhase" {
+                                                                                style {
+                                                                                    display contents
+                                                                                }
+                                                                                .cases {
+                                                                                    "true" {
+                                                                                        span part=import-phase "${$map.item.importPhase}"
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            span part=import-message "${$map.item.importMessage}"
+                                                                            span part=import-count title="Lines this run has reported" "${$map.item.importCount}"
+                                                                        }
+                                                                        div part=import-log data-log="${$map.item.key}" tabindex="0" role=log aria-label="Import log" {
+                                                                            $array items=(ref)"$map/item/importLog" key=(ref)"$map/item/key" {
+                                                                                div part=import-log-line {
+                                                                                    span part=import-phase "${$map.item.phase}"
+                                                                                    span part=import-text "${$map.item.message}"
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                div part=changes-slot role=none $switch=(ref)"$map/item/changesState" {
+                                    style display=contents
+                                    .cases {
+                                        list {
+                                            details part=changes {
+                                                summary part=changes-summary {
+                                                    span part=changes-text "${$map.item.changesSummary}"
+                                                    div part=restore-slot role=none $switch=(ref)"$map/item/canRestore" {
+                                                        style display=contents
+                                                        .cases {
+                                                            "true" {
+                                                                jx-action-button part=changes-restore {
+                                                                    $props {
+                                                                        size sm
+                                                                        quiet #true
+                                                                        label "Restore to here"
+                                                                        hint "Undo everything this turn changed"
+                                                                    }
+                                                                    (fn)onclick {
+                                                                        - preventDefault=#true
+                                                                        - stopPropagation=#true
+                                                                        - {
+                                                                            operator call
+                                                                            target (ref)"#/state/restore"
+                                                                            value {
+                                                                                - (ref)"$map/item/key"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    span "Restore to here"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                ul part=changes-list {
+                                                    $array items=(ref)"$map/item/changes" key=(ref)"$map/item/key" {
+                                                        li part=change data-disk="${$map.item.disk}" data-ok="${$map.item.ok}" {
+                                                            code part=change-path "${$map.item.path}"
+                                                            span part=change-note "${$map.item.note}"
+                                                            div part=caveat-slot role=none $switch=(ref)"$map/item/disk" {
+                                                                style display=contents
+                                                                .cases {
+                                                                    "true" {
+                                                                        em part=change-caveat "written to disk — undo cannot reach it"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=error-slot role=none $switch=(ref)"#/state/errorState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    div part=error-card role=alert {
+                                        p part=error-message "${state.error}"
+                                        div part=advice-slot role=none $switch=(ref)"#/state/hasAdvice" {
+                                            style display=contents
+                                            .cases {
+                                                "true" {
+                                                    p part=error-advice "${state.errorAdvice}"
+                                                }
+                                            }
+                                        }
+                                        div part=error-actions {
+                                            $array items=(ref)"#/state/retry" key=(ref)"$map/item/key" {
+                                                jx-button part=error-retry data-command="${$map.item.id}" {
+                                                    $props {
+                                                        size sm
+                                                        variant secondary
+                                                        disabled (ref)"$map/item/disabled"
+                                                        hint (ref)"$map/item/hint"
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/run"
+                                                            value {
+                                                                - (ref)"$map/item/id"
+                                                            }
+                                                        }
+                                                    }
+                                                    span "${$map.item.text}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=setup-slot role=none $switch=(ref)"#/state/setupState" {
+                        style display=contents
+                        .cases {
+                            shown {
+                                div part=setup {
+                                    span part=setup-message "No AI provider is connected yet."
+                                    jx-button part=setup-action {
+                                        $props size=sm variant=secondary
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/openSettings"
+                                                (array)value
+                                            }
+                                        }
+                                        span "Open Preferences…"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=composer data-awaiting="${state.awaiting ? 'true' : null}" {
+                        div part=composer-chips-slot role=none $switch=(ref)"#/state/hasComposerChips" {
+                            style display=contents
+                            .cases {
+                                "true" {
+                                    div part=composer-chips {
+                                        $array items=(ref)"#/state/composerChips" key=(ref)"$map/item/key" {
+                                            span part=composer-chip title="${$map.item.hint}" {
+                                                span part=composer-chip-label "${$map.item.label}"
+                                                jx-action-button part=composer-chip-remove {
+                                                    $props {
+                                                        size sm
+                                                        quiet #true
+                                                        icon x
+                                                        label "Remove ${$map.item.label}"
+                                                        hint "Remove ${$map.item.label}"
+                                                    }
+                                                    (fn)onclick {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/dropChip"
+                                                            value {
+                                                                - (ref)"$map/item/key"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        textarea part=composer-input rows="1" aria-label="${state.placeholder}" placeholder="${state.placeholder}" .value=(ref)"#/state/draft" {
+                            (fn)oninput {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/edit"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                            (fn)onkeydown description="Enter sends and Shift+Enter opens a line, unless an IME is mid-composition — the one key a chat composer owns." {
+                                - {
+                                    $switch (ref)"event#/key"
+                                    cases {
+                                        Enter {
+                                            - {
+                                                if {
+                                                    operator &&
+                                                    target operator=! target=(ref)"event#/shiftKey"
+                                                    value {
+                                                        operator !
+                                                        target (ref)"event#/isComposing"
+                                                    }
+                                                }
+                                                then {
+                                                    - preventDefault=#true
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/send"
+                                                        (array)value
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=composer-row {
+                            jx-action-button part=composer-attach onclick=(ref)"#/state/attach" {
+                                $props {
+                                    size sm
+                                    quiet #true
+                                    icon paperclip
+                                    label "Attach context"
+                                    hint "Attach context"
+                                    haspopup menu
+                                    expanded (ref)"#/state/attachOpen"
+                                }
+                            }
+                            div part=composer-picker role=none {
+                                style display=contents
+                            }
+                            span part=spacer role=none
+                            jx-action-button part=composer-settings {
+                                $props {
+                                    size sm
+                                    quiet #true
+                                    icon gear
+                                    label "API key & endpoint"
+                                    hint "API key & endpoint"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openSettings"
+                                        (array)value
+                                    }
+                                }
+                            }
+                            div part=send-slot role=none $switch=(ref)"#/state/sendState" {
+                                style display=contents
+                                .cases {
+                                    stop {
+                                        jx-action-button part=composer-stop {
+                                            $props {
+                                                size sm
+                                                quiet #false
+                                                icon stop
+                                                label Stop
+                                                hint Stop
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/stop"
+                                                    (array)value
+                                                }
+                                            }
+                                        }
+                                    }
+                                    send {
+                                        jx-action-button part=composer-send {
+                                            $props {
+                                                size sm
+                                                quiet #false
+                                                icon paper-plane-tilt
+                                                label "${state.sendLabel}"
+                                                hint (ref)"#/state/sendHint"
+                                                disabled (ref)"#/state/sendDisabled"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/send"
+                                                    (array)value
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=note-slot role=none $switch=(ref)"#/state/noteState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    p part=composer-note "${state.note}"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            sessions {
+                div part=sessions {
+                    header part=header {
+                        span part=title Chats
+                        span part=spacer role=none
+                        $array items=(ref)"#/state/sessionCommands" key=(ref)"$map/item/key" {
+                            jx-action-button part=head-button data-command="${$map.item.id}" {
+                                $props {
+                                    size sm
+                                    quiet #true
+                                    icon (ref)"$map/item/icon"
+                                    label (ref)"$map/item/label"
+                                    hint (ref)"$map/item/hint"
+                                    disabled (ref)"$map/item/disabled"
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/run"
+                                        value {
+                                            - (ref)"$map/item/id"
+                                        }
+                                    }
+                                }
+                                span "${$map.item.text}"
+                            }
+                        }
+                    }
+                    div part=session-list-slot role=none $switch=(ref)"#/state/hasSessions" {
+                        style display=contents
+                        .cases {
+                            "true" {
+                                ul part=session-list {
+                                    $array items=(ref)"#/state/sessions" key=(ref)"$map/item/key" {
+                                        li part=session-row {
+                                            button part=session-open type=button data-session="${$map.item.key}" {
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/openSession"
+                                                        value {
+                                                            - (ref)"$map/item/key"
+                                                        }
+                                                    }
+                                                }
+                                                span part=session-title "${$map.item.title}"
+                                                span part=session-meta "${$map.item.meta}"
+                                            }
+                                            jx-action-button part=session-delete {
+                                                $props {
+                                                    size sm
+                                                    quiet #true
+                                                    icon trash
+                                                    label "Delete ${$map.item.title}"
+                                                    hint "Delete chat"
+                                                }
+                                                (fn)onclick {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/deleteSession"
+                                                        value {
+                                                            - (ref)"$map/item/key"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            "false" {
+                                p part=sessions-empty "Every chat you have with the assistant is kept here, to reopen or delete."
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

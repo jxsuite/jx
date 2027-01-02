@@ -5,8 +5,8 @@ spec:
   - extensions.md#13
   - extensions.md#11
 code:
-  - extensions/connector/src/Connections.class.json
-  - extensions/auth/src/worker.ts
+  - extensions/connector/src/Connections.class.jxn
+  - extensions/auth/src/Auth.class.jxn
   - packages/server/src/dev-vars.ts
 ---
 

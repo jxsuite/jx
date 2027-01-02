@@ -1,0 +1,12 @@
+/- kdl-version 2
+
+section-label "${state.text}" {
+    state text=Label
+    style {
+        display block
+        fontSize "0.875rem"
+        fontWeight "500"
+        color "var(--color-text-muted)"
+        marginBottom "1rem"
+    }
+}

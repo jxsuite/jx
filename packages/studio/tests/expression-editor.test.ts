@@ -1,6 +1,6 @@
 /**
  * Tests for the expression editor (spec.md §19.9): `src/ui/expression-editor.ts`, the flow, and
- * `src/surfaces/expression-editor.json`, the document it mounts.
+ * `src/surfaces/expression-editor.jxn`, the document it mounts.
  *
  * Everything is addressed by `part` and by `data-prop`, because the editor is a document: there is
  * no `.expression-editor`, no `sp-picker.expr-operator` and no `.switch-case-row` to find any more.

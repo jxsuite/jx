@@ -562,8 +562,8 @@ describe("compileElement — templates", () => {
 // ─── compileElement — $elements dependencies ────────────────────────────────
 
 describe("compileElement — $elements", () => {
-  test("compiles task-item.json from file", async () => {
-    const result = await compileElement(resolve(examplesDir, "task-item.json"));
+  test("compiles task-item.jxn from file", async () => {
+    const result = await compileElement(resolve(examplesDir, "task-item.jxn"));
 
     expect(result.files).toHaveLength(1);
     const file = result.files[0]!;
@@ -573,8 +573,8 @@ describe("compileElement — $elements", () => {
     expect(file.content).toContain("this.state.removeTask");
   });
 
-  test("compiles task-stats.json with computed signals", async () => {
-    const result = await compileElement(resolve(examplesDir, "task-stats.json"));
+  test("compiles task-stats.jxn with computed signals", async () => {
+    const result = await compileElement(resolve(examplesDir, "task-stats.jxn"));
 
     const { content } = result.files[0]!;
     expect(content).toContain("class TaskStats extends HTMLElement");
@@ -583,8 +583,8 @@ describe("compileElement — $elements", () => {
     expect(content).toContain("this.state.remaining = computed(");
   });
 
-  test("compiles task-manager.json with $elements deps", async () => {
-    const result = await compileElement(resolve(examplesDir, "task-manager.json"));
+  test("compiles task-manager.jxn with $elements deps", async () => {
+    const result = await compileElement(resolve(examplesDir, "task-manager.jxn"));
 
     // Should have 3 files: task-item, task-stats, task-manager
     expect(result.files).toHaveLength(3);
@@ -599,7 +599,7 @@ describe("compileElement — $elements", () => {
   test("does not duplicate visited elements from file", async () => {
     // Task-manager.json references task-item and task-stats
     // Compiling it should not produce duplicates
-    const result = await compileElement(resolve(examplesDir, "task-manager.json"));
+    const result = await compileElement(resolve(examplesDir, "task-manager.jxn"));
 
     const tagNames = result.files.map((f) => f.tagName);
     // Each tag should appear exactly once
@@ -1761,7 +1761,7 @@ describe("compileElement — declared handler parameters", () => {
   });
 
   test("binds declared parameters on an inline on* handler too", async () => {
-    // Examples/components/task-manager.json declares `["state", "event"]` inline on an `oninput`.
+    // Examples/components/task-manager.jxn declares `["state", "event"]` inline on an `oninput`.
     const result = await compileElement({
       children: [
         {

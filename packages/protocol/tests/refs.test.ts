@@ -27,7 +27,7 @@ describe("rewriteDocRefs — recognized reference forms", () => {
       ],
       imports: {
         Counter: "../components/counter.json",
-        Markdown: "@jxsuite/parser/Markdown.class.json",
+        Markdown: "@jxsuite/parser/Markdown.class.jxn",
       },
     };
     const { changes } = rewriteDocRefs(doc, ctx({}));
@@ -38,7 +38,7 @@ describe("rewriteDocRefs — recognized reference forms", () => {
     expect(doc.$elements[1]).toBe("@scope/pkg"); // NPM specifier untouched
     expect(doc.$elements[2]).toEqual({ $ref: "../components/button.json" });
     expect(doc.imports.Counter).toBe("../components/button.json");
-    expect(doc.imports.Markdown).toBe("@jxsuite/parser/Markdown.class.json"); // NPM untouched
+    expect(doc.imports.Markdown).toBe("@jxsuite/parser/Markdown.class.jxn"); // NPM untouched
     expect(doc.$layout).toBe("../layouts/base.json"); // Unrelated layout untouched
     expect(doc.children[2]).toHaveProperty("src", "../img/logo.png"); // Unrelated asset
     expect(changes).toHaveLength(4);

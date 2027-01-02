@@ -1499,7 +1499,7 @@ function renderCanvasImpl(surface: CanvasSurface) {
 
   /* The Styles workspace's Variables view: `project.json`'s CSS custom properties, edited in a
      form (`style/variables-view.ts`). Like a home, it writes nothing onto the stage: its own style
-     block fills it (`surfaces/styles-variables.json`). */
+     block fills it (`surfaces/styles-variables.jxn`). */
   if (canvasMode === PROJECT_VARIABLES_VIEW) {
     renderVariablesMode(surface, tab);
     return;
@@ -1507,7 +1507,7 @@ function renderCanvasImpl(surface: CanvasSurface) {
 
   /* A workspace's home: the surface a workspace opens on when none of its own tabs is open
      (`workspace/workspace-home.ts`). Unlike the five above it writes nothing onto the stage: the
-     home's own style block fills it (`surfaces/publish-workspace.json`, for one). */
+     home's own style block fills it (`surfaces/publish-workspace.jxn`, for one). */
   if (isWorkspaceHomeMode(canvasMode)) {
     renderWorkspaceHome(surface, tab);
     return;

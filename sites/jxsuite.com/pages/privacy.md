@@ -1,29 +1,28 @@
 ---
-title: "Privacy Policy — Jx Suite"
+title: Privacy Policy — Jx Suite
 $head:
   - tagName: meta
     attributes:
       name: description
-      content: "How Avunu LLC handles personal data across the Jx Suite website, the open-source Jx Studio app, and the hosted Jx Publishing Platform. No tracking, no analytics, no sale of personal data."
+      content: How Avunu LLC handles personal data across the Jx Suite website, the open-source Jx Studio app, and the hosted Jx Publishing Platform. No tracking, no analytics, no sale of personal data.
   - tagName: meta
     attributes:
-      property: "og:title"
-      content: "Jx Suite Privacy Policy"
+      property: og:title
+      content: Jx Suite Privacy Policy
   - tagName: meta
     attributes:
-      property: "og:description"
-      content: "What we collect, why, how long we keep it, and the rights you have over it."
+      property: og:description
+      content: What we collect, why, how long we keep it, and the rights you have over it.
   - tagName: meta
     attributes:
       name: robots
-      content: "index, follow"
+      content: index, follow
 $elements:
-  - "$ref": "../components/section-label.json"
+  - $ref: ../components/section-label.jxn
 ---
 
 ::::div{style.padding="clamp(4rem, 8vw, 6rem) var(--gutter) clamp(3rem, 6vw, 4rem)"}
 :::div{style.maxWidth="46rem" style.margin="0 auto"}
-
 ::section-label{props.text="Legal"}
 
 # Privacy Policy
@@ -42,19 +41,19 @@ Jx Suite spans three quite different things, and the honest answer to "what do y
 Avunu LLC is the **data controller** for the processing described in this policy.
 
 - **Postal address:** 948 E Philadelphia St, York Pennsylvania 17403, United States
-- **Privacy contact:** [privacy@jxsuite.com](mailto:privacy@jxsuite.com)
+- **Privacy contact:** <privacy@jxsuite.com>
 
 If you are in the European Economic Area or the United Kingdom, see section 14 for the rights that apply to you and how to exercise them.
 
 ## 2. Which part of Jx Suite are you using?
 
-| What you are using                                             | Who runs it                       | What reaches Avunu                                                                                                                                                     |
-| -------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| jxsuite.com — the marketing site and documentation             | GitHub                            | Nothing beyond standard web-server request logs. No analytics, no trackers, no cookies.                                                                                |
-| Jx Studio desktop app, the jx CLI, and the @jxsuite/* packages | You, on your own device or server | Nothing. The software contains no telemetry and no analytics. It has no account and phones no home.                                                                    |
-| Jx Publishing Platform — studio.jxsuite.com                    | Us                                | Your GitHub identity, your project working files while you edit them, the operational records in section 6, and, if you subscribe, the billing records in section 6.9. |
-| A website you built with Jx and its visitors                   | You                               | Nothing. See section 9.                                                                                                                                                |
-| A pull request you opened on jxsuite/jx, once it is merged     | GitHub, then us                   | The contribution record in section 6.9, whether or not you use the Publishing Platform.                                                                                |
+| What you are using                                              | Who runs it                       | What reaches Avunu                                                                                                                                                     |
+| --------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| jxsuite.com — the marketing site and documentation              | GitHub                            | Nothing beyond standard web-server request logs. No analytics, no trackers, no cookies.                                                                                |
+| Jx Studio desktop app, the jx CLI, and the @jxsuite/\* packages | You, on your own device or server | Nothing. The software contains no telemetry and no analytics. It has no account and phones no home.                                                                    |
+| Jx Publishing Platform — studio.jxsuite.com                     | Us                                | Your GitHub identity, your project working files while you edit them, the operational records in section 6, and, if you subscribe, the billing records in section 6.9. |
+| A website you built with Jx and its visitors                    | You                               | Nothing. See section 9.                                                                                                                                                |
+| A pull request you opened on jxsuite/jx, once it is merged      | GitHub, then us                   | The contribution record in section 6.9, whether or not you use the Publishing Platform.                                                                                |
 
 ## 3. Things we do not do
 
@@ -177,8 +176,8 @@ If you do not want collaborators to see your activity, do not open a shared bran
 
 AI requests from the cloud editor pass through our service to one of two places:
 
-1.  **Workers AI on your own Cloudflare account** (the default), using the token from section 6.4. Inference happens under your Cloudflare agreement and bills to you.
-2.  **Your own AI provider**, if you supply an API key. The key is forwarded upstream with the request and **is never stored by us**.
+1. **Workers AI on your own Cloudflare account** (the default), using the token from section 6.4. Inference happens under your Cloudflare agreement and bills to you.
+2. **Your own AI provider**, if you supply an API key. The key is forwarded upstream with the request and **is never stored by us**.
 
 Either way we are a conduit. **Prompts, project context, and model responses pass through in transit and are not retained by us.** They are subject to the privacy terms of the provider that answers — Cloudflare's for Workers AI, or your chosen provider's — and you should read those, because we cannot make commitments on their behalf.
 
@@ -250,7 +249,7 @@ For that data you are the controller. You are responsible for your own privacy n
 
 Avunu LLC is based in the United States, and our infrastructure providers operate global networks, so personal data may be processed in the United States and in other countries.
 
-Where we transfer personal data out of the EEA, the United Kingdom, or Switzerland, we rely on the European Commission's Standard Contractual Clauses (and the UK International Data Transfer Addendum where applicable), incorporated into our agreements with the providers named in section 8. You may request a copy of the relevant safeguards by writing to [privacy@jxsuite.com](mailto:privacy@jxsuite.com).
+Where we transfer personal data out of the EEA, the United Kingdom, or Switzerland, we rely on the European Commission's Standard Contractual Clauses (and the UK International Data Transfer Addendum where applicable), incorporated into our agreements with the providers named in section 8. You may request a copy of the relevant safeguards by writing to <privacy@jxsuite.com>.
 
 ## 11. How long we keep things
 
@@ -286,7 +285,7 @@ No system is perfectly secure. If we become aware of a breach affecting your per
 
 ## 13. Children
 
-Jx Suite is not directed to children. We do not knowingly collect personal data from anyone under 16, and using the Publishing Platform requires a GitHub account, which GitHub restricts by age. If you believe a child has provided us personal data, write to [privacy@jxsuite.com](mailto:privacy@jxsuite.com) and we will delete it.
+Jx Suite is not directed to children. We do not knowingly collect personal data from anyone under 16, and using the Publishing Platform requires a GitHub account, which GitHub restricts by age. If you believe a child has provided us personal data, write to <privacy@jxsuite.com> and we will delete it.
 
 ## 14. Your rights in the EEA, the UK, and Switzerland
 
@@ -303,7 +302,7 @@ If the GDPR or UK GDPR applies to you, you have the right to:
 
 Much of this you can do yourself and immediately: your project content lives in your own GitHub repositories, you can revoke our GitHub App and disconnect Cloudflare from within your own accounts, and signing out destroys your session record.
 
-For anything else, write to [privacy@jxsuite.com](mailto:privacy@jxsuite.com). We respond within one month, extendable by two further months for complex requests, and we will tell you if we need the extension. We verify requests through the GitHub account they concern. We do not charge for these requests and we will not treat you differently for making one.
+For anything else, write to <privacy@jxsuite.com>. We respond within one month, extendable by two further months for complex requests, and we will tell you if we need the extension. We verify requests through the GitHub account they concern. We do not charge for these requests and we will not treat you differently for making one.
 
 ## 15. Your California rights
 
@@ -317,7 +316,7 @@ If you are a California resident, the CCPA as amended by the CPRA gives you the 
 
 **Your rights:** to know what we collect and how we use it; to access a copy; to correct inaccurate information; to delete your personal information; to opt out of sale or sharing (not applicable, as above); to limit the use of sensitive personal information (not applicable, as above); and to be free from discrimination for exercising any of them.
 
-To exercise a right, write to [privacy@jxsuite.com](mailto:privacy@jxsuite.com). We verify your identity through the GitHub account the request concerns. You may use an authorised agent; we will ask for written proof of their authority.
+To exercise a right, write to <privacy@jxsuite.com>. We verify your identity through the GitHub account the request concerns. You may use an authorised agent; we will ask for written proof of their authority.
 
 ## 16. Other United States privacy laws
 
@@ -335,9 +334,8 @@ We will update this policy when Jx Suite changes. When a change materially affec
 
 **Avunu LLC** 948 E Philadelphia St, York Pennsylvania 17403, United States
 
-**Privacy enquiries and rights requests:** [privacy@jxsuite.com](mailto:privacy@jxsuite.com)
+**Privacy enquiries and rights requests:** <privacy@jxsuite.com>
 
 This policy is governed by the laws of the Commonwealth of Pennsylvania, without regard to its conflict-of-laws rules, except where the law of your own residence grants you rights that cannot be waived by contract, which continue to apply.
-
 :::
 ::::

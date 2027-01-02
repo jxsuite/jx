@@ -666,8 +666,8 @@ const OPEN_PROJECT_REPORT: Record<Exclude<ProjectOpenOutcome, "cancelled">, stri
  * The three-way question itself: New Window, This Window, or neither.
  *
  * It was a hand-written `sp-dialog-wrapper` passed to `showDialog`, and it was never bespoke — a
- * headline, a sentence and confirm / secondary / cancel is exactly what `surfaces/dialog.json`
- * draws for Save-or-Discard, so the wrapper was a second answer to a settled question
+ * headline, a sentence and confirm / secondary / cancel is exactly what `surfaces/dialog.jxn` draws
+ * for Save-or-Discard, so the wrapper was a second answer to a settled question
  * (studio-ui-guidelines.md §12.5). What is genuinely this flow's is only WHAT the three answers
  * mean, which is the mapping below; the modality, the focus restoration, Escape and the backdrop
  * are the platform's `<dialog>`, through the kit.
@@ -1010,7 +1010,7 @@ function isOutlineRowChord(registry: CommandRegistry, event: KeyboardEvent): boo
   return match !== undefined && OUTLINE_ROW_VERBS.has(match.commandId);
 }
 
-/** `surfaces/panel-outline.json`'s tree. */
+/** `surfaces/panel-outline.jxn`'s tree. */
 const OUTLINE_TREE = '[part="outline"] [part="tree"]';
 
 /** Controls that Enter presses, opens or picks by itself. */
@@ -1267,7 +1267,7 @@ function canScrollBy(el: HTMLElement, dx: number, dy: number): boolean {
   );
 }
 
-/** The mark a column the stage draws beside its boards carries (`surfaces/canvas-stage.json`). */
+/** The mark a column the stage draws beside its boards carries (`surfaces/canvas-stage.jxn`). */
 export const STAGE_ASIDE_SELECTOR = "[data-stage-aside]";
 
 /** Whether an event's target is inside a column beside the boards rather than over them. */

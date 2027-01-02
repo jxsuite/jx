@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue } from "@jxsuite/schema/types";
 import { FRAMEWORK_KEY_LABELS, keyToLabel, keyToPhrase, propLabel } from "../src/utils/labels";
+import { readDocument, surfaceFiles } from "./surface-files";
 
 const FIXTURES = [
   "backgroundColor",
@@ -146,13 +147,11 @@ function walk(node: JsonValue, found: string[]): void {
 
 describe("hand-written labels", () => {
   test("every literal field label and metadata $label is Title Case", () => {
-    const dir = join(import.meta.dir, "../src/surfaces");
     const bad: string[] = [];
-    for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    for (const file of surfaceFiles()) {
       const found: string[] = [];
-      const text = readFileSync(join(dir, file), "utf8");
       /* SAFETY: a surface document is JSON, so what it parses to is a JsonValue. */
-      walk(JSON.parse(text) as JsonValue, found);
+      walk(readDocument(file) as JsonValue, found);
       for (const label of found.filter((l) => badLabel(l))) {
         bad.push(`${file}: ${label}`);
       }

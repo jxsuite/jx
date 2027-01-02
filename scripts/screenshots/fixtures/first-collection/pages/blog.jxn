@@ -1,0 +1,35 @@
+/- kdl-version 2
+
+$element .title=Blog {
+    state {
+        posts {
+            $prototype ContentCollection
+            $src "@jxsuite/parser/ContentCollection.class.jxn"
+            contentType posts
+            sort {
+                - field=date order=desc
+            }
+        }
+    }
+    $array items=(ref)"#/state/posts" {
+        article {
+            style {
+                maxWidth "40rem"
+                margin "1rem auto"
+                padding "1.25rem 1.5rem"
+                border "1px solid #e2e5ee"
+                borderRadius "0.5rem"
+                fontFamily "system-ui, sans-serif"
+            }
+            h3 "${item.data.title}" {
+                style margin="0 0 0.35rem"
+            }
+            p "${item.data.description}" {
+                style margin="0 0 0.5rem" color="#454c5e"
+            }
+            p "${item.data.date}" {
+                style margin="0" fontSize="0.85rem" color="#7a8195"
+            }
+        }
+    }
+}

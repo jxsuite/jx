@@ -10,7 +10,7 @@
  * the project declares, chosen in the Collections panel (`panels/collections-panel.ts`) or by
  * `content.showCollection`.
  *
- * The MARKUP is `surfaces/library-pane.json`, a Jx document over the kit; this module is the
+ * The MARKUP is `surfaces/library-pane.jxn`, a Jx document over the kit; this module is the
  * projection and the decisions. Five things it is careful about:
  *
  * 1. **It never says "No files found" for two different reasons.** A scan that could not read a

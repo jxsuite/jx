@@ -1,0 +1,93 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioGridCell
+$description #"The value picker for a grid cell that cannot be edited in place. An image and a relationship both pick from a list that is bigger than a cell, and their pickers render OUTSIDE it — which Tabulator's range module reads as an outside interaction and blur-cancels. So these two kinds skip the in-cell editor session entirely: a double click opens this panel, anchored on the cell, and every pick writes straight through the edit buffer. The media picker is an ISLAND (§9.4): `[part="picker-host"]` is drawn empty and `ui/media-picker.ts` mounts `media-field.json` into it. It stays an island now that it is a document too, because what goes in the box is the caller's decision rather than this panel's."#
+$props label="${state.title}" x=(ref)"#/state/x" y=(ref)"#/state/y"
+
+jx-popover part=cell-panel {
+    div part=body {
+        style {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-3)"
+            minWidth "260px"
+            fontFamily "var(--jx-font-sans)"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg)"
+            "& [part=\"title\"]" fontWeight="600" fontSize="var(--jx-text-sm)" margin="0"
+            "& [part=\"hint\"]" margin="0" color="var(--fg-dim)" fontSize="var(--jx-text-xs)"
+            "& [part=\"actions\"]" display=flex justifyContent=flex-end
+            "& [part=\"picker-host\"]" display=block minWidth="0"
+        }
+        p part=title "${state.title}"
+        div part=kind-slot role=none $switch=(ref)"#/state/kind" {
+            style display=contents
+            .cases {
+                reference {
+                    div part=reference {
+                        style display=flex flexDirection=column gap="var(--jx-space-2)"
+                        div part=hint-slot role=none $switch=(ref)"#/state/hintState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    p part=hint "${state.hint}"
+                                }
+                            }
+                        }
+                        jx-select part=entry {
+                            $props {
+                                size sm
+                                label "${state.title}"
+                                options (ref)"#/state/options"
+                                value (ref)"#/state/value"
+                            }
+                            (fn)onchange {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/pick"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                        jx-textfield $description="An id the target collection does not hold is still a legal reference — a draft entry, or one another repository owns — so the list is a shortcut rather than the whole of what may be written." part=custom {
+                            $props {
+                                size sm
+                                label "Custom id"
+                                placeholder "Custom id…"
+                                value (ref)"#/state/custom"
+                            }
+                            (fn)onchange {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/pick"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                image {
+                    div part=picker-host
+                }
+            }
+        }
+        div part=actions {
+            jx-button part=done {
+                $props variant=secondary size=sm
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/done"
+                        (array)value
+                    }
+                }
+                span Done
+            }
+        }
+    }
+}

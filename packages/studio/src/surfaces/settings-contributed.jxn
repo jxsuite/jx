@@ -1,0 +1,257 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioSettingsContributed
+$description #"The generic settings section behind `$studio.settings` (specs/extensions.md §9.1), as a Jx document over the kit. One document serves both layouts an extension may declare: "form" is a single schema form over the whole section value, "map" is master-detail — the entry keys on the left, the selected entry's form on the right. The adapter (`surfaces/settings-contributed.ts`) hands in the title, the layout, the entry rows already marked as selected, and whatever the reader is part-way through typing; `settings/contributed-section.ts` decides what an entry may be named, what reaches `project.json`, and what the validator said about it. The schema form itself is an ISLAND: this document renders `form-host` and nothing inside it, because a form built from a JSON Schema is `ui/schema-form.ts`'s surface rather than this one's — the section places the element that surface hands back. The actions row is the second island: `panels/data-grid.ts` contributes it, and that one is still lit over Spectrum."#
+
+section part=contributed {
+    style {
+        $description "What `.settings-section-title`, `.settings-two-col`, `.settings-list-panel`, `.settings-editor-panel`, `.settings-editor-header`, `.settings-empty-state` and `.settings-inline-form` said in `styles/overlays.css`, keyed on `part` and re-pointed at the studio token layer. This section was the LAST emitter of every one of them except `.settings-empty-state`, which `panels/settings-pane.ts` still writes when a project closes with the editor open — so those rules are dead in the stylesheet from here, and a central sweep removes them rather than this change, which owns no stylesheet. Two values could not come across. `.settings-editor-header h3` read `var(--spectrum-font-size-100, 14px)`, and a document is mounted in the pane rather than inside `<sp-theme>`, so it would have taken its hard-coded fallback every time; the entry name is a kit textfield now and carries the kit's own type ramp. And `.entry-name-input`, `.settings-form-panel`, `.settings-section` and `.contributed-section` had no rule anywhere at all — they were four entries on `check-styles.ts`'s orphan ledger, which is the ledger's point."
+        display block
+        "& [part=\"title\"]" margin="0 0 16px" fontSize="16px" fontWeight="600" color="var(--fg)"
+        "& [part=\"actions\"]" {
+            $description "The host-contributed actions row — Test Connection, Push Schema, Open Data Grid on the data sections. `.data-section-actions` never had a rule anywhere, so the row was whatever the buttons stacked up to; it is a row with a gap under it now."
+            display flex
+            alignItems center
+            flexWrap wrap
+            gap "8px"
+            marginBottom "12px"
+        }
+        "& [part=\"columns\"]" {
+            $description "The 1px gap over the border colour is the divider between the two columns: two panels on the page's own `--bg` with `--border` showing through the gap, so nothing draws a rule of its own. The panels are `--bg`, not `--bg-panel`, because the section is drawn on the Settings home, whose background is `--bg`: a second shade under one section of the form reads as a box nobody asked for."
+            display flex
+            height "100%"
+            gap "1px"
+            background "var(--border)"
+        }
+        "& [part=\"list\"]" {
+            display flex
+            flexDirection column
+            gap "4px"
+            padding "12px"
+            width "200px"
+            minWidth "200px"
+            background "var(--bg)"
+            overflowY auto
+        }
+        "& [part=\"entry\"], & [part=\"new-open\"]" width="100%"
+        "& [part=\"entry\"] > [part=\"control\"], & [part=\"new-open\"] > [part=\"control\"]" {
+            $description "`.settings-list-panel sp-action-button` said `width: 100%; justify-content: flex-start`, and both halves belong to the button the row is made of rather than to the row: a kit action button centres its glyph and its label, which reads as a list of centred names."
+            width "100%"
+            justifyContent flex-start
+        }
+        "& [part=\"new-form\"]" display=flex alignItems=center gap="6px"
+        "& [part=\"new-field\"]" flex="1" minWidth="0"
+        "& [part=\"empty\"]" {
+            flex "1"
+            display flex
+            alignItems center
+            justifyContent center
+            background "var(--bg)"
+            color "var(--fg-dim)"
+            fontSize "13px"
+        }
+        "& [part=\"editor\"]" {
+            $description "`min-width: 0` is the one line `.settings-editor-panel` did not have and needed: a flex child's floor is its content, and the schema form inside this one is a whole form rather than the short cards Data Shapes puts here — so a long pointer or a wide row pushed the column past the right edge of the pane instead of scrolling inside it."
+            flex "1"
+            padding "16px"
+            background "var(--bg)"
+            overflowY auto
+            minWidth "0"
+        }
+        "& [part=\"editor-header\"]" display=flex alignItems=center gap="12px" marginBottom="16px"
+        "& [part=\"entry-name\"]" flex="1" minWidth="0" maxWidth="220px"
+    }
+    h3 part=title "${state.title}"
+    div part=actions-slot role=none $switch=(ref)"#/state/actionsState" {
+        style display=contents
+        .cases {
+            slot {
+                div $description="An island: the host renders its own actions into this node and the document renders nothing inside it." part=actions
+            }
+        }
+    }
+    div part=body-slot role=none $switch=(ref)"#/state/layout" {
+        style display=contents
+        .cases {
+            form {
+                div $description="An island: `ui/schema-form.ts` draws the whole section value into this node." part=form-host
+            }
+            map {
+                div part=columns {
+                    div part=list {
+                        $array items=(ref)"#/state/entries" key=(ref)"$map/item/key" {
+                            jx-action-button part=entry data-entry="${$map.item.key}" data-jx-region="${$map.item.region}" {
+                                $props {
+                                    label "${$map.item.key}"
+                                    selected (ref)"$map/item/selected"
+                                    quiet #true
+                                    size sm
+                                }
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/select"
+                                        value {
+                                            - (ref)"$map/item/key"
+                                        }
+                                    }
+                                }
+                                span "${$map.item.key}"
+                            }
+                        }
+                        div part=new-slot role=none $switch=(ref)"#/state/newState" {
+                            style display=contents
+                            .cases {
+                                closed {
+                                    jx-action-button part=new-open {
+                                        $props {
+                                            label "${state.newLabel}"
+                                            icon plus
+                                            quiet #true
+                                            size sm
+                                        }
+                                        (fn)onclick {
+                                            - {
+                                                operator call
+                                                target (ref)"#/state/openNew"
+                                                (array)value
+                                            }
+                                        }
+                                        span "${state.newLabel}"
+                                    }
+                                }
+                                open {
+                                    div part=new-form {
+                                        jx-textfield part=new-field {
+                                            $props {
+                                                label "${state.newFieldLabel}"
+                                                placeholder "${state.newPlaceholder}"
+                                                size sm
+                                                value (ref)"#/state/newName"
+                                            }
+                                            (fn)oninput {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/editNew"
+                                                    value {
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                            (fn)onkeydown {
+                                                - {
+                                                    $switch (ref)"event#/key"
+                                                    cases {
+                                                        Enter {
+                                                            - preventDefault=#true
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/createNew"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                        Escape {
+                                                            - preventDefault=#true
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/cancelNew"
+                                                                (array)value
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-button part=new-create {
+                                            $props size=sm
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/createNew"
+                                                    (array)value
+                                                }
+                                            }
+                                            span Create
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    div part=editor-slot role=none $switch=(ref)"#/state/editorState" {
+                        style display=contents
+                        .cases {
+                            empty {
+                                div part=empty "${state.emptyText}"
+                            }
+                            editing {
+                                div part=editor data-jx-region="${state.editorRegion}" {
+                                    div part=editor-header {
+                                        jx-textfield part=entry-name {
+                                            $props {
+                                                label "Entry name"
+                                                size sm
+                                                value (ref)"#/state/entryName"
+                                            }
+                                            (fn)onchange {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/renameEntry"
+                                                    value {
+                                                        - (ref)"event#/target/value"
+                                                    }
+                                                }
+                                            }
+                                            (fn)onkeydown {
+                                                - {
+                                                    $switch (ref)"event#/key"
+                                                    cases {
+                                                        Enter {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/renameEntry"
+                                                                value {
+                                                                    - (ref)"event#/target/value"
+                                                                }
+                                                            }
+                                                        }
+                                                        Escape {
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/cancelRename"
+                                                                value {
+                                                                    - (ref)"event#/target/value"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        jx-action-button part=delete-entry {
+                                            $props {
+                                                label "Delete entry"
+                                                hint "Delete entry"
+                                                icon trash
+                                                quiet #true
+                                                size sm
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/removeEntry"
+                                                    (array)value
+                                                }
+                                            }
+                                        }
+                                    }
+                                    div $description="An island: `ui/schema-form.ts` draws the selected entry into this node." part=form-host
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

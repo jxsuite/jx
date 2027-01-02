@@ -95,7 +95,7 @@ describe("buildSite — $page in a layout", () => {
       state: {
         entry: {
           $prototype: "ContentEntry",
-          $src: "@jxsuite/parser/ContentEntry.class.json",
+          $src: "@jxsuite/parser/ContentEntry.class.jxn",
           contentType: "posts",
           field: "id",
           id: { $ref: "#/$params/slug" },

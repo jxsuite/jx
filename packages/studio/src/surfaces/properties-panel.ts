@@ -34,7 +34,7 @@
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import propertiesPanelDoc from "./properties-panel.json";
+import propertiesPanelDoc from "./properties-panel.jxn?document";
 import type { SurfaceAction, SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { ColorTokenView } from "../ui/color-selector";
 import type { JxScope } from "@jxsuite/runtime/types";

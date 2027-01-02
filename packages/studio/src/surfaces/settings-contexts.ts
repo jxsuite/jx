@@ -20,7 +20,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import contextsDoc from "./settings-contexts.json";
+import contextsDoc from "./settings-contexts.jxn?document";
 
 import type { SurfaceHandle } from "../ui/surface";
 

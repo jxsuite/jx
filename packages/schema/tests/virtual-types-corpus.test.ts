@@ -152,19 +152,13 @@ describe("the repository's own bodies", () => {
     expect(found.length).toBeGreaterThan(30);
   });
 
-  test("check clean, but for what TypeScript objects to in JavaScript idioms", () => {
+  test("check clean", () => {
     const errors = check().filter((error) => error.name.startsWith("body-"));
     const where = (error: { name: string }): string => {
       const body = found.find((f) => f.name === error.name);
       return body ? `${body.file} ${body.label}` : error.name;
     };
-    /* Real complaints about working code, not gaps in what `State` says: an expando on `document`,
-       and an event target read as an element. Annotating them is the author's to do. */
-    expect([...new Set(errors.map((error) => where(error)))].toSorted()).toEqual([
-      "sites/jxsuite.com/components/site-search.json state.onMount",
-      "sites/jxsuite.com/components/theme-toggle.json state.onMount",
-    ]);
-    expect(errors.every((error) => error.code === 2339)).toBe(true);
+    expect(errors.map((error) => `${where(error)}: TS${error.code} ${error.message}`)).toEqual([]);
   });
 });
 

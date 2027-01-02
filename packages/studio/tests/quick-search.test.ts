@@ -167,7 +167,7 @@ function element(selector: string): HTMLElement {
   return found;
 }
 
-/** The palette's native `<input part="input">` (src/surfaces/palette.json). */
+/** The palette's native `<input part="input">` (src/surfaces/palette.jxn). */
 function input(): HTMLInputElement {
   const found = document.querySelector('[part="input"]');
   if (!(found instanceof HTMLInputElement)) {
@@ -187,7 +187,7 @@ interface IconElement extends HTMLElement {
 
 /** The glyph the first result row draws. */
 function firstRowIcon(): string | undefined {
-  /* SAFETY: every row icon is the kit element defined by packages/ui/components/jx-icon.json,
+  /* SAFETY: every row icon is the kit element defined by packages/ui/components/jx-icon.jxn,
      whose `name` state entry is a string element property. A row with no icon, or one that never
      upgraded, reads as undefined and fails the glyph assertion rather than passing it. */
   const icon = items()[0]!.querySelector("jx-icon") as IconElement | null;

@@ -6,12 +6,10 @@
  */
 import { flush, installMockPlatform, pointer } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import type { JsonValue } from "@jxsuite/schema/types";
 import type { AccountNotice } from "../src/types";
 import type { AnyCommand } from "../src/commands/registry";
 import { INSTALL_URL, JOIN_OFFER } from "./shared-fixtures";
+import { readDocument } from "./surface-files";
 
 const {
   disposeWelcome,
@@ -475,9 +473,7 @@ describe("renderWelcome — recent projects", () => {
     expect(getComputedStyle(title).marginBlockEnd).toBe("0");
     /* The spacing the title gave up, now on the header. A token resolves to nothing in happy-dom,
        so the document is what says where it went. */
-    const doc: JsonValue = JSON.parse(
-      readFileSync(resolve(import.meta.dir, "../src/surfaces/welcome.json"), "utf8"),
-    );
+    const doc = readDocument("welcome");
     expect(doc).toMatchObject({
       style: { '& [part="section-header"]': { marginBottom: "var(--jx-space-3)" } },
     });

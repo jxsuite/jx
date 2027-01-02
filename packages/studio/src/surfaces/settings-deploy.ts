@@ -18,7 +18,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import deployDoc from "./settings-deploy.json";
+import deployDoc from "./settings-deploy.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("settings-deploy", deployDoc);

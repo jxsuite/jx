@@ -1,0 +1,153 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookSelect
+$elements (ref)"../components/jx-field.jxn" (ref)"../components/jx-select.jxn"
+
+main {
+    state {
+        face #""Courier New", monospace"#
+        swatch danger
+        faces {
+            - {
+                id project
+                label "This project"
+                rows {
+                    - face="Georgia, serif" label=Georgia value="Georgia, serif"
+                    - {
+                        face #""Courier New", monospace"#
+                        label "Courier New"
+                        value #""Courier New", monospace"#
+                    }
+                    - {
+                        face #""Times New Roman", serif"#
+                        label "Times New Roman"
+                        value #""Times New Roman", serif"#
+                    }
+                }
+            }
+            - {
+                id generic
+                label Generic
+                rows {
+                    - description=system face=system-ui label=system-ui value=system-ui
+                    - face=serif label=serif value=serif
+                    - face=monospace label=monospace value=monospace
+                    - disabled=#true face=fantasy label=fantasy value=fantasy
+                }
+            }
+        }
+        swatches {
+            - label=Danger swatch="var(--jx-danger)" value=danger
+            - label=Success swatch="var(--jx-success)" value=success
+            - label=Warning swatch="var(--jx-warning)" value=warning
+            - label=Accent swatch="var(--jx-accent)" value=accent
+        }
+        lines {
+            - label=Solid line=solid value=solid
+            - label=Dashed line=dashed value=dashed
+            - label=Dotted line=dotted value=dotted
+            - label=Double line=double value=double
+        }
+        (fn)note {
+            - operator="=" target=(ref)"#/state/face" value=(ref)"event#/target/value"
+        }
+    }
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems flex-start
+            flexWrap wrap
+            gap "var(--jx-space-3)"
+            margin "0 0 var(--jx-space-4)"
+        }
+        "& [role=\"group\"] > span" {
+            width "160px"
+            color "var(--jx-fg-muted)"
+            fontSize "var(--jx-text-sm)"
+        }
+    }
+    h1 jx-select
+    p "A native select with appearance: base-select. The platform brings typeahead, the arrow keys, disabled-row skipping, form participation and the top-layer picker; the document brings the rows, their faces, their swatches and the heading that delimits one group from the next."
+    h2 "A font picker, grouped"
+    p "Each row draws in its own face, in the picker and in the closed trigger. The legend inside each optgroup is what draws the heading; the optgroup's own label is what names the group to a reader."
+    div role=group aria-label="Bound value" {
+        jx-select onchange=(ref)"#/state/note" {
+            $props label=Font groups=(ref)"#/state/faces" value=(ref)"#/state/face"
+        }
+        span "${state.face}"
+    }
+    h2 "Swatches, rules, and a row that is only a value"
+    div role=group aria-label="Drawing channels" {
+        jx-select {
+            $props label=Colour options=(ref)"#/state/swatches" value=(ref)"#/state/swatch"
+        }
+        jx-select {
+            $props label="Border style" options=(ref)"#/state/lines" value=dashed
+        }
+        jx-select {
+            $props {
+                label "Unlisted value"
+                options (ref)"#/state/lines"
+                value groove
+                help "groove is in no row, so the element stands one in rather than falling silently to the first."
+            }
+        }
+    }
+    h2 "Static rows, from the call site"
+    p "The default slot takes native option and optgroup elements. Slotted rows are distributed once, at mount, which is why the data path above exists. The first row's value is the empty string: a real, arrow-reachable choice that means inherit, not a placeholder."
+    div role=group aria-label=Slotted {
+        jx-select {
+            $props label=Alignment
+            option value="" Inherit
+            option value=start Start
+            option value=center Center
+            option value=end End
+        }
+    }
+    h2 "Sizes and states"
+    div role=group aria-label=Sizes {
+        jx-select {
+            $props label=Small size=sm options=(ref)"#/state/lines" value=solid
+        }
+        jx-select {
+            $props label=Medium options=(ref)"#/state/lines" value=solid
+        }
+        jx-select {
+            $props label=Large size=lg options=(ref)"#/state/lines" value=solid
+        }
+    }
+    div role=group aria-label=States {
+        jx-select {
+            $props {
+                label Refused
+                invalid #true
+                error "Pick a font this project ships."
+                options (ref)"#/state/lines"
+                value dotted
+            }
+        }
+        jx-select {
+            $props label=Disabled disabled=#true options=(ref)"#/state/lines" value=solid
+        }
+    }
+    h2 "In a field row"
+    jx-field data-prop=headingFont {
+        $props label="Heading font" description="Used for every heading in this layout."
+        jx-select {
+            $props groups=(ref)"#/state/faces" value=system-ui
+        }
+    }
+}

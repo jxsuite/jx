@@ -22,7 +22,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import jumpBarDoc from "./jump-bar.json";
+import jumpBarDoc from "./jump-bar.jxn?document";
 import { ariaBoolean } from "../ui/surface-states";
 import type { AriaBoolean } from "../ui/surface-states";
 import type { SurfaceHandle } from "../ui/surface";

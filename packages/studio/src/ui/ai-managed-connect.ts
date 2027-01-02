@@ -9,7 +9,7 @@
  * gate on credentials (the assistant sidebar and the New Project modal's Import/Agent tabs) embed
  * this alongside the form so both real paths are always on offer.
  *
- * This module is the FLOW; `surfaces/ai-managed-connect.json` is what it draws. It decides whether
+ * This module is the FLOW; `surfaces/ai-managed-connect.jxn` is what it draws. It decides whether
  * the offer applies, what a finished OAuth round trip meant, and the words a fresh grant and a
  * lapsed one get; the surface renders those words and reports the click. `render()` hands back the
  * surface's own host element rather than a template, because every gate is still a lit template

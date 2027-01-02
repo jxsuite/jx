@@ -32,7 +32,7 @@ import { refreshGitStatus } from "../publish/source-control";
 import { panelContext, railGroups } from "../panels/panel-registry";
 import { registerNavigatorPanels } from "../panels/navigator-panels";
 import { mountSurface, registerSurface } from "../ui/surface";
-import railDoc from "./rail.json";
+import railDoc from "./rail.jxn?document";
 
 import type { EffectScope } from "@vue/reactivity";
 import type { PanelRecord } from "../panels/panel-registry";

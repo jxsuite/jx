@@ -11,7 +11,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
+import { isClassFilePath } from "@jxsuite/schema/document-scripts";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 
 const require = createRequire(import.meta.url);
@@ -42,7 +44,10 @@ function stringOf(value: JsonValue | undefined, label: string): string {
 }
 
 function loadJson(path: string): JsonObject {
-  const parsed: JsonValue = JSON.parse(readFileSync(path, "utf8"));
+  const text = readFileSync(path, "utf8");
+  const parsed: JsonValue = JSON.parse(
+    isClassFilePath(path) ? JSON.stringify(parseClassFile(text, path)) : text,
+  );
   return objectOf(parsed, path);
 }
 
@@ -65,7 +70,6 @@ describe("jx-extension.json manifest", () => {
     expect(manifest.name).toBe(pkg.name);
     expect(pkg.jx).toBe("./jx-extension.json");
     expect(at(pkg, "exports", "./jx-extension.json")).toBe("./jx-extension.json");
-    expect(at(pkg, "exports", "./worker")).toBe("./src/worker.ts");
     expect(at(pkg, "exports", "./schemas/project.fragment.schema.json")).toBeDefined();
     expect(pkg.files).toContain("jx-extension.json");
     expect(pkg.files).toContain("schemas/");
@@ -104,7 +108,6 @@ describe("jx-extension.json manifest", () => {
     expect(at(auth, "project", "key")).toBe("auth");
     expect(auth.server).toEqual({
       basePath: "/_jx/auth",
-      module: "@jxsuite/auth/worker",
       order: 10,
     });
     // Order 10 < the connector data mount's 20: ctx.auth exists before the data mount reads it.

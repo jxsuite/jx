@@ -31,6 +31,7 @@ import {
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { jxnText } from "./surface-files";
 
 const STUDIO = fileURLToPath(new URL("..", import.meta.url));
 
@@ -56,14 +57,11 @@ describe("check-icons", () => {
     test("a tag declared twice in one document is recorded once; in two, twice", () => {
       const dir = join(tmpdir(), `jx-icons-${process.pid}`);
       mkdirSync(join(dir, "surfaces", "nested"), { recursive: true });
-      writeFileSync(
-        join(dir, "surfaces", "a.json"),
-        '{"tagName":"jx-icon","children":[{"tagName":"jx-icon"}]}',
-      );
-      writeFileSync(join(dir, "surfaces", "nested", "b.json"), '{"tagName":"jx-icon"}');
+      writeFileSync(join(dir, "surfaces", "a.jxn"), "jx-icon {\n    jx-icon\n}\n");
+      writeFileSync(join(dir, "surfaces", "nested", "b.jxn"), "jx-icon\n");
       try {
         const tags = kitTagsUsed(dir);
-        expect(tags.get("jx-icon")).toEqual(["surfaces/a.json", "surfaces/nested/b.json"]);
+        expect(tags.get("jx-icon")).toEqual(["surfaces/a.jxn", "surfaces/nested/b.jxn"]);
       } finally {
         rmSync(dir, { force: true, recursive: true });
       }
@@ -75,8 +73,8 @@ describe("check-icons", () => {
       /* A kit tag named in prose, in a selector and on an `icon:` key — none of which constructs an
          element. Reading any of them here is the conflation this file exists to prevent. */
       writeFileSync(
-        join(dir, "surfaces", "a.json"),
-        JSON.stringify({
+        join(dir, "surfaces", "a.jxn"),
+        jxnText({
           $description: "it draws a jx-swatch under the label",
           style: { "& jx-menu-item": { color: "red" } },
           icon: "jx-icon",
@@ -119,8 +117,8 @@ describe("check-icons", () => {
     const dir = join(tmpdir(), `jx-icons-drawn-${process.pid}`);
     mkdirSync(join(dir, "surfaces"), { recursive: true });
     writeFileSync(
-      join(dir, "surfaces", "a.json"),
-      JSON.stringify({
+      join(dir, "surfaces", "a.jxn"),
+      jxnText({
         children: [
           { $props: { icon: "from-prop" }, tagName: "jx-action-button" },
           { attributes: { name: "from-attribute" }, tagName: "jx-icon" },
@@ -156,15 +154,15 @@ describe("check-icons", () => {
     test("a surface draws a glyph the kit does not ship", () => {
       const [problem] = iconProblems({
         ...base,
-        drawn: new Map([['surfaces/a.json "no-such"', "no-such"]]),
+        drawn: new Map([['surfaces/a.jxn "no-such"', "no-such"]]),
       });
-      expect(problem).toContain("surfaces/a.json");
+      expect(problem).toContain("surfaces/a.jxn");
       expect(problem).toContain("renders blank");
     });
 
     test("a tag the kit does not define", () => {
-      const [problem] = iconProblems({ ...base, tags: new Map([["jx-x", ["surfaces/a.json"]]]) });
-      expect(problem).toContain("surfaces/a.json");
+      const [problem] = iconProblems({ ...base, tags: new Map([["jx-x", ["surfaces/a.jxn"]]]) });
+      expect(problem).toContain("surfaces/a.jxn");
       expect(problem).toContain("empty box");
     });
 
@@ -180,7 +178,7 @@ describe("check-icons", () => {
           ...base,
           tags: new Map([
             ["jx-zebra", ["z.json"]],
-            ["jx-apple", ["a.json"]],
+            ["jx-apple", ["a.jxn"]],
           ]),
         }).map((line) => line.slice(0, line.indexOf(">") + 1)),
       ).toEqual(["<jx-apple>", "<jx-zebra>"]);
@@ -193,7 +191,7 @@ describe("check-icons", () => {
         keys: new Map([["branch-1", "panels/git-panel.ts:995"]]),
         registered: new Set(["jx-icon"]),
         rows: new Set(["git-branch"]),
-        tags: new Map([["jx-icon", ["surfaces/rail.json"]]]),
+        tags: new Map([["jx-icon", ["surfaces/rail.jxn"]]]),
       });
       expect(problem).toContain("panels/git-panel.ts:995");
       expect(problem).toContain("renders NOTHING");

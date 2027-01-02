@@ -1,0 +1,108 @@
+/- kdl-version 2
+$schema "https://json-schema.org/draft/2020-12/schema"
+$id "https://jxsuite.com/schemas/connector/TableUpdate.class.jxn"
+class TableUpdate
+
+description "Update action: PATCH a row at /_jx/data/<table>/<id> (id: literal, ${...} template, or #/$params ref); lowered to an inline Function handler in compiled sites"
+extends Object
+
+$studio {
+    stateDefaults timing=client
+}
+
+$defs {
+    parameters {
+        table {
+            identifier table
+            type type=string
+            description "Name of a `data` section table"
+        }
+        id {
+            identifier id
+            type {
+                type string integer object
+            }
+            description ##"Row id: a literal, a ${...} template, or { "$ref": "#/$params/<name>" }"##
+        }
+        values {
+            identifier values
+            type type=object
+            description "Literal payload columns merged over the submitting form's FormData"
+        }
+    }
+    constructor {
+        role constructor
+        parameters {
+            - (ref)"#/$defs/parameters/table"
+            - (ref)"#/$defs/parameters/id"
+            - (ref)"#/$defs/parameters/values"
+        }
+        body {
+            - "this.config = config;"
+        }
+    }
+    methods {
+        resolve {
+            role method
+            scope instance
+            identifier resolve
+            returnType type=object
+            description "An event handler performing the update and bumping state._v"
+        }
+        lower {
+            role lower
+            $prototype Function
+            access public
+            scope static
+            identifier lower
+            timing {
+                - compiler
+            }
+            parameters {
+                - {
+                    identifier def
+                    type type=object
+                }
+                - {
+                    identifier context
+                    type type=object
+                }
+            }
+            returnType type=object
+            description "Rewrite into an inline Function def fetching PATCH /_jx/data/<table>/<id>"
+        }
+    }
+}
+
+script type=module #"""
+    /**
+     * Table-update — the TableUpdate action class (PATCH /_jx/data/:table/:id).
+     *
+     * The id may be a literal, a `${...}` template, or `{ "$ref": "#/$params/<name>" }` (resolved
+     * against the route at lower time). Payload = form FormData merged under the def's `values`. See
+     * table-actions.ts for the shared machinery.
+     */
+
+    import { lowerActionDef, makeActionHandler } from "./table-actions.ts";
+    import type { JsonObject } from "@jxsuite/schema/types";
+    import type { ActionDef } from "./table-actions.ts";
+    import type { LowerContext } from "./table-state.ts";
+
+    export class TableUpdate {
+      config: ActionDef;
+
+      constructor(config: ActionDef) {
+        this.config = config;
+      }
+
+      /** Resolve to the live update handler (interpreter path). */
+      resolve() {
+        return makeActionHandler("PATCH", this.config);
+      }
+
+      /** Static `lower` capability: compile away into an inline Function def. */
+      static lower(def: ActionDef, context: LowerContext = {}): JsonObject {
+        return lowerActionDef("PATCH", def, context);
+      }
+    }
+    """#

@@ -1,0 +1,23 @@
+/- kdl-version 2
+$schema "../document.schema.json"
+$id TaskStats
+
+task-stats {
+    state {
+        (array)tasks
+        (fn)total "return state.tasks.length;"
+        (fn)done "return state.tasks.filter((t) => t.done).length;"
+        (fn)remaining "return state.tasks.filter((t) => !t.done).length;"
+    }
+    style {
+        display flex
+        justifyContent space-between
+        padding "0.75em 1em"
+        backgroundColor "#f8f9fa"
+        borderRadius "0 0 8px 8px"
+        fontSize "0.85em"
+        color "#666"
+    }
+    span "${state.remaining} remaining"
+    span "${state.done} / ${state.total} completed"
+}

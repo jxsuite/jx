@@ -1,7 +1,7 @@
 /**
  * Tests for the keyless "Connect Cloudflare" (Workers AI) option every AI credentials gate embeds
  * beside the key form — `src/ui/ai-managed-connect.ts`, the flow, and
- * `src/surfaces/ai-managed-connect.json`, the document it mounts.
+ * `src/surfaces/ai-managed-connect.jxn`, the document it mounts.
  *
  * The regression this guards: a gate that renders only the key form strands managed-platform users,
  * who have no key and no way to obtain one from inside Studio.

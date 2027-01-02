@@ -212,7 +212,7 @@ The Code view completes a `.jxn` file from your project's schemas as you type: t
 **Convert to another format** offers Jx Notation for any page or component, and JSON for a `.jxn` one. A layout converts only between `.json` and `.jxn`, because those are the two spellings a layout is read in.
 
 :::doc-note
-New pages, templates and components are `.jxn`, from **Add new**, from converting a selection to a component, and from New File in `pages/`, `layouts/` and `components/`. The starters and `create-jxsuite` ship their documents as `.jxn` too. A `.json` document you already have stays `.json` until you convert it. Studio's own surfaces and the kit stay `.json`, and so do `jx-extension.json`, schemas and data files.
+New pages, templates and components are `.jxn`, from **Add new**, from converting a selection to a component, and from New File in `pages/`, `layouts/` and `components/`. The starters and `create-jxsuite` ship their documents as `.jxn` too. A `.json` document you already have stays `.json` until you convert it. Studio's own surfaces, the kit and the first-party extensions' classes are `.jxn` as well. `jx-extension.json`, schemas and data files stay `.json`.
 :::
 
 ## In VS Code

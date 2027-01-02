@@ -8,19 +8,22 @@
  * (EXTRA_EDGES, GLOBAL, fail open) stay the outer bound.
  *
  * What the graph can see: static imports, `import()` and `require()` of a literal specifier, a
- * `mock.module()` target (its importer still names it), JSON and CSS imports, and each workspace's
- * bunfig `preload`. What it cannot see is a file read as DATA — `readFileSync`, a glob over `src/`,
- * a spawned script. Two rules stand in front of that, and both are in `scripts/test-affected.ts`:
+ * `mock.module()` target (its importer still names it), JSON and CSS imports, a `.jxn` document and
+ * the modules in it, and each workspace's bunfig `preload`. What it cannot see is a file read as
+ * DATA — `readFileSync`, a glob over `src/`, a spawned script. Two rules stand in front of that,
+ * and both are in `scripts/test-affected.ts`:
  *
- * 1. A test that reads the filesystem or spawns a process is OPAQUE (see {@link FS_ACCESS}) and runs
- *    whenever its workspace is selected at all.
+ * 1. A test that reads the filesystem or spawns a process is OPAQUE (see {@link FS_ACCESS}) and
+ *    runs whenever its workspace is selected at all.
  * 2. A changed file that is not code and is not a node of this graph has no known reader, so its
  *    workspace runs whole.
  */
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { moduleScripts } from "@jxsuite/schema/document-scripts";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { Workspace } from "./workspaces.ts";
 
 /** A file Bun evaluates as a module. Everything else is a leaf: imported, never scanned. */
@@ -69,6 +72,25 @@ function loaderFor(path: string): Loader {
     return path.endsWith(".tsx") ? "tsx" : "jsx";
   }
   return /\.[cm]?ts$/.test(path) ? "ts" : "js";
+}
+
+/**
+ * The TypeScript a file holds, one text per module: a code file's own, and each module script of a
+ * `.jxn` document, whose relative imports resolve from the document (spec.md §23.2). Null for a
+ * file that holds none, or a document that does not read, which its importers still reach.
+ */
+function modulesIn(source: string, path: string): string[] | null {
+  if (CODE_FILE.test(path)) {
+    return [source];
+  }
+  if (!path.endsWith(".jxn")) {
+    return null;
+  }
+  try {
+    return Object.values(moduleScripts(parseNativeDocument(source, path)));
+  } catch {
+    return null;
+  }
 }
 
 /** The literal specifiers a module names, in any import form. */
@@ -143,7 +165,9 @@ export function buildTestGraph(workspaces: Workspace[], options: GraphOptions): 
   const readers = new Set<string>();
 
   /** Repo-relative path of a resolved module, or undefined when it is not ours to track. */
-  const resolveFrom = (specifier: string, importer: string): string | undefined | null => {
+  const resolveFrom = (written: string, importer: string): string | undefined | null => {
+    // `./x.jxn?document` and `?server` say what to read from the file, not which file it is.
+    const specifier = written.replace(/(\.jxn)\?(?:document|server)$/, "$1");
     let resolved: string;
     try {
       resolved = Bun.resolveSync(specifier, dirname(join(root, importer)));
@@ -180,16 +204,17 @@ export function buildTestGraph(workspaces: Workspace[], options: GraphOptions): 
         continue;
       }
       graph.imports.set(node, new Set());
-      if (!CODE_FILE.test(node)) {
+      if (!CODE_FILE.test(node) && !node.endsWith(".jxn")) {
         continue;
       }
-      const source = readFileSync(join(root, node), "utf8");
-      if (FS_ACCESS.test(source)) {
+      const modules = modulesIn(readFileSync(join(root, node), "utf8"), node) ?? [];
+      if (modules.some((text) => FS_ACCESS.test(text))) {
         readers.add(node);
       }
       let specifiers: string[];
       try {
-        specifiers = specifiersOf(source, node);
+        const path = CODE_FILE.test(node) ? node : `${node}.ts`;
+        specifiers = modules.flatMap((text) => specifiersOf(text, path));
       } catch {
         // Unparseable: its importers still reach it, and a change to it still selects them.
         continue;

@@ -446,7 +446,7 @@ describe("canvas.setRepeaterRows", () => {
 
 describe("canvas.setSpecimenVariant", () => {
   /** A tab holding one of Studio's own surfaces, in Studio's own project. */
-  function withSurface(documentPath = "src/surfaces/statusbar.json"): Tab {
+  function withSurface(documentPath = "src/surfaces/statusbar.jxn"): Tab {
     resetStudioState({ projectConfig: { name: "Jx Studio", url: STUDIO_PROJECT_URL } });
     closeAllTabs();
     return openTab({ document: { tagName: "div" }, documentPath, id: "surface-tab" });

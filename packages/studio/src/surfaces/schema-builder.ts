@@ -9,7 +9,7 @@
  * already-classified rows.
  *
  * **The host belongs to the caller here, unlike every other leaf in this batch.** A registered
- * control is drawn into the empty `[part="control-host"]` that `surfaces/schema-form.json` already
+ * control is drawn into the empty `[part="control-host"]` that `surfaces/schema-form.jxn` already
  * announces for its field (`ui/schema-form.ts`'s `paintControl`), so there is a container to mount
  * into and no need for a `display: contents` wrapper of our own. That host is the whole reason this
  * conversion was possible: a document CLEARS the host it is given, and the form's own document
@@ -27,7 +27,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import builderDoc from "./schema-builder.json";
+import builderDoc from "./schema-builder.jxn?document";
 
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { DefsFieldView } from "./settings-defs";

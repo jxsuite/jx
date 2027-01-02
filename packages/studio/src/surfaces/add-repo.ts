@@ -34,7 +34,7 @@ import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { focusField } from "@jxsuite/ui/behaviors/textfield";
 import { whenReady } from "./dialog";
-import addRepoDoc from "./add-repo.json";
+import addRepoDoc from "./add-repo.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("add-repo", addRepoDoc);

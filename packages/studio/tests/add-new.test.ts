@@ -1,5 +1,5 @@
 /**
- * Add new end to end — `src/create/add-new-flow.ts` driving `src/surfaces/add-new.json` over the
+ * Add new end to end — `src/create/add-new-flow.ts` driving `src/surfaces/add-new.jxn` over the
  * in-memory platform (`specs/studio.md` §9.1.1).
  *
  * Everything is addressed by `part` and by the native controls inside the kit elements, because the

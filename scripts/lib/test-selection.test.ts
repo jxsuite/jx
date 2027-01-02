@@ -125,7 +125,7 @@ describe("DECLARED_READERS", () => {
   });
 
   test("the data file format-fixture reads runs studio whole when it changes", () => {
-    const picked = select("extensions/parser/src/Markdown.class.json");
+    const picked = select("extensions/parser/src/Markdown.class.jxn");
     expect(picked.get("packages/studio")?.mode).toBe("all");
   });
 });

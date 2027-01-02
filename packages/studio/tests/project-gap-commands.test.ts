@@ -326,7 +326,7 @@ describe("the Content home's state setters", () => {
 describe("project.new", () => {
   test("opens the wizard with no argument", async () => {
     void registry.run("project.new");
-    // The wizard is a mounted document in the dialog layer (`src/surfaces/new-project.json`).
+    // The wizard is a mounted document in the dialog layer (`src/surfaces/new-project.jxn`).
     await flush(3);
     expect(document.querySelector('#layer-dialog jx-dialog[part="new-project"]')).not.toBeNull();
   });

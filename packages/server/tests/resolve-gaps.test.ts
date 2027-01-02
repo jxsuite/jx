@@ -259,7 +259,7 @@ describe("handleResolve — gaps", () => {
     const tmpRoot = mkdtempSync(join(tmpdir(), "jx-resolve-gap-"));
     try {
       const res = await handleResolve(
-        resolveReq({ $prototype: "ContentEntry", $src: "@jxsuite/parser/ContentEntry.class.json" }),
+        resolveReq({ $prototype: "ContentEntry", $src: "@jxsuite/parser/ContentEntry.class.jxn" }),
         tmpRoot,
       );
       expect(res.status).toBe(400);

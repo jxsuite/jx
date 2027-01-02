@@ -326,7 +326,7 @@ type PlacedPanel = HTMLElement & { x: number; y: number };
 /** The popover's panel, with the kit's own placement props. */
 function placed(): PlacedPanel {
   /* SAFETY: the panel is the document's `jx-popover`, which declares `x` and `y` (numbers) as
-     public state the kit exposes as properties (ui/components/jx-popover.json). */
+     public state the kit exposes as properties (ui/components/jx-popover.jxn). */
   return panel() as PlacedPanel;
 }
 

@@ -6,8 +6,8 @@
  * - **One definition site.** Every button's label, icon, tooltip, chord and disabled state is read
  *   off a record; there is no second template for the no-project case, so the tests that used to
  *   assert `minimalToolbarTemplate`'s hardcoded `disabled` attributes are gone with it.
- * - **The pill is the address.** `◈ project › document › selection`, each segment opening the palette
- *   pre-scoped — the one place Studio now states which project is open.
+ * - **The pill is the address.** `◈ project › document › selection`, each segment opening the
+ *   palette pre-scoped — the one place Studio now states which project is open.
  * - **`runOpenInBrowser` reports what only the backend can answer**; the resolution itself is
  *   `browser-target.test.ts`.
  */
@@ -20,7 +20,7 @@ import {
   pointer,
   stubRect,
 } from "./harness";
-import commandbarDoc from "../src/surfaces/commandbar.json";
+import commandbarDoc from "../src/surfaces/commandbar.jxn?document";
 import { hintOf, printedOf } from "./kit-readers";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { notifyModule } from "./notify-mock";
@@ -171,7 +171,7 @@ interface IconElement extends HTMLElement {
 /** The first `jx-icon` inside `el`, or null when it renders none. */
 function iconIn(el: Element): IconElement | null {
   /* SAFETY: every `jx-icon` the bar renders is the kit element defined by
-     packages/ui/components/jx-icon.json, whose `name` (string) and `mirror` (boolean) state entries
+     packages/ui/components/jx-icon.jxn, whose `name` (string) and `mirror` (boolean) state entries
      are element properties. An icon that never upgraded reads them as undefined, which fails the
      glyph assertions below rather than passing them. */
   return el.querySelector("jx-icon") as IconElement | null;
@@ -618,7 +618,7 @@ describe("the Command Bar document hides words only for a command drawn icon-onl
   });
 
   test("every rule that hides a text or label part is scoped to data-fit=icon", () => {
-    for (const [selector, rule] of Object.entries(commandbarDoc.style)) {
+    for (const [selector, rule] of Object.entries(commandbarDoc.style ?? {})) {
       if (
         /\[part="(?:text|label)"\]/.test(selector) &&
         JSON.stringify(rule).includes('"display":"none"')
@@ -631,7 +631,7 @@ describe("the Command Bar document hides words only for a command drawn icon-onl
   });
 
   test("the pill is the only cluster that shrinks", () => {
-    const rules = new Map(Object.entries(commandbarDoc.style));
+    const rules = new Map(Object.entries(commandbarDoc.style ?? {}));
     for (const part of ["primary", "workspaces-group", "presence", "docks", "window-controls"]) {
       expect(JSON.stringify(rules.get(`& [part="${part}"]`))).toContain('"flexShrink":"0"');
     }
@@ -1150,7 +1150,7 @@ describe("window controls", () => {
 /*
  * The toolbar itself claims the whole bar as a drag handle (`root.classList`, above) so that
  * dragging blank space moves the window. Every interactive control inside it must therefore carry
- * its OWN no-drag signal in a form the ancestry rule can see — a literal class that shell-frame.json
+ * its OWN no-drag signal in a form the ancestry rule can see — a literal class that shell-frame.jxn
  * maps onto `-webkit-app-region`, not a style declared through the runtime's
  * `applyStyle`/`adoptedStyleSheets` path. Without it, a click anywhere in the bar falls through to
  * the toolbar's drag class and starts a window-move instead of firing the control's handler.

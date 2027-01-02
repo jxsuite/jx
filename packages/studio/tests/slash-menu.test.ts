@@ -1,7 +1,7 @@
 /**
  * The slash menu — the element-insertion list that hangs under the caret.
  *
- * It is a Jx document (`surfaces/slash-menu.json`) over the kit's `jx-popover`, `jx-listbox` and
+ * It is a Jx document (`surfaces/slash-menu.jxn`) over the kit's `jx-popover`, `jx-listbox` and
  * `jx-option`, so nothing here names a class or a Spectrum tag: a row is `[part="option"]` with
  * `role="option"`, and the active one is the one carrying `aria-selected="true"` — written by the
  * listbox from the single id the panel hands it. The panel deliberately does NOT take focus — the

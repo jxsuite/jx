@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * The CSS Variables editor, as a mounted document: the body of the Styles workspace's Variables
- * view (`surfaces/styles-variables.json` is its frame). The file keeps the `settings-` name it had
+ * view (`surfaces/styles-variables.jxn` is its frame). The file keeps the `settings-` name it had
  * while the editor was a Project Settings section.
  *
  * `settings/css-vars-editor.ts` is the flow — it reads the project's root style block, decides what
@@ -32,7 +32,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import cssVarsDoc from "./settings-css-vars.json";
+import cssVarsDoc from "./settings-css-vars.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { AriaBoolean, Shown } from "../ui/surface-states";
 import type { SwatchState } from "./styles-panel";

@@ -7,9 +7,9 @@
  * ever scaffolded under the Location the user chose.
  *
  * The gate is two ISLANDS now: the keyless Cloudflare offer and the key form are each a mounted
- * document of their own, placed into boxes `surfaces/new-project.json` renders empty. So the gate
- * is `[part="creds"]` with `[part="managed-connect"]` and `[part="ai-creds-form"]` inside it, and
- * it takes more turns to settle than the wizard around it does.
+ * document of their own, placed into boxes `surfaces/new-project.jxn` renders empty. So the gate is
+ * `[part="creds"]` with `[part="managed-connect"]` and `[part="ai-creds-form"]` inside it, and it
+ * takes more turns to settle than the wizard around it does.
  */
 import {
   clearSeededSettings,

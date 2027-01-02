@@ -10,21 +10,17 @@
   },
   "files": [
     "src/",
-    "dist",
     "jx-extension.json"
   ],
   "type": "module",
   "exports": {
-    ".": "./src/webdav.ts",
     "./jx-extension.json": "./jx-extension.json",
-    "./WebDAV.class.json": "./src/WebDAV.class.json"
+    "./WebDAV.class.jxn": "./src/WebDAV.class.jxn"
   },
   "publishConfig": {
     "provenance": true
   },
   "scripts": {
-    "prepare": "bun build src/webdav.ts --outdir=dist --format=esm --target=node",
-    "build": "bun run prepare",
     "test": "bun test --isolate",
     "test:coverage": "bun test --isolate --coverage",
     "upgrade": "bun update --latest && bun install"

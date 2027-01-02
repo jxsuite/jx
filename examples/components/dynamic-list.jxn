@@ -1,0 +1,207 @@
+/- kdl-version 2
+$schema "../document.schema.json"
+$id DynamicList
+
+dynamic-list {
+    state {
+        items {
+            $prototype LocalStorage
+            key jx-list-items
+            default Apples Bananas Cherries
+            description "List items — persisted transparently via the LocalStorage prototype"
+        }
+        newText type=string default=""
+        itemCount {
+            $expression {
+                operator +
+                target operator=+ target=(ref)"#/state/items/length" value=" "
+                value {
+                    operator ?:
+                    target operator="===" target=(ref)"#/state/items/length" value=1
+                    value item
+                    initial items
+                }
+            }
+        }
+        (fn)addItem $src="#client"
+        (fn)addKeydown $src="#client"
+        (fn)removeItem $src="#client"
+        (fn)saveEdit $src="#client"
+        (fn)editKeydown $src="#client"
+        (fn)updateText $src="#client"
+    }
+    style {
+        display block
+        fontFamily "system-ui, sans-serif"
+        background "#f8f9fa"
+        minHeight "100vh"
+        padding "2em"
+        margin "0"
+        boxSizing border-box
+    }
+    script type=module #"""
+        // Every change to state.items is persisted by the LocalStorage prototype: nothing here saves.
+
+        export function addItem(state) {
+          const text = state.newText.trim();
+          if (!text) {
+            return;
+          }
+          state.items.push(text);
+          state.newText = "";
+        }
+
+        export function addKeydown(state, event) {
+          if (event.key === "Enter") {
+            addItem(state);
+          }
+        }
+
+        export function removeItem(state) {
+          const index = state.$map?.index ?? -1;
+          if (index < 0) {
+            return;
+          }
+          state.items.splice(index, 1);
+        }
+
+        export function saveEdit(state, event) {
+          const index = state.$map?.index ?? -1;
+          if (index < 0) {
+            return;
+          }
+          const text = event.target.textContent.trim();
+          if (!text) {
+            event.target.textContent = state.$map?.item ?? "";
+            return;
+          }
+          state.items[index] = text;
+        }
+
+        export function editKeydown(state, event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            event.target.blur();
+          } else if (event.key === "Escape") {
+            event.target.textContent = state.$map?.item ?? "";
+            event.target.blur();
+          }
+        }
+
+        export function updateText(state, event) {
+          state.newText = event.target.value;
+        }
+        """#
+    div {
+        style maxWidth="520px" margin="0 auto"
+        div {
+            style {
+                display flex
+                alignItems baseline
+                justifyContent space-between
+                marginBottom "0.25em"
+            }
+            h2 "Dynamic List" {
+                style margin="0" color="#333"
+            }
+            span localStorage {
+                style {
+                    fontSize "0.7em"
+                    fontFamily "'Cascadia Code', 'Fira Code', monospace"
+                    padding "0.2em 0.55em"
+                    backgroundColor "#e8f5e9"
+                    color "#2e7d32"
+                    borderRadius "3px"
+                    border "1px solid #c8e6c9"
+                    fontWeight "600"
+                }
+            }
+        }
+        p "The items signal is a LocalStorage prototype — mutations (push, splice, index assignment) persist automatically with no save calls. Reload the page to confirm." {
+            style color="#6c757d" fontSize="0.875em" margin="0 0 1.25em" lineHeight="1.5"
+        }
+        div {
+            style display=flex gap="0.5em" marginBottom="0.75em"
+            input .value=(ref)"#/state/newText" oninput=(ref)"#/state/updateText" onkeydown=(ref)"#/state/addKeydown" type=text placeholder="Add a new item…" {
+                style {
+                    flex "1"
+                    padding "0.6em 0.75em"
+                    fontSize "1em"
+                    border "1.5px solid #ced4da"
+                    borderRadius "5px"
+                    outline none
+                    :focus borderColor="#007bff" boxShadow="0 0 0 2px rgba(0,123,255,0.15)"
+                }
+            }
+            button onclick=(ref)"#/state/addItem" Add {
+                style {
+                    padding "0.6em 1.25em"
+                    fontSize "1em"
+                    backgroundColor "#28a745"
+                    color white
+                    border none
+                    borderRadius "5px"
+                    cursor pointer
+                    :hover backgroundColor="#218838"
+                }
+            }
+        }
+        div {
+            style {
+                display flex
+                justifyContent space-between
+                alignItems center
+                marginBottom "0.75em"
+                fontSize "0.8125em"
+            }
+            span (ref)"#/state/itemCount" {
+                style color="#6c757d"
+            }
+            span "Click any item to edit · Enter to save · Esc to cancel" {
+                style color="#adb5bd" fontStyle=italic
+            }
+        }
+        ul {
+            style listStyle=none padding="0" margin="0"
+            $array items=(ref)"#/state/items" {
+                li {
+                    style {
+                        display flex
+                        alignItems center
+                        padding "0.1em 0.5em 0.1em 0.75em"
+                        margin "0.4em 0"
+                        backgroundColor white
+                        border "1px solid #dee2e6"
+                        borderRadius "5px"
+                        :hover borderColor="#adb5bd"
+                    }
+                    span .contentEditable="true" onblur=(ref)"#/state/saveEdit" onkeydown=(ref)"#/state/editKeydown" "${$map.item}" {
+                        style {
+                            flex "1"
+                            padding "0.55em 0.35em"
+                            color "#333"
+                            outline none
+                            borderRadius "3px"
+                            cursor text
+                            :focus background="#f0f7ff" boxShadow="0 0 0 2px rgba(0,123,255,0.2)"
+                        }
+                    }
+                    button onclick=(ref)"#/state/removeItem" × {
+                        style {
+                            marginLeft "0.5em"
+                            padding "0.25em 0.5em"
+                            fontSize "1em"
+                            lineHeight "1"
+                            backgroundColor transparent
+                            border "1px solid transparent"
+                            borderRadius "3px"
+                            color "#adb5bd"
+                            cursor pointer
+                            :hover borderColor="#dc3545" color="#dc3545"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

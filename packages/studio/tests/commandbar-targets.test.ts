@@ -8,9 +8,9 @@
  * host platform's own look.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import type { JsonValue } from "@jxsuite/schema/types";
+import { readDocument } from "./surface-files";
 
 const KIT_BUTTONS = new Set(["jx-button", "jx-action-button"]);
 
@@ -38,9 +38,8 @@ function buttons(node: JsonValue, inWindow = false): { size: JsonValue; inWindow
 }
 
 describe("the Command Bar's targets", () => {
-  const doc: JsonValue = JSON.parse(
-    readFileSync(new URL("../src/surfaces/commandbar.json", import.meta.url), "utf8"),
-  );
+  /* SAFETY: a document read from its file is JSON by construction. */
+  const doc = readDocument("commandbar") as JsonValue;
   const all = buttons(doc);
 
   test("every control outside the window controls draws md", () => {

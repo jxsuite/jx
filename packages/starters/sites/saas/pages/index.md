@@ -3,7 +3,7 @@ title: "Flowlark — Plan, ship, and scale in one place"
 state:
   testimonials:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: testimonials
     sort:
       field: order

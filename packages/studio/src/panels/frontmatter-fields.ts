@@ -11,7 +11,7 @@
  * what that control currently holds, and how to read the control's answer back into a frontmatter
  * value. It is a projection rather than a renderer, and that is the whole of why it lives here: the
  * surface that edits frontmatter is a Jx document (the Inspector's Page tab,
- * `src/surfaces/panel-page.json`), and a document draws its own markup. What it must not decide for
+ * `src/surfaces/panel-page.jxn`), and a document draws its own markup. What it must not decide for
  * itself is that a `$ref` field is a picker, that `"uri-reference"` is a media format, or that an
  * array is a comma-separated line — so it does not: it asks here and draws the answer. (The
  * Document Header card that once drew the same rows above the canvas is gone, studio.md §4.2.)

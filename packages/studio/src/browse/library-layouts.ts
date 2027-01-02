@@ -14,7 +14,7 @@ import { parseListLine } from "@jxsuite/schema/list-line";
  * preview, so an item costs one `<li>`), and each caps what it draws and SAYS what it left out. A
  * layout that silently truncated would be the same class of lie as "No files found".
  *
- * The markup itself is `surfaces/library-pane.json`. What is left here is what a document cannot
+ * The markup itself is `surfaces/library-pane.jxn`. What is left here is what a document cannot
  * express: how tall a row is, how many fit across, how many a group may draw, and what a file's
  * fields say once they are text.
  */

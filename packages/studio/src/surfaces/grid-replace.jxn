@@ -1,0 +1,76 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioGridReplace
+$description "Find and replace across the grid's text cells. Every replacement is buffered as ONE undo group and nothing is written until the grid is saved, which is what the confirmation says out loud."
+$props label="Find and replace" x=(ref)"#/state/x" y=(ref)"#/state/y"
+
+jx-popover part=replace-panel {
+    div part=body {
+        style {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-3)"
+            minWidth "260px"
+            fontFamily "var(--jx-font-sans)"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg)"
+            "& [part=\"title\"]" fontWeight="600" fontSize="var(--jx-text-sm)" margin="0"
+            "& [part=\"actions\"]" display=flex justifyContent=flex-end gap="var(--jx-space-2)"
+        }
+        p part=title "Find & Replace"
+        jx-textfield part=find {
+            $props size=sm label=Find placeholder=Find… value=(ref)"#/state/find"
+            (fn)oninput {
+                - {
+                    operator call
+                    target (ref)"#/state/setFind"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+        jx-textfield part=replace {
+            $props {
+                size sm
+                label "Replace with"
+                placeholder "Replace with…"
+                value (ref)"#/state/replace"
+            }
+            (fn)oninput {
+                - {
+                    operator call
+                    target (ref)"#/state/setReplace"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+        div part=actions {
+            jx-button part=cancel {
+                $props variant=secondary size=sm
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/cancel"
+                        (array)value
+                    }
+                }
+                span Cancel
+            }
+            jx-button part=replace-all {
+                $props variant=accent size=sm
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/replaceAll"
+                        (array)value
+                    }
+                }
+                span "Replace All"
+            }
+        }
+    }
+}

@@ -2458,7 +2458,7 @@ export class ContentStore extends Map<string, ContentLoaderEntry[]> implements C
 // ─── The Content project-section class ───────────────────────────────────────
 
 /**
- * `Content` — the parser extension's project-section class (Content.class.json). Owns the
+ * `Content` — the parser extension's project-section class (Content.class.jxn). Owns the
  * project.json `content` section: `projectData` loads it into `_project.content`, `resolvePaths`
  * expands `$paths` values carrying the `contentType` discriminator.
  */

@@ -6,7 +6,7 @@
  * become chips), assistant messages render sanitized markdown plus tool-call chips, tool messages
  * surface failures only, the streaming tail renders as plain text with a cursor (markdown parses
  * once on finalize), and chat errors get a danger row with recovery advice and a Retry. **None of
- * that is markup here any more** — `surfaces/ai-chat.json` draws it and this module decides what it
+ * that is markup here any more** — `surfaces/ai-chat.jxn` draws it and this module decides what it
  * says, which is the same split the file always had with a document on the other side of it instead
  * of a lit template.
  *

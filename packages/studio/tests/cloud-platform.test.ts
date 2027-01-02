@@ -1875,7 +1875,7 @@ describe("formats (session backend registry)", () => {
 describe("class resolution", () => {
   const COLLECTION: JsonObject = {
     $prototype: "ContentCollection",
-    $src: "@jxsuite/parser/ContentCollection.class.json",
+    $src: "@jxsuite/parser/ContentCollection.class.jxn",
     contentType: "project",
     limit: 6,
     sort: [{ field: "date", order: "desc" }],
@@ -1964,7 +1964,7 @@ describe("class resolution", () => {
     const base = "https://studio.example/pages/index.json";
     expect(
       await p.fetchPluginSchema(
-        "@jxsuite/parser/ContentCollection.class.json",
+        "@jxsuite/parser/ContentCollection.class.jxn",
         "ContentCollection",
         base,
       ),
@@ -1974,7 +1974,7 @@ describe("class resolution", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       base,
       prototype: "ContentCollection",
-      src: "@jxsuite/parser/ContentCollection.class.json",
+      src: "@jxsuite/parser/ContentCollection.class.jxn",
     });
     expect(calls[0]?.init?.method).toBeUndefined();
     expect(calls[0]?.init?.credentials).toBe("include");

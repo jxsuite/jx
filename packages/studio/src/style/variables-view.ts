@@ -7,8 +7,8 @@
  * and Code (`source`), so the pane's Editor control switches between the three over one document,
  * one history and one dirty flag. What it draws is the CSS Variables editor that used to be a
  * Project Settings section (`settings/css-vars-editor.ts`), unchanged, inside a frame of its own
- * (`surfaces/styles-variables.json`) that says what a variable is, when an edit reaches the file
- * and where colour schemes are declared.
+ * (`surfaces/styles-variables.jxn`) that says what a variable is, when an edit reaches the file and
+ * where colour schemes are declared.
  *
  * **Saving is stated, not implied.** The editor commits every edit through the configuration
  * chokepoint as it is made (`updateSiteConfig` → `commitProjectConfig`), which writes the whole

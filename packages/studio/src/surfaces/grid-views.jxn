@@ -1,0 +1,231 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioGridViews
+$description "The grid's View panel: the saved views, and the four facets one of them is made of — columns, sort, grouping, and the filter the toolbar box holds. ONE control rather than four, because the chrome budget caps what may stand in a toolbar (studio-ui-guidelines.md §12.2) and these four are only ever adjusted together. There is no Apply button: every edit writes the working layout and applies immediately, so the panel is never showing something the grid is not already doing."
+$props label="Grid view" x=(ref)"#/state/x" y=(ref)"#/state/y"
+
+jx-popover part=views-panel {
+    div part=body {
+        style {
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-3)"
+            minWidth "280px"
+            fontFamily "var(--jx-font-sans)"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg)"
+            maxHeight "60vh"
+            overflowY auto
+            "& [part=\"title\"]" fontWeight="600" fontSize="var(--jx-text-sm)" margin="0"
+            "& [part=\"empty\"]" margin="0" color="var(--fg-dim)" fontSize="var(--jx-text-xs)"
+            "& [part=\"views\"]" display=flex flexDirection=column gap="2px"
+            "& [part=\"view-row\"]" display=flex alignItems=center gap="var(--jx-space-1)"
+            "& [part=\"view-name\"]" {
+                flex "1"
+                textAlign left
+                background none
+                border none
+                color "var(--fg)"
+                font inherit
+                padding "3px 6px"
+                borderRadius "var(--jx-radius-sm)"
+                cursor pointer
+            }
+            "& [part=\"view-name\"]:hover" background="var(--bg-hover)"
+            "& [part=\"view-name\"][data-active=\"true\"]" {
+                fontWeight "600"
+                background "var(--bg-selected)"
+            }
+            "& [part=\"view-name\"]:focus-visible" {
+                outline "var(--jx-focus-ring)"
+                outlineOffset "-2px"
+            }
+            "& [part=\"actions\"]" display=flex gap="var(--jx-space-2)"
+            "& [part=\"column-row\"]" display=flex alignItems=center gap="var(--jx-space-1)"
+            "& [part=\"column-row\"] > [part=\"column\"]" flex="1"
+            "& [part=\"columns\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        }
+        p part=title "Saved views"
+        div part=views-slot role=none $switch=(ref)"#/state/viewsState" {
+            style display=contents
+            .cases {
+                empty {
+                    p part=empty "A saved view keeps this arrangement under a name. Arrange the columns, sort or grouping, then save it."
+                }
+                listed {
+                    div part=views {
+                        $array items=(ref)"#/state/views" key=(ref)"$map/item/key" {
+                            div $description="One saved view: its name applies it, and the cross beside it asks before forgetting it. `$map/item` is the view, so the row hands its own name back rather than an index." part=view-row data-view="${$map.item.name}" {
+                                button part=view-name type=button data-active="${$map.item.active}" aria-current="${$map.item.current}" "${$map.item.name}" {
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/applyView"
+                                            value {
+                                                - (ref)"$map/item/name"
+                                            }
+                                        }
+                                    }
+                                }
+                                jx-action-button part=view-delete {
+                                    $props {
+                                        size sm
+                                        quiet #true
+                                        icon x
+                                        label "${$map.item.deleteLabel}"
+                                        hint "Delete this view"
+                                    }
+                                    (fn)onclick {
+                                        - {
+                                            operator call
+                                            target (ref)"#/state/deleteView"
+                                            value {
+                                                - (ref)"$map/item/name"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=actions {
+            jx-button part=save-view {
+                $props variant=accent size=sm
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/saveView"
+                        (array)value
+                    }
+                }
+                span "${state.saveLabel}"
+            }
+            jx-button part=reset {
+                $props {
+                    variant secondary
+                    size sm
+                    label "Forget this grid's saved columns, sort, grouping and filter. Named views are kept."
+                }
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/reset"
+                        (array)value
+                    }
+                }
+                span Reset
+            }
+        }
+        p part=title data-title=columns "Columns, left to right"
+        div part=columns {
+            $array items=(ref)"#/state/columns" key=(ref)"$map/item/field" {
+                div $description="One column, in the table's own order. The row is the checkbox that shows or hides it and the two buttons that move it a place, which are SC 2.5.7's route without a drag for the header drag Tabulator offers. A button at an end is disabled with the reason in its hint, never absent (studio-ui-guidelines.md §10)." part=column-row {
+                    jx-checkbox $description="One column's visibility. The title is SLOTTED rather than passed as `label`: an empty `label` removes the aria-label, so the wrapping label's own text names the box instead of naming it twice — and the reader can see which column the box is for." part=column data-field="${$map.item.field}" {
+                        $props size=sm checked=(ref)"$map/item/visible"
+                        (fn)onchange {
+                            - {
+                                operator call
+                                target (ref)"#/state/toggleColumn"
+                                value (ref)"$map/item/field" (ref)"event#/target/checked"
+                            }
+                        }
+                        span "${$map.item.title}"
+                    }
+                    jx-action-button part=column-up data-field="${$map.item.field}" {
+                        $props {
+                            size sm
+                            quiet #true
+                            icon arrow-up
+                            label (ref)"$map/item/upLabel"
+                            disabled (ref)"$map/item/upDisabled"
+                            hint (ref)"$map/item/upHint"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/moveColumn"
+                                value (ref)"$map/item/field" -1
+                            }
+                        }
+                    }
+                    jx-action-button part=column-down data-field="${$map.item.field}" {
+                        $props {
+                            size sm
+                            quiet #true
+                            icon arrow-down
+                            label (ref)"$map/item/downLabel"
+                            disabled (ref)"$map/item/downDisabled"
+                            hint (ref)"$map/item/downHint"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/moveColumn"
+                                value (ref)"$map/item/field" 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        p part=title data-title=sort Sort
+        jx-select part=sort-field {
+            $props {
+                label "Sort by"
+                size sm
+                options (ref)"#/state/fieldOptions"
+                value (ref)"#/state/sortField"
+            }
+            (fn)onchange {
+                - {
+                    operator call
+                    target (ref)"#/state/setSortField"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+        jx-select part=sort-dir {
+            $props {
+                label "Sort direction"
+                size sm
+                disabled (ref)"#/state/sortDirDisabled"
+                help (ref)"#/state/sortDirHelp"
+                options (ref)"#/state/dirOptions"
+                value (ref)"#/state/sortDir"
+            }
+            (fn)onchange {
+                - {
+                    operator call
+                    target (ref)"#/state/setSortDir"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+        p part=title data-title=group "Group by"
+        jx-select part=group-field {
+            $props {
+                label "Group by"
+                size sm
+                options (ref)"#/state/groupOptions"
+                value (ref)"#/state/groupField"
+            }
+            (fn)onchange {
+                - {
+                    operator call
+                    target (ref)"#/state/setGroup"
+                    value {
+                        - (ref)"event#/target/value"
+                    }
+                }
+            }
+        }
+    }
+}

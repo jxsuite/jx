@@ -40,8 +40,8 @@ beforeAll(() => {
   initLayers();
 });
 
-/* Both surfaces are documents now — `surfaces/data-actions.json` for the row and
-   `surfaces/push-plan.json` inside `ui/layers.ts`'s own confirm dialog for the plan — so nothing
+/* Both surfaces are documents now — `surfaces/data-actions.jxn` for the row and
+   `surfaces/push-plan.jxn` inside `ui/layers.ts`'s own confirm dialog for the plan — so nothing
    here names a class. The dialog is addressed as `jx-dialog` and answered with the `confirm` /
    `cancel` events every flow over it dispatches; whether it offers an Apply at all is the
    `confirm-label` button, which is not drawn when there is nothing to apply. The harness's

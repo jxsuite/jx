@@ -3,7 +3,7 @@ title: "Meridian Advisory — Tax, assurance & CFO counsel for growing companies
 state:
   latest:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: insights
     sort:
       field: order

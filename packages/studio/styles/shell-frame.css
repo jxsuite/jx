@@ -1,5 +1,5 @@
 /* GENERATED FILE — do not edit.
-   Source: styles/shell-frame.json. Regenerate with `bun run styles:sync`.
+   Source: styles/shell-frame.jxn. Regenerate with `bun run styles:sync`.
 
    The application FRAME: the #app grid, the cells every surface mounts into, the resize handles
    and edges, the collapsed-dock variants, and the four overlay layers.
@@ -244,9 +244,9 @@
 #app[data-tabs-hidden] #pane-grid [data-pane-id] > [part="strip"]:not(:has([part="derivation"])) {
   display: none;
 }
-/* ⑫ Status bar Four fields in the shell's own level order, separated by a rule rather than by a
-   run of "|" characters: the boundary between PROJECT, DOCUMENT, SELECTION and the focused pane's
-   ZOOM is structural, and the eye should be able to find it without reading. */
+/* Status bar. Four fields in the shell's own level order, separated by a rule rather than by a run
+   of "|" characters: the boundary between PROJECT, DOCUMENT, SELECTION and the focused pane's ZOOM
+   is structural, and the eye should be able to find it without reading. */
 #statusbar {
   grid-row: 4;
   grid-column: 1 / -1;

@@ -115,6 +115,12 @@ describe("buildTestGraph", () => {
       'import data from "../src/data.json";\nconsole.log(data, await import("../src/lazy"));',
     "packages/a/tests/reader.test.ts": 'import { read } from "./helper";\nconsole.log(read);',
     "packages/a/tests/broken.test.ts": 'import { y } from "../src/gone-importer";\nconsole.log(y);',
+    "packages/a/src/card.jxn":
+      '/- kdl-version 2\ndiv {\n    script type=module #"""\n        import { alone } from "./scripted.ts";\n        export const card = alone;\n        """#\n}\n',
+    "packages/a/src/scripted.ts": "export const alone = 1;",
+    "packages/a/src/broken.jxn": "{",
+    "packages/a/tests/card.test.ts":
+      'import doc from "../src/card.jxn?document";\nimport broken from "../src/broken.jxn";\nconsole.log(doc, broken);',
     "packages/a/node_modules/dep/index.test.ts": "export {};",
     "packages/b/tests/cross.test.ts":
       'import { leaf } from "../../a/src/leaf";\nconsole.log(leaf);',
@@ -125,10 +131,17 @@ describe("buildTestGraph", () => {
   test("collects the files bun test would, and nothing under node_modules", () => {
     expect(testFilesOf(root, "packages/a")).toEqual([
       "packages/a/tests/broken.test.ts",
+      "packages/a/tests/card.test.ts",
       "packages/a/tests/lazy.test.ts",
       "packages/a/tests/mid.test.ts",
       "packages/a/tests/reader.test.ts",
     ]);
+  });
+
+  test("a document is reached by its query, and so is what its script imports", () => {
+    expect(reach("packages/a/src/card.jxn")).toEqual(["packages/a/tests/card.test.ts"]);
+    expect(reach("packages/a/src/scripted.ts")).toEqual(["packages/a/tests/card.test.ts"]);
+    expect(reach("packages/a/src/broken.jxn")).toEqual(["packages/a/tests/card.test.ts"]);
   });
 
   test("a change reaches a test through any number of imports, across workspaces", () => {

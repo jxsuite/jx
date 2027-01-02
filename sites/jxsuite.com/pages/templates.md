@@ -1,5 +1,5 @@
 ---
-title: "Starter templates for Jx Studio"
+title: Starter templates for Jx Studio
 $head:
   - tagName: meta
     attributes:
@@ -8,21 +8,21 @@ $head:
   - tagName: meta
     attributes:
       property: og:title
-      content: "Jx Studio starter templates"
+      content: Jx Studio starter templates
   - tagName: meta
     attributes:
       property: og:description
-      content: "Thirteen finished starter sites, in plain JSON, Jx Notation and Markdown you own."
+      content: Thirteen finished starter sites, in plain JSON, Jx Notation and Markdown you own.
   - tagName: meta
     attributes:
       property: og:type
       content: website
 $elements:
-  - $ref: ../components/cta-button.json
-  - $ref: ../components/page-hero.json
-  - $ref: ../components/site-section.json
-  - $ref: ../components/starter-card.json
-  - $ref: ../components/site-close.json
+  - $ref: ../components/cta-button.jxn
+  - $ref: ../components/page-hero.jxn
+  - $ref: ../components/site-section.jxn
+  - $ref: ../components/starter-card.jxn
+  - $ref: ../components/site-close.jxn
 ---
 
 :::page-hero{props.heading="Thirteen starter sites for Jx Studio" props.lead="Each one is a finished site for a kind of business. Pick one in Studio's New Project dialog, or clone it from the command line. Every file is plain JSON and Markdown."}
@@ -31,8 +31,8 @@ $elements:
 ::cta-button{props.href="/download" props.label="Download Studio" props.variant="secondary"}
 :::
 
-:::::site-section{id="gallery" props.ground="alt" props.heading="Starters by kind of business" props.lead=""}
-::::div{style.display="grid" style.gridTemplateColumns="repeat(auto-fill, minmax(min(320px, 100%), 1fr))" style.gap="1.5rem"}
+::::site-section{#gallery props.ground="alt" props.heading="Starters by kind of business" props.lead}
+:::div{style.display="grid" style.gridTemplateColumns="repeat(auto-fill, minmax(min(320px, 100%), 1fr))" style.gap="1.5rem"}
 ::starter-card{props.name="Bistro & Café" props.industry="Restaurant & Food" props.tagline="A menu-driven site for a restaurant, café, or bakery." props.image="/starters/restaurant.jpg" props.accent="#b45309" props.slug="restaurant"}
 
 ::starter-card{props.name="Summit Heating & Cooling" props.industry="Home Services & Trades" props.tagline="Reliable HVAC repair and installation, backed by 24/7 service." props.image="/starters/home-services.jpg" props.accent="#ea580c" props.slug="home-services"}
@@ -58,7 +58,7 @@ $elements:
 ::starter-card{props.name="Flowlark" props.industry="SaaS & Product" props.tagline="Plan, ship, and scale in one place." props.image="/starters/saas.jpg" props.accent="#6366f1" props.slug="saas"}
 
 ::starter-card{props.name="Atrium" props.industry="Museum & Culture" props.tagline="A city museum in three languages, from one set of pages." props.image="/starters/museum.jpg" props.accent="#2438c8" props.slug="museum"}
+:::
 ::::
-:::::
 
 ::site-close{props.heading="Open a starter and make it yours" props.text="Choose one in the New Project dialog, then change the words, the pictures and the colors. Jx Cloud is free for 30 days and the desktop app is free."}

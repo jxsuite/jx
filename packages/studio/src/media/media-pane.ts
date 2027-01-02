@@ -20,7 +20,7 @@
  * the file tree's, and a second set of buttons for them here would be a second place to keep them
  * right.
  *
- * **This module is the flow; `surfaces/media-pane.json` is the markup.** Everything below decides
+ * **This module is the flow; `surfaces/media-pane.jxn` is the markup.** Everything below decides
  * something — which pane holds which tab, which of the six stages a file belongs in, when the
  * metadata and the reference count are asked for, what a copy writes and what a row opens — and
  * hands the surface a projection with no decisions left in it.

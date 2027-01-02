@@ -133,7 +133,7 @@ describe("navigator/panel:<id>", () => {
 
       const region = resolveRegion(`navigator/panel:${panel}`);
       expect(region).not.toBeNull();
-      // The Navigator's box is a document (`surfaces/navigator-dock.json`), so it emits no class;
+      // The Navigator's box is a document (`surfaces/navigator-dock.jxn`), so it emits no class;
       // The part is what the region is stamped on and what a rule can key.
       expect(region!.getAttribute("part")).toBe("panel-body");
       expect(navigatorHost().contains(region)).toBe(true);

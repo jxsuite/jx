@@ -132,7 +132,7 @@ const { html, render: litRender } = await import("lit-html");
 /**
  * The container the Logic tab draws for Monaco.
  *
- * `surfaces/logic-workspace.json` renders `[part="code-host"]` and nothing inside it — the island
+ * `surfaces/logic-workspace.jxn` renders `[part="code-host"]` and nothing inside it — the island
  * contract of studio-ui-guidelines.md §9.4 — so this stands in for the one node of that document
  * this module is answerable for, painted with lit because these tests exercise the repaint.
  */

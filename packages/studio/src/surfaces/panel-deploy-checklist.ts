@@ -5,7 +5,7 @@
  * This is the adapter. `publish/deploy-checklist.ts` keeps the chain — what a prerequisite IS,
  * which link is forged, which is merely unasked, and which command forges the next one — and hands
  * this module a projection plus the one thing a click can ask for. The document
- * (`surfaces/panel-deploy-checklist.json`) renders that and decides nothing.
+ * (`surfaces/panel-deploy-checklist.jxn`) renders that and decides nothing.
  *
  * **The projection is flattened on the checklist's side**, for the reason
  * `surfaces/panel-problems.ts` gives: a document's only conditional is `$switch` over a value, so
@@ -29,7 +29,7 @@
 
 import { effect, effectScope, reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import checklistDoc from "./panel-deploy-checklist.json";
+import checklistDoc from "./panel-deploy-checklist.jxn?document";
 import type { EffectScope } from "@vue/reactivity";
 import type { SurfaceHandle } from "../ui/surface";
 

@@ -3,7 +3,7 @@ title: "Services — Summit Heating & Cooling"
 state:
   services:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: services
     sort:
       field: order

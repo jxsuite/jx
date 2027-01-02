@@ -1,8 +1,6 @@
 import "./with-dom.ts";
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
 import { buildStyleRules } from "@jxsuite/runtime/css";
 import { findA11yDefects } from "@jxsuite/schema/a11y";
@@ -19,6 +17,7 @@ import {
 } from "../src/behaviors/action-group.ts";
 import { documents, INVOKER_TAGS, POPOVER_TAGS } from "../src/documents.ts";
 import { registerUi } from "../src/index.ts";
+import { stylebookPage } from "./stylebook-page.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -56,11 +55,9 @@ const sheet = (): string[] => {
 
 /** The stylebook page for this element, read off disk and checked to be a document object. */
 function readPage(): JxElement {
-  const parsed: unknown = JSON.parse(
-    readFileSync(resolve(import.meta.dir, "../stylebook/jx-action-group.json"), "utf8"),
-  );
+  const parsed: unknown = stylebookPage("jx-action-group");
   if (!isNodeObject(parsed)) {
-    throw new TypeError("stylebook/jx-action-group.json is not a document object");
+    throw new TypeError("stylebook/jx-action-group.jxn is not a document object");
   }
   return parsed;
 }

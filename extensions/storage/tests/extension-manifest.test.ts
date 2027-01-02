@@ -6,9 +6,11 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
 import type { ExtensionManifest } from "@jxsuite/schema/extension-registry";
+import { classDefFrom } from "@jxsuite/schema/format-registry";
 import type { ClassDefLike } from "@jxsuite/schema/format-registry";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { Storage } from "../src/storage.ts";
+import { Storage } from "../src/Storage.class.jxn";
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(import.meta.dir, "..");
@@ -18,7 +20,9 @@ const read = <T>(path: string) => JSON.parse(readFileSync(resolve(ROOT, path), "
 const ajv = () => new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
 
 const manifest = read<ExtensionManifest>("jx-extension.json");
-const descriptor = read<ClassDefLike>("src/Storage.class.json");
+const CLASS_FILE = "src/Storage.class.jxn";
+const classText = readFileSync(resolve(ROOT, CLASS_FILE), "utf8");
+const descriptor: ClassDefLike = classDefFrom(parseClassFile(classText, CLASS_FILE));
 
 test("the manifest is valid and names files the package exports", () => {
   const validate = ajv().compile(
@@ -31,8 +35,8 @@ test("the manifest is valid and names files the package exports", () => {
     expect(existsSync(resolve(ROOT, path))).toBe(true);
   }
   expect(Object.values(manifest.classes!)).toEqual([
-    pkg.exports["./Storage.class.json"]!,
-    pkg.exports["./MediaFolders.class.json"]!,
+    pkg.exports["./Storage.class.jxn"]!,
+    pkg.exports["./MediaFolders.class.jxn"]!,
   ]);
   expect(manifest.schemas!.project).toBe(pkg.exports["./schemas/project.fragment.schema.json"]);
 });

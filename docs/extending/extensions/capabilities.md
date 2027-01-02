@@ -10,9 +10,9 @@ spec:
 code:
   - packages/schema/src/asset-paths.ts
   - packages/compiler/src/site/asset-mounts.ts
-  - extensions/parser/src/Content.class.json
-  - extensions/parser/src/Markdown.class.json
-  - extensions/connector/src/TableQuery.class.json
+  - extensions/parser/src/Content.class.jxn
+  - extensions/parser/src/Markdown.class.jxn
+  - extensions/connector/src/TableQuery.class.jxn
   - packages/compiler/src/site/prototype-resolver.ts
 ---
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { storeConformance } from "@jxsuite/storage/conformance";
 import { StoreError } from "@jxsuite/storage/provider";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { Drive } from "../src/drive.ts";
+import { Drive } from "../src/Drive.class.jxn";
 import { FOLDER } from "../src/client.ts";
 import { EMAIL, FakeDrive, KEY_FILE, refusal } from "./fake-drive.ts";
 import type { FakeOptions } from "./fake-drive.ts";

@@ -2,9 +2,9 @@
 /**
  * Media Picker — the project's media, and the compact surfaces that offer them.
  *
- * The FIELD (`surfaces/media-field.json`) is a control a row draws: a thumbnail of what the value
+ * The FIELD (`surfaces/media-field.jxn`) is a control a row draws: a thumbnail of what the value
  * names, the value itself, an Upload button that adds a new file to the project and assigns it, and
- * a Browse button. The BROWSER (`surfaces/media-browser.json`) is the compact panel Browse opens: a
+ * a Browse button. The BROWSER (`surfaces/media-browser.jxn`) is the compact panel Browse opens: a
  * search box over the project's media, with thumbnail previews for images, and a last row, **Browse
  * all media…**, that opens the Media workspace's own surface in a dialog in pick mode
  * (`media/media-library.ts`, studio.md §9.3). One picker, two sizes.

@@ -449,7 +449,7 @@ describe("every project-level panel renders with no document open", () => {
     // Each pass asserts WHICH body it drew, so "renders three times without throwing" cannot
     // Quietly become "renders the same placeholder three times without throwing".
     const settled = await paint();
-    // Addressed by role, because Files is a document too (`surfaces/files-panel.json`).
+    // Addressed by role, because Files is a document too (`surfaces/files-panel.jxn`).
     expect(settled.get("files")?.querySelector('[role="tree"]')).not.toBeNull();
 
     // And it draws again, with no document, which is the corollary under test.

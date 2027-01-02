@@ -1,0 +1,1061 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioLibraryPane
+$description "The Content home (studio.md §22.5): one collection, browsed, as a Jx document over the kit. The adapter (`browse/library-pane.ts`) keeps every decision — which collection is shown, which of its files the filter kept, which of them the window renders, where the collection is published, and what a row's context menu offers — and hands this document one projection: a discriminant naming which of eight things to draw, the view switch already marked, a header line that is one of four states, and rows that are already strings. Nothing here asks what a file is, how big the viewport is, or whether the scan finished. The eight cases of `view` are the four honest empty states the Manage view collapsed into “No files found” — a scan still running, a scan that could not finish, a collection with nothing in it, and a filter that matched nothing — followed by the four views, so “what is on screen” has exactly one source. A card's live preview is an ISLAND: the document renders `doc-preview` and nothing inside it, and the adapter fills it through `onNodeCreated` when the card comes into view."
+
+div part=library data-jx-region="${state.region}" {
+    style {
+        $description "What the fifty-two `.library*` rules in `styles/overlays.css` said, keyed on `part` and re-pointed at the studio token layer. Every one of them was this surface's alone, so the block goes with the conversion rather than being copied. Three sets of names could not come with the declarations. Ten `var(--spectrum-font-size-50 | -75, …)` reads are the kit's `--jx-text-sm` and `--jx-text-md`, which are the same 11px and 12px: a `--spectrum-*` name is declared by `<sp-theme>` and by nothing else in this package, and `styles/spectrum.css` is deleted whole with the last Spectrum component, so a document that reads one is a document whose colours change when a component it does not use is removed. `--spectrum-gray-100` and `--spectrum-gray-200` are the studio's own `--bg-input` and `--hover-bg`; `--spectrum-blue-600` — the card's hover border and the drop outline — is `--accent`, which is what a Spectrum blue was standing in for; and `--spectrum-orange-100`, the incomplete-scan banner's ground, is mixed from `--warning` so the banner follows the chrome theme instead of being a dark-only hex. Nine names that were handles rather than styling stop being names at all: `.library-grid-cards`, `.library-grid-media`, `.library-day-undated`, `.library-drop-active`, `.library-upload-input` and the four `data-field` widths are `data-` attributes on a part here, because a part is the handle now."
+        display flex
+        flexDirection column
+        width "100%"
+        height "100%"
+        overflow hidden
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--fg)"
+        "& [part=\"banner-slot\"], & [part=\"locale-slot\"], & [part=\"filter-slot\"], & [part=\"fields-slot\"], & [part=\"select-toggle-slot\"], & [part=\"new-slot\"], & [part=\"page-slot\"], & [part=\"view-slot\"], & [part=\"art-slot\"], & [part=\"note-slot\"], & [part=\"truncated-slot\"]" {
+            $description "A `$switch` renders its own container, and none of these six is a box: each stands exactly where its case does, so the case's own rule is the only one that lays anything out."
+            display contents
+        }
+        "& [part=\"head\"]" {
+            $description "The collection's title over its toolbar: the Content-Collection and Content-Pages boards' heading row. It does not scroll with the list."
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+            padding "var(--jx-space-4) var(--jx-space-5) var(--jx-space-3)"
+            background "var(--bg-panel)"
+            borderBottom "1px solid var(--border)"
+            flexShrink "0"
+        }
+        "& [part=\"heading\"]" display=flex flexDirection=column gap="var(--jx-space-1)"
+        "& [part=\"title\"]" {
+            margin "0"
+            fontSize "var(--jx-text-lg)"
+            fontWeight "600"
+            color "var(--fg)"
+        }
+        "& [part=\"subtitle\"]" margin="0" fontSize="var(--jx-text-md)" color="var(--fg-dim)"
+        "& [part=\"subtitle\"]:empty" {
+            $description "Only Pages carries a line under its title; a collection's own line is the header bar below the toolbar."
+            display none
+        }
+        "& [part=\"toolbar\"]" {
+            $description "It wraps rather than scrolls: the view switch, the search, the language facet, Fields and New are all equally reachable, and a toolbar that hid half of them behind an overflow would put the collection's own state somewhere the reader has to go looking for it."
+            display flex
+            alignItems center
+            gap "var(--jx-space-3)"
+            padding "0"
+            flexShrink "0"
+            flexWrap wrap
+        }
+        "& [part=\"search\"]" width="220px"
+        "& [part=\"locale\"]" {
+            $description "Narrow on purpose: it holds one language name, and the toolbar wraps before it grows."
+            width "160px"
+        }
+        "& [part=\"filter\"]" {
+            $description "Narrow like the language facet: it holds one value of one field."
+            width "160px"
+        }
+        "& [part=\"spacer\"]" flex="1"
+        "& [part=\"layouts\"]" flexShrink="0"
+        "& [part=\"banner\"]" {
+            $description "The banner an INCOMPLETE listing carries. The Problem in the dock is the durable record; this is the same fact on the surface it is about, because a reader looking at a short list needs to know it is short for a reason without going anywhere to find out."
+            display flex
+            alignItems center
+            justifyContent space-between
+            gap "var(--jx-space-4)"
+            padding "var(--jx-space-3) var(--jx-space-5)"
+            background "color-mix(in srgb, var(--warning) 18%, var(--bg-panel))"
+            borderBottom "1px solid var(--border)"
+            color "var(--fg)"
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"body\"]" flex="1" minHeight="0" overflow=auto position=relative
+        "& [part=\"empty\"]" {
+            padding "48px var(--jx-space-6)"
+            textAlign center
+            color "var(--fg-dim)"
+            display flex
+            flexDirection column
+            alignItems center
+            gap "var(--jx-space-3)"
+        }
+        "& [part=\"empty\"] p" margin="0"
+        "& [part=\"empty-detail\"]" fontSize="var(--jx-text-md)" color="var(--fg-dim)"
+        "& [part=\"truncated\"]" {
+            $description "What a capped layout did not draw, stated. A grouped list cannot window — a window over one either breaks the groups or needs variable-height measurement — so Calendar and Board cap instead, and a layout that truncated in silence would be the same class of lie as “No files found”."
+            margin "var(--jx-space-3) 0 0"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"grid\"]" {
+            $description "Cards and Media, the two windowed grids. The item sizes here are the ones `library-layouts.ts`'s LAYOUT_METRICS counts rows in; change one and change both."
+            display grid
+            gap "var(--jx-space-4)"
+            padding "var(--jx-space-4) var(--jx-space-5)"
+            alignItems start
+        }
+        "& [part=\"grid\"][data-layout=\"cards\"]" {
+            gridTemplateColumns "repeat(auto-fill, minmax(188px, 1fr))"
+        }
+        "& [part=\"card\"], & [part=\"tile\"]" {
+            cursor pointer
+            overflow hidden
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            background "var(--bg-panel)"
+        }
+        "& [part=\"card\"]:hover, & [part=\"tile\"]:hover" borderColor="var(--accent)"
+        "& [part=\"card-art\"], & [part=\"tile-art\"]" {
+            aspectRatio "4 / 3"
+            display flex
+            alignItems center
+            justifyContent center
+            overflow hidden
+            background "var(--bg-input)"
+            pointerEvents none
+        }
+        "& [part=\"file-glyph\"]" --jx-icon-size="32px" color="var(--fg-dim)"
+        "& [part=\"doc-preview\"]" {
+            $description "The island. The document renders this box and nothing inside it; the adapter mounts the preview realm's render of the file into a shadow root inside the island's own when the card comes into view (`mountPreview` in `browse/preview-root.ts`, which keeps the document's ids out of Studio's and bounds the render to the island, studio.md §9.1.2; the zoom and the `overflow` bound nothing, since a `position: fixed` element is placed against neither). It declares no surface on `::part(preview)`, so a page's own background shows, as it does on the page, and the zoom is what makes a page-sized document readable as a thumbnail without rendering it at thumbnail size: the render is laid out in a box two and a half times as wide and drawn at 0.4. It is `inert`, so a page's own links and buttons are neither focusable nor named inside the card."
+            width "100%"
+            height "100%"
+            zoom "0.4"
+            overflow hidden
+        }
+        "& [part=\"thumb\"]" maxWidth="100%" maxHeight="100%" objectFit=contain
+        "& [part=\"card-label\"], & [part=\"tile-label\"]" {
+            padding "6px var(--jx-space-3) 0"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg)"
+            whiteSpace nowrap
+            overflow hidden
+            textOverflow ellipsis
+        }
+        "& [part=\"card-meta\"]" {
+            padding "0 var(--jx-space-3) 6px"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+            whiteSpace nowrap
+            overflow hidden
+            textOverflow ellipsis
+        }
+        "& [part=\"table\"]" {
+            $description "A windowed list that writes the table roles itself rather than through the kit's table elements (ui.md §5.4): at a window of rows by a collection's columns, one custom element per cell cost the Content home a quarter more main-thread time in the Studio trace. The roles, the name and the whole-set counts (`aria-rowcount`, `aria-rowindex`) are the same ones `jx-table` writes."
+            display flex
+            flexDirection column
+            minWidth min-content
+            padding "0 var(--jx-space-5) var(--jx-space-5)"
+        }
+        "& [part=\"table-head\"], & [part=\"table-row\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-3)"
+            height "32px"
+            borderBottom "1px solid var(--border)"
+        }
+        "& [part=\"table-head\"]" {
+            position sticky
+            top "0"
+            zIndex "1"
+            background "var(--bg-panel)"
+            fontWeight "600"
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"table-row\"]" cursor=pointer
+        "& [part=\"table-row\"]:hover" background="var(--hover-bg)"
+        "& [part=\"bulk\"]" {
+            position sticky
+            zIndex "2"
+            display flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-2) var(--jx-space-3)"
+            background "var(--bg-input)"
+            fontSize "var(--jx-text-md)"
+            bottom "0"
+            borderTop "1px solid var(--border)"
+            $description "At the foot of the table, sticky, so it appears without moving a row out from under the pointer that is ticking them."
+            marginTop "var(--jx-space-2)"
+        }
+        "& [part=\"bulk-text\"]" marginRight=auto fontWeight="500"
+        "& [part=\"select-cell\"]" {
+            $description "The Table's checkbox column (studio.md §22.5): a fixed width, and its own click, so ticking a row never opens it."
+            flex "0 0 28px"
+            display flex
+            alignItems center
+            justifyContent center
+            cursor default
+        }
+        "& [part=\"cover-cell\"]" {
+            flex "0 0 56px"
+            display flex
+            alignItems center
+            color "var(--fg-dim)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"cover\"], & [part=\"cover-empty\"]" {
+            display block
+            width "48px"
+            height "32px"
+            borderRadius "var(--jx-radius-sm)"
+            objectFit cover
+            background "var(--bg-input)"
+        }
+        "& [part=\"cell\"]" {
+            $description "Every column keeps a floor: with a collection's six field columns beside the file facts, a cell that may shrink to nothing is a column of ellipses. When the floors outgrow the pane, the table scrolls sideways instead. Each cell's text is kept out of its intrinsic width (`contain: inline-size`), so the table's `min-content` is the sum of those floors rather than of every full title."
+            flex "1"
+            minWidth "80px"
+            contain inline-size
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"cell-text\"]" display=block overflow=hidden textOverflow=ellipsis
+        "& [part=\"cell-sub\"]" {
+            $description "What a page is, under its title (studio.md §22.5); a cell with nothing to add draws no second line."
+            display block
+            overflow hidden
+            textOverflow ellipsis
+            fontSize "var(--jx-text-sm)"
+            fontWeight "400"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"cell-sub\"]:empty" display=none
+        "& [part=\"cell\"][data-field=\"name\"], & [part=\"cell\"][data-field=\"title\"]" {
+            $description "What a row is called keeps a readable width however many field columns stand beside it."
+            flex "3"
+            minWidth "220px"
+            fontWeight "500"
+        }
+        "& [part=\"cell\"][data-field=\"path\"]" {
+            flex "2"
+            color "var(--fg-dim)"
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [part=\"cell\"][data-field=\"size\"], & [part=\"cell\"][data-field=\"modified\"]" {
+            flex "0 0 96px"
+        }
+        "& [part=\"cell\"][data-field=\"locale\"]" {
+            $description "Fixed, like size and modified: a language name is short and never earns width from Name. Without this it inherits the `flex: 1` above and the Name column loses a quarter of itself in every multilingual project."
+            flex "0 0 90px"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"calendar\"]" padding="var(--jx-space-4) var(--jx-space-5)"
+        "& [part=\"day\"]" marginBottom="var(--jx-space-5)"
+        "& [part=\"day-date\"]" {
+            margin "0 0 var(--jx-space-2)"
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            color "var(--fg)"
+        }
+        "& [part=\"day\"][data-undated=\"true\"] [part=\"day-date\"]" {
+            $description "A file with no dated name and no modification time is set apart rather than parked on today. A calendar that invents dates is worse than one that says which files it could not place."
+            color "var(--fg-dim)"
+        }
+        "& [part=\"note\"]" {
+            margin "0 0 var(--jx-space-2)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg-dim)"
+        }
+        "& [part=\"board\"]" {
+            display flex
+            gap "var(--jx-space-4)"
+            padding "var(--jx-space-4) var(--jx-space-5)"
+            alignItems flex-start
+            overflowX auto
+        }
+        "& [part=\"column\"]" {
+            flex "0 0 220px"
+            border "1px solid var(--border)"
+            borderRadius "var(--radius)"
+            padding "var(--jx-space-3)"
+            background "var(--bg-panel)"
+        }
+        "& [part=\"column-title\"]" {
+            margin "0 0 6px"
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            display flex
+            justifyContent space-between
+        }
+        "& [part=\"count\"]" color="var(--fg-dim)" fontWeight="400"
+        "& [part=\"list\"]" listStyle=none margin="0" padding="0"
+        "& [part=\"list-item\"]" {
+            padding "3px var(--jx-space-2)"
+            borderRadius "var(--radius)"
+            cursor pointer
+            fontSize "var(--jx-text-md)"
+            whiteSpace nowrap
+            overflow hidden
+            textOverflow ellipsis
+        }
+        "& [part=\"list-open\"]" {
+            $description "The item's control: a list item cannot be a button and stay an item of its list."
+            display block
+            overflow hidden
+            textOverflow ellipsis
+        }
+        "& [part=\"list-item\"]:hover" background="var(--hover-bg)"
+        "& [part=\"page-line\"]" {
+            $description "One line saying where the collection's entries are published, the Content-Collection board's bar under the toolbar. Its action is quiet: it opens another workspace, and it must not compete with New."
+            display flex
+            alignItems center
+            flexWrap wrap
+            gap "var(--jx-space-2)"
+            padding "var(--jx-space-2) var(--jx-space-5)"
+            background "var(--bg-panel)"
+            borderBottom "1px solid var(--border)"
+            fontSize "var(--jx-text-md)"
+            color "var(--fg-dim)"
+            flexShrink "0"
+        }
+        "& [part=\"page-pattern\"]" {
+            fontFamily "var(--font-mono)"
+            fontSize "var(--jx-text-sm)"
+            color "var(--fg)"
+        }
+        "& [part=\"design-page\"], & [part=\"add-page\"]" marginLeft=auto
+        "& [part=\"card\"]:focus-visible, & [part=\"table-row\"]:focus-visible, & [part=\"list-open\"]:focus-visible" {
+            $description "Rows and cards open on Enter or Space as well as a click, so the keyboard reaches an entry; the ring says which one it is on."
+            outline "var(--jx-focus-ring)"
+            outlineOffset "-2px"
+        }
+        "& [part=\"table\"][data-rows=\"tall\"] [part=\"table-row\"]" {
+            $description "Tall enough for a cover or a second line. Said by the view rather than found by `:has()`, which re-matched every row on every repaint."
+            height "44px"
+        }
+    }
+    div part=head {
+        div part=heading {
+            h2 part=title "${state.title}"
+            p part=subtitle "${state.subtitle}"
+        }
+        div part=toolbar {
+            jx-action-group part=layouts {
+                $props selects=single compact=#true label=View
+                $array items=(ref)"#/state/layouts" key=(ref)"$map/item/key" {
+                    jx-action-button part=layout data-layout="${$map.item.key}" {
+                        $props size=sm hint="${$map.item.label}" checked=(ref)"$map/item/checked"
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/setLayout"
+                                value {
+                                    - (ref)"$map/item/key"
+                                }
+                            }
+                        }
+                        span "${$map.item.label}"
+                    }
+                }
+            }
+            jx-textfield part=search {
+                $props {
+                    label "${state.searchLabel}"
+                    placeholder "${state.searchLabel}…"
+                    size sm
+                    value (ref)"#/state/query"
+                    type search
+                }
+                (fn)oninput {
+                    - {
+                        operator call
+                        target (ref)"#/state/search"
+                        value {
+                            - (ref)"event#/target/value"
+                        }
+                    }
+                }
+            }
+            div part=locale-slot role=none $switch=(ref)"#/state/localeState" {
+                .cases {
+                    shown {
+                        jx-select part=locale {
+                            $props {
+                                label Language
+                                size sm
+                                options (ref)"#/state/localeOptions"
+                                value (ref)"#/state/localeValue"
+                            }
+                            (fn)onchange description="The facet's options come from ALL scanned files, never from the filtered ones: a picker whose choices collapse to the choice just made cannot be used to make another." {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/setLocale"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            div part=filter-slot role=none $switch=(ref)"#/state/filterState" {
+                .cases {
+                    shown {
+                        jx-select $description="The Filter: one value of what groups the entries, their status or the field the Board groups by, so it offers exactly the Board's columns." part=filter {
+                            $props {
+                                label Filter
+                                size sm
+                                options (ref)"#/state/filterOptions"
+                                value (ref)"#/state/filterValue"
+                            }
+                            (fn)onchange {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/setFilter"
+                                    value {
+                                        - (ref)"event#/target/value"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            span part=spacer
+            jx-action-button part=view-menu {
+                $props {
+                    size sm
+                    quiet #true
+                    label "${state.viewLabel}"
+                    hint "Saved views, columns, sort and grouping"
+                    haspopup dialog
+                    expanded (ref)"#/state/viewsOpen"
+                }
+                (fn)onclick {
+                    - {
+                        operator call
+                        target (ref)"#/state/openViews"
+                        value {
+                            - (ref)"event#/currentTarget"
+                        }
+                    }
+                }
+                span "${state.viewLabel}"
+            }
+            div part=select-toggle-slot role=none $switch=(ref)"#/state/selectToggleState" {
+                .cases {
+                    shown {
+                        jx-action-button part=select-toggle {
+                            $props {
+                                size sm
+                                icon check
+                                toggles #true
+                                selected (ref)"#/state/selecting"
+                                hint "Tick entries to delete several at once"
+                            }
+                            (fn)onchange {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/toggleSelecting"
+                                    (array)value
+                                }
+                            }
+                            span Select
+                        }
+                    }
+                }
+            }
+            div part=grid-slot role=none $switch=(ref)"#/state/fieldsState" {
+                .cases {
+                    shown {
+                        jx-action-button part=edit-grid {
+                            $props {
+                                size sm
+                                icon rows
+                                hint "Edit every entry of this collection in a grid"
+                            }
+                            (fn)onclick description="The collection's grid (`collection.editInGrid { name }`): the one visible door to it, since the palette cannot prompt for a free-text name." {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/openGrid"
+                                    (array)value
+                                }
+                            }
+                            span "Edit in grid"
+                        }
+                    }
+                }
+            }
+            div part=fields-slot role=none $switch=(ref)"#/state/fieldsState" {
+                .cases {
+                    shown {
+                        jx-action-button part=fields {
+                            $props {
+                                size sm
+                                icon sliders-horizontal
+                                hint "Edit this collection's fields in Project Settings"
+                            }
+                            (fn)onclick description=#"Project Settings › Content types, on this collection (`settings.open { section: "content", entry }`)."# {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/openFields"
+                                    (array)value
+                                }
+                            }
+                            span Fields
+                        }
+                    }
+                }
+            }
+            div part=new-slot role=none $switch=(ref)"#/state/newState" {
+                .cases {
+                    shown {
+                        jx-button part=new {
+                            $props size=sm variant=accent
+                            (fn)onclick description="Creation is somebody else's flow: `file.new` opens Add new on this collection's kind, a page for Pages and an entry for a collection." {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/openNew"
+                                    (array)value
+                                }
+                            }
+                            span "${state.newLabel}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    div $description="The header line: where this collection's entries are published, derived from the page whose `$paths.contentType` names it. Pages draw nothing here." part=page-slot role=none $switch=(ref)"#/state/page/state" {
+        .cases {
+            loading {
+                div part=page-line {
+                    span part=page-text "${state.page.text}"
+                }
+            }
+            page {
+                div part=page-line data-state=page {
+                    span part=page-text "${state.page.text}"
+                    code part=page-pattern "${state.page.pattern}"
+                    span part=page-template "${state.page.template}"
+                    jx-action-button part=design-page {
+                        $props size=sm quiet=#true
+                        (fn)onclick description="Opening the page is activating it, which enters Design (studio.md §22.1)." {
+                            - {
+                                operator call
+                                target (ref)"#/state/designPage"
+                                (array)value
+                            }
+                        }
+                        span "${state.page.designLabel}"
+                    }
+                }
+            }
+            none {
+                div part=page-line data-state=none {
+                    span part=page-text "${state.page.text}"
+                    jx-action-button part=add-page {
+                        $props size=sm quiet=#true
+                        (fn)onclick description="Writes the collection's page exactly as Add new's own-page option does." {
+                            - {
+                                operator call
+                                target (ref)"#/state/addPage"
+                                (array)value
+                            }
+                        }
+                        span "Add one"
+                    }
+                }
+            }
+        }
+    }
+    div part=banner-slot role=none $switch=(ref)"#/state/bannerState" {
+        .cases {
+            shown {
+                div part=banner role=status {
+                    span "${state.bannerText}"
+                    jx-button part=retry {
+                        $props size=sm variant=secondary
+                        (fn)onclick {
+                            - operator=call target=(ref)"#/state/retry"
+                        }
+                        span Retry
+                    }
+                }
+            }
+        }
+    }
+    div part=body {
+        (fn)onscroll description="The rendered item count is proportional to the VIEWPORT, not to the project: a scroll recomputes the window from the box the adapter measures here, and never re-reads the scan." {
+            - operator=call target=(ref)"#/state/scrolled"
+        }
+        div part=view-slot role=none $switch=(ref)"#/state/view" {
+            .cases {
+                loading {
+                    div part=empty {
+                        p "Scanning the project…"
+                    }
+                }
+                incomplete {
+                    div part=empty {
+                        p "Nothing to show, and the scan did not finish."
+                        p part=empty-detail "${state.emptyDetail}"
+                        jx-button part=retry {
+                            $props size=sm variant=primary
+                            (fn)onclick {
+                                - operator=call target=(ref)"#/state/retry"
+                            }
+                            span Retry
+                        }
+                    }
+                }
+                empty {
+                    div part=empty {
+                        p "${state.emptyMessage}"
+                        p part=empty-detail "${state.emptyDetail}"
+                    }
+                }
+                nomatch {
+                    div part=empty {
+                        p {
+                            span "${state.emptyMessage}"
+                            span part=empty-detail " ${state.emptyDetail}"
+                        }
+                        jx-button part=reset {
+                            $props size=sm variant=secondary
+                            (fn)onclick description="Both facets in one clause and one button, so a reader who filtered twice is told about both rather than sent to clear one and find the list still empty." {
+                                - operator=call target=(ref)"#/state/reset"
+                            }
+                            span "Clear filters"
+                        }
+                    }
+                }
+                cards {
+                    div part=grid data-layout=cards style="${state.pad}" {
+                        $array items=(ref)"#/state/rows" key=(ref)"$map/item/path" {
+                            div part=card data-path="${$map.item.path}" tabindex="0" role=button {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openFile"
+                                        value {
+                                            - (ref)"$map/item/path"
+                                        }
+                                    }
+                                }
+                                (fn)onkeydown {
+                                    - {
+                                        $switch (ref)"event#/key"
+                                        cases {
+                                            Enter {
+                                                - preventDefault=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/openFile"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                    }
+                                                }
+                                            }
+                                            " " {
+                                                - preventDefault=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/openFile"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                (fn)oncontextmenu {
+                                    - preventDefault=#true
+                                    - stopPropagation=#true
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/contextMenu"
+                                        value {
+                                            - (ref)"$map/item/path"
+                                            - (ref)"event#/clientX"
+                                            - (ref)"event#/clientY"
+                                        }
+                                    }
+                                }
+                                div part=card-art {
+                                    div part=art-slot role=none $switch=(ref)"$map/item/art" {
+                                        .cases {
+                                            image {
+                                                img part=thumb loading=lazy src="${$map.item.src}" alt=""
+                                            }
+                                            doc {
+                                                div part=doc-preview data-path="${$map.item.path}" inert=""
+                                            }
+                                            glyph {
+                                                jx-icon part=file-glyph {
+                                                    $props name=file-text
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                div part=card-label title="${$map.item.path}" "${$map.item.name}"
+                                div part=card-meta "${$map.item.meta}"
+                            }
+                        }
+                    }
+                }
+                table {
+                    div part=table role=table aria-label="${state.title}" aria-rowcount="${state.rowCount}" data-rows="${state.rowSize}" {
+                        div part=table-head role=row aria-rowindex="1" {
+                            div part=select-head-slot role=none $switch=(ref)"#/state/selectState" {
+                                style display=contents
+                                .cases {
+                                    shown {
+                                        div part=select-cell role=columnheader {
+                                            jx-checkbox part=select-all {
+                                                $props {
+                                                    checked (ref)"#/state/allChecked"
+                                                    indeterminate (ref)"#/state/someChecked"
+                                                    label (ref)"#/state/selectAllLabel"
+                                                }
+                                                (fn)onchange {
+                                                    - {
+                                                        operator call
+                                                        target (ref)"#/state/selectAll"
+                                                        value {
+                                                            - (ref)"event#/target/checked"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div part=cover-head-slot role=none $switch=(ref)"#/state/coverState" {
+                                style display=contents
+                                .cases {
+                                    shown {
+                                        div part=cover-cell role=columnheader Cover
+                                    }
+                                }
+                            }
+                            $array items=(ref)"#/state/columns" key=(ref)"$map/item/field" {
+                                div part=cell role=columnheader data-field="${$map.item.field}" style="${$map.item.style}" "${$map.item.title}"
+                            }
+                        }
+                        div part=pad role=none style="${state.padTop}"
+                        $array items=(ref)"#/state/rows" key=(ref)"$map/item/path" {
+                            div part=table-row role=row aria-rowindex="${$map.item.rowIndex}" aria-label="${$map.item.name}" data-path="${$map.item.path}" tabindex="0" {
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/openFile"
+                                        value {
+                                            - (ref)"$map/item/path"
+                                        }
+                                    }
+                                }
+                                (fn)onkeydown {
+                                    - {
+                                        $switch (ref)"event#/key"
+                                        cases {
+                                            Enter {
+                                                - preventDefault=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/openFile"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                    }
+                                                }
+                                            }
+                                            " " {
+                                                - preventDefault=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/openFile"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                (fn)oncontextmenu {
+                                    - preventDefault=#true
+                                    - stopPropagation=#true
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/contextMenu"
+                                        value {
+                                            - (ref)"$map/item/path"
+                                            - (ref)"event#/clientX"
+                                            - (ref)"event#/clientY"
+                                        }
+                                    }
+                                }
+                                div part=select-slot role=none $switch=(ref)"#/state/selectState" {
+                                    style display=contents
+                                    .cases {
+                                        shown {
+                                            div part=select-cell role=cell {
+                                                (fn)onclick {
+                                                    - stopPropagation=#true
+                                                }
+                                                (fn)onkeydown {
+                                                    - stopPropagation=#true
+                                                }
+                                                jx-checkbox part=select-row {
+                                                    $props {
+                                                        checked (ref)"$map/item/checked"
+                                                        label (ref)"$map/item/selectLabel"
+                                                    }
+                                                    (fn)onchange {
+                                                        - {
+                                                            operator call
+                                                            target (ref)"#/state/selectRow"
+                                                            value {
+                                                                - (ref)"$map/item/path"
+                                                                - (ref)"event#/target/checked"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                div part=cover-slot role=none $switch=(ref)"#/state/coverState" {
+                                    style display=contents
+                                    .cases {
+                                        shown {
+                                            div part=cover-cell role=cell {
+                                                div part=cover-art-slot role=none $switch=(ref)"$map/item/coverState" {
+                                                    style display=contents
+                                                    .cases {
+                                                        image {
+                                                            img part=cover src="${$map.item.src}" alt="" loading=lazy decoding=async
+                                                        }
+                                                        none {
+                                                            span part=cover-empty aria-hidden="true"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                $array items=(ref)"$map/item/cells" key=(ref)"$map/item/field" {
+                                    div part=cell role=cell data-field="${$map.item.field}" style="${$map.item.style}" {
+                                        span part=cell-text "${$map.item.text}"
+                                        span part=cell-sub "${$map.item.sub}"
+                                    }
+                                }
+                            }
+                        }
+                        div part=pad role=none style="${state.padBottom}"
+                        div part=bulk-slot role=none $switch=(ref)"#/state/bulkState" {
+                            style display=contents
+                            .cases {
+                                shown {
+                                    div part=bulk role=status {
+                                        span part=bulk-text "${state.bulkText}"
+                                        jx-button part=bulk-delete {
+                                            $props {
+                                                size sm
+                                                variant negative
+                                                disabled (ref)"#/state/deleteDisabled"
+                                                hint (ref)"#/state/deleteHint"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/deleteSelected"
+                                                    (array)value
+                                                }
+                                            }
+                                            span Delete
+                                        }
+                                        jx-button part=bulk-done {
+                                            $props size=sm variant=secondary quiet=#true
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/toggleSelecting"
+                                                    (array)value
+                                                }
+                                            }
+                                            span Done
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                calendar {
+                    div part=calendar {
+                        div part=note-slot role=none $switch=(ref)"#/state/calendarNoteState" {
+                            .cases {
+                                shown {
+                                    p part=note "${state.calendarNote}"
+                                }
+                            }
+                        }
+                        $array items=(ref)"#/state/groups" key=(ref)"$map/item/id" {
+                            section part=day data-undated="${$map.item.undated}" {
+                                h3 part=day-date "${$map.item.title}"
+                                div part=note-slot role=none $switch=(ref)"$map/item/noteState" {
+                                    .cases {
+                                        shown {
+                                            p part=note "${$map.item.note}"
+                                        }
+                                    }
+                                }
+                                ul part=list {
+                                    $array items=(ref)"$map/item/files" key=(ref)"$map/item/path" {
+                                        li part=list-item data-path="${$map.item.path}" title="${$map.item.path}" {
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/openFile"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                    }
+                                                }
+                                            }
+                                            (fn)onkeydown {
+                                                - {
+                                                    $switch (ref)"event#/key"
+                                                    cases {
+                                                        Enter {
+                                                            - preventDefault=#true
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/openFile"
+                                                                value {
+                                                                    - (ref)"$map/item/path"
+                                                                }
+                                                            }
+                                                        }
+                                                        " " {
+                                                            - preventDefault=#true
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/openFile"
+                                                                value {
+                                                                    - (ref)"$map/item/path"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            (fn)oncontextmenu {
+                                                - preventDefault=#true
+                                                - stopPropagation=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/contextMenu"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                        - (ref)"event#/clientX"
+                                                        - (ref)"event#/clientY"
+                                                    }
+                                                }
+                                            }
+                                            span part=list-open role=button tabindex="0" "${$map.item.name}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div part=truncated-slot role=none $switch=(ref)"#/state/truncatedState" {
+                            .cases {
+                                shown {
+                                    p part=truncated "${state.truncated}"
+                                }
+                            }
+                        }
+                    }
+                }
+                board {
+                    div part=board {
+                        $array items=(ref)"#/state/groups" key=(ref)"$map/item/id" {
+                            section part=column {
+                                h3 part=column-title {
+                                    span "${$map.item.title}"
+                                    span part=count "${$map.item.count}"
+                                }
+                                ul part=list {
+                                    $array items=(ref)"$map/item/files" key=(ref)"$map/item/path" {
+                                        li part=list-item data-path="${$map.item.path}" title="${$map.item.path}" {
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/openFile"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                    }
+                                                }
+                                            }
+                                            (fn)onkeydown {
+                                                - {
+                                                    $switch (ref)"event#/key"
+                                                    cases {
+                                                        Enter {
+                                                            - preventDefault=#true
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/openFile"
+                                                                value {
+                                                                    - (ref)"$map/item/path"
+                                                                }
+                                                            }
+                                                        }
+                                                        " " {
+                                                            - preventDefault=#true
+                                                            - {
+                                                                operator call
+                                                                target (ref)"#/state/openFile"
+                                                                value {
+                                                                    - (ref)"$map/item/path"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            (fn)oncontextmenu {
+                                                - preventDefault=#true
+                                                - stopPropagation=#true
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/contextMenu"
+                                                    value {
+                                                        - (ref)"$map/item/path"
+                                                        - (ref)"event#/clientX"
+                                                        - (ref)"event#/clientY"
+                                                    }
+                                                }
+                                            }
+                                            span part=list-open role=button tabindex="0" "${$map.item.name}"
+                                        }
+                                    }
+                                }
+                                div part=note-slot role=none $switch=(ref)"$map/item/noteState" {
+                                    .cases {
+                                        shown {
+                                            p part=truncated "${$map.item.note}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

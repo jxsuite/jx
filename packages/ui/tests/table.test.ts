@@ -38,7 +38,7 @@ function make(tag: string, attrs: Record<string, string> = {}, text = ""): HTMLE
 /** A two-column table of the rows given, each row's first cell a row header. */
 async function table(attrs: Record<string, string>, rows: string[][]): Promise<JxTable> {
   /* SAFETY: registerUi() in beforeAll defined jx-table from its document, so createElement
-     constructs that class synchronously, and jx-table.json declares `label` and `rowcount` as
+     constructs that class synchronously, and jx-table.jxn declares `label` and `rowcount` as
      state props the class exposes as properties. */
   const el = make("jx-table", attrs) as JxTable;
   const head = make("jx-tr");
@@ -111,7 +111,7 @@ describe("jx-table", () => {
 
   test("a jx-th with scope=row is a row header, and changing scope moves the role", async () => {
     const el = await table({ label: "Files" }, [["a", "1"]]);
-    /* SAFETY: jx-th.json declares `scope` as a state prop the registered class exposes. */
+    /* SAFETY: jx-th.jxn declares `scope` as a state prop the registered class exposes. */
     const header = el.querySelectorAll("jx-tr")[1]!.querySelector("jx-th") as JxTh;
     // Written as an ATTRIBUTE before connection, which works because the document observes it.
     expect(header.getAttribute("role")).toBe("rowheader");
@@ -126,7 +126,7 @@ describe("jx-table", () => {
 
   test("rowcount and rowindex are written only when given", async () => {
     const el = await table({ label: "Files" }, [["a", "1"]]);
-    /* SAFETY: jx-tr.json declares `rowindex` as a state prop the registered class exposes. */
+    /* SAFETY: jx-tr.jxn declares `rowindex` as a state prop the registered class exposes. */
     const row = el.querySelectorAll("jx-tr")[1] as JxTr;
     // Zero, the default, says "count me from the DOM", which is what a whole table wants.
     expect(el.hasAttribute("aria-rowcount")).toBe(false);

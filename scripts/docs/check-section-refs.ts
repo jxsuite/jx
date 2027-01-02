@@ -11,8 +11,8 @@
  * - A bare `§X` resolves in the workspace's home spec.
  * - A qualified `name.md §X` (also `specs/name.md`, a backticked or linked file name, and a chain
  *   like `§5.1–§5.3`) resolves in THAT spec, when `name.md` is a spec.
- * - A circled region numeral (①–⑬) does not appear: it numbered the deleted plan's region table, and
- *   no spec numbers regions. Name the region.
+ * - A circled region numeral (①–⑬) does not appear: it numbered the deleted plan's region table,
+ *   and no spec numbers regions. Name the region.
  *
  * A `§` after an external standard's name (`RFC 9457 §3`, `HTML §4.10`) is that standard's and is
  * not judged. Phrases of the form "plan §N" are refused by `bun run plans:check`.
@@ -41,7 +41,7 @@ const SKIP = [
   /(?:^|\/)node_modules\//,
   /(?:^|\/)dist\//,
 ];
-const EXTENSIONS = new Set([".ts", ".js", ".json", ".css", ".md", ".html"]);
+const EXTENSIONS = new Set([".ts", ".js", ".json", ".jxn", ".css", ".md", ".html"]);
 
 const REF = /§\s?(\d+(?:\.\d+)*[a-z]?)/g;
 /** The chain of citations immediately before a `§`: `§5.1–`, `§6, `, `§3 and `. */

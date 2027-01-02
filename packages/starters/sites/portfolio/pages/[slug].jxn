@@ -11,7 +11,7 @@ $element .title="${state.entry.data.title} — Aperture Studio" {
             contentType projects
             field slug
             id (ref)"#/$params/slug"
-            $src "@jxsuite/parser/ContentEntry.class.json"
+            $src "@jxsuite/parser/ContentEntry.class.jxn"
         }
     }
     article {

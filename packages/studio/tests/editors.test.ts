@@ -193,7 +193,7 @@ const { html, nothing, render: litRender } = await import("lit-html");
 /**
  * The container the Logic tab draws for Monaco.
  *
- * `surfaces/logic-workspace.json` renders `[part="code-host"]` and nothing inside it — the island
+ * `surfaces/logic-workspace.jxn` renders `[part="code-host"]` and nothing inside it — the island
  * contract of studio-ui-guidelines.md §9.4 — so this stands in for the one node of that document
  * this module is answerable for. It is painted with lit here because these tests exercise the
  * REPAINT: the surface being torn out from under a live editor is what `syncFunctionEditor` is for,

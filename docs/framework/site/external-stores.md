@@ -14,12 +14,12 @@ spec:
   - storage.md#10.2
   - storage.md#10.3
 code:
-  - extensions/storage/src/storage.ts
-  - extensions/storage/src/media-folders.ts
+  - extensions/storage/src/Storage.class.jxn
+  - extensions/storage/src/MediaFolders.class.jxn
   - extensions/parser/src/store-source.ts
-  - extensions/storage-s3/src/s3.ts
-  - extensions/storage-drive/src/drive.ts
-  - extensions/storage-webdav/src/webdav.ts
+  - extensions/storage-s3/src/S3.class.jxn
+  - extensions/storage-drive/src/Drive.class.jxn
+  - extensions/storage-webdav/src/WebDAV.class.jxn
   - packages/compiler/src/site/store-media.ts
   - packages/compiler/src/site/store-sizes.ts
   - packages/compiler/src/site/storage-command.ts

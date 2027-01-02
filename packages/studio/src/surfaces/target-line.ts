@@ -15,18 +15,18 @@
  *
  * Three rules shape what this module is allowed to be:
  *
- * 1. **Every segment is a control.** A sentence you cannot act on is a caption, and the panel already
- *    had one of those.
- * 2. **The Style tab does not own the breakpoint or the scheme.** Those axes are SELECTED on the pane
- *    context bar and DEFINED in Project Settings › Contexts (§6.2). The breakpoint and scheme
+ * 1. **Every segment is a control.** A sentence you cannot act on is a caption, and the panel
+ *    already had one of those.
+ * 2. **The Style tab does not own the breakpoint or the scheme.** Those axes are SELECTED on the
+ *    pane context bar and DEFINED in Project Settings › Contexts (§6.2). The breakpoint and scheme
  *    segments therefore state the resolved value and route to the definition site; they do not
  *    offer a third list to pick from. The selector segment is the one axis this tab owns, so it is
  *    the one segment with a menu.
- * 3. **The scope chip is what makes Stylebook safe.** Entering Stylebook silently discards the element
- *    selection and converts every subsequent edit from "this element" to "every element of this
- *    tag" — with one line of text, after the fact, as the only signal. The chip states the blast
- *    radius BEFORE the first keystroke, and the project case is a warning band with an affected
- *    count and a "show affected" list.
+ * 3. **The scope chip is what makes Stylebook safe.** Entering Stylebook silently discards the
+ *    element selection and converts every subsequent edit from "this element" to "every element of
+ *    this tag" — with one line of text, after the fact, as the only signal. The chip states the
+ *    blast radius BEFORE the first keystroke, and the project case is a warning band with an
+ *    affected count and a "show affected" list.
  *
  * The count comes from `services/references.ts` where that query can answer, and says **"unknown"**
  * where it cannot. A confirmation may be silent; it may never be confidently wrong.
@@ -45,7 +45,7 @@
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { openMenu } from "./menu";
-import targetLineDoc from "./target-line.json";
+import targetLineDoc from "./target-line.jxn?document";
 import type { MenuHandle, MenuRowProjection } from "./menu";
 import type { SurfaceHandle } from "../ui/surface";
 import { ariaBoolean } from "../ui/surface-states";

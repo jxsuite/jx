@@ -19,7 +19,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { openPopoverSurface } from "../ui/popover-surface";
 import { registerSurface } from "../ui/surface";
-import gridCellDoc from "./grid-cell.json";
+import gridCellDoc from "./grid-cell.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { JxPath } from "@jxsuite/runtime/types";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";

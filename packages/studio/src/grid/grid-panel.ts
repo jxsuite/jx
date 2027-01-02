@@ -3,7 +3,7 @@
  * canvasMode is "grid".
  *
  * `canvas-render` calls renderGridMode() on entry and detachGridPanel() in its mode-change
- * teardown. The frame is `surfaces/grid-panel.json`, mounted once per entry; a panel-local effect
+ * teardown. The frame is `surfaces/grid-panel.jxn`, mounted once per entry; a panel-local effect
  * tracks the controller's reactive state and re-PROJECTS it, so the Save badge, row count and
  * loading/error surfaces stay live without renderCanvas involvement. The Tabulator view is created
  * once per tab entry, after the controller has loaded columns and the document has made the host
@@ -11,8 +11,8 @@
  * re-entry is cheap.
  *
  * **The markup left.** Everything this module used to render — the toolbar, the saved-view panel,
- * find-and-replace, the "no grid source" sentence — is a document now (`surfaces/grid-panel.json`,
- * `surfaces/grid-views.json`, `surfaces/grid-replace.json`), and what is here decides rather than
+ * find-and-replace, the "no grid source" sentence — is a document now (`surfaces/grid-panel.jxn`,
+ * `surfaces/grid-views.jxn`, `surfaces/grid-replace.jxn`), and what is here decides rather than
  * draws. Two things that used to need saying out loud stopped needing it:
  *
  * - **The engine's host node cannot be destroyed by a toolbar tick.** The lit shell wrapped that

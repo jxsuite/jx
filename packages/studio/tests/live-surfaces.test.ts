@@ -81,25 +81,25 @@ afterEach(() => {
 
 describe("liveSurfaceTarget", () => {
   test("names a surface or a kit component from any root that contains it", () => {
-    expect(liveSurfaceTarget("/w/jx/packages/studio", "src/surfaces/menu.json")).toEqual({
+    expect(liveSurfaceTarget("/w/jx/packages/studio", "src/surfaces/menu.jxn")).toEqual({
       kind: "surface",
       name: "menu",
     });
-    expect(liveSurfaceTarget("/w/jx", "packages/studio/src/surfaces/style-panel.json")).toEqual({
+    expect(liveSurfaceTarget("/w/jx", "packages/studio/src/surfaces/style-panel.jxn")).toEqual({
       kind: "surface",
       name: "style-panel",
     });
-    expect(liveSurfaceTarget("/w/jx/packages/ui", "components/jx-tree.json")).toEqual({
+    expect(liveSurfaceTarget("/w/jx/packages/ui", "components/jx-tree.jxn")).toEqual({
       kind: "element",
       tag: "jx-tree",
     });
-    expect(liveSurfaceTarget("/w/jx/", "./packages/ui/components/jx-tab-panel.json")).toEqual({
+    expect(liveSurfaceTarget("/w/jx/", "./packages/ui/components/jx-tab-panel.jxn")).toEqual({
       kind: "element",
       tag: "jx-tab-panel",
     });
     /* A Windows root and a POSIX-relative path meet in one spelling. */
     expect(
-      liveSurfaceTarget(String.raw`C:\w\jx\packages\ui`, String.raw`components\jx-icon.json`),
+      liveSurfaceTarget(String.raw`C:\w\jx\packages\ui`, String.raw`components\jx-icon.jxn`),
     ).toEqual({
       kind: "element",
       tag: "jx-icon",
@@ -109,15 +109,15 @@ describe("liveSurfaceTarget", () => {
   test("is null for every other file, and for no project at all", () => {
     /* The examples, a site, a starter: the chrome's paths never appear under them. */
     expect(liveSurfaceTarget("/w/jx/examples", "pages/index.json")).toBeNull();
-    expect(liveSurfaceTarget("/w/jx/sites/jxsuite.com", "src/surfaces/menu.json")).toBeNull();
+    expect(liveSurfaceTarget("/w/jx/sites/jxsuite.com", "src/surfaces/menu.jxn")).toBeNull();
     /* The kit's stylebook and its behaviours are not components. */
-    expect(liveSurfaceTarget("/w/jx/packages/ui", "stylebook/jx-tree.json")).toBeNull();
+    expect(liveSurfaceTarget("/w/jx/packages/ui", "stylebook/jx-tree.jxn")).toBeNull();
     expect(liveSurfaceTarget("/w/jx/packages/ui", "src/behaviors/tree.ts")).toBeNull();
     expect(liveSurfaceTarget("/w/jx/packages/ui", "components/README.md")).toBeNull();
     /* A surface adapter beside its document is TypeScript, and a nested path is not a surface. */
     expect(liveSurfaceTarget("/w/jx/packages/studio", "src/surfaces/menu.ts")).toBeNull();
-    expect(liveSurfaceTarget("/w/jx/packages/studio", "src/surfaces/sub/menu.json")).toBeNull();
-    expect(liveSurfaceTarget(null, "src/surfaces/menu.json")).toBeNull();
+    expect(liveSurfaceTarget("/w/jx/packages/studio", "src/surfaces/sub/menu.jxn")).toBeNull();
+    expect(liveSurfaceTarget(null, "src/surfaces/menu.jxn")).toBeNull();
     expect(liveSurfaceTarget("/w/jx/packages/studio", null)).toBeNull();
     expect(liveSurfaceTarget("", "")).toBeNull();
   });
@@ -205,7 +205,7 @@ describe("applyLiveSave", () => {
     );
     expect(result.remounted).toBe(0);
     expect(result.refused).toContain("<jx-something-else>");
-    expect(result.refused).toContain("jx-live-probe.json");
+    expect(result.refused).toContain("jx-live-probe.jxn");
   });
 });
 
@@ -249,11 +249,11 @@ describe("canvasBaseFor", () => {
   test("is the file's own URL under the project, as the frame fetches it", () => {
     /* No platform is registered here, so the base is the canvas origin plus the root — which is
        how the dev server and the desktop loopback both serve a project: by its path. */
-    expect(canvasBaseFor("/w/jx/packages/ui", "components/jx-tree.json")).toBe(
-      "http://localhost:3000//w/jx/packages/ui/components/jx-tree.json",
+    expect(canvasBaseFor("/w/jx/packages/ui", "components/jx-tree.jxn")).toBe(
+      "http://localhost:3000//w/jx/packages/ui/components/jx-tree.jxn",
     );
-    expect(canvasBaseFor("packages/ui", "./components/jx-tree.json")).toBe(
-      "http://localhost:3000/packages/ui/components/jx-tree.json",
+    expect(canvasBaseFor("packages/ui", "./components/jx-tree.jxn")).toBe(
+      "http://localhost:3000/packages/ui/components/jx-tree.jxn",
     );
   });
 });
@@ -285,10 +285,10 @@ describe("createLiveSurfaceSaver", () => {
     /* A site's own page: nothing is applied, nothing is said. */
     expect(await save("pages/index.json", surfaceV2)).toBeNull();
     /* A chrome path with no document — a non-Jx save — is nothing either. */
-    expect(await save("src/surfaces/live-probe.json", null)).toBeNull();
+    expect(await save("src/surfaces/live-probe.jxn", null)).toBeNull();
     expect(said).toEqual([]);
 
-    const result = await save("src/surfaces/live-probe.json", surfaceV2);
+    const result = await save("src/surfaces/live-probe.jxn", surfaceV2);
     await tick();
     expect(result?.remounted).toBe(1);
     expect(said).toEqual([
@@ -297,7 +297,7 @@ describe("createLiveSurfaceSaver", () => {
     expect(host.querySelector("span")?.textContent).toBe("v2 x");
 
     /* A refusal is a problem, not a toast. */
-    await save("src/surfaces/nobody.json", surfaceV2);
+    await save("src/surfaces/nobody.jxn", surfaceV2);
     expect(said[1]).toBe(
       'problem live-chrome:surface nobody: Not applied to the running shell: no surface is registered as "nobody".',
     );
@@ -306,21 +306,21 @@ describe("createLiveSurfaceSaver", () => {
 
     /* A component reaches every canvas, at the file's URL under the project, and says so. */
     workspace.projectRoot = "/w/jx/packages/ui";
-    const element = await save("components/jx-live-probe.json", probeV2);
+    const element = await save("components/jx-live-probe.jxn", probeV2);
     expect(element?.canvases).toBe(1);
     expect(told).toEqual([
-      "jx-live-probe @ http://localhost:3000//w/jx/packages/ui/components/jx-live-probe.json",
+      "jx-live-probe @ http://localhost:3000//w/jx/packages/ui/components/jx-live-probe.jxn",
     ]);
     expect(said[2]).toBe(
       "info live-chrome:jx-live-probe: jx-live-probe saved; nothing in the shell is drawn from it, redefined and on the canvas.",
     );
     /* A refused component reaches no canvas either. */
-    await save("components/jx-live-probe.json", { ...probeV2, tagName: "jx-other" });
+    await save("components/jx-live-probe.jxn", { ...probeV2, tagName: "jx-other" });
     expect(told.length).toBe(1);
 
     /* No project open: the same path is nobody's, read live off the record. */
     workspace.projectRoot = null;
-    expect(await save("src/surfaces/live-probe.json", surfaceV1)).toBeNull();
+    expect(await save("src/surfaces/live-probe.jxn", surfaceV1)).toBeNull();
     expect(said.length).toBe(4);
   });
 });

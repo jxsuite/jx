@@ -169,7 +169,7 @@ function sweepWired(): void {
  *
  * **The column is passed rather than inferred**, and the two are still created and replaced
  * together — a handle that outlived its column would be a handle with nothing to size. The handle
- * is not inside the column at all: `surfaces/canvas-stage.json` draws each one in a `display:
+ * is not inside the column at all: `surfaces/canvas-stage.jxn` draws each one in a `display:
  * contents` slot BESIDE the column, in the canvas's own flex row, which is what makes the canvas
  * the track the element measures. Naming both nodes is the honest shape — the caller already holds
  * them — rather than walking from one to the other.
@@ -184,7 +184,7 @@ export function mountEditWidthHandle(
   if (!handle || !column || _wired.has(handle)) {
     return;
   }
-  /* SAFETY: Every caller passes one of the two `jx-split` slots `surfaces/canvas-stage.json` draws
+  /* SAFETY: Every caller passes one of the two `jx-split` slots `surfaces/canvas-stage.jxn` draws
      beside the column, and a `jx-split` carries the `value`/`min`/`max`/`collapse` share
      properties `SplitElement` names; `bindSplit` only writes them. */
   _wired.set(handle, bindSplit(handle as SplitElement, editWidthTarget(surface, column, grow)));

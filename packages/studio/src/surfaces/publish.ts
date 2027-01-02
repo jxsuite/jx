@@ -33,7 +33,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import publishDoc from "./publish.json";
+import publishDoc from "./publish.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("publish", publishDoc);

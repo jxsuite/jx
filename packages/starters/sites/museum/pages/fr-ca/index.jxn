@@ -46,7 +46,7 @@ $element .title="Atrium — Musée municipal d'art et d'histoire" .description="
         }
         shows {
             $prototype ContentCollection
-            $src "@jxsuite/parser/ContentCollection.class.json"
+            $src "@jxsuite/parser/ContentCollection.class.jxn"
             contentType exhibitions
             filter {
                 - field=lang op="==" value=fr-CA

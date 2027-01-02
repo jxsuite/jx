@@ -22,7 +22,7 @@ import { overlaySlotFor } from "@jxsuite/ui/behaviors/dialog";
 import { overlayRegion, REGION_ATTR } from "./regions";
 import { openDialogSurface } from "../surfaces/dialog";
 import { mountSurface, registerSurface } from "./surface";
-import toastsDoc from "../surfaces/toasts.json";
+import toastsDoc from "../surfaces/toasts.jxn?document";
 import { focusStack } from "@jxsuite/ui/behaviors/toast-host";
 import { dismiss, toasts } from "../services/notify";
 import { activeRegistry } from "../commands/active-registry";
@@ -129,7 +129,7 @@ export function isPopoverOpen(): boolean {
  * `close` event, and a focus restore on the way out. Every line of that existed because the body
  * was arbitrary markup rather than a dialog element.
  *
- * `surfaces/dialog.json` is a `jx-dialog`, and the platform's `<dialog>` owns modality, the
+ * `surfaces/dialog.jxn` is a `jx-dialog`, and the platform's `<dialog>` owns modality, the
  * backdrop, Escape, the initial focus and the focus restore. So the machinery is not reimplemented
  * anywhere — it is not needed. The last caller, `editor/shortcuts.ts`'s "where should this project
  * open" question, was a three-way confirm all along and calls `openDialogSurface` directly
@@ -672,7 +672,7 @@ function trackSettle({ id }: Notification): void {
   }
 }
 
-/** One toast, as `surfaces/toasts.json` draws it. */
+/** One toast, as `surfaces/toasts.jxn` draws it. */
 export interface ToastProjection {
   id: string;
   /** The kit's `jx-toast` variant for the record's severity. */

@@ -4,12 +4,12 @@
  *
  * `ui/form-controls.ts` is the flow — it owns the one read per collection, decides which of the
  * three states the field is in, what each row is called and what a gesture commits — and this is
- * the surface it draws into (`surfaces/reference-field.json`). Nothing here reads a schema, lists a
+ * the surface it draws into (`surfaces/reference-field.jxn`). Nothing here reads a schema, lists a
  * directory or knows what a collection is: the scope is one already-classified control.
  *
  * **The host belongs to the caller**, as it does for `surfaces/schema-builder.ts`: a registered
  * control is drawn into the empty `[part="control-host"]` (or `[part="cell-control-host"]`) that
- * `surfaces/schema-form.json` announces for it, and a document clears the host it is given.
+ * `surfaces/schema-form.jxn` announces for it, and a document clears the host it is given.
  *
  * **A mounted control has a second frame of its own, and that is what the conversion bought.** The
  * template this replaced could only be redrawn by its HOST, so the picker's answer arrived through
@@ -23,7 +23,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import referenceDoc from "./reference-field.json";
+import referenceDoc from "./reference-field.jxn?document";
 
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 

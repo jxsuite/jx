@@ -10,21 +10,17 @@
   },
   "files": [
     "src/",
-    "dist",
     "jx-extension.json"
   ],
   "type": "module",
   "exports": {
-    ".": "./src/drive.ts",
     "./jx-extension.json": "./jx-extension.json",
-    "./Drive.class.json": "./src/Drive.class.json"
+    "./Drive.class.jxn": "./src/Drive.class.jxn"
   },
   "publishConfig": {
     "provenance": true
   },
   "scripts": {
-    "prepare": "bun build src/drive.ts --outdir=dist --format=esm --target=node",
-    "build": "bun run prepare",
     "test": "bun test --isolate",
     "test:coverage": "bun test --isolate --coverage",
     "upgrade": "bun update --latest && bun install"

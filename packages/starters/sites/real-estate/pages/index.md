@@ -3,7 +3,7 @@ title: "Northshore Realty — Search homes on the north shore"
 state:
   featured:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: listings
     sort:
       field: order

@@ -8,7 +8,7 @@
  * tab now (§16.3); `panels/formula-workspace.ts` owns that tab's record and calls the two exports
  * below — {@link syncFunctionEditor} from the panel's `afterRender`, and
  * {@link closeFunctionEditor} for its Close. The container is no longer one of them: the Logic tab
- * is a Jx document (`surfaces/logic-workspace.json`) and it draws the empty
+ * is a Jx document (`surfaces/logic-workspace.jxn`) and it draws the empty
  * {@link CODE_HOST_SELECTOR} node itself: an island, as studio-ui-guidelines.md §9.4 defines one.
  * The canvas keeps rendering the page underneath the dock; `canvas/canvas-render.ts` no longer
  * knows this surface exists.
@@ -166,7 +166,7 @@ function lintDiagnostics(entries: readonly JsonValue[]): OxLintDiagnostic[] {
 /**
  * The element the Logic tab draws for Monaco to fill.
  *
- * `surfaces/logic-workspace.json` renders it and nothing inside it — the island contract of
+ * `surfaces/logic-workspace.jxn` renders it and nothing inside it — the island contract of
  * studio-ui-guidelines.md §9.4 — so the code surface is addressed by `part` rather than by the
  * `.fw-code` class the lit takeover carried. It is a SELECTOR rather than an announced node on
  * purpose: this module mounts by asking the painted DOM what is there (see the header), and a node
@@ -252,9 +252,9 @@ export function syncFunctionEditor(host: HTMLElement): void {
  *
  * - Type, then click Problems / the dock's × / ⌘\ to another pane — `syncFunctionEditor` disposes
  *   synchronously, and half a second later the body is `""` and the tab is dirty.
- * - Worse, click **Close** — `closeFunctionEditor` writes the correct body, disposes, and the orphan
- *   timer overwrites that correct write with `""`. The action that exists to save the work was the
- *   one that destroyed it.
+ * - Worse, click **Close** — `closeFunctionEditor` writes the correct body, disposes, and the
+ *   orphan timer overwrites that correct write with `""`. The action that exists to save the work
+ *   was the one that destroyed it.
  *
  * The takeover never saw this because it was torn down by exactly one thing (closing it, which
  * happened to be slower than the debounce). A dock tab is torn down by five, four of them new with

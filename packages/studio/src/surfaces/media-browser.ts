@@ -29,7 +29,7 @@
 import { openPopoverSurface } from "../ui/popover-surface";
 import { reactive } from "../reactivity";
 import { registerSurface } from "../ui/surface";
-import mediaBrowserDoc from "./media-browser.json";
+import mediaBrowserDoc from "./media-browser.jxn?document";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";
 import type { Listed, Shown } from "../ui/surface-states";
 

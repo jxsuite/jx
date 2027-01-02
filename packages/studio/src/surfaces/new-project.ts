@@ -37,7 +37,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import newProjectDoc from "./new-project.json";
+import newProjectDoc from "./new-project.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { CreateProjectDestination } from "../types";

@@ -17,7 +17,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import diffToolbarDoc from "./diff-toolbar.json";
+import diffToolbarDoc from "./diff-toolbar.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { AriaBoolean, Shown } from "../ui/surface-states";
 

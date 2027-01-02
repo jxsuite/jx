@@ -12,13 +12,13 @@
  *   one it skips. `.value=${live(x)}` compares against the LIVE property and cannot be fooled. The
  *   bug is invisible: nothing throws, the control simply keeps a value the document does not have.
  *
- *   **The tag list is the native controls now, and that is the rule outliving its first subject.** It
- *   was `sp-textfield|picker|search|number-field|combobox|checkbox|switch|slider|radio|
+ *   **The tag list is the native controls now, and that is the rule outliving its first subject.**
+ *   It was `sp-textfield|picker|search|number-field|combobox|checkbox|switch|slider|radio|
  *   accordion-item` — Adobe Spectrum's self-mutating set — and every one of those is gone. Nothing
  *   about the hazard was Spectrum's: it is why lit ships `live()` at all, and `<input>`, `<select>`
  *   and `<textarea>` have it by specification. `grid/cell-editors.ts` still renders all three from
- *   lit templates — it is the one module left that does — so the rule has a live subject rather than
- *   a re-pointed name, and re-aiming it turned up two real sites there on the first run. It
+ *   lit templates — it is the one module left that does — so the rule has a live subject rather
+ *   than a re-pointed name, and re-aiming it turned up two real sites there on the first run. It
  *   deliberately does NOT cover the kit's `jx-*` controls: those are only ever written by a Jx
  *   document, `check-surface-purity.ts` rule 1 refuses one inside a lit template, and a document's
  *   binding is not dirty-checked against what lit last committed.
@@ -255,7 +255,7 @@ export const LIT_TEMPLATE_AUTHORS = {
     'unmerged-branch warning. It reaches lit through a DYNAMIC `await import("lit-html")`',
   "shell/tree.ts":
     "the four #layer-* hosts. Their rules are a LINKED stylesheet because the frame must be laid " +
-    "out by the first paint, which is why surfaces/shell.json carries no style key",
+    "out by the first paint, which is why surfaces/shell.jxn carries no style key",
 } satisfies Record<string, string>;
 
 /**

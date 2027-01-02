@@ -23,7 +23,7 @@ import { isNonNullObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
-import imageEditorDoc from "./image-editor.json";
+import imageEditorDoc from "./image-editor.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JxElement } from "@jxsuite/schema/types";

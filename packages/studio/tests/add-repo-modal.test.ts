@@ -1,6 +1,6 @@
 /**
  * Repository picker tests — `src/new-project/add-repo-modal.ts` (the flow) and
- * `src/surfaces/add-repo.json` (the dialog it draws into): repo rows with badges, filtering by name
+ * `src/surfaces/add-repo.jxn` (the dialog it draws into): repo rows with badges, filtering by name
  * and by account, the project-folder step (a scan of the chosen repository, a preselected folder, a
  * typed one, and the refusals each can meet), the keyboard paths through both lists, an import
  * resolving the catalogue root key, the structured not_jx_project failure staying inline,

@@ -1,5 +1,5 @@
 /**
- * The Navigator rail — `src/surfaces/rail.ts` over `src/surfaces/rail.json`.
+ * The Navigator rail — `src/surfaces/rail.ts` over `src/surfaces/rail.jxn`.
  *
  * A rendering of the panel registry: every rail-able record, grouped by level, each a stacked
  * `jx-action-button` with a visible label and a real `aria-pressed`. The rail has no foot: the gear

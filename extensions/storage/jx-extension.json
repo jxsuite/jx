@@ -3,8 +3,8 @@
   "title": "Storage",
   "description": "External stores for media and content: S3, Google Drive or WebDAV, through one provider package each",
   "classes": {
-    "Storage": "./src/Storage.class.json",
-    "MediaFolders": "./src/MediaFolders.class.json"
+    "Storage": "./src/Storage.class.jxn",
+    "MediaFolders": "./src/MediaFolders.class.jxn"
   },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json"

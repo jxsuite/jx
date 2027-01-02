@@ -2,7 +2,7 @@
 /**
  * The diff stage's own chrome: how many changes there are, and how to walk them.
  *
- * **This is the flow; `surfaces/diff-toolbar.json` is the markup.** What the count means for the
+ * **This is the flow; `surfaces/diff-toolbar.jxn` is the markup.** What the count means for the
  * half that is showing, which step is reachable, whether a comparison has a visual half at all and
  * what a step does to both artboards are decided here; the bar's structure, ARIA, keyboard and
  * style live in the document beside it.
@@ -17,7 +17,7 @@
  * flow.** A child would be scaled and panned along with the artboards; a flow sibling would shift
  * the origin `applyTransform` and `centerCanvas` compute against, so entering the mode would centre
  * the boards somewhere other than where the pan maths says they are. That placement belongs to the
- * stage — `surfaces/canvas-stage.json` draws the host — because where a floating bar sits over a
+ * stage — `surfaces/canvas-stage.jxn` draws the host — because where a floating bar sits over a
  * pan/zoom surface is a fact about the stage rather than about the bar.
  */
 

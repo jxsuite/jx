@@ -14,7 +14,7 @@
 import { reactive } from "../reactivity";
 import { openPopoverSurface } from "../ui/popover-surface";
 import { registerSurface } from "../ui/surface";
-import gridReplaceDoc from "./grid-replace.json";
+import gridReplaceDoc from "./grid-replace.jxn?document";
 import type { OpenPopoverSurfaceOptions, PopoverSurfaceHandle } from "../ui/popover-surface";
 
 registerSurface("grid-replace", gridReplaceDoc);

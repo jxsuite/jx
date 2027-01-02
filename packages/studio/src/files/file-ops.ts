@@ -11,7 +11,7 @@
  * both. Every surface that removes or moves a file routes its confirmation through them, so no
  * caller can ship a destructive dialog that grades only by reversibility again.
  *
- * Both answer in SENTENCES rather than in markup. The dialog is `surfaces/dialog.json` now, and a
+ * Both answer in SENTENCES rather than in markup. The dialog is `surfaces/dialog.jxn` now, and a
  * `TemplateResult` reaches it only through the island seam — which is the right shape for a body
  * that is genuinely rich, and the wrong shape for one paragraph of prose: it put a `<strong>` and a
  * `<p class="dialog-consequence">` on this module's side of a boundary whose whole point is that

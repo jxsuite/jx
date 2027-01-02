@@ -1937,7 +1937,7 @@ describe("media mode", () => {
     tab.capabilities.modes = ["media"];
     setMode("media");
     renderCanvas();
-    /* Four turns, not one: the viewer is a document now (`src/surfaces/media-pane.json`), so
+    /* Four turns, not one: the viewer is a document now (`src/surfaces/media-pane.jxn`), so
        `mountSurface` has to settle before the stage holds anything at all. */
     await flush(4);
 

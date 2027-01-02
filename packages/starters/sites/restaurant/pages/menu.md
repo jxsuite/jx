@@ -3,7 +3,7 @@ title: "Menu — Bistro & Café"
 state:
   starters:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: menu
     filter:
       - field: course
@@ -14,7 +14,7 @@ state:
       order: asc
   mains:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: menu
     filter:
       - field: course
@@ -25,7 +25,7 @@ state:
       order: asc
   desserts:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: menu
     filter:
       - field: course
@@ -36,7 +36,7 @@ state:
       order: asc
   drinks:
     $prototype: ContentCollection
-    $src: "@jxsuite/parser/ContentCollection.class.json"
+    $src: "@jxsuite/parser/ContentCollection.class.jxn"
     contentType: menu
     filter:
       - field: course

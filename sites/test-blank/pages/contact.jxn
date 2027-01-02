@@ -1,0 +1,42 @@
+/- kdl-version 2
+$layout "./layouts/base.jxn"
+$head {
+    title "Contact | Portfolio"
+    meta name=description content="Contact me for project inquiries or to say hello."
+}
+
+$element {
+    section {
+        style textAlign=center padding="4rem 0" maxWidth="500px" margin="0 auto"
+        h2 Contact {
+            style fontSize="2rem" marginBottom="1em"
+        }
+        p "Feel free to reach out via the form below or email me at example@email.com." {
+            style fontSize="1.1rem" color="var(--color-text-secondary)" marginBottom="2em"
+        }
+        form action=mailto:example@email.com method=POST {
+            style display=flex flexDirection=column gap="1em"
+            input type=text placeholder="Your Name" name=name required=#true {
+                style padding="0.8em" borderRadius="var(--radius)" border="1px solid #333"
+            }
+            input type=email placeholder="Your Email" name=email required=#true {
+                style padding="0.8em" borderRadius="var(--radius)" border="1px solid #333"
+            }
+            textarea placeholder="Your Message" name=message required=#true rows=5 {
+                style padding="0.8em" borderRadius="var(--radius)" border="1px solid #333"
+            }
+            button type=submit "Send Message" {
+                style {
+                    backgroundColor "var(--color-accent)"
+                    color "#fff"
+                    padding "0.8em 2em"
+                    border none
+                    borderRadius "var(--radius)"
+                    fontWeight "600"
+                    fontSize "1.1rem"
+                    cursor pointer
+                }
+            }
+        }
+    }
+}

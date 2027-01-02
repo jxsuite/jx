@@ -169,6 +169,39 @@ describe("compileElementPack", () => {
     expect(fileOf(pack, "elements.css")).toBe("");
   });
 
+  test("an entry naming its document's own script reaches rewriteSrc as the file to import", async () => {
+    const file = resolve(ROOT, "scripted/x-scripted.jxn");
+    mkdirSync(resolve(ROOT, "scripted"), { recursive: true });
+    writeFileSync(
+      file,
+      `x-scripted {
+    state {
+        (export)press
+    }
+    button onclick=(ref)"#/state/press"
+    script type=module #"""
+        export const press = (): void => {};
+        """#
+}
+`,
+      "utf8",
+    );
+    const seen: string[] = [];
+    const pack = await compileElementPack({
+      components: [file],
+      projectRoot: ROOT,
+      rewriteSrc: (specifier) => {
+        seen.push(specifier);
+        return "pack:/x-scripted.js";
+      },
+    });
+    expect(new Set(seen)).toEqual(new Set(["jx-script:scripted/x-scripted.jxn#client"]));
+    const module = fileOf(pack, "x-scripted.js");
+    expect(module).toContain("pack:/x-scripted.js");
+    // The script is imported, and never drawn.
+    expect(module).not.toContain("export const press");
+  });
+
   test("refuses a file that is not a component, a duplicate tag and a sibling outside the pack", async () => {
     const message = async (components: string[]): Promise<string> => {
       try {

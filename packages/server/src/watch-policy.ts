@@ -6,9 +6,9 @@
  *
  * - **Unix sockets, FIFOs and device nodes** answer `fs.watch` with `ENXIO`, which chokidar turns
  *   into an `error` event — one per entry, and fatal to a watcher with no `error` listener.
- * - **A symlink out of the tree** is followed by default, so one link can turn a project watcher into
- *   a walk of the whole filesystem. `~/.wine/dosdevices/z:` points at `/`, and that is exactly what
- *   it did.
+ * - **A symlink out of the tree** is followed by default, so one link can turn a project watcher
+ *   into a walk of the whole filesystem. `~/.wine/dosdevices/z:` points at `/`, and that is exactly
+ *   what it did.
  *
  * Both were reached at once by a launcher that adopted `$HOME` as a project root. That defect is
  * fixed where it was made (the since-removed desktop launcher), but a watcher must survive being

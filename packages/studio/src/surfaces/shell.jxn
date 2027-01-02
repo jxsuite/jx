@@ -1,0 +1,23 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioShell
+$description #"The application frame: the one definition of what Studio's shell IS. Every cell here is a HOST another surface mounts into, and each is addressed by id because TypeScript adopts it (`store.ts`'s initShellRefs, `ui/panel-resize.ts`'s handles) — so the ids are a contract rather than styling (the three handles also share `part="dock-handle"`, the one hook their look is keyed on), which is also why this document carries no style of its own: the frame must be laid out by the first paint, so its rules are the generated `styles/shell-frame.css` (specs/studio-ui-guidelines.md §1.1)."#
+
+div id=app {
+    div id=toolbar data-jx-region=commandbar
+    div $description="The PANE GRID (studio.md §18.1). One cell per pane, each holding that pane's own strip, jump bar, chrome layer and stage — the four surfaces that used to be flat siblings of THIS grid, which is to say application rows that only ever described one pane. There is nothing to see here in markup: panels/pane-grid.ts reconciles the cells against workspace.panes, because how many there are is a fact about the workspace and a single div can only ever be one of them." id=pane-grid
+    div id=activity-bar data-jx-region=rail
+    div id=left-panel data-jx-region=navigator data-jx-scroller=""
+    jx-split id=resize-left part=dock-handle $description=#"`jx-split` (ui.md §5.5): role="separator", a tab stop, aria-valuenow and its own arrow keys, Home/End and Enter — the door this handle owed a keyboard user, which a bare div driven by pointer events could not give (SC 2.1.1). Its share of the app box, its bounds and its reset point are all written by `ui/panel-resize.ts`, because the frame carries no scope: a dock is sized in PIXELS and persisted that way, so the px↔share arithmetic — and the window-resize listener that keeps it honest — is that adapter's, in one place for all three."# {
+        $props orientation=vertical label="Resize the Navigator"
+    }
+    jx-split $description=#"The Bottom dock (⌘J). It sits in the PANE's column, under the stage and above the status bar, so opening it never narrows the Navigator or the Inspector (studio.md §12). Its handle resizes on the other axis; panels/bottom-dock.ts stamps dock.bottom on this host while it is open, and nothing while it is closed. `jx-split` (ui.md §5.5): role="separator", a tab stop, aria-valuenow and its own arrow keys, Home/End and Enter — the door this handle owed a keyboard user, which a bare div driven by pointer events could not give (SC 2.1.1). Its share of the app box, its bounds and its reset point are all written by `ui/panel-resize.ts`, because the frame carries no scope: a dock is sized in PIXELS and persisted that way, so the px↔share arithmetic — and the window-resize listener that keeps it honest — is that adapter's, in one place for all three."# id=resize-bottom part=dock-handle {
+        $props orientation=horizontal label="Resize the Bottom dock"
+    }
+    div id=bottom-dock
+    jx-split id=resize-right part=dock-handle $description=#"`jx-split` (ui.md §5.5): role="separator", a tab stop, aria-valuenow and its own arrow keys, Home/End and Enter — the door this handle owed a keyboard user, which a bare div driven by pointer events could not give (SC 2.1.1). Its share of the app box, its bounds and its reset point are all written by `ui/panel-resize.ts`, because the frame carries no scope: a dock is sized in PIXELS and persisted that way, so the px↔share arithmetic — and the window-resize listener that keeps it honest — is that adapter's, in one place for all three."# {
+        $props orientation=vertical label="Resize the Inspector"
+    }
+    div $description="The Inspector dock. Four tabs — Content · Style · Logic · Assistant (studio.md §12) — all inside this one host." id=right-panel data-jx-region=inspector
+    div $description="The app's only status channel: announce what lands in it (studio.md §12)." id=statusbar role=status aria-live=polite data-jx-region=statusbar
+}

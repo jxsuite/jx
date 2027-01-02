@@ -7,7 +7,7 @@ spec:
 code:
   - packages/studio/src/panels/layers-panel.ts
   - packages/studio/src/panels/outline-expansion.ts
-  - packages/studio/src/surfaces/panel-outline.json
+  - packages/studio/src/surfaces/panel-outline.jxn
   - packages/studio/src/surfaces/panel-outline.ts
   - packages/studio/src/panels/dnd.ts
   - packages/studio/src/tabs/selection.ts

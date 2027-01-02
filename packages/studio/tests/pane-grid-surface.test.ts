@@ -1,8 +1,5 @@
 import { flush } from "./harness";
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { Glob } from "bun";
 import {
   PANE_PART,
   PANE_SELECTOR,
@@ -11,6 +8,7 @@ import {
   mountPaneGridSurface,
 } from "../src/surfaces/pane-grid";
 import type { PaneCellPart, PaneGridRow } from "../src/surfaces/pane-grid";
+import { documentText, readDocument, surfaceFiles } from "./surface-files";
 
 /**
  * The pane grid's mount seam, on its own.
@@ -19,21 +17,19 @@ import type { PaneCellPart, PaneGridRow } from "../src/surfaces/pane-grid";
  * for everything about panes. Three claims are about the SEAM instead, and none of them is visible
  * from there:
  *
- * 1. **Every box is announced as it is created, with the pane it belongs to.** The pane id comes from
- *    the row scope the runtime is rendering with, not from `data-pane-id` — `onNodeCreated` fires
- *    before the attributes are written, so an element read at that moment carries nothing.
- * 2. **A mount disposed before it settles leaves nothing behind.** The runtime renders one microtask
- *    after the kit is defined, so a caller that gives up in between — a project switch, an unmount
- *    — must not have a document appear in the host afterwards.
- * 3. **`part="pane"` and `part="stage"` are this document's alone.** Both are reached with `closest()`
- *    from OUTSIDE the surface: `panels/jump-bar.ts` and `panels/pane-context.ts` walk up to the
- *    cell to write a `--*-h` custom property, and `editor/shortcuts.ts` walks up from a wheel event
- *    to ask whether it happened over a stage. A pane hosts other surface documents — the Document
- *    Header, Project Settings, the grid frame — so a second document claiming either name would
- *    answer one of those walks with its own element, silently.
+ * 1. **Every box is announced as it is created, with the pane it belongs to.** The pane id comes
+ *    from the row scope the runtime is rendering with, not from `data-pane-id` — `onNodeCreated`
+ *    fires before the attributes are written, so an element read at that moment carries nothing.
+ * 2. **A mount disposed before it settles leaves nothing behind.** The runtime renders one
+ *    microtask after the kit is defined, so a caller that gives up in between — a project switch,
+ *    an unmount — must not have a document appear in the host afterwards.
+ * 3. **`part="pane"` and `part="stage"` are this document's alone.** Both are reached with
+ *    `closest()` from OUTSIDE the surface: `panels/jump-bar.ts` and `panels/pane-context.ts` walk
+ *    up to the cell to write a `--*-h` custom property, and `editor/shortcuts.ts` walks up from a
+ *    wheel event to ask whether it happened over a stage. A pane hosts other surface documents —
+ *    the Document Header, Project Settings, the grid frame — so a second document claiming either
+ *    name would answer one of those walks with its own element, silently.
  */
-
-const SRC = resolve(import.meta.dir, "..", "src");
 
 function host(): HTMLElement {
   const el = document.createElement("div");
@@ -206,7 +202,7 @@ describe("the two parts other modules reach for", () => {
     /* JSON cannot import a constant, so the document and the selectors beside it are two writers of
        one name. This is the join: rename either and it goes red here rather than in a `closest()`
        that quietly answers null. */
-    const doc = readFileSync(join(SRC, "surfaces", "pane-grid.json"), "utf8");
+    const doc = documentText("pane-grid");
     expect(doc).toContain(`"part": "${PANE_PART}"`);
     expect(doc).toContain(`"part": "${STAGE_PART}"`);
     expect(PANE_SELECTOR).toBe('[part="pane"]');
@@ -217,16 +213,15 @@ describe("the two parts other modules reach for", () => {
     /* Both are resolved with `closest()` from inside a pane, and a pane hosts other documents — so
        whichever name the stage carries would otherwise be answered by the first document inside it
        that happens to use the same word. It is `pane-stage` for exactly that reason: `stage` was
-       taken, three times over — `surfaces/canvas-stage.json` mounts INTO this box and its own root
+       taken, three times over — `surfaces/canvas-stage.jxn` mounts INTO this box and its own root
        carries it, and the media pane and the git panel use it too. This is the check that found
        that, and the one that keeps the next such name out. */
-    const glob = new Glob("*.json");
     const offenders: string[] = [];
-    for (const file of glob.scanSync({ cwd: join(SRC, "surfaces") })) {
-      if (file === "pane-grid.json") {
+    for (const file of surfaceFiles()) {
+      if (file === "pane-grid.jxn") {
         continue;
       }
-      const text = readFileSync(join(SRC, "surfaces", file), "utf8");
+      const text = documentText(file);
       for (const part of [PANE_PART, STAGE_PART]) {
         if (text.includes(`"part": "${part}"`)) {
           offenders.push(`${file} — part="${part}"`);
@@ -242,10 +237,9 @@ describe("the stage's Space-pan rules (studio.md §4.3)", () => {
     cursor?: string;
     pointerEvents?: string;
   }
-  const rules = (): Record<string, Rule> => {
-    const doc = JSON.parse(readFileSync(join(SRC, "surfaces", "pane-grid.json"), "utf8"));
-    return doc.style;
-  };
+  const rules = (): Record<string, Rule> =>
+    /* SAFETY: each rule of this sheet is a block of declarations. */
+    readDocument("pane-grid").style as Record<string, Rule>;
   const stage = '& > [part="row"] > [part="pane"] > [part="pane-stage"]';
 
   test("an armed stage shows the hand and lets nothing inside it take the pointer", () => {

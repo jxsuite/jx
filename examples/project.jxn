@@ -4,7 +4,7 @@ project "Jx Examples"
 
 url "https://examples.jxsuite.dev"
 
-defaults layout="./layouts/base.json" lang=en
+defaults layout="./layouts/base.jxn" lang=en
 
 $head {
     meta name=generator content=Jx

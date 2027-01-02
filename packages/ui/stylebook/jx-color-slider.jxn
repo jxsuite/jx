@@ -1,0 +1,86 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookColorSlider
+$elements {
+    - (ref)"../components/jx-color-slider.jxn"
+}
+
+main {
+    state hue=210 opacity=60
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems center
+            flexWrap wrap
+            gap "var(--jx-space-4)"
+            margin "0 0 var(--jx-space-4)"
+            maxWidth "420px"
+        }
+        "& [role=\"group\"] > span" {
+            width "90px"
+            color "var(--jx-fg-muted)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [role=\"group\"] > jx-color-slider" flex="1 1 200px"
+    }
+    h1 jx-color-slider
+    p "One native range drawn over a gradient. The platform supplies the slider role, the announced value, the thumb, the drag, the arrow keys with their clamping, and Home, End, PageUp and PageDown; the element adds a ten-step Shift+Arrow and re-says the platform's own input and change from itself, so a listener always reads e.target.value off the element."
+    h2 Channels
+    div role=group aria-label="Hue, bound both ways" {
+        span Hue
+        jx-color-slider {
+            $props label=Hue channel=hue value=(ref)"#/state/hue"
+            (fn)oninput {
+                - operator="=" target=(ref)"#/state/hue" value=(ref)"event#/target/value"
+            }
+        }
+        span "${Math.round(state.hue)} degrees"
+    }
+    div role=group aria-label="Alpha over the hue above" {
+        span Opacity
+        jx-color-slider {
+            $props {
+                label Opacity
+                channel alpha
+                color "hsl(${state.hue} 100% 50%)"
+                value (ref)"#/state/opacity"
+            }
+            (fn)oninput {
+                - operator="=" target=(ref)"#/state/opacity" value=(ref)"event#/target/value"
+            }
+        }
+        span "${Math.round(state.opacity)}%"
+    }
+    h2 States
+    div role=group aria-label="A band, a coarse grid and a refusal" {
+        span Band
+        jx-color-slider {
+            $props label="Warm hues only" channel=hue min=0 max=60 value=30
+        }
+    }
+    div role=group aria-label="Coarse grid" {
+        span "Step 30"
+        jx-color-slider {
+            $props label="Hue, in twelfths" channel=hue step=30 value=120
+        }
+    }
+    div role=group aria-label=Disabled {
+        span Disabled
+        jx-color-slider {
+            $props label="Hue, not yours to change" channel=hue value=280 disabled=#true
+        }
+    }
+}

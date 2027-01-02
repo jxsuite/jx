@@ -1,0 +1,318 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioWelcome
+$description "The Start pane, shown when no project is loaded and no document is open. The adapter hands in the start actions, whether the GitHub App still needs installing, the platform's own notices with the actions each offers, the recent projects with their distinguishing folders and last-opened labels, and the platform's catalogue; the document draws them in the order a first run needs them."
+
+div part=screen data-busy="${state.busy}" {
+    style {
+        width "100%"
+        height "100%"
+        display flex
+        alignItems flex-start
+        justifyContent center
+        paddingTop "10vh"
+        overflowY auto
+        boxSizing border-box
+        fontFamily "var(--jx-font-sans)"
+        color "var(--jx-fg)"
+        "& > [part=\"content\"]" {
+            maxWidth "560px"
+            width "100%"
+            padding "0 var(--jx-space-6) var(--jx-space-7)"
+            boxSizing border-box
+        }
+        "& [part=\"title\"]" {
+            fontSize "28px"
+            fontWeight "300"
+            letterSpacing "-0.5px"
+            margin "0"
+            color "var(--jx-fg)"
+        }
+        "& [part=\"subtitle\"]" {
+            fontSize "var(--jx-text-lg)"
+            color "var(--jx-fg-dim)"
+            margin "2px 0 0"
+        }
+        "& [part=\"section\"]" marginTop="28px"
+        "& [part=\"section-title\"]" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            color "var(--jx-fg)"
+            margin "0 0 var(--jx-space-3)"
+            textTransform uppercase
+            letterSpacing "0.3px"
+        }
+        "& [part=\"section-header\"]" {
+            $description "`center`, not `baseline`: `Clear all` is a small kit button, and a small kit control is layout-contained so its outset hit area adds nothing to a scrolling ancestor's overflow, which leaves it with no baseline to export. A baseline row synthesised one from the button's bottom edge, which stood the header 33px tall with the title 10px under the button's label. The gap under the header is the HEADER's, because centring aligns MARGIN boxes: while the h2 kept its own 8px block-end margin its margin box was 26px, exactly the header's height, so `center` had nothing to move and left the h2 flush at the top with the button centred 3.6px below its baseline — a fix that measured right and still looked wrong. With the margin moved out, the two boxes are the only things in the line and they centre on each other."
+            display flex
+            alignItems center
+            justifyContent space-between
+            gap "var(--jx-space-4)"
+            marginBottom "var(--jx-space-3)"
+        }
+        "& [part=\"section-header\"] [part=\"section-title\"]" marginBlockEnd="0"
+        "& [part=\"actions\"]" display=flex flexDirection=column alignItems=stretch gap="2px"
+        "& [part=\"actions\"] jx-button > [part=\"control\"]" {
+            justifyContent flex-start
+            textAlign left
+            color "var(--jx-accent)"
+        }
+        "& [part=\"link\"]" {
+            display inline-flex
+            alignItems center
+            gap "var(--jx-space-2)"
+            minHeight "var(--jx-control-h)"
+            padding "0 var(--jx-space-3)"
+            borderRadius "var(--jx-radius-sm)"
+            color "var(--jx-accent)"
+            textDecoration none
+            :hover background="var(--jx-hover-bg)"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="2px"
+        }
+        "& [part=\"note\"]" {
+            margin "var(--jx-space-2) var(--jx-space-3) 0"
+            fontSize "var(--jx-text-md)"
+            color "var(--jx-fg-dim)"
+        }
+        "& [part=\"list\"]" listStyle=none margin="0" padding="0"
+        "& [part=\"row\"]" display=flex alignItems=center
+        "& [part=\"recent\"]" {
+            flex "1"
+            minWidth "0"
+            display grid
+            gridTemplateColumns "auto 1fr auto"
+            alignItems baseline
+            gap "var(--jx-space-4)"
+            padding "5px var(--jx-space-3)"
+            margin "0"
+            background none
+            border none
+            borderRadius "var(--jx-radius-sm)"
+            font inherit
+            fontSize "var(--jx-text-lg)"
+            color "var(--jx-fg)"
+            cursor pointer
+            textAlign left
+            :hover background="var(--jx-hover-bg)"
+            :focus-visible outline="var(--jx-focus-ring)" outlineOffset="-2px"
+        }
+        "& [part=\"name\"]" {
+            color "var(--jx-accent)"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"path\"]" {
+            color "var(--jx-fg-dim)"
+            fontSize "var(--jx-text-md)"
+            overflow hidden
+            textOverflow ellipsis
+            whiteSpace nowrap
+        }
+        "& [part=\"when\"]" color="var(--jx-fg-dim)" fontSize="var(--jx-text-md)" whiteSpace=nowrap
+        "& [part=\"remove\"]" flexShrink="0" opacity="0"
+        "& [part=\"row\"]:hover [part=\"remove\"], & [part=\"remove\"]:focus-within" opacity="1"
+        "&[data-busy] [part=\"body\"]" display=none
+        "& [part=\"opening\"]" {
+            marginTop "28px"
+            display flex
+            flexDirection column
+            gap "var(--jx-space-3)"
+        }
+        "& [part=\"opening-head\"]" display=flex alignItems=center gap="var(--jx-space-3)"
+        "& [part=\"opening-title\"]" margin="0" fontSize="var(--jx-text-lg)" fontWeight="600"
+        "& [part=\"opening-status\"]" {
+            margin "0"
+            color "var(--jx-fg-dim)"
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"opening-steps\"]" {
+            listStyle none
+            margin "0"
+            padding "0"
+            display flex
+            flexDirection column
+            gap "var(--jx-space-2)"
+            fontSize "var(--jx-text-md)"
+        }
+        "& [part=\"opening-step\"]" color="var(--jx-fg-dim)"
+        "& [part=\"opening-step\"][data-state=\"running\"]" color="var(--jx-fg)" fontWeight="600"
+        "& [part=\"opening-step\"][data-state=\"done\"]" color="var(--jx-fg-dim)"
+    }
+    div part=content {
+        h1 part=title "Jx Studio"
+        p part=subtitle "Design, build, and publish websites"
+        div part=opening-slot $switch=(ref)"#/state/busy" {
+            style display=contents
+            .cases {
+                "true" {
+                    section part=opening role=status aria-live=polite {
+                        div part=opening-head {
+                            jx-spinner
+                            h2 part=opening-title "Opening ${state.openingName}…"
+                        }
+                        p part=opening-status "${state.openingStatus}"
+                        ul part=opening-steps {
+                            $array items=(ref)"#/state/openingSteps" key=(ref)"$map/item/label" {
+                                li part=opening-step data-state="${$map.item.state}" "${$map.item.label}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        div part=body {
+            style display=contents
+            section part=section {
+                h2 part=section-title Start
+                div part=actions {
+                    $array items=(ref)"#/state/actions" key=(ref)"$map/item/id" {
+                        jx-button part=action data-action="${$map.item.id}" {
+                            $props quiet=#true
+                            (fn)onclick {
+                                - {
+                                    operator call
+                                    target (ref)"#/state/run"
+                                    value {
+                                        - (ref)"$map/item/id"
+                                    }
+                                }
+                            }
+                            jx-icon slot=icon {
+                                $props name=(ref)"$map/item/icon"
+                            }
+                            span "${$map.item.title}"
+                        }
+                    }
+                }
+            }
+            div part=install-slot $switch=(ref)"#/state/installNeeded" {
+                style display=contents
+                .cases {
+                    "true" {
+                        section part=section {
+                            h2 part=section-title "Repository access"
+                            div part=actions {
+                                a part=link href="${state.installUrl}" target=_blank rel=noreferrer {
+                                    jx-icon {
+                                        $props name=link
+                                    }
+                                    span "Install the Jx Suite GitHub App"
+                                }
+                            }
+                            p part=note "Grants repository access so you can create and open projects — choose “All repositories”."
+                        }
+                    }
+                }
+            }
+            $array items=(ref)"#/state/notices" key=(ref)"$map/item/id" {
+                section part=section data-section=notice data-notice="${$map.item.id}" data-level="${$map.item.level}" {
+                    h2 part=section-title "${$map.item.title}"
+                    p part=note "${$map.item.message}"
+                    div part=actions {
+                        $array items=(ref)"$map/item/actions" key=(ref)"$map/item/key" {
+                            jx-button part=notice-action data-action="${$map.item.key}" {
+                                $props variant=(ref)"$map/item/variant"
+                                (fn)onclick {
+                                    - {
+                                        operator call
+                                        target (ref)"#/state/noticeRun"
+                                        value {
+                                            - (ref)"$map/item/key"
+                                        }
+                                    }
+                                }
+                                span "${$map.item.label}"
+                            }
+                        }
+                    }
+                }
+            }
+            div part=recent-slot $switch=(ref)"#/state/hasRecent" {
+                style display=contents
+                .cases {
+                    "true" {
+                        section part=section {
+                            div part=section-header {
+                                h2 part=section-title Recent
+                                jx-button part=clear {
+                                    $props quiet=#true size=sm
+                                    (fn)onclick {
+                                        - operator=call target=(ref)"#/state/clear"
+                                    }
+                                    span "Clear all"
+                                }
+                            }
+                            ul part=list {
+                                $array items=(ref)"#/state/recent" key=(ref)"$map/item/root" {
+                                    li part=row {
+                                        button part=recent type=button title="${$map.item.root}" {
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/open"
+                                                    value {
+                                                        - (ref)"$map/item/root"
+                                                    }
+                                                }
+                                            }
+                                            span part=name "${$map.item.name}"
+                                            span part=path "${$map.item.location}"
+                                            span part=when "${$map.item.when}"
+                                        }
+                                        jx-action-button part=remove {
+                                            $props {
+                                                icon x
+                                                size sm
+                                                label "Remove ${$map.item.name} from Recent"
+                                                hint "Remove ${$map.item.name} from Recent"
+                                            }
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/remove"
+                                                    value {
+                                                        - (ref)"$map/item/root"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            div part=catalogue-slot $switch=(ref)"#/state/hasCatalogue" {
+                style display=contents
+                .cases {
+                    "true" {
+                        section part=section {
+                            h2 part=section-title Projects
+                            ul part=list {
+                                $array items=(ref)"#/state/catalogue" key=(ref)"$map/item/root" {
+                                    li part=row {
+                                        button part=recent data-catalogue="" type=button title="${$map.item.root}" {
+                                            (fn)onclick {
+                                                - {
+                                                    operator call
+                                                    target (ref)"#/state/open"
+                                                    value {
+                                                        - (ref)"$map/item/root"
+                                                    }
+                                                }
+                                            }
+                                            span part=name "${$map.item.name}"
+                                            span part=path "${$map.item.detail}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

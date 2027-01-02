@@ -18,8 +18,8 @@
  * **Deploy is no longer a Project Settings section.** Hosting moved to the Publish workspace
  * (§17.1's Moved footnote), which hosts `renderDeploySection`; the renderer is unchanged.
  *
- * **The markup left.** Each section is a Jx document over the kit — `surfaces/settings-deploy.json`
- * and `surfaces/settings-rawjson.json`, mounted by the adapters beside them — and what is here is
+ * **The markup left.** Each section is a Jx document over the kit — `surfaces/settings-deploy.jxn`
+ * and `surfaces/settings-rawjson.jxn`, mounted by the adapters beside them — and what is here is
  * what was always this module's: what an adapter name means, what reaches `project.json`, what a
  * failed write says, and what "Edit as code" does to the tab. Two documents rather than one,
  * because they are two sections: the registry contributes each under its own key and only one of

@@ -8,7 +8,7 @@
  */
 import "./harness";
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -53,6 +53,7 @@ import {
   templateLiterals,
 } from "../scripts/check-styles";
 import type { FocusRingAllowance, StyleCheckResult } from "../scripts/check-styles";
+import { documentText, jxnText } from "./surface-files";
 
 const names = (source: string): string[] => [...extractEmittedClasses(source).keys()].toSorted();
 
@@ -330,8 +331,8 @@ describe("checkJsonFocusRings", () => {
       "media-library",
       "settings-css-vars",
     ]) {
-      const rel = `src/surfaces/${name}.json`;
-      const source = readFileSync(join(import.meta.dir, "..", rel), "utf8");
+      const rel = `src/surfaces/${name}.jxn`;
+      const source = documentText(name);
       expect(checkJsonFocusRings(rel, source)).toEqual([]);
     }
   });
@@ -564,9 +565,10 @@ describe("collect", () => {
     );
     mkdirSync(join(root, "src", "surfaces"), { recursive: true });
     writeFileSync(
-      join(root, "src", "surfaces", "doc.json"),
-      JSON.stringify({
+      join(root, "src", "surfaces", "doc.jxn"),
+      jxnText({
         $id: "Doc",
+        tagName: "div",
         style: {
           $description: "It read --spectrum-font-size-50, which resolved only inside <sp-theme>.",
           color: "var(--fg)",
@@ -602,28 +604,24 @@ describe("collect", () => {
        reaches the rules through JSON, so each finding below is proof the walk happens at all. */
     mkdirSync(join(root, "src", "surfaces"), { recursive: true });
     writeFileSync(
-      join(root, "src", "surfaces", "panel.json"),
-      JSON.stringify(
-        {
-          tagName: "div",
-          $description: "A hex here is prose, not chrome: #abcdef",
-          style: {
-            color: "#654321",
-            fontSize: "12px",
-            borderRadius: "4px",
-            gap: "12px",
-            background: "var(--bg, #001122)",
-            "&:hover": { color: "#fedcba" },
-          },
-          children: [
-            { tagName: "span", attributes: { class: "from-css surface-orphan" } },
-            { tagName: "span", className: "computed-${state.kind}" },
-            { tagName: "span", textContent: "not a colour: #ff0000" },
-          ],
+      join(root, "src", "surfaces", "panel.jxn"),
+      jxnText({
+        tagName: "div",
+        $description: "A hex here is prose, not chrome: #abcdef",
+        style: {
+          color: "#654321",
+          fontSize: "12px",
+          borderRadius: "4px",
+          gap: "12px",
+          background: "var(--bg, #001122)",
+          "&:hover": { color: "#fedcba" },
         },
-        null,
-        2,
-      ),
+        children: [
+          { tagName: "span", attributes: { class: "from-css surface-orphan" } },
+          { tagName: "span", className: "computed-${state.kind}" },
+          { tagName: "span", textContent: "not a colour: #ff0000" },
+        ],
+      }),
     );
     result = await collect(root);
   });
@@ -668,13 +666,13 @@ describe("collect", () => {
   test("still runs the hex and px rules over html and ts", () => {
     expect(result.hexErrors.map((e) => e.file)).toEqual([
       "src/app.ts",
-      "src/surfaces/panel.json",
-      "src/surfaces/panel.json",
+      "src/surfaces/panel.jxn",
+      "src/surfaces/panel.jxn",
     ]);
     expect(result.pxWarnings.map((w) => w.file)).toEqual([
       "index.html",
-      "src/surfaces/panel.json",
-      "src/surfaces/panel.json",
+      "src/surfaces/panel.jxn",
+      "src/surfaces/panel.jxn",
     ]);
   });
 
@@ -682,10 +680,10 @@ describe("collect", () => {
     /* The three hexes NOT reported are the whole point: a `$description`, a `textContent` and a
        `var()` fallback are prose, content and a token reference. A gate that flagged them would be
        a gate somebody switches off. */
-    const hexes = result.hexErrors.filter((e) => e.file.endsWith("panel.json")).map((e) => e.text);
+    const hexes = result.hexErrors.filter((e) => e.file.endsWith("panel.jxn")).map((e) => e.text);
     expect(hexes).toEqual(['"color": "#654321",', '"color": "#fedcba"']);
     // `gap: 12px` is not reported: only font-size and border-radius have exact tokens.
-    const px = result.pxWarnings.filter((w) => w.file.endsWith("panel.json")).map((w) => w.text);
+    const px = result.pxWarnings.filter((w) => w.file.endsWith("panel.jxn")).map((w) => w.text);
     expect(px).toEqual(['"fontSize": "12px",', '"borderRadius": "4px",']);
   });
 
@@ -743,7 +741,7 @@ describe("collect", () => {
     /* Its predecessor asserted the same guarantee against the shape Spectrum gave it: a modal card
        opened beside an `<sp-underlay>` that no rule lifted above the scrim. That element cannot be
        constructed any more, and the ban below is what keeps it that way, so the ordering itself —
-       which `styles/shell-frame.json` says was made a class FOR this rule — is what is checked. */
+       which `styles/shell-frame.jxn` says was made a class FOR this rule — is what is checked. */
     expect(result.overlayOrder).toHaveLength(1);
     expect(result.overlayOrder[0]!.text).toContain(".jx-layer--toast has no z-index");
   });
@@ -763,7 +761,7 @@ describe("collect", () => {
        thing those files carry — a ban that forced them to be coy would delete more than it kept. */
     const files = new Set(result.spectrum.map((f) => f.file));
     expect(files.has("src/prose.ts")).toBe(false);
-    expect(files.has("src/surfaces/doc.json")).toBe(false);
+    expect(files.has("src/surfaces/doc.jxn")).toBe(false);
   });
 
   test("reports every allowance the tree no longer needs as stale — the same ratchet", () => {

@@ -27,7 +27,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import pickerDoc from "./cf-account-picker.json";
+import pickerDoc from "./cf-account-picker.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { CfAccount } from "../publish/pages-service";
 

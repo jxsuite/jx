@@ -4,12 +4,11 @@
  * File tree management — project loading, file CRUD, and the flow behind the Navigator's Files
  * panel.
  *
- * **The body is a Jx document** (`surfaces/files-panel.json`, mounted by
- * `surfaces/files-panel.ts`), so this module draws no markup: it projects. What stays here is
- * everything that is a DECISION — which directories are listed, which entries `.gitignore` masks,
- * how the flat row model is built and where the window falls on it, what a click and a key MEAN,
- * what the per-row menu offers, and what each verb does to the filesystem. The surface reads
- * values.
+ * **The body is a Jx document** (`surfaces/files-panel.jxn`, mounted by `surfaces/files-panel.ts`),
+ * so this module draws no markup: it projects. What stays here is everything that is a DECISION —
+ * which directories are listed, which entries `.gitignore` masks, how the flat row model is built
+ * and where the window falls on it, what a click and a key MEAN, what the per-row menu offers, and
+ * what each verb does to the filesystem. The surface reads values.
  *
  * Every name the user supplies (new file, rename) is collected with the prompt dialog from
  * ui/layers.ts — never a native browser prompt (studio-ui-guidelines.md §8.7).

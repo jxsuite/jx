@@ -4,16 +4,14 @@
  * chrome — studio.md §2 principle 4 made literal.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { findA11yDefects } from "@jxsuite/schema/a11y";
 import { findDialogDefects } from "@jxsuite/schema/dialogs";
 import { findPopoverDefects } from "@jxsuite/schema/overlays";
 import { isNodeObject } from "@jxsuite/schema/guards";
 import type { JsonValue } from "@jxsuite/schema/types";
+import { readDocument, surfaceFiles } from "./surface-files";
 
-const dir = resolve(import.meta.dir, "../src/surfaces");
-const documents = readdirSync(dir).filter((name) => name.endsWith(".json"));
+const documents = surfaceFiles();
 
 describe("surface documents", () => {
   test("there are surfaces to judge", () => {
@@ -22,7 +20,8 @@ describe("surface documents", () => {
 
   for (const name of documents) {
     test(`${name} passes the overlay, dialog and accessibility lints`, () => {
-      const doc: JsonValue = JSON.parse(readFileSync(join(dir, name), "utf8"));
+      /* SAFETY: a document read from its file is JSON by construction. */
+      const doc = readDocument(name) as JsonValue;
       if (!isNodeObject(doc)) {
         throw new Error(`${name} is not an element document`);
       }

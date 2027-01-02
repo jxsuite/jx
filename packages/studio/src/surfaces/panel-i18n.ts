@@ -23,7 +23,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import i18nDoc from "./panel-i18n.json";
+import i18nDoc from "./panel-i18n.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { EmptyStateActionView } from "../panels/empty-state";
 

@@ -1,0 +1,16 @@
+/- kdl-version 2
+
+nav-bar {
+    nav {
+        style display=flex gap="2rem" padding="1.5rem 0" justifyContent=center
+        a href="/" Home {
+            style color="var(--color-text-primary)" fontWeight="600" textDecoration=none
+        }
+        a href="/projects" Projects {
+            style color="var(--color-text-primary)" fontWeight="600" textDecoration=none
+        }
+        a href="/contact" Contact {
+            style color="var(--color-text-primary)" fontWeight="600" textDecoration=none
+        }
+    }
+}

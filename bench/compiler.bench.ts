@@ -1,19 +1,18 @@
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { compileStaticPage } from "../packages/compiler/src/targets/compile-static.ts";
+import { parseJxn } from "@jxsuite/schema/jxn";
 import type { JxDocument } from "@jxsuite/schema/types";
 
 /** Read a committed example document, relative to this file. */
 function loadDoc(path: string): JxDocument {
-  /* SAFETY: the examples are validated against the Jx document schema by `schema:validate-all`, so
-     each parsed file is a JxDocument. */
-  return JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as JxDocument;
+  return parseJxn(readFileSync(new URL(path, import.meta.url), "utf8"), path);
 }
 
-const examplesPage = loadDoc("../examples/pages/index.json");
+const examplesPage = loadDoc("../examples/pages/index.jxn");
 
 /** A stateful component, compiled with its dynamic subtrees emitted as island modules. */
-const counterPage = loadDoc("../examples/components/counter.json");
+const counterPage = loadDoc("../examples/components/counter.jxn");
 
 /** A synthetic static page: 200 styled cards, each a heading, a paragraph and a link. */
 const largePage: JxDocument = {

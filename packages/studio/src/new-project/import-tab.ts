@@ -11,7 +11,7 @@
  * survives, the model can read what the crawl actually found, and it can stop and ask about
  * anything the pipeline had to guess at.
  *
- * **It no longer draws the form either.** `surfaces/new-project.json` renders the fields and
+ * **It no longer draws the form either.** `surfaces/new-project.jxn` renders the fields and
  * branches on {@link ImportView.breakpointValue}; what is left here is the state, the policy, the
  * brief and one projection of all three. The gate went with the template — whether AI is usable is
  * a question about the wizard rather than about this tab, so the modal asks it and picks the body,
@@ -419,7 +419,7 @@ export function setImportMaxPages(value: string): void {
 
 /** Which of the three breakpoint answers the reader chose. */
 export function setBreakpointMode(value: string): void {
-  /* SAFETY: Studio's one caller is the `bp-mode` select's change handler (surfaces/new-project.json),
+  /* SAFETY: Studio's one caller is the `bp-mode` select's change handler (surfaces/new-project.jxn),
      and that select's options are `importView().breakpointModes`: "limit", "explicit" and "all". */
   _breakpointMode = value as BreakpointMode;
 }

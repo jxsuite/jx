@@ -9,7 +9,7 @@
  * dynamic enum choices resolve through a {@link SchemaFormContext}. Custom controls register by
  * name via {@link registerFormControl} and are consulted first for `ui` overrides.
  *
- * **This module decides; `surfaces/schema-form.json` draws.** Every question with an answer — which
+ * **This module decides; `surfaces/schema-form.jxn` draws.** Every question with an answer — which
  * control a property gets, what its choices are, which rungs of the value ladder the position
  * permits, what a keystroke is worth and whether a committed value is refused — is answered here
  * and handed over as a list of already-decided rows. The document holds the markup, the ARIA and
@@ -31,8 +31,8 @@
  *
  * **A registered control is MOUNTED into a host, and that is the whole contract now.** It used to
  * be two: a function returning a lit template, and beside it a `mount` for the one built-in that
- * had become a Jx document. The other two followed (`surfaces/secret-field.json`,
- * `surfaces/reference-field.json`), and a contract with no producers is not a contract — so the
+ * had become a Jx document. The other two followed (`surfaces/secret-field.jxn`,
+ * `surfaces/reference-field.jxn`), and a contract with no producers is not a contract — so the
  * template half went with them, and with it the last `lit-html` import in the form engine. What a
  * control is handed is the empty `[part="control-host"]` this form's own document already draws for
  * its field, or the `[part="cell-control-host"]` a row cell draws; what it hands back is a standing
@@ -1220,7 +1220,7 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
   }
 
   /* An image field (`format: "image"`) is the registered `media` control: the same field, Upload and
-     Browse the page's Icon and OG Image rows draw (`surfaces/media-field.json`), so a collection
+     Browse the page's Icon and OG Image rows draw (`surfaces/media-field.jxn`), so a collection
      entry's picture is picked from the project's media rather than typed as a path. Unregistered
      (a bare-Bun import of this engine), it falls through to the text control below. */
   if (ps.format === "image") {
@@ -1477,7 +1477,7 @@ function deriveCell(
   }
   if (referenceTarget(cellSchema) !== null) {
     /* A CELL's control is mounted into a host of the cell's own, exactly as a field's is: the
-       reference picker is a document now (`surfaces/reference-field.json`), as the media field
+       reference picker is a document now (`surfaces/reference-field.jxn`), as the media field
        below is. What the cell host must never become is a second writer of a node the document
        already owns. */
     const reference = controlRegistry.get("reference");

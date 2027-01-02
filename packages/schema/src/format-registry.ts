@@ -26,6 +26,7 @@ import type {
   FormatTiming,
   JsonObject,
   JsonValue,
+  JxClassDef,
   JxDocument,
   JxDocumentValue,
   JxElement,
@@ -727,16 +728,16 @@ export interface ClassDefLike {
 }
 
 /**
- * Read a loaded `.class.json` as a class descriptor.
+ * Read a loaded class file as a class descriptor.
  *
  * A non-object file declares nothing, so it reads as an empty descriptor, except `null`, which is
  * refused the way the descriptor's first read has always refused it.
  */
-export function classDefFrom(value: JsonValue): ClassDefLike {
+export function classDefFrom(value: JsonValue | JxClassDef): ClassDefLike {
   if (value === null) {
     throw new TypeError("A class descriptor cannot be null");
   }
-  /* SAFETY: a `.class.json` is a ClassDef document (class-schema.json, which `jx validate` and the
+  /* SAFETY: a class file is a ClassDef document (class-schema.json, which `jx validate` and the
      editor enforce), and the blocks dispatch depends on are re-checked where they are read:
      `format.extensions` by `buildFormatRegistry`, `mediaType` by the FormatRegistry constructor,
      method roles and `discriminator` by `extractCapabilities`. */

@@ -1,0 +1,77 @@
+/- kdl-version 2
+$schema "../document.schema.json"
+$id Counter
+
+my-counter {
+    state {
+        count type=integer default=0 description="Current counter value"
+        (fn)label description="Dynamic button label derived from count" #"""
+            const c = state.count;
+            return c > 0 ? "Clicked " + c + " time" + (c === 1 ? "" : "s") : "Click me!";
+            """#
+        increment {
+            $expression operator="+=" target=(ref)"#/state/count" value=1
+            $description "Increase count by 1"
+        }
+        (fn)decrement description="Decrease count by 1 (uses Math.max — not expressible declaratively)" "state.count = Math.max(0, state.count - 1);"
+        reset {
+            $expression operator="=" target=(ref)"#/state/count" value=0
+            $description "Reset count to 0"
+        }
+    }
+    style {
+        display block
+        fontFamily "system-ui, sans-serif"
+        maxWidth "300px"
+        margin "2rem auto"
+        padding "2rem"
+        textAlign center
+        border "1px solid #ddd"
+        borderRadius "8px"
+        boxShadow "0 2px 8px rgba(0,0,0,0.08)"
+    }
+    h1 (ref)"#/state/label" {
+        style fontSize="1.5rem" marginBottom="0.5rem" color="#333"
+    }
+    p "${state.count}" {
+        style fontSize="3rem" fontWeight=bold color="#007bff" margin="1rem 0"
+    }
+    div {
+        style display=flex gap="0.5rem" justifyContent=center
+        button onclick=(ref)"#/state/decrement" − {
+            style {
+                padding "0.5rem 1.25rem"
+                fontSize "1.25rem"
+                border "1px solid #adb5bd"
+                borderRadius "4px"
+                backgroundColor white
+                cursor pointer
+                :hover backgroundColor="#f8f9fa"
+            }
+        }
+        button onclick=(ref)"#/state/increment" + {
+            style {
+                padding "0.5rem 1.25rem"
+                fontSize "1.25rem"
+                border none
+                borderRadius "4px"
+                backgroundColor "#007bff"
+                color white
+                cursor pointer
+                :hover backgroundColor="#0056b3"
+            }
+        }
+        button onclick=(ref)"#/state/reset" Reset {
+            style {
+                padding "0.5rem 1rem"
+                fontSize "0.9rem"
+                border "1px solid #6c757d"
+                borderRadius "4px"
+                backgroundColor white
+                color "#6c757d"
+                cursor pointer
+                :hover backgroundColor="#f8f9fa"
+            }
+        }
+    }
+}

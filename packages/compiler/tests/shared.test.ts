@@ -65,7 +65,7 @@ import type { JxScope } from "@jxsuite/runtime/types";
 describe("isClassJsonSrc", () => {
   test("returns true for .class.json paths", () => {
     expect(isClassJsonSrc("./MyClass.class.json")).toBe(true);
-    expect(isClassJsonSrc("@jxsuite/parser/MarkdownFile.class.json")).toBe(true);
+    expect(isClassJsonSrc("@jxsuite/parser/MarkdownFile.class.jxn")).toBe(true);
   });
 
   test("returns false for non-.class.json paths", () => {

@@ -1,6 +1,6 @@
 /**
  * The Publish workspace, `src/publish/publish-workspace.ts` over
- * `src/surfaces/publish-workspace.json` (studio.md §22.8): Review changes, Deploys, Branches and
+ * `src/surfaces/publish-workspace.jxn` (studio.md §22.8): Review changes, Deploys, Branches and
  * Hosting.
  *
  * The workspace is drawn the way the canvas draws a home, into a stage, and every control is

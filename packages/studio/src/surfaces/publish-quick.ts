@@ -14,7 +14,7 @@
 import { reactive } from "../reactivity";
 import { openPopoverSurface } from "../ui/popover-surface";
 import { registerSurface } from "../ui/surface";
-import publishQuickDoc from "./publish-quick.json";
+import publishQuickDoc from "./publish-quick.jxn?document";
 import type { DestinationChoice } from "../publish/publish-changes";
 import type { PublishDestination } from "../publish/publish-ids";
 import type { ReviewTag } from "../publish/review-changes";

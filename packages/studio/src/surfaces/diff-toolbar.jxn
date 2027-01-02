@@ -1,0 +1,140 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StudioDiffToolbar
+$description #"The Compare view's own bar: which half of a comparison is showing, how many changes there are, and how to walk them. `canvas/diff-toolbar.ts` keeps every decision — what the count means for the view that is showing, which step is reachable, whether this comparison has a visual half at all — and this document owns the markup, the ARIA, the keyboard and the style. The Visual/Code pair is a real radiogroup now rather than a role written by hand over a Spectrum button that overwrote it: `jx-action-group selects="single"` is the group and `checked` is what makes each `jx-action-button` a radio, so the caret roves between them and `aria-checked` is the element's own rather than an attribute the template hoped would survive an upgrade."#
+
+div part=toolbar role=group aria-label="Changes against HEAD" {
+    style {
+        $description #"`styles/canvas.css`'s `.diff-toolbar-inner` and the three text runs under it, keyed on `part`. The bar's POSITION is not here: the stage draws the absolutely-positioned host this mounts into (`surfaces/canvas-stage.jxn`, `[part="diff-toolbar"]`), because where a floating bar sits over a pan/zoom surface is a fact about the stage rather than about the bar."#
+        display flex
+        gap "var(--jx-space-2)"
+        alignItems center
+        padding "4px var(--jx-space-2)"
+        border "1px solid var(--border)"
+        borderRadius "var(--radius)"
+        background "var(--bg)"
+        boxShadow "var(--jx-shadow-popover)"
+        fontFamily "var(--jx-font-sans)"
+        "& [part=\"view\"]" {
+            $description "Spacing only: the segmented look is `jx-action-group`'s own `compact`, exactly as it was Spectrum's."
+            flexShrink "0"
+        }
+        "& [part=\"view-static\"], & [part=\"count\"], & [part=\"note\"]" {
+            color "var(--fg)"
+            fontSize "var(--jx-text-sm)"
+            whiteSpace nowrap
+        }
+        "& [part=\"count\"]" {
+            $description "Tabular figures so the counter does not jitter its neighbours as it steps."
+            fontVariantNumeric tabular-nums
+        }
+        "& [part=\"note\"]" color="var(--fg-dim)"
+        "& [part=\"stepper\"]" display=flex alignItems=center gap="var(--jx-space-2)"
+    }
+    div $description=#"The Visual/Code pair, or a static label. A control that cannot move is not drawn as a control — the rule `editorKindTpl` states for a document with one editor kind — so a comparison the canvas cannot draw says "Code" in words rather than offering a Visual button it would have to disable."# part=view-slot $switch=(ref)"#/state/viewMode" {
+        style display=contents
+        .cases {
+            static {
+                span part=view-static Code
+            }
+            choice {
+                jx-action-group part=view {
+                    $props selects=single compact=#true label="Diff view"
+                    jx-action-button part=view-visual {
+                        $props {
+                            size sm
+                            checked "${state.visualChecked}"
+                            hint "Show the change on the page"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/showVisual"
+                                (array)value
+                            }
+                        }
+                        span Visual
+                    }
+                    jx-action-button part=view-code {
+                        $props {
+                            size sm
+                            checked "${state.codeChecked}"
+                            hint "Show the change in the file's text"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/showCode"
+                                (array)value
+                            }
+                        }
+                        span Code
+                    }
+                }
+            }
+        }
+    }
+    div $description=#"The count, and — only when there is somewhere to step — the two buttons around it. Before the first step it reads "12 changes" rather than "0 of 12", because the author is not on a change yet. The counter is text rather than a button because it has no verb."# part=stepper-slot $switch=(ref)"#/state/stepper" {
+        style display=contents
+        .cases {
+            hidden {
+                span part=count "${state.countLabel}"
+            }
+            shown {
+                span part=stepper {
+                    jx-action-button part=previous {
+                        $props {
+                            size sm
+                            quiet #true
+                            icon caret-up
+                            label "Previous change"
+                            hint (ref)"#/state/prevHint"
+                            disabled (ref)"#/state/prevDisabled"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/previous"
+                                (array)value
+                            }
+                        }
+                    }
+                    span part=count "${state.countLabel}"
+                    jx-action-button part=next {
+                        $props {
+                            size sm
+                            quiet #true
+                            icon caret-down
+                            label "Next change"
+                            hint (ref)"#/state/nextHint"
+                            disabled (ref)"#/state/nextDisabled"
+                        }
+                        (fn)onclick {
+                            - {
+                                operator call
+                                target (ref)"#/state/next"
+                                (array)value
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    div $description="The alignment was degraded: a group of siblings was too large to pair up, so some changes are shown as an add and a remove rather than as one modification. Reported rather than hidden — a reader counting changes deserves to know the count is coarser than usual." part=degraded-slot $switch=(ref)"#/state/degraded" {
+        style display=contents
+        .cases {
+            shown {
+                span part=note title="A group of siblings was too large to pair up" "some shown as add/remove"
+            }
+        }
+    }
+    div $description="A root key moved — `state`, `$media`, a document setting. Those are never tinted on the artboards, because they have no node to tint, so the bar states them in words and the tooltip names them." part=root-keys-slot $switch=(ref)"#/state/rootKeys" {
+        style display=contents
+        .cases {
+            shown {
+                span part=note title="${state.rootKeysTitle}" "document settings changed"
+            }
+        }
+    }
+}

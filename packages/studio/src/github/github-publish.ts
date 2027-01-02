@@ -17,7 +17,7 @@
  * ordered steps, the captured log, and `fail()`, which raises the Problem the failure needs and
  * carries the log as its detail (§16.4). The caller therefore never also notifies.
  *
- * **The dialog is a document.** `surfaces/github-publish.json` collects the name, the description
+ * **The dialog is a document.** `surfaces/github-publish.jxn` collects the name, the description
  * and the visibility; this module keeps the requests and the activity; on the desktop the launcher
  * holds the token. What it used to be is worth recording, because it is the shape every converted
  * surface starts from: three `ref()` callbacks holding three Spectrum controls, read for their

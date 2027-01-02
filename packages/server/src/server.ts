@@ -55,7 +55,7 @@ import { jxnAsJson } from "@jxsuite/site/serve";
 import { serveStoreFile } from "./storage-api.ts";
 import { problem } from "./problem.ts";
 
-import { resolveNpmPath } from "./npm-path.ts";
+import { resolveNpmPath, resolveProjectNpmPath } from "./npm-path.ts";
 
 export { resolveNpmPath } from "./npm-path.ts";
 
@@ -585,7 +585,7 @@ export async function createDevServer(options: {
         /* The open project's own packages first: it pins the versions its pages are built with,
            and a project outside the served root has no other way to reach them. */
         const resolved =
-          (activeProjectRoot ? resolveNpmPath(activeProjectRoot, path) : null) ??
+          (activeProjectRoot ? resolveProjectNpmPath(activeProjectRoot, path) : null) ??
           resolveNpmPath(absRoot, path);
         if (resolved) {
           const cacheKey = resolved;

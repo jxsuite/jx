@@ -17,7 +17,7 @@
  * While gated they offer the same two paths as the assistant sidebar: connect Cloudflare for
  * Workers AI, or bring a key.
  *
- * **The dialog is a document.** `surfaces/new-project.json` draws it and `surfaces/new-project.ts`
+ * **The dialog is a document.** `surfaces/new-project.jxn` draws it and `surfaces/new-project.ts`
  * mounts it; this module keeps the flow, the platform calls and the promise. What it used to be is
  * worth recording, because it is the shape every converted surface starts from: one lit template
  * re-rendered from module state on every keystroke, inside a fixed card that painted its own panel

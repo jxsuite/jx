@@ -21,7 +21,7 @@ import { reactive } from "../reactivity";
 import { whenOwnReady } from "../ui/own-ready";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
-import dynamicTagDoc from "./dynamic-tag.json";
+import dynamicTagDoc from "./dynamic-tag.jxn?document";
 
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JxElement } from "@jxsuite/schema/types";

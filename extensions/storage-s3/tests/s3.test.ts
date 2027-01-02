@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { storeConformance } from "@jxsuite/storage/conformance";
 import { StoreError } from "@jxsuite/storage/provider";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { S3 } from "../src/s3.ts";
+import { S3 } from "../src/S3.class.jxn";
 import { FakeS3 } from "./fake-s3.ts";
 import type { FakeOptions } from "./fake-s3.ts";
 

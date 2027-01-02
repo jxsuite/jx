@@ -57,7 +57,7 @@ describe("layers after init", () => {
    * the wrapper's own `close` event. All of it existed because a `showDialog` body was arbitrary
    * markup rather than a dialog element.
    *
-   * `surfaces/dialog.json` is a `jx-dialog` over the platform's `<dialog>`, and the platform owns
+   * `surfaces/dialog.jxn` is a `jx-dialog` over the platform's `<dialog>`, and the platform owns
    * every one of those. So the assertions are not re-implemented against a second mechanism — the
    * ones that still have a subject are below, against the three named flows, and the rest went with
    * the thing they described. What is kept here is the one that was never about the wrapper: how a

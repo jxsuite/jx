@@ -28,7 +28,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import gridPanelDoc from "./grid-panel.json";
+import gridPanelDoc from "./grid-panel.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Shown } from "../ui/surface-states";

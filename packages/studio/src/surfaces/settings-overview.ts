@@ -23,7 +23,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import overviewDoc from "./settings-overview.json";
+import overviewDoc from "./settings-overview.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("settings-overview", overviewDoc);

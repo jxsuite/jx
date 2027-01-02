@@ -23,18 +23,18 @@
  * There WAS another, `panel-scheduler.pendingSchedulers()`, and it went with the scheduler. It
  * reported a panel with an animation frame queued or a render withheld while a field had focus —
  * both facts about a lit dock repainting itself. The Navigator and the Inspector are documents now
- * (`surfaces/navigator-dock.json`, `surfaces/inspector-dock.json`): a projection is written
+ * (`surfaces/navigator-dock.jxn`, `surfaces/inspector-dock.jxn`): a projection is written
  * synchronously and a binding whose value did not move writes nothing, so there is no queued frame
  * to be outstanding and no withheld render to wait for. The panel bodies that ARE still lit are
  * painted synchronously from the same call.
  *
- * 1. `iframe-host.canvasIdleBlockers()` — per host: unacked generations and patches, plus the frame's
- *    own cross-realm report of fonts, running animations and pending image retries.
+ * 1. `iframe-host.canvasIdleBlockers()` — per host: unacked generations and patches, plus the
+ *    frame's own cross-realm report of fonts, running animations and pending image retries.
  * 2. `platform.platformInFlight()` — unsettled PAL calls, counted at the one seam every adapter and
  *    all thirty-odd `git*`/fs/fetch methods pass through.
- * 3. `layers.overlayIdleBlockers()` — overlays still in transition. Only the SETTLING window counts: a
- *    resting toast is not a blocker, which is what lets `toastsAreHeld()` hold one open for a
- *    capture without `probeIdle()` waiting forever alongside it (§13.5's toast exception).
+ * 3. `layers.overlayIdleBlockers()` — overlays still in transition. Only the SETTLING window
+ *    counts: a resting toast is not a blocker, which is what lets `toastsAreHeld()` hold one open
+ *    for a capture without `probeIdle()` waiting forever alongside it (§13.5's toast exception).
  * 4. `activity-panel.activityIdleBlockers()` — operations still RUNNING in the Activity tab. Not a
  *    duplicate of `platform`: an activity spans a whole operation (an install, a deploy, a clone)
  *    across many PAL calls, so the gaps between them look quiet at the seam while the operation is
@@ -42,9 +42,9 @@
  * 5. `grid-idle.gridIdleBlockers()` — tables still building, or built but not yet showing the
  *    selection range `selectableRange: 1` gives them. Nothing else covered Tabulator: a grid
  *    command resolves when the panel mounts, which is several frames before the table is drawn.
- * 6. `preview-realm/client.previewRealmIdleBlockers()` — previews asked of the preview realm and not
- *    answered yet (`project-state.md` §11.2). A preview's read is a PAL call, but its render is a
- *    round trip to another frame that no PAL call spans.
+ * 6. `preview-realm/client.previewRealmIdleBlockers()` — previews asked of the preview realm and
+ *    not answered yet (`project-state.md` §11.2). A preview's read is a PAL call, but its render is
+ *    a round trip to another frame that no PAL call spans.
  *
  * The consumers are the `packages/studio:verify` skill, the screenshot runner and the Activity
  * tracker of §16.4 (this is a read-only projection of the same in-flight set that dock renders).

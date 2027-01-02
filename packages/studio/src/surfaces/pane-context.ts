@@ -32,7 +32,7 @@ import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
-import paneContextDoc from "./pane-context.json";
+import paneContextDoc from "./pane-context.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { ViewportPoint } from "./menu";

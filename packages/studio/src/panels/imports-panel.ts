@@ -2,7 +2,7 @@
 /**
  * The Packages panel — context-aware import manager with cherry-pick component selection.
  *
- * This is the FLOW. The markup is `surfaces/panel-imports.json` and the scope that feeds it is
+ * This is the FLOW. The markup is `surfaces/panel-imports.jxn` and the scope that feeds it is
  * `surfaces/panel-imports.ts`; what stays here is every decision: which of the panel's two moods a
  * document puts it in, what a specifier means, what `bun` is asked to do, what a removal confirms,
  * and which of the two writers — the project config or the open document's `$elements` — a toggle

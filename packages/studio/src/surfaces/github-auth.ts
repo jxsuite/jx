@@ -29,7 +29,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import githubAuthDoc from "./github-auth.json";
+import githubAuthDoc from "./github-auth.jxn?document";
 import type { DialogLayerHandle, SurfaceHandle } from "../ui/surface";
 
 registerSurface("github-auth", githubAuthDoc);

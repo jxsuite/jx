@@ -1,0 +1,13 @@
+/- kdl-version 2
+
+counter-card {
+    state {
+        count type=integer default=3
+    }
+    button "Add one" {
+        (on)onclick {
+            $expression operator="+=" target=(ref)"#/state/count" value=1
+        }
+    }
+    p "${state.count}"
+}

@@ -26,7 +26,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import emptyStateDoc from "./empty-state.json";
+import emptyStateDoc from "./empty-state.jxn?document";
 import { emptyActionView } from "../panels/empty-state";
 import type { EmptyStateSpec } from "../panels/empty-state";
 import type { SurfaceHandle } from "../ui/surface";

@@ -11,7 +11,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020";
+import { isClassFilePath } from "@jxsuite/schema/document-scripts";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 
 const require = createRequire(import.meta.url);
@@ -42,7 +44,10 @@ function stringOf(value: JsonValue | undefined, label: string): string {
 }
 
 function loadJson(path: string): JsonObject {
-  const parsed: JsonValue = JSON.parse(readFileSync(path, "utf8"));
+  const text = readFileSync(path, "utf8");
+  const parsed: JsonValue = JSON.parse(
+    isClassFilePath(path) ? JSON.stringify(parseClassFile(text, path)) : text,
+  );
   return objectOf(parsed, path);
 }
 

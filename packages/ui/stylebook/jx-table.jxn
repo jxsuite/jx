@@ -1,0 +1,106 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookTable
+$elements {
+    - (ref)"../components/jx-table.jxn"
+    - (ref)"../components/jx-tr.jxn"
+    - (ref)"../components/jx-th.jxn"
+    - (ref)"../components/jx-td.jxn"
+}
+
+main {
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            color "var(--jx-fg-dim)"
+            margin "var(--jx-space-5) 0 var(--jx-space-2)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& > div" {
+            maxWidth "560px"
+            margin "0 0 var(--jx-space-5)"
+            border "1px solid var(--jx-border)"
+            borderRadius "var(--jx-radius-sm)"
+            background "var(--jx-bg-panel)"
+        }
+        "& [part=\"version\"]" fontFamily="var(--jx-font-mono)" whiteSpace=nowrap
+    }
+    h1 jx-table
+    p "The table: a CSS table with the table role, named by its label. It owns the font, the full width and the separate, zero-spaced borders its cells draw their hairlines on. Rows are written, or mapped, directly inside it."
+    div {
+        jx-table {
+            $props label=Packages
+            jx-tr {
+                jx-th Package
+                jx-th Current
+                jx-th Latest
+            }
+            jx-tr {
+                jx-th "@jxsuite/runtime" {
+                    $props scope=row
+                }
+                jx-td part=version ^0.19.0
+                jx-td part=version "0.22.0"
+            }
+            jx-tr {
+                jx-th "@jxsuite/ui" {
+                    $props scope=row
+                }
+                jx-td part=version ^0.4.1
+                jx-td part=version "0.4.1"
+            }
+            jx-tr {
+                jx-th hono {
+                    $props scope=row
+                }
+                jx-td part=version ^4.6.0
+                jx-td part=version "4.7.2"
+            }
+        }
+    }
+    h2 "A slice of a larger set"
+    p "Three rows of forty. rowcount on the table and rowindex on each row tell a screen reader the whole set and where this slice sits in it; the header row is counted, so the set is 41 rows and the first data row drawn here is row 18."
+    div {
+        jx-table {
+            $props label="Packages, rows 17 to 19 of 40" rowcount=41
+            jx-tr {
+                $props rowindex=1
+                jx-th Package
+                jx-th Current
+                jx-th Latest
+            }
+            jx-tr {
+                $props rowindex=18
+                jx-th lit {
+                    $props scope=row
+                }
+                jx-td part=version ^3.2.0
+                jx-td part=version "3.3.0"
+            }
+            jx-tr {
+                $props rowindex=19
+                jx-th marked {
+                    $props scope=row
+                }
+                jx-td part=version ^14.0.0
+                jx-td part=version "15.0.1"
+            }
+            jx-tr {
+                $props rowindex=20
+                jx-th monaco-editor {
+                    $props scope=row
+                }
+                jx-td part=version ^0.52.0
+                jx-td part=version "0.52.2"
+            }
+        }
+    }
+}

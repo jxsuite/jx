@@ -4,8 +4,8 @@
  * reordering, and per-row actions that are RENDERINGS of the command registry.
  *
  * **One panel, two bodies, and both of them are documents.** The tree is
- * `surfaces/panel-outline.json`; the element catalogue a document's Elements view lists is
- * `surfaces/panel-stylebook-layers.json` (`panels/stylebook-layers-panel.ts`). This module renders
+ * `surfaces/panel-outline.jxn`; the element catalogue a document's Elements view lists is
+ * `surfaces/panel-stylebook-layers.jxn` (`panels/stylebook-layers-panel.ts`). This module renders
  * neither. It owns the record (only the record can know which body the pane is asking for) and
  * everything that is a DECISION: which rows exist and in what order, what a row is called, what the
  * window onto them is, which verbs the registry places on which row, and the whole of the keyboard
@@ -356,7 +356,7 @@ interface OutlineTextRow extends OutlineRowFacts {
 type OutlineRow = OutlineItemRow | OutlineTextRow;
 
 /**
- * The declared height of one row — `surfaces/panel-outline.json`'s `[part="row"] { block-size }`.
+ * The declared height of one row — `surfaces/panel-outline.jxn`'s `[part="row"] { block-size }`.
  *
  * A window needs a row height BEFORE the first row exists, so this constant is what the first paint
  * windows by; {@link outlineRowHeight} measures a real row afterwards and believes the measurement.

@@ -14,7 +14,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import environmentDoc from "./settings-environment.json";
+import environmentDoc from "./settings-environment.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("settings-environment", environmentDoc);

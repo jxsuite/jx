@@ -1,6 +1,6 @@
 /**
  * Tests for the shared schema→form engine: `src/ui/schema-form.ts`, the flow, and
- * `src/surfaces/schema-form.json`, the document it mounts.
+ * `src/surfaces/schema-form.jxn`, the document it mounts.
  *
  * Everything is addressed by `part`, by `data-prop` and by role, because the form is a document:
  * there is no `sp-textfield`, no `sp-picker` and no `.array-object-row` to find any more. Every

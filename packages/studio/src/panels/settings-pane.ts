@@ -7,7 +7,7 @@
  * Advanced), so an extension's section joins Settings by registering and leaves by going away; the
  * body is whichever section is current, drawn by that section's own renderer.
  *
- * **This file is the FLOW; the markup is a document.** `surfaces/settings-pane.json` owns the two
+ * **This file is the FLOW; the markup is a document.** `surfaces/settings-pane.jxn` owns the two
  * columns, the lists' ARIA and keyboard, and every value in their style;
  * `surfaces/settings-pane.ts` mounts it (studio-ui-guidelines.md §6, §9.3), and
  * `settings/settings-workspace.ts` owns the pane it is mounted into. What stays here is the part

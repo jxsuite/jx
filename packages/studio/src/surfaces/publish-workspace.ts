@@ -24,7 +24,7 @@ import { commandControl } from "../commands/projection";
 import type { CommandControlView } from "../commands/projection";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import publishWorkspaceDoc from "./publish-workspace.json";
+import publishWorkspaceDoc from "./publish-workspace.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle } from "../ui/surface";
 import type { CommitRow } from "../publish/source-control";

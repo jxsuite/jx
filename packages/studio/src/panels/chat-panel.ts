@@ -27,7 +27,7 @@
  * waiting when the body first appears.
  *
  * **This module is the SEAM, and it has no markup of its own.** The assistant is a Jx document
- * (`surfaces/ai-chat.json`), and a document CLEARS the host it is given — so it needs a container
+ * (`surfaces/ai-chat.jxn`), and a document CLEARS the host it is given — so it needs a container
  * nobody else writes into. That container is the one thing created here; `.ai-panel-host` is its
  * layout rule in `styles/inspector.css`, which is why the class stays on a node the surface does
  * not own. Everything below it is the surface's, and `ai-panel.ts` drives it from one effect —

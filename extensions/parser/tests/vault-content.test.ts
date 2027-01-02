@@ -34,6 +34,7 @@ import {
   VAULT_FILES,
   writeVault,
 } from "./vault-fixture.ts";
+import { readClass } from "./class-file";
 
 const TMP = mkdtempSync(join(tmpdir(), "jx-parser-vault-"));
 const VAULT = join(TMP, "vault");
@@ -45,8 +46,8 @@ beforeAll(() => {
     join(TMP, "ext/jx-extension.json"),
     JSON.stringify({
       classes: {
-        Content: resolve(import.meta.dir, "../src/Content.class.json"),
-        Markdown: resolve(import.meta.dir, "../src/Markdown.class.json"),
+        Content: resolve(import.meta.dir, "../src/Content.class.jxn"),
+        Markdown: resolve(import.meta.dir, "../src/Markdown.class.jxn"),
       },
       name: "parser-fixture",
     }),
@@ -78,6 +79,7 @@ function nodeIO(): FormatHostIO {
         return await import(pathToFileURL(`${path.slice(0, -3)}.ts`).href);
       }
     },
+    loadClass: (path) => Promise.resolve(readClass(path)),
     loadJson: (path) => Promise.resolve(JSON.parse(readFileSync(path, "utf8"))),
     resolvePath: (base, ref) => (isAbsolute(ref) ? ref : resolve(dirname(base), ref)),
   };

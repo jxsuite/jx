@@ -1,6 +1,6 @@
 /**
  * Tests for the Locales settings section — `src/settings/locales-section.ts`, the flow, and
- * `src/surfaces/settings-locales.json`, the document it mounts.
+ * `src/surfaces/settings-locales.jxn`, the document it mounts.
  *
  * Every write is asserted TWICE: against the live config and against `project.json` as it was
  * serialized. The two can disagree — `commitProjectConfig` merges at the top level only — and the

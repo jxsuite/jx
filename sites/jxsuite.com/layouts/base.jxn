@@ -1,0 +1,51 @@
+/- kdl-version 2
+$elements (ref)"../components/site-toolbar.jxn" (ref)"../components/site-footer.jxn"
+
+div {
+    style {
+        margin "0"
+        padding "0"
+        color "var(--color-text-primary)"
+        lineHeight "1.6"
+        minHeight "100vh"
+        display flex
+        flexDirection column
+    }
+    a $title="Skip Link" href="#main-content" {
+        style {
+            position absolute
+            left "-9999px"
+            zIndex "200"
+            padding "0.75rem 1.25rem"
+            backgroundColor "var(--color-bg-surface)"
+            color "var(--color-text-primary)"
+            borderRadius "var(--radius)"
+            textDecoration none
+            :focus left="1rem" top="1rem"
+        }
+        - "Skip to content"
+    }
+    site-toolbar
+    main .id=main-content {
+        style flex="1" {
+            "& pre > code[class]" {
+                display block
+                backgroundColor "var(--color-bg-surface)"
+                border "1px solid var(--color-border)"
+                borderRadius "var(--radius)"
+                padding "1.25rem 1.5rem"
+                overflowX auto
+                textAlign left
+                fontFamily "var(--font-mono)"
+                fontSize "0.8125rem"
+                lineHeight "1.7"
+            }
+            "& pre > code[class] span" color="var(--shiki-light)"
+            @--dark {
+                "& pre > code[class] span" color="var(--shiki-dark)"
+            }
+        }
+        slot
+    }
+    site-footer
+}

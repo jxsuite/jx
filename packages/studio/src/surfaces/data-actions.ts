@@ -4,7 +4,7 @@
  *
  * This is the adapter. `panels/data-grid.ts` is the flow — which section keys are data-domain,
  * whether the platform serves the data routes, what a test returned, what a push does — and this is
- * the row it draws into `surfaces/settings-contributed.json`'s actions host.
+ * the row it draws into `surfaces/settings-contributed.jxn`'s actions host.
  *
  * **The seam did not move; what fills it did.** The generic contributed-section renderer stays
  * extension-agnostic: it draws an empty host and hands it to whoever contributed the actions. That
@@ -17,7 +17,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import dataActionsDoc from "./data-actions.json";
+import dataActionsDoc from "./data-actions.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Shown } from "../ui/surface-states";
 

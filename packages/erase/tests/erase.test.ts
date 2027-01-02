@@ -6,6 +6,8 @@ import { execFileSync } from "node:child_process";
 import { EraseError, eraseBody, eraseClass, eraseDocument } from "../src/index.ts";
 import * as browser from "../src/browser.ts";
 import type { EraseWarning } from "../src/index.ts";
+import { withoutModuleScripts } from "@jxsuite/schema/document-scripts";
+import { parseClass, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type { JsonValue } from "@jxsuite/schema/types";
 
 describe("eraseBody", () => {
@@ -159,16 +161,25 @@ describe("eraseClass", () => {
 describe("the repository", () => {
   test("every tracked body comes back byte for byte, and data bodies are left alone", () => {
     const root = resolve(import.meta.dir, "../../..");
-    const files = execFileSync("git", ["ls-files", "*.json"], { cwd: root, encoding: "utf8" })
+    const files = execFileSync("git", ["ls-files", "*.json", "*.jxn"], {
+      cwd: root,
+      encoding: "utf8",
+    })
       .split("\n")
       .filter(
         (file) =>
           /(?:^|\/)(?:pages|components|layouts|stylebook|surfaces)\//u.test(file) ||
-          file.endsWith(".class.json"),
+          /\.class\.(?:json|jxn)$/u.test(file),
       );
     expect(files.length).toBeGreaterThan(100);
     for (const file of files) {
-      const parsed: JsonValue = JSON.parse(readFileSync(resolve(root, file), "utf8"));
+      const text = readFileSync(resolve(root, file), "utf8");
+      const read = file.endsWith(".class.jxn")
+        ? parseClass(text, file)
+        : parseNativeDocument(text, file);
+      /* SAFETY: a document read from its file is JSON by construction. A module script is a whole
+         module in TypeScript rather than a body, and is erased by the bundler that imports it. */
+      const parsed = withoutModuleScripts(read) as JsonValue;
       expect([file, eraseDocument(parsed, file)]).toEqual([file, parsed]);
     }
   });

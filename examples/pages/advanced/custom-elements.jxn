@@ -1,0 +1,9 @@
+/- kdl-version 2
+$layout "./layouts/example.jxn"
+$elements {
+    - (ref)"../../components/task-manager.jxn"
+}
+
+$element .title="Custom Elements — Jx Examples" {
+    task-manager
+}

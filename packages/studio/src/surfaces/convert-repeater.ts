@@ -28,7 +28,7 @@ import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { selectValue } from "@jxsuite/ui/behaviors/textfield";
 import { whenReady } from "./dialog";
-import convertRepeaterDoc from "./convert-repeater.json";
+import convertRepeaterDoc from "./convert-repeater.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 
 registerSurface("convert-repeater", convertRepeaterDoc);

@@ -1,7 +1,7 @@
 /**
  * End-to-end parity suite for the descriptor-contributed Content Types section — the replacement
  * for the deleted bespoke content-types editor. The fixture is the REAL @jxsuite/parser
- * contribution: Content.class.json's `project` + `$studio.settings` blocks paired with the shipped
+ * contribution: Content.class.jxn's `project` + `$studio.settings` blocks paired with the shipped
  * project fragment's `properties.content` section schema, exactly the wire shape the backend
  * serves. It drives the full old-editor surface through renderContributedSection: content-type
  * create (newEntry template with ${key} substitution), rename/delete, and field add/rename/
@@ -14,8 +14,8 @@
  *
  * **Both halves are Jx documents now**, and they are addressed the same way. The section's own
  * chrome — the entry list, the entry name, the delete button, the empty state — is
- * `src/surfaces/settings-contributed.json`, reached by `part` and by an entry's `data-entry` key.
- * The FIELD CARDS are a second document below it (`src/surfaces/schema-builder.json`, the
+ * `src/surfaces/settings-contributed.jxn`, reached by `part` and by an entry's `data-entry` key.
+ * The FIELD CARDS are a second document below it (`src/surfaces/schema-builder.jxn`, the
  * schema-builder control), mounted into the empty `[part="control-host"]` the schema form draws for
  * the `schema` property — so a card is `[data-field="<name>"]`, a child is
  * `[data-nested="<name>"]`, and every control on a row carries the part it is. There is no
@@ -25,7 +25,8 @@
  */
 import { flush, installMockPlatform, key, pointer, resetStudioState } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import contentClass from "@jxsuite/parser/Content.class.json";
+import { classDefFrom } from "@jxsuite/schema/format-registry";
+import contentClass from "@jxsuite/parser/Content.class.jxn?document";
 import parserFragment from "@jxsuite/parser/schemas/project.fragment.schema.json";
 import { deriveSettingsSection } from "../src/settings/extension-sections";
 import {
@@ -60,11 +61,16 @@ type ContentMap = Record<string, ContentTypeEntry>;
 
 // ─── The real parser contribution, exactly as the backend wires it ──────────
 
+const contentDef = classDefFrom(contentClass);
+if (!contentDef.project) {
+  throw new Error("Content.class.jxn owns no project section");
+}
+
 const wireContribution: ExtensionContributionInfo = {
   className: "Content",
   entrySchema: parserFragment.properties.content,
-  project: contentClass.project,
-  studio: contentClass.$studio,
+  project: contentDef.project,
+  studio: contentDef.$studio ?? null,
 };
 
 function derivedContribution(): SettingsContribution {
@@ -271,7 +277,7 @@ afterEach(() => {
 // ─── Fixture sanity: the real descriptor drives the section ─────────────────
 
 describe("parser contribution fixture", () => {
-  test("Content.class.json declares the map-layout settings block the section runs on", () => {
+  test("Content.class.jxn declares the map-layout settings block the section runs on", () => {
     const contribution = derivedContribution();
     expect(contribution.key).toBe("content");
     expect(contribution.title).toBe("Content Types");

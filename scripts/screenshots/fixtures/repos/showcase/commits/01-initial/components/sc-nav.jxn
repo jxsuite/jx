@@ -1,0 +1,27 @@
+/- kdl-version 2
+
+sc-nav {
+    state brand=Showcase
+    style {
+        display flex
+        alignItems center
+        justifyContent space-between
+        gap "1rem"
+        padding "1rem 1.5rem"
+        borderBottom "1px solid var(--color-border)"
+        backgroundColor "var(--color-surface)"
+    }
+    strong {
+        style fontSize="1.05rem" letterSpacing="-0.01em"
+        - "${brand}"
+    }
+    nav {
+        style display=flex gap="1.25rem" color="var(--color-muted)"
+        a href="/listings/" {
+            - Listings
+        }
+        a href="/about/" {
+            - About
+        }
+    }
+}

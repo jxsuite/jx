@@ -4,7 +4,7 @@
  * assistant is left to read, and the breakpoint policy the three controls describe.
  *
  * Everything on screen is addressed by `part`, because the wizard is a document
- * (`src/surfaces/new-project.json`): there is no `.new-project-breakpoint-mode` to find any more,
+ * (`src/surfaces/new-project.jxn`): there is no `.new-project-breakpoint-mode` to find any more,
  * and the model picker and the credentials form are mounted documents of their own that the wizard
  * hosts as islands.
  */

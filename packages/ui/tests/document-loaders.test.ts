@@ -18,7 +18,7 @@ describe("KIT_DOCUMENT_LOADERS", () => {
        it overlap (AGENTS.md, coverage policy). */
     const eagerTable = new Map(Object.entries(documents));
     for (const [tag, load] of Object.entries(KIT_DOCUMENT_LOADERS)) {
-      const doc = kitDocumentOf(await load());
+      const doc = kitDocumentOf(tag, await load());
       expect(doc === eagerTable.get(tag), tag).toBe(true);
       expect(doc.tagName, tag).toBe(tag);
     }

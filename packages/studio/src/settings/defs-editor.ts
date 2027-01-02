@@ -14,7 +14,7 @@
  * read straight off the live config's `content` map, which is where a `#/content/<type>` pointer
  * resolves.
  *
- * **The markup left.** The section is the `settings-defs` surface (`surfaces/settings-defs.json`),
+ * **The markup left.** The section is the `settings-defs` surface (`surfaces/settings-defs.jxn`),
  * mounted by `surfaces/settings-defs.ts`; what is here is the section itself — what a shape is,
  * what a field may be renamed to, and what reaches `project.json`. `renderDefsEditor` is unchanged
  * as a contract: the registry hands a container to a `render`, and this one mounts a document into

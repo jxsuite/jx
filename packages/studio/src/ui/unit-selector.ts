@@ -3,8 +3,8 @@
  *
  * This module used to draw the control as well — an `sp-textfield` beside an `sp-picker-button` and
  * an `sp-overlay` of units — and that control is now the Style tab's own composite over the kit
- * (`surfaces/style-panel.json`'s `group` widget: a field the reader may type anything into, beside
- * a button that opens the KIT MENU of units and keywords). What could not move into the document is
+ * (`surfaces/style-panel.jxn`'s `group` widget: a field the reader may type anything into, beside a
+ * button that opens the KIT MENU of units and keywords). What could not move into the document is
  * this: deciding whether `12px`, `auto` and `10px 20px` are a number with a unit, a keyword, or a
  * value that only partially parses. That is a decision, so it stays in TypeScript, and it stays in
  * ONE place because the panel reads it three times over — for the number the field shows, for the

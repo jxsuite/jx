@@ -1,0 +1,71 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookKbd
+$elements {
+    - (ref)"../components/jx-kbd.jxn"
+    - (ref)"../components/jx-icon.jxn"
+    - (ref)"../components/jx-divider.jxn"
+}
+
+main {
+    state {
+        chord Ctrl Shift P
+    }
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems center
+            gap "var(--jx-space-3)"
+            margin "0 0 var(--jx-space-4)"
+        }
+        "& [role=\"group\"] > span" {
+            width "120px"
+            color "var(--jx-fg-muted)"
+            fontSize "var(--jx-text-sm)"
+        }
+        "& [data-narrow]" {
+            width "240px"
+            lineHeight "var(--jx-leading-md)"
+            padding "var(--jx-space-3)"
+            border "1px solid var(--jx-border)"
+            borderRadius "var(--jx-radius-sm)"
+        }
+    }
+    h1 jx-kbd
+    p "A key cap. It is an atomic inline box, so it sits on the text baseline and a line break falls between caps rather than through one — which is the whole reason it declares inline-block instead of taking the runtime's block default."
+    div role=group aria-label="One chord, spelled out" {
+        span "a chord"
+        $array items=(ref)"#/state/chord" key=(ref)"$map/item" {
+            jx-kbd "${$map.item}"
+        }
+    }
+    div role=group aria-label="Beside a menu label" {
+        span "in a row"
+        jx-icon {
+            $props name=magnifying-glass
+        }
+        span "Find in files"
+        jx-divider {
+            $props orientation=vertical
+        }
+        jx-kbd Ctrl
+        jx-kbd F
+    }
+    p data-narrow="" {
+        - "Press "
+        jx-kbd Ctrl
+        - " then "
+        jx-kbd Shift
+        - " and finally "
+        jx-kbd Enter
+        - " to run the command that is showing."
+    }
+}

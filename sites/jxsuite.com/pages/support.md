@@ -1,5 +1,5 @@
 ---
-title: "Support for Jx Suite"
+title: Support for Jx Suite
 $head:
   - tagName: meta
     attributes:
@@ -7,23 +7,22 @@ $head:
       content: "Where to ask about Jx: the docs and GitHub issues for the framework and Studio, and Avunu LLC for accounts, billing, security and privacy."
   - tagName: meta
     attributes:
-      property: "og:title"
-      content: "Jx Suite support"
+      property: og:title
+      content: Jx Suite support
   - tagName: meta
     attributes:
-      property: "og:description"
-      content: "Who answers what, and how to reach them."
+      property: og:description
+      content: Who answers what, and how to reach them.
   - tagName: meta
     attributes:
       name: robots
-      content: "index, follow"
+      content: index, follow
 $elements:
-  - "$ref": "../components/section-label.json"
+  - $ref: ../components/section-label.jxn
 ---
 
 ::::div{style.padding="clamp(4rem, 8vw, 6rem) var(--gutter) clamp(3rem, 6vw, 4rem)"}
 :::div{style.maxWidth="46rem" style.margin="0 auto"}
-
 ::section-label{props.text="Help"}
 
 # Support
@@ -38,17 +37,17 @@ If the docs do not answer your question, or something does not work the way they
 
 ## Your account and subscription
 
-For the hosted studio, write to [support@jxsuite.com](mailto:support@jxsuite.com) and include your GitHub login. That covers signing in, your Jx Studio Cloud subscription, charges and refunds.
+For the hosted studio, write to <support@jxsuite.com> and include your GitHub login. That covers signing in, your Jx Studio Cloud subscription, charges and refunds.
 
 You can manage a subscription yourself: in the studio, open **Preferences › Accounts** and choose **Manage** to update your payment method, see invoices or cancel. The [Terms of Service](/terms) explain how billing, trials and cancellation work.
 
 ## Security
 
-Report a vulnerability privately to [security@jxsuite.com](mailto:security@jxsuite.com), never in a public issue. The [security policy](https://github.com/jxsuite/jx/blob/main/.github/SECURITY.md) says what to include and what happens next.
+Report a vulnerability privately to <security@jxsuite.com>, never in a public issue. The [security policy](https://github.com/jxsuite/jx/blob/main/.github/SECURITY.md) says what to include and what happens next.
 
 ## Your personal data
 
-Write to [privacy@jxsuite.com](mailto:privacy@jxsuite.com) to access, correct or delete your data. The [Privacy Policy](/privacy) explains what we hold and the rights you have.
+Write to <privacy@jxsuite.com> to access, correct or delete your data. The [Privacy Policy](/privacy) explains what we hold and the rights you have.
 
 ## Postal address
 
@@ -56,6 +55,5 @@ Write to [privacy@jxsuite.com](mailto:privacy@jxsuite.com) to access, correct or
 948 E Philadelphia St\
 York, Pennsylvania 17403\
 United States
-
 :::
 ::::

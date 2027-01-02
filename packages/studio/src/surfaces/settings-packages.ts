@@ -30,7 +30,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import packagesDoc from "./settings-packages.json";
+import packagesDoc from "./settings-packages.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { LoadableList } from "../ui/surface-states";
 import { listedWhen } from "../ui/surface-states";

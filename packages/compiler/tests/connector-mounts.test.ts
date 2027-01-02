@@ -513,7 +513,7 @@ describe("prototype-resolver lower", () => {
 
   test("an imports entry naming the manifest class's own descriptor still lowers", async () => {
     const doc: JxDocument = {
-      imports: { TableQuery: "@jxsuite/connector/TableQuery.class.json" },
+      imports: { TableQuery: "@jxsuite/connector/TableQuery.class.jxn" },
       state: { q: { $prototype: "TableQuery", table: "comments", timing: "client" } },
       tagName: "main",
     };

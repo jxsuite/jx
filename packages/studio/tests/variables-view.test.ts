@@ -1,6 +1,6 @@
 /**
  * The Styles workspace's Variables view — `src/style/variables-view.ts` over
- * `src/surfaces/styles-variables.json`, hosting the CSS Variables editor.
+ * `src/surfaces/styles-variables.jxn`, hosting the CSS Variables editor.
  *
  * The view is the `tokens` editor of the `project.json` tab. The cases open that tab the way
  * `styles.open { view: "variables" }` does, draw the view into a stage the way the canvas does, and

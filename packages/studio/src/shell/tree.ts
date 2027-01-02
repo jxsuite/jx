@@ -50,7 +50,7 @@ export function overlayLayers(): TemplateResult {
 /**
  * Render the frame and the overlay layers into `host`, in that order.
  *
- * `#app` and its cells are `src/surfaces/shell.json`, mounted through the runtime — the frame is a
+ * `#app` and its cells are `src/surfaces/shell.jxn`, mounted through the runtime — the frame is a
  * Jx document, which is the whole point of the migration. The four overlay LAYERS are still a lit
  * template, and deliberately: they belong to `ui/layers.ts` rather than to the frame, and they move
  * when that module does. Both land in the theme wrapper, `#app` first, exactly as before.

@@ -31,7 +31,7 @@ beforeAll(() => {
     JSON.stringify({
       content: { posts: { format: "Markdown", source: "./content/posts/" } },
       extensions: ["@jxsuite/parser"],
-      imports: { Markdown: "@jxsuite/parser/Markdown.class.json" },
+      imports: { Markdown: "@jxsuite/parser/Markdown.class.jxn" },
       name: "Posts",
     }),
   );
@@ -42,7 +42,7 @@ beforeAll(() => {
       state: {
         post: {
           $prototype: "ContentEntry",
-          $src: "@jxsuite/parser/ContentEntry.class.json",
+          $src: "@jxsuite/parser/ContentEntry.class.jxn",
           contentType: "posts",
           id: { $ref: "#/$params/slug" },
           timing: "compiler",

@@ -1,0 +1,65 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookToastHost
+$elements {
+    - (ref)"../components/jx-button.jxn"
+    - (ref)"../components/jx-toast.jxn"
+    - (ref)"../components/jx-toast-host.jxn"
+}
+
+main {
+    state {}
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)" maxWidth="60ch"
+        "& > ul" {
+            color "var(--jx-fg-dim)"
+            margin "0 0 var(--jx-space-5)"
+            paddingInlineStart "var(--jx-space-5)"
+            maxWidth "60ch"
+        }
+        "& > ul > li" margin="0 0 var(--jx-space-2)"
+    }
+    h1 jx-toast-host
+    p "The stack. It owns the live region every toast in it is announced through, the corner it is pinned to, and the clock policy: pointer or focus anywhere in the stack suspends every toast in it, so an older message cannot vanish out from under a reader answering a newer one."
+    p "Two hosts are live on this page. The default one is in the bottom-end corner and announces politely. The one in the top-start corner is set to live off, which is the arrangement an application uses when it already announces outcomes somewhere else, and it names a stack of its own."
+    h2 "Reaching a toast from the keyboard"
+    p "Press F8. Focus moves to the first control in the first stack, and every clock in it stops. Press Escape and focus goes back to where it was. Dismissing the toast you are standing in returns focus the same way, so a keyboard reader is never left on an element that has just been hidden."
+    ul {
+        li "The order is DOM order, in every corner: what a reader hears, what they tab through and what they see are one order."
+        li "A press carrying Ctrl, Alt or Meta is left alone, so F8 here does not take Ctrl+F8 from anything else."
+        li "hotkey set to the empty string turns the gesture off, for an application that owns a command of its own for this."
+    }
+    jx-toast-host {
+        jx-toast {
+            $props open=#true variant=positive
+            span "Published 14 pages."
+        }
+        jx-toast {
+            $props open=#true variant=negative
+            span "Could not reach the deploy service."
+            jx-button slot=action {
+                $props size=sm quiet=#true
+                span Retry
+            }
+        }
+    }
+    jx-toast-host {
+        $props label="Background tasks" live=off placement=top-start
+        jx-toast {
+            $props open=#true
+            span "Announced elsewhere: this stack is silent by design."
+        }
+    }
+}

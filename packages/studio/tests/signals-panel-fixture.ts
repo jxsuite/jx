@@ -1,7 +1,7 @@
 /**
  * Mounting the Navigator's Data panel in a test, and addressing what it drew.
  *
- * The panel is a Jx document (`src/surfaces/panel-signals.json`), mounted by
+ * The panel is a Jx document (`src/surfaces/panel-signals.jxn`), mounted by
  * `src/surfaces/panel-signals.ts` and projected by `src/panels/signals-panel.ts`, so everything
  * here is addressed by `part`, by `role` or by `data-prop` — there is no `.signal-row`,
  * `sp-textfield` or `sp-picker` to find any more.

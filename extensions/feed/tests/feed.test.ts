@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { Feed } from "../src/feed.ts";
+import { Feed } from "../src/Feed.class.jxn";
 import { renderAtom } from "../src/atom.ts";
 import { renderJsonFeed } from "../src/json-feed.ts";
 import {

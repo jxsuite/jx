@@ -4,13 +4,13 @@ description: "The reactive data sources in Jx Studio (Request, browser storage, 
 code:
   - packages/studio/src/panels/signals-panel.ts
   - packages/schema/defs/external-class-def.schema.ts
-  - extensions/connector/src/TableQuery.class.json
-  - extensions/connector/src/TableEntry.class.json
-  - extensions/connector/src/TableInsert.class.json
-  - extensions/connector/src/TableUpdate.class.json
-  - extensions/connector/src/TableDelete.class.json
-  - extensions/auth/src/Session.class.json
-  - extensions/auth/src/AuthActions.class.json
+  - extensions/connector/src/TableQuery.class.jxn
+  - extensions/connector/src/TableEntry.class.jxn
+  - extensions/connector/src/TableInsert.class.jxn
+  - extensions/connector/src/TableUpdate.class.jxn
+  - extensions/connector/src/TableDelete.class.jxn
+  - extensions/auth/src/Session.class.jxn
+  - extensions/auth/src/AuthActions.class.jxn
 ---
 
 # Data sources

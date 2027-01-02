@@ -116,7 +116,7 @@ describe("resolveCanvasDocument", () => {
 
   test("a surface of Studio's own project resolves with its specimen, and the tab's variant", async () => {
     resetStudioState({ projectConfig: { name: "Jx Studio", url: STUDIO_PROJECT_URL } });
-    const surface = { documentPath: "src/surfaces/statusbar.json" };
+    const surface = { documentPath: "src/surfaces/statusbar.jxn" };
     const plain = await resolve({ tagName: "div" }, surface);
     expect(plain.specimen).toEqual({ name: "statusbar", variant: null });
     // The variant is the tab's view state, read at resolution.
@@ -125,14 +125,14 @@ describe("resolveCanvasDocument", () => {
     const varied = await resolveCanvasDocument(tab.doc.document, tab);
     expect(varied.specimen).toEqual({ name: "statusbar", variant: "no-document" });
     // A surface with no specimen yet, and any other document of the project, have none.
-    for (const documentPath of ["src/surfaces/shell.json", "pages/index.json"]) {
+    for (const documentPath of ["src/surfaces/shell.jxn", "pages/index.json"]) {
       const other = await resolve({ tagName: "div" }, { documentPath });
       expect(other.specimen, documentPath).toBeNull();
     }
   });
 
   test("no other project resolves a specimen, whatever its files are called", async () => {
-    const surface = { documentPath: "src/surfaces/statusbar.json" };
+    const surface = { documentPath: "src/surfaces/statusbar.jxn" };
     resetStudioState({ projectConfig: { name: "Jx UI Kit", url: "https://jxsuite.com/ui" } });
     const kit = await resolve({ tagName: "div" }, surface);
     expect(kit.specimen).toBeNull();

@@ -5,9 +5,8 @@
  * A mode of the media tab, beside the read-only viewer (`media/media-pane.ts`), because losing
  * unsaved work is this feature's worst outcome and §14.7 already owns that problem: the dirty-close
  * prompt, the close that waits on the write, and the two-answer variant for a collaborator who
- * cannot write. This module is the flow; `surfaces/image-editor.json` is the markup, reached
- * through a dynamic import so neither it nor the bake (`media/image-bake.ts`) is in the entry
- * bundle.
+ * cannot write. This module is the flow; `surfaces/image-editor.jxn` is the markup, reached through
+ * a dynamic import so neither it nor the bake (`media/image-bake.ts`) is in the entry bundle.
  *
  * **Two maps, at two scopes.** The recipe, its undo stack, the decoded source and the dirty flag
  * are per TAB, because the mode is per tab (`tab.session.ui.canvasMode`) and a crop belongs to the

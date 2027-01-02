@@ -1,7 +1,7 @@
 /**
  * Deploy checklist tests — the ordered prerequisite chain, its three states, the status-bar item
  * whose label IS the next blocking step, and the Activity-tab surface
- * (`src/surfaces/panel-deploy-checklist.json`).
+ * (`src/surfaces/panel-deploy-checklist.jxn`).
  *
  * The rendering half is addressed by `part` and `data-state`, never by a class: the checklist is a
  * document now, and `.activity-row--running` is a name nothing writes any more.

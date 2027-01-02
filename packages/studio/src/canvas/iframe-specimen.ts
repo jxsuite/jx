@@ -22,7 +22,7 @@ import { isNonNullObject, isRef, isString } from "@jxsuite/schema/guards";
 import { KIT_DOCUMENT_LOADERS, kitDocumentOf } from "@jxsuite/ui/document-loaders";
 import { KIT_BASE } from "@jxsuite/ui/loaders";
 import { THEME_LAYER, themeTokens } from "@jxsuite/ui/theme";
-import chromeTokens from "../../styles/tokens.json";
+import chromeTokens from "../../styles/tokens.jxn?document";
 import { SPECIMENS } from "../surfaces/specimens";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JsonValue, JxDocument, JxStyle } from "@jxsuite/schema/types";
@@ -64,7 +64,7 @@ export async function loadSpecimen(name: string): Promise<SurfaceSpecimen | null
   return module.specimen;
 }
 
-const loaders = new Map<string, () => Promise<{ default: object }>>(
+const loaders = new Map<string, () => Promise<{ default: JxDocument }>>(
   Object.entries(KIT_DOCUMENT_LOADERS),
 );
 
@@ -86,7 +86,7 @@ function kitTagsIn(node: JsonValue | undefined, into: Set<string>): void {
     into.add(node.tagName);
   }
   if (isRef(node) && isString(node.$ref)) {
-    const tag = /(?:^|\/)(jx-[a-z-]+)\.json$/u.exec(node.$ref)?.[1];
+    const tag = /(?:^|\/)(jx-[a-z-]+)\.jxn$/u.exec(node.$ref)?.[1];
     if (tag !== undefined && loaders.has(tag)) {
       into.add(tag);
     }
@@ -100,7 +100,7 @@ function kitTagsIn(node: JsonValue | undefined, into: Set<string>): void {
  * Define the kit elements a document draws, in this realm, from the bundle.
  *
  * Each needed document is loaded through its own loader, one at a time, and preloaded under its
- * `jx-ui:` URL before anything is defined, so a definition's own `$elements` (`./jx-icon.json`)
+ * `jx-ui:` URL before anything is defined, so a definition's own `$elements` (`./jx-icon.jxn`)
  * resolve with no fetch. They are then defined in the kit's registration order. A tag already
  * defined is left alone by the runtime, so a second render costs a walk and nothing else.
  *
@@ -120,11 +120,11 @@ export async function defineKitFor(doc: JxDocument): Promise<void> {
       if (!load) {
         continue;
       }
-      kitDoc = kitDocumentOf(await load());
+      kitDoc = kitDocumentOf(tag, await load());
       loaded.set(tag, kitDoc);
-      preloadDocument(`${KIT_BASE}${tag}.json`, kitDoc);
+      preloadDocument(`${KIT_BASE}${tag}.jxn`, kitDoc);
     }
-    /* SAFETY: as above; a kit document is one of the package's own JSON files. */
+    /* SAFETY: as above; a kit document is one of the package's own files. */
     kitTagsIn(kitDoc as JsonValue, needed);
   }
   for (const tag of loaders.keys()) {
@@ -141,7 +141,7 @@ const INHERITED = new Set(["background", "color", "font-family", "font-size", "l
 /**
  * The chrome's tokens as one style block: the kit's theme in its own cascade layer, then Studio's
  * aliases of it (`--fg`, `--border`, `--radius`) and the root's text and ground, which every
- * surface is written against (`styles/tokens.json`, studio-ui-guidelines.md §1.1). The shell's
+ * surface is written against (`styles/tokens.jxn`, studio-ui-guidelines.md §1.1). The shell's
  * layout declarations on the same rule (a fixed height, hidden overflow, no selection) are the
  * application window's and are left out: the frame is a page, sized to its content.
  *
@@ -149,7 +149,7 @@ const INHERITED = new Set(["background", "color", "font-family", "font-size", "l
  */
 export function chromeTheme(): JxStyle {
   const theme: JxStyle = { [`@layer ${THEME_LAYER}`]: themeTokens };
-  for (const [key, value] of Object.entries(chromeTokens.style)) {
+  for (const [key, value] of Object.entries(chromeTokens.style ?? {})) {
     if (isString(value) && (key.startsWith("--") || INHERITED.has(key))) {
       theme[key] = value;
     }

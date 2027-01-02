@@ -1088,7 +1088,7 @@ describe("resolveClass", () => {
       (c) => {
         expect(c.body).toEqual({
           $prototype: "ContentCollection",
-          $src: "@jxsuite/parser/ContentCollection.class.json",
+          $src: "@jxsuite/parser/ContentCollection.class.jxn",
           contentType: "product",
         });
         return json([{ data: { sku: "a" }, id: "A" }]);
@@ -1099,7 +1099,7 @@ describe("resolveClass", () => {
     expect(
       await p.resolveClass!({
         $prototype: "ContentCollection",
-        $src: "@jxsuite/parser/ContentCollection.class.json",
+        $src: "@jxsuite/parser/ContentCollection.class.jxn",
         contentType: "product",
       }),
     ).toEqual([{ data: { sku: "a" }, id: "A" }]);

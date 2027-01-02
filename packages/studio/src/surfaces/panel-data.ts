@@ -21,7 +21,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import dataTreeDoc from "./panel-data.json";
+import dataTreeDoc from "./panel-data.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("panel-data", dataTreeDoc);

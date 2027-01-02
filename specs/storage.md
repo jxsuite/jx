@@ -43,7 +43,7 @@ A provider implements the operations its service has: list, stat, read (whole or
 
 ## 3. The `storage` section
 
-> **Status: Implemented.** `Storage` (`extensions/storage/src/storage.ts`) owns the section, checks it and answers its environment variables, and Settings draws each provider's keys.
+> **Status: Implemented.** `Storage` (`extensions/storage/src/Storage.class.jxn`) owns the section, checks it and answers its environment variables, and Settings draws each provider's keys.
 
 `storage` is a map of store name to definition. A name is URL-safe (`^[a-z0-9][a-z0-9-]*$`), because it is part of every URL (§4).
 
@@ -191,7 +191,7 @@ The age is the size's own, because a store does not say when an original went aw
 
 ## 8. Content from a store
 
-> **Status: Implemented.** `loadStoreType` (`extensions/parser/src/content-loader.ts`) and `MediaFolders` (`extensions/storage/src/media-folders.ts`).
+> **Status: Implemented.** `loadStoreType` (`extensions/parser/src/content-loader.ts`) and `MediaFolders` (`extensions/storage/src/MediaFolders.class.jxn`).
 
 A content type names a store beside its source, and `source` is then a path in that store, or the whole store when it is left out:
 
@@ -312,12 +312,12 @@ The connection is a directory's URL and the names of the variables holding a use
 
 External standards this specification binds itself to. Vocabulary and cell grammar: [`standards.md`](./standards.md).
 
-| Standard                                           | Class       | Binds | Evidence                                                                                                                                   | Note                                                                                                                                                                                                      |
-| -------------------------------------------------- | ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [RFC 4918](https://www.rfc-editor.org/rfc/rfc4918) | **Subset**  | §10.3 | extensions/storage-webdav/src/webdav.ts, extensions/storage-webdav/src/multistatus.ts, extensions/storage-webdav/tests/multistatus.test.ts | As a client: PROPFIND, MKCOL, MOVE and multistatus answers. COPY, PROPPATCH and locking are not used.                                                                                                     |
-| [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) | **Subset**  | §10.2 | extensions/storage-drive/src/service-account.ts, extensions/storage-drive/src/client.ts, extensions/storage-drive/tests/drive.test.ts      | The authorization grant (§2.1) only, signed with RS256. A service account exchanges the assertion for an access token; client authentication by JWT (§2.2) is not used.                                   |
-| [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617) | **Adopted** | §10.3 | extensions/storage-webdav/src/webdav.ts, extensions/storage-webdav/tests/webdav.test.ts                                                    | A WebDAV connection sends its credentials in UTF-8, over `https` or to this machine, without waiting to be challenged.                                                                                    |
-| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) | **Subset**  | §5    | extensions/storage-s3/src/s3.ts, extensions/storage-webdav/src/webdav.ts, extensions/storage/src/conformance.ts                            | A range read is a `Range` request for one range, and `ifAbsent` looks the name up and then sends `If-None-Match: *`, because some services ignore the condition. Other conditional requests are not used. |
+| Standard                                           | Class       | Binds | Evidence                                                                                                                                          | Note                                                                                                                                                                                                      |
+| -------------------------------------------------- | ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RFC 4918](https://www.rfc-editor.org/rfc/rfc4918) | **Subset**  | §10.3 | extensions/storage-webdav/src/WebDAV.class.jxn, extensions/storage-webdav/src/multistatus.ts, extensions/storage-webdav/tests/multistatus.test.ts | As a client: PROPFIND, MKCOL, MOVE and multistatus answers. COPY, PROPPATCH and locking are not used.                                                                                                     |
+| [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) | **Subset**  | §10.2 | extensions/storage-drive/src/service-account.ts, extensions/storage-drive/src/client.ts, extensions/storage-drive/tests/drive.test.ts             | The authorization grant (§2.1) only, signed with RS256. A service account exchanges the assertion for an access token; client authentication by JWT (§2.2) is not used.                                   |
+| [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617) | **Adopted** | §10.3 | extensions/storage-webdav/src/WebDAV.class.jxn, extensions/storage-webdav/tests/webdav.test.ts                                                    | A WebDAV connection sends its credentials in UTF-8, over `https` or to this machine, without waiting to be challenged.                                                                                    |
+| [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) | **Subset**  | §5    | extensions/storage-s3/src/S3.class.jxn, extensions/storage-webdav/src/WebDAV.class.jxn, extensions/storage/src/conformance.ts                     | A range read is a `Range` request for one range, and `ifAbsent` looks the name up and then sends `If-None-Match: *`, because some services ignore the condition. Other conditional requests are not used. |
 
 ## Changelog
 

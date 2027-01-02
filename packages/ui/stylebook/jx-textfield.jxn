@@ -1,0 +1,145 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookTextfield
+$elements (ref)"../components/jx-field.jxn" (ref)"../components/jx-textfield.jxn"
+
+main {
+    state name=Draft
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > h2" {
+            fontSize "var(--jx-text-md)"
+            fontWeight "600"
+            margin "var(--jx-space-6) 0 var(--jx-space-3)"
+        }
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems flex-start
+            flexWrap wrap
+            gap "var(--jx-space-3)"
+            margin "0 0 var(--jx-space-4)"
+        }
+        "& [role=\"group\"] > span" {
+            width "80px"
+            color "var(--jx-fg-muted)"
+            fontSize "var(--jx-text-sm)"
+        }
+    }
+    h1 jx-textfield
+    p "A native input or textarea with its name, its states and its messages. The first field's value is bound to the page's state both ways."
+    div role=group aria-label="Bound value" {
+        jx-textfield {
+            $props label="Layout name" placeholder=Untitled value=(ref)"#/state/name"
+            (fn)oninput {
+                - operator="=" target=(ref)"#/state/name" value=(ref)"event#/target/value"
+            }
+        }
+        span "${state.name}"
+    }
+    div role=group aria-label=Sizes {
+        jx-textfield {
+            $props label=Small size=sm value=sm
+        }
+        jx-textfield {
+            $props label=Medium value=md
+        }
+        jx-textfield {
+            $props label=Large size=lg value=lg
+        }
+    }
+    div role=group aria-label=States {
+        jx-textfield {
+            $props label=Refused value=about invalid=#true error="about.md already exists."
+        }
+        jx-textfield {
+            $props label="With help" help="Letters, digits and dashes."
+        }
+        jx-textfield {
+            $props label=Disabled value="Cannot edit" disabled=#true
+        }
+        jx-textfield {
+            $props label="Read only" value="Can select" readonly=#true
+        }
+    }
+    div role=group aria-label=Kinds {
+        jx-textfield {
+            $props label=Selector mono=#true value=".card > h2"
+        }
+        jx-textfield {
+            $props label=Search type=search placeholder=Search…
+        }
+        jx-textfield {
+            $props {
+                label Notes
+                multiline #true
+                value #"""
+                    A textarea,
+                    with the same contract.
+                    """#
+            }
+        }
+    }
+    div role=group aria-label="Clearable at every size" {
+        jx-textfield {
+            $props {
+                label "Filter, small"
+                type search
+                size sm
+                clearable #true
+                placeholder Search…
+                value about
+            }
+        }
+        jx-textfield {
+            $props label=Filter type=search clearable=#true placeholder=Search… value=about
+        }
+        jx-textfield {
+            $props {
+                label "Filter, large"
+                type search
+                size lg
+                clearable #true
+                placeholder Search…
+                value about
+            }
+        }
+        jx-textfield {
+            $props label="Filter, disabled" type=search clearable=#true disabled=#true value=about
+        }
+    }
+    div role=group aria-label=Growing {
+        jx-textfield {
+            $props {
+                label Description
+                multiline #true
+                grows #true
+                rows "2"
+                value "A textarea that takes the height of its text."
+            }
+        }
+        jx-textfield {
+            $props {
+                label Summary
+                multiline #true
+                grows #true
+                clearable #true
+                value "No rows asked for, so an engine without field-sizing keeps the three-row box a fixed field gets."
+            }
+        }
+    }
+    h2 "In a field row"
+    p "The row is jx-field: one element where the label, the row and the help sentence used to be three classes and four hand-written ids. It mints its own ids and hands them to the field as labelledby and describedby."
+    jx-field data-prop=title {
+        $props label=Title description="Shown in the Library and in the browser tab."
+        jx-textfield {
+            $props placeholder=Untitled
+        }
+    }
+}

@@ -19,9 +19,9 @@
  * Assistant is never switched away from.
  *
  * **This file no longer draws anything.** The dock's markup, its ARIA and its style are
- * `surfaces/inspector-dock.json`, mounted through `surfaces/inspector-dock.ts`; what is left here
- * is the flow — which leaf is selected, what the tab is pointed at, and which of the five seams
- * each body host is handed to. Two things came out of the move:
+ * `surfaces/inspector-dock.jxn`, mounted through `surfaces/inspector-dock.ts`; what is left here is
+ * the flow — which leaf is selected, what the tab is pointed at, and which of the five seams each
+ * body host is handed to. Two things came out of the move:
  *
  * - **The strip is a real `tablist`.** It was `sp-tabs` with no `tabpanel` on the other end, so the
  *   four bodies were anonymous scrolling divs: a screen reader was told a tab was selected and
@@ -156,7 +156,7 @@ function bindBodyUnguarded(ctx: RightPanelCtx, tabId: string, host: HTMLElement)
       break;
     }
     case "events": {
-      /* Logic is a mounted document too (`surfaces/logic-panel.json`), and it watches its own facts
+      /* Logic is a mounted document too (`surfaces/logic-panel.jxn`), and it watches its own facts
          and re-projects — this dock never paints over it. */
       bindLogicPanelHost(host);
       break;

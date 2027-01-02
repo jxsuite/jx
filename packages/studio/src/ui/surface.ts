@@ -1,12 +1,12 @@
 /**
  * The one way a Studio surface document is mounted.
  *
- * A surface is a Jx document under `src/surfaces/`, bundled as JSON and registered here by name.
- * The adapter that owns a surface builds a scope of host records and functions and calls
- * `mountSurface`; this module waits for the kit, mounts through the runtime's `mount()` with the
- * surfaces' own base and resolver so a document's `$ref`s resolve with no network, stamps the
- * host's region id, and records the mount so a redefinition or a saved edit can find it
- * (specs/studio-ui-guidelines.md §9.3, specs/embedding.md §2).
+ * A surface is a Jx document under `src/surfaces/`, imported with `?document` (embedding.md §6) and
+ * registered here by name. The adapter that owns a surface builds a scope of host records and
+ * functions and calls `mountSurface`; this module waits for the kit, mounts through the runtime's
+ * `mount()` with the surfaces' own base and resolver so a document's `$ref`s resolve with no
+ * network, stamps the host's region id, and records the mount so a redefinition or a saved edit can
+ * find it (specs/studio-ui-guidelines.md §9.3, specs/embedding.md §2).
  *
  * @docs extending/ui-kit
  */
@@ -18,14 +18,14 @@ import { registerMount, unregisterMount } from "../services/surface-registry";
 import { kitReady } from "./kit";
 import { REGION_ATTR } from "./regions";
 
-/** The URL every surface document is known by: `jx-studio:/surfaces/<name>.json`. */
+/** The URL every surface document is known by: `jx-studio:/surfaces/<name>.jxn`. */
 export const SURFACES_BASE = "jx-studio:/surfaces/";
 
 const surfaces = new Map<string, JxDocument>();
 
 /**
- * Register a surface document under a name. Bundled JSON, so it is also preloaded under its URL for
- * the runtime's own resolution paths.
+ * Register a surface document under a name. It came in the bundle, so it is also preloaded under
+ * its URL for the runtime's own resolution paths.
  */
 export function registerSurface(name: string, doc: JxDocument): void {
   surfaces.set(name, doc);
@@ -34,7 +34,7 @@ export function registerSurface(name: string, doc: JxDocument): void {
 
 /** The URL a surface name resolves to. */
 export function surfaceUrl(name: string): string {
-  return `${SURFACES_BASE}${name}.json`;
+  return `${SURFACES_BASE}${name}.jxn`;
 }
 
 /** The registered document for a name, if any. */
@@ -44,10 +44,10 @@ export function surfaceDocument(name: string): JxDocument | undefined {
 
 /** The mount resolver: answers surface URLs from the registry and nothing else. */
 export function surfaceResolver(url: string): JxDocument | undefined {
-  if (!url.startsWith(SURFACES_BASE) || !url.endsWith(".json")) {
+  if (!url.startsWith(SURFACES_BASE) || !url.endsWith(".jxn")) {
     return undefined;
   }
-  return surfaces.get(url.slice(SURFACES_BASE.length, -".json".length));
+  return surfaces.get(url.slice(SURFACES_BASE.length, -".jxn".length));
 }
 
 /**

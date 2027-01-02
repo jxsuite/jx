@@ -42,21 +42,21 @@ describe("getCanvasMedia", () => {
 
   test("a surface whose specimen names a width is drawn at it, as the tab's base width", () => {
     openProject(STUDIO);
-    expect(getCanvasMedia("src/surfaces/statusbar.json")).toEqual({ "--": "1200px" });
+    expect(getCanvasMedia("src/surfaces/statusbar.jxn")).toEqual({ "--": "1200px" });
     // A surface as wide as its content, one with no specimen, and any other file, are not.
-    expect(getCanvasMedia("src/surfaces/menu.json")).toEqual({});
-    expect(getCanvasMedia("src/surfaces/shell.json")).toEqual({});
+    expect(getCanvasMedia("src/surfaces/menu.jxn")).toEqual({});
+    expect(getCanvasMedia("src/surfaces/shell.jxn")).toEqual({});
     expect(getCanvasMedia("pages/index.json")).toEqual({});
     expect(getCanvasMedia(null)).toEqual({});
   });
 
   test("a base width the document or the project declares wins", () => {
     openProject(STUDIO);
-    expect(getCanvasMedia("src/surfaces/statusbar.json", { "--": "640px" })).toEqual({
+    expect(getCanvasMedia("src/surfaces/statusbar.jxn", { "--": "640px" })).toEqual({
       "--": "640px",
     });
     openProject({ ...STUDIO, $media: { "--": "900px", "--md": "(max-width: 768px)" } });
-    expect(getCanvasMedia("src/surfaces/statusbar.json")).toEqual({
+    expect(getCanvasMedia("src/surfaces/statusbar.jxn")).toEqual({
       "--": "900px",
       "--md": "(max-width: 768px)",
     });
@@ -64,9 +64,10 @@ describe("getCanvasMedia", () => {
 
   test("in any other project it is the effective media and nothing more", () => {
     openProject({ $media: { "--lg": "(min-width: 1024px)" } });
-    expect(getCanvasMedia("src/surfaces/statusbar.json", { "--sm": "(min-width: 640px)" })).toEqual(
-      { "--lg": "(min-width: 1024px)", "--sm": "(min-width: 640px)" },
-    );
+    expect(getCanvasMedia("src/surfaces/statusbar.jxn", { "--sm": "(min-width: 640px)" })).toEqual({
+      "--lg": "(min-width: 1024px)",
+      "--sm": "(min-width: 640px)",
+    });
   });
 });
 

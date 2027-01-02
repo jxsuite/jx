@@ -1,0 +1,13 @@
+/- kdl-version 2
+$elements {
+    - (ref)"../components/sc-nav.jxn"
+}
+
+div {
+    style minHeight="100vh" display=flex flexDirection=column backgroundColor="var(--color-bg)"
+    sc-nav
+    main {
+        style flex="1"
+        slot
+    }
+}

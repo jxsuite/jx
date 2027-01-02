@@ -18,7 +18,7 @@
 import { isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import bottomDockDoc from "./bottom-dock.json";
+import bottomDockDoc from "./bottom-dock.jxn?document";
 import type { JxElement } from "@jxsuite/schema/types";
 import type { SurfaceHandle, SurfaceTab } from "../ui/surface";
 

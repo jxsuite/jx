@@ -25,7 +25,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import stylebookLayersDoc from "./panel-stylebook-layers.json";
+import stylebookLayersDoc from "./panel-stylebook-layers.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("panel-stylebook-layers", stylebookLayersDoc);

@@ -92,6 +92,12 @@ describe("a behaviour module's import specifier", () => {
     expect(existsSync(resolved)).toBe(true);
     expect(kitModuleSpecifier("lit-html")).toBe("lit-html");
   });
+
+  test("a component's own script resolves to the component file, which is how it is imported", () => {
+    const resolved = kitModuleSpecifier("jx-script:components/jx-tabs.jxn#client");
+    expect(resolved.endsWith("/packages/ui/components/jx-tabs.jxn")).toBe(true);
+    expect(existsSync(resolved)).toBe(true);
+  });
 });
 
 describe("the compiled distribution", () => {

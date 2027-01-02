@@ -1,0 +1,29 @@
+/- kdl-version 2
+$schema "https://json-schema.org/draft/2020-12/schema"
+$id "https://jxsuite.com/schemas/connector/Connections.class.jxn"
+class Connections
+
+description "Owner of the project.json `connections` section: named database connections carrying identifiers and env-var names only — secret values never enter project.json"
+extends Object
+
+project {
+    key connections
+    title Connections
+    description "Named database connections (identifiers only; secrets live in .dev.vars / the platform secret store)"
+}
+
+$studio {
+    settings {
+        icon database
+        label Connections
+        order 60
+        layout map
+        entry {
+            noun connection
+            ui {
+                urlEnv control=secret
+            }
+            newEntry provider=sqlite
+        }
+    }
+}

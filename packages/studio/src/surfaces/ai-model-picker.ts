@@ -23,7 +23,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import pickerDoc from "./ai-model-picker.json";
+import pickerDoc from "./ai-model-picker.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("ai-model-picker", pickerDoc);

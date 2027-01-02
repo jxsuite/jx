@@ -19,7 +19,7 @@ import { mountSurface, registerSurface } from "../ui/surface";
 import { overlayRegion, REGION_ATTR } from "../ui/regions";
 import { close, showModal } from "@jxsuite/ui/behaviors/dialog";
 import { whenReady } from "./dialog";
-import aboutDoc from "./about.json";
+import aboutDoc from "./about.jxn?document";
 import type { SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { LoadableList } from "../ui/surface-states";
 import { listedWhen } from "../ui/surface-states";

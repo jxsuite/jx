@@ -144,7 +144,7 @@ function ownerOf(event: Event): HTMLElement | null {
   return target instanceof Element ? target.closest<HTMLElement>(HOST) : null;
 }
 
-/** The picker panel: the `jx-popover` jx-color-field.json renders as its `picker` part. */
+/** The picker panel: the `jx-popover` jx-color-field.jxn renders as its `picker` part. */
 function panelOf(host: HTMLElement): PlacedPopover | null {
   return host.querySelector<PlacedPopover>('[part="picker"]');
 }

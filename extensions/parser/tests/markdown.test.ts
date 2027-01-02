@@ -1,3 +1,4 @@
+import { parseClassFile } from "@jxsuite/schema/jxn";
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { join, resolve } from "node:path";
 
@@ -35,7 +36,7 @@ function setupClassJsonFetchMock(fileMap: Record<string, string>) {
     const urlStr = String(input);
     for (const [pattern, filePath] of Object.entries(fileMap)) {
       if (urlStr.includes(pattern)) {
-        const content = readFileSync(filePath, "utf8");
+        const content = JSON.stringify(parseClassFile(readFileSync(filePath, "utf8"), filePath));
         return new Response(content, {
           headers: { "Content-Type": "application/json" },
           status: 200,
@@ -421,16 +422,16 @@ describe("External class contract", () => {
 
 describe("Runtime external prototype ($src)", () => {
   const parserDir = resolve(__dirname, "..");
-  const mdFilePath = resolve(parserDir, "src", "Markdown.class.json");
-  const mdCollPath = resolve(parserDir, "src", "MarkdownCollection.class.json");
+  const mdFilePath = resolve(parserDir, "src", "Markdown.class.jxn");
+  const mdCollPath = resolve(parserDir, "src", "MarkdownCollection.class.jxn");
 
   /** @type {() => void} */
   let _restore: (() => void) | undefined;
 
   beforeAll(() => {
     _restore = setupClassJsonFetchMock({
-      "Markdown.class.json": mdFilePath,
-      "MarkdownCollection.class.json": mdCollPath,
+      "Markdown.class.jxn": mdFilePath,
+      "MarkdownCollection.class.jxn": mdCollPath,
     });
   });
 

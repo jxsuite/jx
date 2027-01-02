@@ -41,6 +41,7 @@ import type { PathMapCtx } from "../src/canvas/path-mapping";
 import type { RenderDocumentOptions, RenderHandle } from "../src/canvas/iframe-render";
 import { serializeJxPath } from "../src/canvas/path-mapping";
 import { renderSubtreeIframe } from "../src/canvas/iframe-subtree";
+import { readDocument } from "./surface-files";
 
 /** Both halves of a full render in one call, for a container nothing must be released from. */
 async function renderResolvedDocument(opts: RenderDocumentOptions): Promise<RenderHandle> {
@@ -1181,10 +1182,8 @@ describe("a $switch case that is another document", () => {
 describe("a surface specimen's render (studio.md §4.6)", () => {
   /** A surface document, read off disk as the canvas reads it. */
   async function surface(name: string): Promise<JxDocument> {
-    /* SAFETY: every `src/surfaces/*.json` is a Jx document the shell mounts through the runtime. */
-    return (await Bun.file(
-      new URL(`../src/surfaces/${name}.json`, import.meta.url),
-    ).json()) as JxDocument;
+    /* SAFETY: every `src/surfaces/*.jxn` is a Jx document the shell mounts through the runtime. */
+    return readDocument(`${name}`) as JxDocument;
   }
 
   /** Draw a surface as the frame does for a render that names its specimen. */
@@ -1293,7 +1292,7 @@ describe("a surface specimen's render (studio.md §4.6)", () => {
     const base = {
       container,
       doc,
-      docBase: "http://localhost:3000/src/surfaces/menu.json",
+      docBase: "http://localhost:3000/src/surfaces/menu.jxn",
       mapperCtx: { ...ctx, canvasMode: "edit" },
       mode: "edit" as const,
     };

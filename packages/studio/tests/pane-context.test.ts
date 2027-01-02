@@ -4,8 +4,8 @@
  * These cases are the old `tab-bar` suite re-aimed at what replaced it, and then re-aimed again at
  * the DOCUMENT that replaced the lit template. The claims that changed:
  *
- * - **Three labelled axes, not five unlabelled controls.** Every axis renders under its own name, and
- *   the tests assert the names, because the label is the whole point of the restructure.
+ * - **Three labelled axes, not five unlabelled controls.** Every axis renders under its own name,
+ *   and the tests assert the names, because the label is the whole point of the restructure.
  * - **The view is a two-value radio.** Edit and Design; there is no Preview to toggle beside it.
  * - **The rendering context only selects.** Its popover ends in "Manage contexts…", which runs
  *   `settings.open` — the definition site — rather than defining anything itself.
@@ -1312,7 +1312,7 @@ describe("resolving with", () => {
     resetStudioState({ projectConfig: { name: "Jx Studio", url: STUDIO_PROJECT_URL } });
     const tab = resetWorkspaceWithTab(
       { children: [], tagName: "div" },
-      { documentPath: "src/surfaces/statusbar.json", id: "surface-tab" },
+      { documentPath: "src/surfaces/statusbar.jxn", id: "surface-tab" },
     );
     await mountBar();
     await flush(4);
@@ -1353,7 +1353,7 @@ describe("resolving with", () => {
     resetStudioState({ projectConfig: { name: "Site", url: "https://example.com" } });
     resetWorkspaceWithTab(
       { children: [], tagName: "div" },
-      { documentPath: "src/surfaces/statusbar.json", id: "not-a-surface" },
+      { documentPath: "src/surfaces/statusbar.jxn", id: "not-a-surface" },
     );
     await mountBar();
     await flush(4);

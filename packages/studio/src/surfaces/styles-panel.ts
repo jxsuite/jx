@@ -14,7 +14,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import stylesPanelDoc from "./styles-panel.json";
+import stylesPanelDoc from "./styles-panel.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 import type { Listed } from "../ui/surface-states";
 

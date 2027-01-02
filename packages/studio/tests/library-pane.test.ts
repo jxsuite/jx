@@ -14,7 +14,7 @@
  * 3. **Each collection keeps its own view**, and where its entries are published is read from the
  *    page whose `$paths.contentType` names it.
  *
- * Everything is addressed by `part`, because the pane is a document (`surfaces/library-pane.json`).
+ * Everything is addressed by `part`, because the pane is a document (`surfaces/library-pane.jxn`).
  * A reader's choice on the language facet is made on the NATIVE `<select>` inside `jx-select` and
  * their typing on the `<input>` inside `jx-textfield`. The per-file menu is the `menu` surface, so
  * it is read out of `#layer-popover` and its rows are addressed by id rather than by label.
@@ -32,7 +32,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
 import { getPlatform } from "../src/platform";
 import { notify, problems, resetNotifications } from "../src/services/notify";
-import libraryDoc from "../src/surfaces/library-pane.json";
+import libraryDoc from "../src/surfaces/library-pane.jxn?document";
 import { LIBRARY_LAYOUTS } from "../src/browse/library-model";
 import { activities, resetActivities } from "../src/panels/activity-panel";
 import type { DirEntry } from "../src/types";
@@ -417,7 +417,8 @@ describe("the one discriminant", () => {
         walk(value);
       }
     };
-    walk(libraryDoc);
+    /* SAFETY: a document imported from its file is JSON by construction. */
+    walk(libraryDoc as JsonValue);
     return seen;
   }
 

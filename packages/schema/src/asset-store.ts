@@ -11,6 +11,7 @@
  */
 
 import { splitRefSuffix } from "./asset-paths";
+import { isNonNullObject } from "./guards";
 
 /** The URL directory every store is addressed under: `/storage/<store>/<path>`. */
 export const STORE_URL_ROOT = "/storage/";
@@ -184,8 +185,24 @@ export type StoreErrorCode =
   /** The service could not be reached, or failed. */
   | "unavailable";
 
+/** Shared by every copy of this module, so one bundle's {@link StoreError} is another's. */
+const STORE_ERROR = Symbol.for("@jxsuite/schema/StoreError");
+
+/**
+ * A store's refusal, with the reason as a {@link StoreErrorCode}.
+ *
+ * `instanceof` asks for the brand and not for this very class: a storage provider's class file is
+ * bundled on its own (spec.md §22.7), with its own copy of this module, and the host that catches
+ * what the provider threw holds another.
+ */
 export class StoreError extends Error {
   readonly code: StoreErrorCode;
+  readonly [STORE_ERROR] = true;
+
+  // oxlint-disable-next-line deslop/no-unknown-parameters -- `instanceof` may be asked of anything a `catch` holds
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return isNonNullObject(value) && STORE_ERROR in value;
+  }
 
   constructor(code: StoreErrorCode, message: string, options?: ErrorOptions) {
     super(message, options);

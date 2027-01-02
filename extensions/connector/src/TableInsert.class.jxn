@@ -1,0 +1,97 @@
+/- kdl-version 2
+$schema "https://json-schema.org/draft/2020-12/schema"
+$id "https://jxsuite.com/schemas/connector/TableInsert.class.jxn"
+class TableInsert
+
+description "Insert action: POST a row to /_jx/data/<table> from a form submit (FormData merged under literal values); lowered to an inline Function handler in compiled sites"
+extends Object
+
+$studio {
+    stateDefaults timing=client
+}
+
+$defs {
+    parameters {
+        table {
+            identifier table
+            type type=string
+            description "Name of a `data` section table"
+        }
+        values {
+            identifier values
+            type type=object
+            description "Literal payload columns merged over the submitting form's FormData"
+        }
+    }
+    constructor {
+        role constructor
+        parameters (ref)"#/$defs/parameters/table" (ref)"#/$defs/parameters/values"
+        body {
+            - "this.config = config;"
+        }
+    }
+    methods {
+        resolve {
+            role method
+            scope instance
+            identifier resolve
+            returnType type=object
+            description "An event handler performing the insert and bumping state._v"
+        }
+        lower {
+            role lower
+            $prototype Function
+            access public
+            scope static
+            identifier lower
+            timing {
+                - compiler
+            }
+            parameters {
+                - {
+                    identifier def
+                    type type=object
+                }
+                - {
+                    identifier context
+                    type type=object
+                }
+            }
+            returnType type=object
+            description "Rewrite into an inline Function def fetching POST /_jx/data/<table>"
+        }
+    }
+}
+
+script type=module #"""
+    /**
+     * Table-insert — the TableInsert action class (POST /_jx/data/:table).
+     *
+     * Wire it to a form: `"onsubmit": { "$ref": "#/state/addComment" }`. The handler merges the form's
+     * FormData under the def's literal `values`, POSTs the row, resets the form, and bumps `state._v`
+     * so lowered queries refetch. See table-actions.ts for the shared machinery.
+     */
+
+    import { lowerActionDef, makeActionHandler } from "./table-actions.ts";
+    import type { JsonObject } from "@jxsuite/schema/types";
+    import type { ActionDef } from "./table-actions.ts";
+    import type { LowerContext } from "./table-state.ts";
+
+    export class TableInsert {
+      config: ActionDef;
+
+      constructor(config: ActionDef) {
+        this.config = config;
+      }
+
+      /** Resolve to the live insert handler (interpreter path). */
+      resolve() {
+        return makeActionHandler("POST", this.config);
+      }
+
+      /** Static `lower` capability: compile away into an inline Function def. */
+      static lower(def: ActionDef, context: LowerContext = {}): JsonObject {
+        return lowerActionDef("POST", def, context);
+      }
+    }
+    """#

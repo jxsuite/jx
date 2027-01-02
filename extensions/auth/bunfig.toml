@@ -2,11 +2,14 @@
 # Before every file: the shared guards (packages/test-support/src/preload.ts). DOM nodes print as
 # one line in failure output, deep equality on a DOM node is refused before Bun's diff printer can
 # hang on it, and a local Bun other than CI's pin says so once.
-preload = ["@jxsuite/test-support/preload"]
+# A class file is the module it carries (spec.md §22.7): the plugin lets a test import one.
+preload = ["@jxsuite/schema/bun-plugin", "@jxsuite/test-support/preload"]
 coverageReporter = ["text", "lcov"]
 coverageSkipTestFiles = true
 coveragePathIgnorePatterns = [
   "**/tests/**",
+  "**/jx-client-script-*.mjs",
+  "**/jx-server-script-*.mjs",
   "./result/**",
   "../connector/**",
   "../parser/**",

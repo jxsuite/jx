@@ -1,5 +1,5 @@
 /**
- * The grid's cell value picker — `grid/cell-popovers.ts` over `surfaces/grid-cell.json`.
+ * The grid's cell value picker — `grid/cell-popovers.ts` over `surfaces/grid-cell.jxn`.
  *
  * Two kinds edit this way rather than in the cell: an image and a relationship both pick from a
  * list that is bigger than a cell, and Tabulator's range module blur-cancels an editor session the

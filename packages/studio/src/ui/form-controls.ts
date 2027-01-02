@@ -12,10 +12,10 @@
  * **All three are Jx documents, and the registry has one shape again.** Each is registered as a
  * MOUNT (`ui/schema-form.ts`'s {@link SchemaFormMountedControl}): the form's own document announces
  * an empty `[part="control-host"]` per field, a document clears the host it is given, and the flow
- * for each control lives here while its markup lives beside it in `surfaces/schema-builder.json`,
- * `surfaces/secret-field.json` and `surfaces/reference-field.json`. The template half of the
- * registry went with the last of them — this module was its only producer, and `ui/schema-form.ts`
- * imported lit for nothing else.
+ * for each control lives here while its markup lives beside it in `surfaces/schema-builder.jxn`,
+ * `surfaces/secret-field.jxn` and `surfaces/reference-field.jxn`. The template half of the registry
+ * went with the last of them — this module was its only producer, and `ui/schema-form.ts` imported
+ * lit for nothing else.
  *
  * Imported once for side effects from studio startup.
  */
@@ -54,8 +54,8 @@ import type { SurfaceOption } from "./surface";
 // ─── Schema-builder control ──────────────────────────────────────────────────
 
 /**
- * The visual JSON-Schema field editor: `surfaces/schema-builder.json` draws it, and everything
- * below decides it.
+ * The visual JSON-Schema field editor: `surfaces/schema-builder.jxn` draws it, and everything below
+ * decides it.
  *
  * It is a MOUNTED control (`ui/schema-form.ts`'s {@link SchemaFormMountedControl}) rather than a
  * template one, which is the whole of this conversion: the form's own document announces an empty
@@ -73,10 +73,10 @@ import type { SurfaceOption } from "./surface";
  *   document's binding only writes when the scope value CHANGES, and after a refusal the scope
  *   still holds what the schema says — so every rename says what the control now holds first
  *   ({@link say}), and the snap-back is then a real move.
- * - **A vanished field is a no-op, not an empty commit.** Every handler used to clone the value, run
- *   a mutation that returned early, and commit the clone anyway — so an edit to a card whose field
- *   had gone underneath it wrote the schema back minus nothing, and the host recorded an edit that
- *   was not one. A refusal now commits nothing at all.
+ * - **A vanished field is a no-op, not an empty commit.** Every handler used to clone the value,
+ *   run a mutation that returned early, and commit the clone anyway — so an edit to a card whose
+ *   field had gone underneath it wrote the schema back minus nothing, and the host recorded an edit
+ *   that was not one. A refusal now commits nothing at all.
  */
 
 /** The JSON-Schema object shape the schema-builder edits. */
@@ -617,9 +617,9 @@ function mountSchemaBuilder(
 
 /**
  * The schema-builder as the registry holds it — a MOUNT, because it is a Jx document
- * (`src/surfaces/schema-builder.json`) and a document needs a host of its own rather than a
- * template slot. Named rather than written inline at the registration below so a test can drive the
- * control the way the engine does, without the registry growing a second public lookup for it.
+ * (`src/surfaces/schema-builder.jxn`) and a document needs a host of its own rather than a template
+ * slot. Named rather than written inline at the registration below so a test can drive the control
+ * the way the engine does, without the registry growing a second public lookup for it.
  */
 export const schemaBuilderControl: SchemaFormMountedControl = { mount: mountSchemaBuilder };
 
@@ -662,7 +662,7 @@ function mountSecret(host: HTMLElement, args: SchemaFormControlArgs): SchemaForm
     const envName = envNameOf(latest.value);
     surface.update({
       disabled: !latest.ctx.commitSecret,
-      /* The FIELD's key, exactly as the row above shows it: `surfaces/schema-form.json` draws a
+      /* The FIELD's key, exactly as the row above shows it: `surfaces/schema-form.jxn` draws a
          `jx-field` whose visible label is the raw property name, and the kit names a slotted
          control from that label — but this control is mounted into a plain host, which a label
          cannot point at. So the control carries the accessible name itself, and it is the same

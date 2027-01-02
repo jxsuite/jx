@@ -150,8 +150,8 @@ const HOST_NOT_PERMITTED = "Base URL host is not permitted.";
  *
  * - A URL that does not parse, or whose scheme is not `http:` or `https:`, is refused: the provider
  *   is an HTTP endpoint, and this runtime's `fetch` would read a `file:` URL from disk.
- * - A host that is an address in a refused range is refused, in every spelling the URL parser accepts
- *   (a decimal or hexadecimal IPv4, an IPv4-mapped, NAT64 or IPv4-compatible IPv6).
+ * - A host that is an address in a refused range is refused, in every spelling the URL parser
+ *   accepts (a decimal or hexadecimal IPv4, an IPv4-mapped, NAT64 or IPv4-compatible IPv6).
  * - A host that is a refused name is refused, with or without a trailing dot.
  *
  * Loopback and private-LAN hosts are deliberately allowed: self-hosted and local models run there.

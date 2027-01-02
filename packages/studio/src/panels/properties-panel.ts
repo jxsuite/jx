@@ -13,7 +13,7 @@
  * - **Media breakpoint DEFINITIONS → Project Settings › Contexts** (§17.1). Nothing remains here:
  *   the only reason adding a breakpoint used to cost you your element selection.
  *
- * **This module decides; `surfaces/properties-panel.json` draws.** Every question with an answer —
+ * **This module decides; `surfaces/properties-panel.jxn` draws.** Every question with an answer —
  * which attributes apply to this tag, which cascade a value came from, which rungs of the value
  * ladder the position permits, what a keystroke is worth, and what a commit writes — is answered
  * here and handed over as sections whose every row is already decided. The document holds the

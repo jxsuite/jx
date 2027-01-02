@@ -19,7 +19,7 @@ code:
   - packages/desktop/src/webview/boot.ts
   - packages/studio/src/platforms/default-platform.ts
   - packages/studio/src/surfaces/boot-failure.ts
-  - packages/studio/src/surfaces/boot-failure.json
+  - packages/studio/src/surfaces/boot-failure.jxn
   - packages/desktop/src/webview/platform.ts
   - packages/desktop/src/backend/open-external.ts
   - packages/desktop/src/backend/backend.ts

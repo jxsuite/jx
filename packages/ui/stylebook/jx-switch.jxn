@@ -1,0 +1,85 @@
+/- kdl-version 2
+$schema "https://jxsuite.com/schema/v1"
+$id StylebookSwitch
+$elements (ref)"../components/jx-field.jxn" (ref)"../components/jx-switch.jxn"
+
+main {
+    state wrap=#true
+    style {
+        fontFamily "var(--jx-font-sans)"
+        fontSize "var(--jx-text-md)"
+        color "var(--jx-fg)"
+        background "var(--jx-bg)"
+        padding "var(--jx-space-6)"
+        minHeight "100vh"
+        "& > h1" fontSize="var(--jx-text-lg)" fontWeight="600" margin="0 0 var(--jx-space-5)"
+        "& > p" color="var(--jx-fg-dim)" margin="0 0 var(--jx-space-5)"
+        "& [role=\"group\"]" {
+            display flex
+            alignItems center
+            flexWrap wrap
+            gap "var(--jx-space-4)"
+            margin "0 0 var(--jx-space-4)"
+        }
+        "& [role=\"group\"] > span" {
+            width "80px"
+            color "var(--jx-fg-muted)"
+            fontSize "var(--jx-text-sm)"
+        }
+    }
+    h1 jx-switch
+    p "A native checkbox with role=switch, drawn as a track and a thumb. The platform supplies the on/off state, Space, and the click target of the wrapping label; the element writes no aria-checked of its own. The first switch is bound to the page's state both ways."
+    div role=group aria-label="Bound state" {
+        jx-switch {
+            $props checked=(ref)"#/state/wrap" hint="Long lines fold at the pane's edge."
+            (fn)onchange {
+                - operator="=" target=(ref)"#/state/wrap" value=(ref)"event#/target/checked"
+            }
+            span "Wrap long lines"
+        }
+        span "${state.wrap ? 'on' : 'off'}"
+    }
+    div role=group aria-label=Sizes {
+        jx-switch {
+            $props size=sm checked=#true
+            span Small
+        }
+        jx-switch {
+            $props checked=#true
+            span Medium
+        }
+        jx-switch {
+            $props size=lg checked=#true
+            span Large
+        }
+    }
+    div dir=rtl role=group aria-label="Right to left" {
+        jx-switch {
+            $props checked=#true
+            span "On, in a right-to-left row"
+        }
+        jx-switch {
+            span "Off, in a right-to-left row"
+        }
+    }
+    div role=group aria-label=States {
+        jx-switch {
+            span Off
+        }
+        jx-switch {
+            $props checked=#true disabled=#true
+            span "On, and not yours to change"
+        }
+        jx-switch {
+            $props disabled=#true hint="Sign in to publish from here."
+            span "Off, with a reason"
+        }
+        jx-switch {
+            $props label="Unlabelled switch"
+        }
+    }
+    jx-field data-prop=minify {
+        $props label=Minify description="Strips whitespace from the built CSS and JavaScript."
+        jx-switch
+    }
+}

@@ -1,0 +1,12 @@
+/- kdl-version 2
+
+site-footer {
+    footer "© 2024 Your Name. All rights reserved." {
+        style {
+            padding "2rem 0"
+            textAlign center
+            fontSize "0.95rem"
+            color "var(--color-text-secondary)"
+        }
+    }
+}

@@ -5,7 +5,7 @@
  * that changed most recently: the target is each package's own newest published version, read from
  * the registry through `platform.packageVersions()`, not the version this Studio build embeds — so
  * the cases that matter are the ones a suite-wide target got wrong. The SURFACE is
- * `src/surfaces/jxsuite-update.json`, addressed by `part` and `data-package` because there is no
+ * `src/surfaces/jxsuite-update.jxn`, addressed by `part` and `data-package` because there is no
  * class left to find: the rows used to be one `\n`-joined string inside a `<span>` with a
  * `white-space: pre-line`, which a test could only match a substring of.
  */

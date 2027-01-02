@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { storeConformance } from "@jxsuite/storage/conformance";
 import { StoreError } from "@jxsuite/storage/provider";
 import type { JsonObject } from "@jxsuite/schema/types";
-import { WebDAV } from "../src/webdav.ts";
+import { WebDAV } from "../src/WebDAV.class.jxn";
 import { FakeDav, PASSWORD, USER } from "./fake-dav.ts";
 import type { FakeOptions } from "./fake-dav.ts";
 

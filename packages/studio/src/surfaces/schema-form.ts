@@ -33,7 +33,7 @@ import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { keepOpen } from "./keep-open";
-import schemaFormDoc from "./schema-form.json";
+import schemaFormDoc from "./schema-form.jxn?document";
 import type { KeyedLabel, SurfaceHandle, SurfaceOption } from "../ui/surface";
 import type { JxScope } from "@jxsuite/runtime/types";
 import type { JxElement } from "@jxsuite/schema/types";

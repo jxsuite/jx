@@ -18,13 +18,13 @@ $head:
       property: og:type
       content: website
 $elements:
-  - $ref: ../components/cta-button.json
-  - $ref: ../components/site-section.json
-  - $ref: ../components/fact-item.json
-  - $ref: ../components/faq-item.json
-  - $ref: ../components/plan-card.json
-  - $ref: ../components/text-link.json
-  - $ref: ../components/site-close.json
+  - $ref: ../components/cta-button.jxn
+  - $ref: ../components/site-section.jxn
+  - $ref: ../components/fact-item.jxn
+  - $ref: ../components/faq-item.jxn
+  - $ref: ../components/plan-card.jxn
+  - $ref: ../components/text-link.jxn
+  - $ref: ../components/site-close.jxn
 ---
 
 ::::::section{style.padding="clamp(2rem, 4vw, 3.5rem) var(--gutter) clamp(2.5rem, 4vw, 4rem)" style.minHeight="calc(100svh - 4rem)" style.boxSizing="border-box" style.display="flex" style.alignItems="center"}
@@ -49,14 +49,14 @@ Free for 30 days, then $10 a month per person.
 :::
 ::::
 
-::::div{style.borderRadius="var(--radius-lg)" style.overflow="hidden" style.border="1px solid var(--color-border)" style.backgroundColor="var(--color-inverse-bg)"}
+:::div{style.borderRadius="var(--radius-lg)" style.overflow="hidden" style.border="1px solid var(--color-border)" style.backgroundColor="var(--color-inverse-bg)"}
 ::img{style.display="block" style.width="100%" style.height="min(44rem, calc(100svh - 11rem))" style.minHeight="22rem" style.objectFit="cover" style.objectPosition="left top" style.--lg.height="auto" style.--lg.minHeight="0" style.--lg.aspectRatio="16 / 10" sizes="(max-width: 1024px) 92vw, 1130px" src="/content/docs/images/collab-presence.png" width="3840" height="2400" alt="Jx Studio in a browser with two collaborators editing the same page" loading="eager" decoding="async"}
-::::
+:::
 :::::
 ::::::
 
-:::::site-section{id="how" props.ground="alt" props.heading="What Jx Cloud does" props.lead="It is the editor you would download, opened at studio.jxsuite.com. Your accounts hold the project, the hosting and the AI."}
-::::div{style.display="grid" style.gridTemplateColumns="1fr 1fr" style.gap="2rem clamp(2rem, 4vw, 4rem)" style.--md.gridTemplateColumns="1fr"}
+::::site-section{#how props.ground="alt" props.heading="What Jx Cloud does" props.lead="It is the editor you would download, opened at studio.jxsuite.com. Your accounts hold the project, the hosting and the AI."}
+:::div{style.display="grid" style.gridTemplateColumns="1fr 1fr" style.gap="2rem clamp(2rem, 4vw, 4rem)" style.--md.gridTemplateColumns="1fr"}
 ::fact-item{props.title="Opens your GitHub repositories" props.text="A project is a repository, and every commit is written there with your own token. If you cannot write to it on GitHub, you cannot write to it here."}
 
 ::fact-item{props.title="Edits with your team, live" props.text="Everyone on a branch works in one shared copy and sees each change as it is made. Each commit is credited to the person who made it."}
@@ -64,14 +64,14 @@ Free for 30 days, then $10 a month per person.
 ::fact-item{props.title="Publishes to your Cloudflare account" props.text="Sites go to Cloudflare Pages on an account you control, as the same output a desktop build produces."}
 
 ::fact-item{props.title="Runs the assistant with no key" props.text="The assistant uses Workers AI on that same Cloudflare account. Cloudflare bills you for what it runs, at its own rates."}
-::::
+:::
 
 :::div{style.borderRadius="var(--radius-lg)" style.overflow="hidden" style.border="1px solid var(--color-border)" style.backgroundColor="var(--color-inverse-bg)" style.marginTop="2.5rem"}
 ::img{style.display="block" style.width="100%" style.height="auto" style.aspectRatio="16 / 7" style.objectFit="cover" style.objectPosition="top" sizes="(max-width: 1380px) 92vw, 1280px" src="/content/docs/images/git-panel.png" width="3840" height="1824" alt="Jx Studio's publish workspace listing changed files, their diff and the commit summary" loading="lazy" decoding="async"}
 :::
-:::::
+::::
 
-:::::site-section{id="price" props.heading="One plan, $10 a month" props.lead="Jx Studio Cloud is priced per person and billed monthly through Stripe. Each GitHub account gets one free trial."}
+:::::site-section{#price props.heading="One plan, $10 a month" props.lead="Jx Studio Cloud is priced per person and billed monthly through Stripe. Each GitHub account gets one free trial."}
 ::::div{style.display="grid" style.gridTemplateColumns="1fr 1fr" style.gap="1.5rem" style.alignItems="stretch" style.--md.gridTemplateColumns="1fr"}
 :::plan-card{props.name="Jx Studio Cloud" props.price="$10 a month" props.text="Per person, after a 30-day free trial. Cancel any time from Preferences, Accounts."}
 - Open and save GitHub projects in the browser editor
@@ -92,7 +92,7 @@ Free for 30 days, then $10 a month per person.
 ::::
 :::::
 
-:::::site-section{id="questions" props.ground="alt" props.heading="Questions about Jx Cloud" props.lead=""}
+:::::site-section{#questions props.ground="alt" props.heading="Questions about Jx Cloud" props.lead}
 ::::div{style.maxWidth="52rem" style.borderBottom="1px solid var(--color-border)"}
 :::faq-item{props.question="Do I need a payment card to start the trial?"}
 Usually not. Most accounts start the trial without one, and some are asked for one at checkout. If no card is on file when the 30 days end, the trial ends and nothing is charged.

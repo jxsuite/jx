@@ -28,7 +28,7 @@
 
 import { reactive } from "../reactivity";
 import { mountSurface, registerSurface } from "../ui/surface";
-import chromeDoc from "./stylebook-chrome.json";
+import chromeDoc from "./stylebook-chrome.jxn?document";
 import type { SurfaceHandle } from "../ui/surface";
 
 registerSurface("stylebook-chrome", chromeDoc);

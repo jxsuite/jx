@@ -6,7 +6,7 @@ code:
   - packages/studio/src/services/notify.ts
   - packages/studio/src/ui/schema-form.ts
   - packages/studio/src/ui/layers.ts
-  - packages/studio/src/surfaces/toasts.json
+  - packages/studio/src/surfaces/toasts.jxn
   - packages/studio/src/services/expression-report.ts
   - packages/studio/src/panels/bottom-dock.ts
   - packages/studio/src/panels/problems-panel.ts
@@ -165,8 +165,8 @@ The selection field carries what a trail can't state: **3 selected** when more t
 - **[Keyboard shortcuts](/docs/studio/interface/shortcuts)**: the full generated list
 - **[Dependencies and imports](/docs/studio/projects/dependencies)**: the one operation that still blocks
 - **[Source control](/docs/studio/publish/source-control)**: where a failed commit or push sends you back to
-  - packages/studio/src/surfaces/panel-problems.json
+  - packages/studio/src/surfaces/panel-problems.jxn
   - packages/studio/src/surfaces/panel-problems.ts
-  - packages/studio/src/surfaces/panel-activity.json
+  - packages/studio/src/surfaces/panel-activity.jxn
   - packages/studio/src/surfaces/panel-activity.ts
   - packages/studio/src/surfaces/panel-deploy-checklist.ts

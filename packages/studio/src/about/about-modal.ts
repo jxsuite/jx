@@ -3,7 +3,7 @@
  * About — the app's version, build metadata, external links, the resolved `@jxsuite/*` package
  * versions, and (on desktop) the release channel and update status.
  *
- * The dialog itself is `src/surfaces/about.json`, a `jx-dialog`; this module is the flow around it.
+ * The dialog itself is `src/surfaces/about.jxn`, a `jx-dialog`; this module is the flow around it.
  * It used to be a lit template with module-level `_packages` and `_appInfo` and a `renderModal()`
  * that redrew the whole thing whenever either landed — the surface is reactive now, so a list that
  * arrives late appears without anything else being touched.

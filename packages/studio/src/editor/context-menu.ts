@@ -18,7 +18,7 @@
  *   vanishing and leaving the author to guess the menu is state-dependent at all.
  *
  * Group ordering and `when` filtering are the registry's; dividers fall where `group` changes. What
- * is left here is the projection: the menu itself is the `menu` surface (`surfaces/menu.json`), a
+ * is left here is the projection: the menu itself is the `menu` surface (`surfaces/menu.jxn`), a
  * `jx-menu` the kit gives its keyboard contract, its popover and its dismissal.
  */
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";

@@ -6,7 +6,7 @@
  * contributes no command of its own. The two half-breadcrumbs it merged are asserted gone in
  * `statusbar.test.ts` (the ancestor trail) and `pane-context.test.ts` (the second Back).
  *
- * The bar is a Jx document now (`surfaces/jump-bar.json`), so every assertion here names a ROLE, a
+ * The bar is a Jx document now (`surfaces/jump-bar.jxn`), so every assertion here names a ROLE, a
  * `part` or a region — never a class, of which the surface emits none — and the menu a chevron
  * opens is the kit's, `surfaces/menu.ts`, addressed by `jx-menu-item` rather than by a popover
  * selector of its own.
@@ -46,6 +46,8 @@ import { createCommandRegistry } from "../src/commands/registry";
 import { makeContext } from "../src/commands/context";
 import type { CommandContext } from "../src/commands/context";
 import type { AnyCommand } from "../src/commands/registry";
+import { documentText, readDocument } from "./surface-files";
+import { getNestedStyle } from "@jxsuite/schema/guards";
 
 let host: HTMLElement;
 
@@ -406,14 +408,10 @@ describe("the rendered bar", () => {
     // The root names its step rather than inheriting it from `#statusbar`. `--jx-text-sm` is the
     // 11px the status bar already sets, so the declaration changes no crumb's size.
     // Every crumb, separator and chevron takes it through `font: inherit`, so none can drift off it.
-    const source = readFileSync(
-      join(resolve(import.meta.dir, "..", "src"), "surfaces", "jump-bar.json"),
-      "utf8",
-    );
-    const surface = JSON.parse(source);
-    expect(surface.style.fontSize).toBe("var(--jx-text-sm)");
-    expect(surface.style['& [part="crumb"]'].font).toBe("inherit");
-    expect(surface.style['& [part="alternatives"]'].font).toBe("inherit");
+    const style = readDocument("jump-bar").style ?? {};
+    expect(style.fontSize).toBe("var(--jx-text-sm)");
+    expect(getNestedStyle(style, '& [part="crumb"]')?.font).toBe("inherit");
+    expect(getNestedStyle(style, '& [part="alternatives"]')?.font).toBe("inherit");
   });
 
   /* THE BAR ASKS ABOUT THE FOCUSED PANE. `jumpSegments` takes the derivation as an argument — the
@@ -777,13 +775,13 @@ describe("the bar is wired to the app, not to a stub", () => {
     expect(statusbarFlow).toContain("mountJumpBar();");
     expect(statusbarFlow).toContain("unmountJumpBar();");
     // The status bar's document draws the empty slot, and its flow hands that slot over.
-    expect(src("surfaces", "statusbar.json")).toContain('"part": "trail"');
+    expect(documentText("statusbar")).toContain('"part": "trail"');
     expect(src("surfaces", "statusbar.ts")).toContain(
       "attachJumpBarHost(host.querySelector<HTMLElement>('[part=\"trail\"]'))",
     );
     /* And no pane draws a bar of its own any more: the pane grid's cells have no jump box, and
        the frame has no `#jump-bar` row. */
-    expect(src("surfaces", "pane-grid.json")).not.toContain('"part": "jump"');
+    expect(documentText("pane-grid")).not.toContain('"part": "jump"');
     const frame = document.createElement("div");
     await mountShellTree(frame);
     expect(frame.querySelector("#pane-grid")).not.toBeNull();

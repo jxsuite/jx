@@ -1,0 +1,17 @@
+/- kdl-version 2
+$elements (ref)"../components/nav-bar.jxn" (ref)"../components/site-footer.jxn"
+
+div {
+    style {
+        minHeight "100vh"
+        backgroundColor "var(--color-bg-primary)"
+        display flex
+        flexDirection column
+    }
+    nav-bar
+    main {
+        style flex="1" maxWidth="var(--max-width)" margin="0 auto" width="100%" padding="2rem 1rem"
+        slot
+    }
+    site-footer
+}

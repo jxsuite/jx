@@ -434,7 +434,7 @@ describe("slash menu", () => {
     el.textContent = "/he";
     caretAt(el.firstChild!, 3);
     el.dispatchEvent(new Event("input", { bubbles: true }));
-    // The menu is a listbox document now (`surfaces/slash-menu.json`), and it reconciles a couple
+    // The menu is a listbox document now (`surfaces/slash-menu.jxn`), and it reconciles a couple
     // Of turns after the keystroke that narrowed it.
     await flush(3);
     const items = document.querySelectorAll('[part="option"]');

@@ -2,7 +2,7 @@
 /**
  * The Publish workspace's home: Review changes, Deploys, Branches and Hosting (studio.md §22.8).
  *
- * This is the flow. It projects four records into the surface (`surfaces/publish-workspace.json`):
+ * This is the flow. It projects four records into the surface (`surfaces/publish-workspace.jxn`):
  * `shell.git` (what source control said), `shell.publish` (which sub-tab and which destination),
  * the project's `build.deploy` with the deployments this module asks Cloudflare for, and the
  * Activity records a running deploy writes. Every verb a control runs is somebody else's: source
@@ -1158,7 +1158,7 @@ export function renderPublishWorkspace(surface: CanvasSurface, tab: Tab): void {
 
 /**
  * The stage hosts Review changes' comparison draws around itself, and the region of this document
- * each one is given (`surfaces/canvas-stage.json`'s review layout, studio.md §22.8).
+ * each one is given (`surfaces/canvas-stage.jxn`'s review layout, studio.md §22.8).
  */
 const REVIEW_REGIONS: ReadonlyMap<string, PublishLayout> = new Map([
   ["review-head", "head"],

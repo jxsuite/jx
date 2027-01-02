@@ -3,7 +3,7 @@
  * Add new, as a flow: read the project, open the dialog, keep the answer, write it, open it.
  *
  * `specs/studio.md` §9.1.1. The derivation is `create/add-new.ts`'s and the markup is
- * `surfaces/add-new.json`'s; this module is everything between them that touches the app — the
+ * `surfaces/add-new.jxn`'s; this module is everything between them that touches the app — the
  * {@link CreationContext} read off the stores, the directory listings the refusals need, the writes
  * through the one file writer (`files/files.ts` `writeNewFile`) and the configuration chokepoint
  * (`tabs/project-config.ts`), and what each kind opens afterwards.

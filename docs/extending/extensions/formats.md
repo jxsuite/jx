@@ -6,7 +6,7 @@ spec:
   - extensions.md#10
   - parser.md#8
 code:
-  - extensions/parser/src/Markdown.class.json
+  - extensions/parser/src/Markdown.class.jxn
   - packages/schema/src/format-registry.ts
   - packages/schema/src/media-type.ts
   - packages/studio/src/format/format-host.ts
@@ -18,15 +18,17 @@ A format teaches Jx a new file type. Jx _is_ JSON, so `.json` is the single nati
 
 ## The `format` block
 
-The parser's `Markdown.class.json` declares, verbatim:
+The parser's `Markdown.class.jxn` declares, verbatim:
 
-```json
-"format": {
-  "extensions": [".md"],
-  "mediaType": "text/markdown; variant=GFM",
-  "documentKinds": ["page", "component", "content"],
-  "exportTarget": true,
-  "remote": false
+```kdl
+format {
+    extensions {
+        - .md
+    }
+    mediaType "text/markdown; variant=GFM"
+    documentKinds page component content
+    exportTarget #true
+    remote #false
 }
 ```
 
@@ -128,28 +130,40 @@ Hosts never hard-code file types. Each one builds a format registry from the ena
 
 ## Studio hints
 
-Format classes describe their Studio control surface declaratively in a top-level `$studio` block. Studio interprets this data generically and never hard-codes per-format element sets. From `Markdown.class.json`, abbreviated:
+Format classes describe their Studio control surface declaratively in a top-level `$studio` block. Studio interprets this data generically and never hard-codes per-format element sets. From `Markdown.class.jxn`, abbreviated:
 
-```json
-"$studio": {
-  "icon": "file-md",
-  "modes": ["edit", "design", "preview", "source"],
-  "documentMode": {
-    "default": "content",
-    "componentWhen": { "frontmatterKey": "tagName", "matches": ".+-.+" }
-  },
-  "newFileTemplate": "---\ntitle: Untitled\n---\n\n",
-  "elements": {
-    "block": ["h1", "h2", "h3", "p", "blockquote", "ul", "ol", "li", "pre", "…"],
-    "inline": ["em", "strong", "del", "code", "a", "img", "br"],
-    "void": ["hr", "br", "img"],
-    "textOnly": ["code"],
-    "nesting": {
-      "h1": { "block": false, "inline": true, "directive": false },
-      "ul": { "only": ["li"] },
-      "…": {}
+```kdl
+$studio {
+    icon file-md
+    modes edit design preview source
+    documentMode {
+        default content
+        componentWhen frontmatterKey=tagName matches=.+-.+
     }
-  }
+    newFileTemplate #"""
+        ---
+        title: Untitled
+        ---
+
+
+        """#
+    elements {
+        block h1 h2 h3 p blockquote ul ol li pre …
+        inline em strong del code a img br
+        void hr br img
+        textOnly {
+            - code
+        }
+        nesting {
+            h1 block=#false inline=#true directive=#false
+            ul {
+                only {
+                    - li
+                }
+            }
+            … {}
+        }
+    }
 }
 ```
 

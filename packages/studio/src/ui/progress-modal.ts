@@ -21,7 +21,7 @@
  * `settings/dependencies-editor.ts`. Every other long operation calls `beginActivity` directly and
  * blocks nobody.
  *
- * The surface itself is `surfaces/progress-modal.json`, a `jx-dialog`; this module is the flow
+ * The surface itself is `surfaces/progress-modal.jxn`, a `jx-dialog`; this module is the flow
  * around it and owns nothing that is drawn.
  */
 

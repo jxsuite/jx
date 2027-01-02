@@ -1291,7 +1291,7 @@ describe("the old dispatch — the three blanket guards", () => {
    * last Spectrum dialog went, on the argument that answering for a tag nobody renders costs
    * nothing. With the registry unregistered that tag is an `HTMLUnknownElement`: it paints no
    * scrim, so matching it would stand every chord down under a surface that blocks nothing. The
-   * shape here is `surfaces/dialog.json`'s — a `jx-dialog` mirroring `open` onto `data-open`, with
+   * shape here is `surfaces/dialog.jxn`'s — a `jx-dialog` mirroring `open` onto `data-open`, with
    * the native `<dialog>` it opens modally inside it.
    */
   test("every chord stands down while a modal surface is up", () => {
@@ -1655,7 +1655,7 @@ describe("deliberate divergences", () => {
 });
 
 describe("with the keyboard in the Outline", () => {
-  /* The Outline's own two elements, as `surfaces/panel-outline.json` names them. */
+  /* The Outline's own two elements, as `surfaces/panel-outline.jxn` names them. */
   let outline: HTMLElement;
   let row: HTMLElement;
   beforeEach(() => {
@@ -2079,7 +2079,7 @@ describe("focusShellRegion", () => {
 
 describe("openProjectFlow", () => {
   /*
-   * The dialog is `surfaces/dialog.json` — the same `jx-dialog` Save-or-Discard opens — because
+   * The dialog is `surfaces/dialog.jxn` — the same `jx-dialog` Save-or-Discard opens — because
    * this question was never bespoke: a headline, a sentence and confirm / secondary / cancel is
    * that document, and the hand-written `sp-dialog-wrapper` this flow passed to `showDialog` was a
    * second answer to it. The three answers are still dispatched by name, which is what makes the

@@ -10,7 +10,7 @@ code:
   - packages/studio/src/files/component-scope.ts
   - packages/studio/src/preview-realm/ask.ts
   - packages/studio/src/panels/dnd.ts
-  - packages/studio/src/surfaces/panel-elements.json
+  - packages/studio/src/surfaces/panel-elements.jxn
   - packages/studio/src/surfaces/panel-elements.ts
   - packages/studio/src/locale/element-names.ts
 ---

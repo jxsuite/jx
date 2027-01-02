@@ -14,7 +14,7 @@ code:
   - packages/studio/src/surfaces/ai-managed-connect.ts
   - packages/studio/src/services/ai-models.ts
   - packages/studio/src/surfaces/ai-credentials-form.ts
-  - packages/studio/src/surfaces/ai-credentials-form.json
+  - packages/studio/src/surfaces/ai-credentials-form.jxn
   - packages/studio/src/surfaces/ai-model-picker.ts
   - packages/server/src/ai-api.ts
 ---

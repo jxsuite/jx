@@ -14,7 +14,7 @@
  * - **Events** — declared events, bindings, inline bodies, expressions.
  * - **Observed Attributes · CSS Properties · CSS Parts** — a custom element's outward contract.
  *
- * **The markup left.** It is `surfaces/logic-panel.json`, mounted by `surfaces/logic-panel.ts`, and
+ * **The markup left.** It is `surfaces/logic-panel.jxn`, mounted by `surfaces/logic-panel.ts`, and
  * what is here is the part that was never markup: what the selection is, which rungs a position
  * permits, what a handler holds, which elements of a multi-selection disagree about a key, and what
  * a gesture writes.

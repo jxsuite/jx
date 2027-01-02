@@ -1,5 +1,5 @@
 /**
- * Preferences (⌘,) — `src/settings/preferences-dialog.ts` and `src/surfaces/preferences.json`.
+ * Preferences (⌘,) — `src/settings/preferences-dialog.ts` and `src/surfaces/preferences.jxn`.
  *
  * The surface Studio did not have. Four sections, and one assertion each for the hole it closes:
  * Appearance renders the theme nothing else rendered; Assistant hosts the provider form that used
@@ -27,9 +27,8 @@ import {
   seedSettings,
 } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import type { CfConnection } from "../src/types";
+import { readDocument } from "./surface-files";
 
 // Keep the credentials gate deterministic: no managed proxy, no probe fetch.
 void mock.module("../src/services/ai-models", () => ({
@@ -112,11 +111,9 @@ function focusedSection(): string {
  * that can only be read from the document is still read from somewhere.
  */
 function sheetRule(selector: string): Record<string, string> {
-  /* SAFETY: preferences.json is a committed surface document, and a surface's `style` block maps
+  /* SAFETY: preferences.jxn is a committed surface document, and a surface's `style` block maps
      each selector to a declaration block whose property values are CSS strings. */
-  const doc = JSON.parse(
-    readFileSync(resolve(import.meta.dir, "../src/surfaces/preferences.json"), "utf8"),
-  ) as { style: Record<string, Record<string, string>> };
+  const doc = readDocument("preferences") as { style: Record<string, Record<string, string>> };
   return doc.style[selector]!;
 }
 

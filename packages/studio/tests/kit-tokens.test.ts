@@ -17,6 +17,7 @@ import { describe, expect, test } from "bun:test";
 import { themeTokens } from "@jxsuite/ui";
 import { join } from "node:path";
 import { stripComments, stripCssComments, stripDocProse } from "../scripts/check-styles";
+import { documentText } from "./surface-files";
 
 const tokensCss = await Bun.file(join(import.meta.dir, "..", "styles", "tokens.css")).text();
 
@@ -108,11 +109,11 @@ const GENERIC_FAMILY =
 const FONT_STACK_ALLOWANCES = new Map<string, string>([
   ["src/canvas/iframe-render.ts", "draws inside the canvas frame, which has no kit tokens"],
   [
-    "src/surfaces/media-library.json",
+    "src/surfaces/media-library.jxn",
     "its specimen falls back from the inspected font to the platform's",
   ],
   [
-    "src/surfaces/media-pane.json",
+    "src/surfaces/media-pane.jxn",
     "its specimen falls back from the inspected font to the platform's",
   ],
 ]);
@@ -156,17 +157,18 @@ function fontStackFindings(rel: string, text: string): string[] {
 /** Every file of Studio's own styles, relative to the package. */
 async function styleSources(): Promise<string[]> {
   const files: string[] = [];
-  for (const pattern of [
-    "styles/*.css",
-    "styles/*.json",
-    "src/**/*.ts",
-    "src/surfaces/**/*.json",
-  ]) {
+  for (const pattern of ["styles/*.css", "styles/*.jxn", "src/**/*.ts", "src/surfaces/**/*.jxn"]) {
     for await (const file of new Bun.Glob(pattern).scan({ cwd: ROOT })) {
       files.push(file);
     }
   }
   return files.toSorted();
+}
+
+/** A source as the scanner reads it: a document as JSON, anything else as written. */
+async function sourceText(rel: string): Promise<string> {
+  const path = join(ROOT, rel);
+  return rel.endsWith(".jxn") ? documentText(path) : Bun.file(path).text();
 }
 
 describe("Studio's faces are the kit's", () => {
@@ -195,7 +197,7 @@ describe("Studio's faces are the kit's", () => {
     const findings: string[] = [];
     for (const rel of await styleSources()) {
       if (!FONT_STACK_ALLOWANCES.has(rel)) {
-        const text = await Bun.file(join(ROOT, rel)).text();
+        const text = await sourceText(rel);
         findings.push(...fontStackFindings(rel, text));
       }
     }
@@ -204,7 +206,7 @@ describe("Studio's faces are the kit's", () => {
 
   test("every font-stack allowance still spells a stack out", async () => {
     for (const [rel, reason] of FONT_STACK_ALLOWANCES) {
-      const findings = fontStackFindings(rel, await Bun.file(join(ROOT, rel)).text());
+      const findings = fontStackFindings(rel, await sourceText(rel));
       expect(
         findings.length,
         `${rel} (${reason}) spells no stack out; drop the allowance`,

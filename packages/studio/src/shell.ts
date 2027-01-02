@@ -635,7 +635,7 @@ export type FrameDockId = "left" | "right";
 
 /**
  * The `#app` attribute a workspace's frame sets to hide a side dock, which leaves the record alone.
- * `styles/shell-frame.json` owns what it means.
+ * `styles/shell-frame.jxn` owns what it means.
  */
 const FRAME_HIDDEN_ATTR: Record<FrameDockId, string> = {
   left: "data-nav-hidden",
@@ -1176,14 +1176,14 @@ export function setFrameHidden(dock: FrameDockId, hidden: boolean): void {
 }
 
 /**
- * The `#app` attribute that takes the rail column out of the grid. `styles/shell-frame.json` owns
+ * The `#app` attribute that takes the rail column out of the grid. `styles/shell-frame.jxn` owns
  * what it means; the rail has no toggle and no size, so it is an attribute and never a dock.
  */
 export const RAIL_HIDDEN_ATTR = "data-rail-hidden";
 
 /**
  * The `#app` attribute that takes every pane's tab strip out of the grid, in a workspace whose
- * preset draws none ({@link WorkspacePreset.tabStrip}). `styles/shell-frame.json` owns what it
+ * preset draws none ({@link WorkspacePreset.tabStrip}). `styles/shell-frame.jxn` owns what it
  * means; the strips stay mounted underneath, so returning to Design repaints nothing.
  */
 export const TAB_STRIP_HIDDEN_ATTR = "data-tabs-hidden";

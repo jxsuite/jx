@@ -7,13 +7,12 @@
  */
 import "./with-dom.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { buildStyleRules } from "@jxsuite/runtime/css";
 import type { JsonObject, JxStyle } from "@jxsuite/schema/types";
-import fieldDoc from "../components/jx-field.json";
+import fieldDoc from "../components/jx-field.jxn?document";
 import { focusFieldControl, nameFieldControl } from "../src/behaviors/textfield.ts";
 import { registerUi } from "../src/index.ts";
+import { STYLEBOOK_PAGES, stylebookPage, stylebookText } from "./stylebook-page.ts";
 
 const tick = () =>
   new Promise((r) => {
@@ -80,7 +79,7 @@ function namedControl(root: Element, tag: "jx-checkbox" | "jx-textfield"): Named
 }
 
 /** The element's own rules, as the sheet spells them under a test scope. */
-// SAFETY: jx-field.json is a kit component document, and its `style` block is a JxStyle tree the
+// SAFETY: jx-field.jxn is a kit component document, and its `style` block is a JxStyle tree the
 // Schema validates; the JSON import only widens its literal keys and values.
 const rules = buildStyleRules(fieldDoc.style as JxStyle, { scope: "S" }).map((rule) => rule.text);
 
@@ -91,8 +90,7 @@ function ruleFor(selector: string): string {
   return found[0]!;
 }
 
-const stylebookDir = resolve(import.meta.dir, "..", "stylebook");
-const pageText = (name: string) => readFileSync(resolve(stylebookDir, name), "utf8");
+const pageText = stylebookText;
 
 describe("jx-field", () => {
   test("draws the three boxes the four classes drew, and the slot leaves no node", async () => {
@@ -309,12 +307,12 @@ describe("jx-field", () => {
  * value would pin happy-dom's mistake rather than the element.
  *
  * What the suite CAN hold is the exact text of every rule the element emits, and that is what these
- * tests do: each spells one rule WHOLE, so removing any declaration from `jx-field.json` reddens
- * the test that owns it, and the last test catches a rule appearing or vanishing entirely. It is a
- * text pin, not a measurement — the measurement is below, and it is what says the text is right.
+ * tests do: each spells one rule WHOLE, so removing any declaration from `jx-field.jxn` reddens the
+ * test that owns it, and the last test catches a rule appearing or vanishing entirely. It is a text
+ * pin, not a measurement — the measurement is below, and it is what says the text is right.
  *
  * Chrome 152, one page carrying both forms — this element, and the class recipe as `git show
- * HEAD:packages/ui/project.json` spells it — in a 420px container, kit theme, no other CSS. `w×h @
+ * HEAD:packages/ui/project.jxn` spells it — in a 420px container, kit theme, no other CSS. `w×h @
  * dx,dy` from the row's own box; every number identical in the two forms:
  *
  * | case                            | row     | label       | control         | help         |
@@ -484,15 +482,15 @@ describe("jx-field's boxes, as rule text measured in Chrome", () => {
 
 describe("the stylebook, after the row became an element", () => {
   const owned = [
-    "jx-field.json",
-    "jx-checkbox.json",
-    "jx-switch.json",
-    "jx-textfield.json",
-    "jx-number-field.json",
+    "jx-field.jxn",
+    "jx-checkbox.jxn",
+    "jx-switch.jxn",
+    "jx-textfield.jxn",
+    "jx-number-field.jxn",
   ];
 
   test("no page names a field class any more", () => {
-    for (const name of readdirSync(stylebookDir).filter((n) => n.endsWith(".json"))) {
+    for (const name of STYLEBOOK_PAGES) {
       const text = pageText(name);
       for (const cls of ["jx-field-row", "jx-field-label", "jx-help-text"]) {
         expect(text, `${name} names .${cls}`).not.toContain(cls);
@@ -515,14 +513,14 @@ describe("the stylebook, after the row became an element", () => {
   test("jx-tabs owns its own boxes rather than a page-local class", () => {
     // The kit is at zero classes, so a page cannot keep one either. The row that held the vertical
     // Tabs carries the three declarations on the node that draws it.
-    /* SAFETY: jx-tabs.json is a committed stylebook page, a Jx document whose root carries a
+    /* SAFETY: jx-tabs.jxn is a committed stylebook page, a Jx document whose root carries a
        `style` object and a `children` array of element nodes; only those members are read here. */
-    const page = JSON.parse(pageText("jx-tabs.json")) as {
+    const page = stylebookPage("jx-tabs") as {
       style: JsonObject;
       children: { style?: Record<string, string>; attributes?: Record<string, string> }[];
     };
     expect(Object.keys(page.style).some((key) => key.includes("."))).toBe(false);
-    expect(pageText("jx-tabs.json")).not.toContain('"class"');
+    expect(pageText("jx-tabs.jxn")).not.toContain('"class"');
     const flexed = page.children.find((child) => child.style?.["display"] === "flex")!;
     expect(flexed.style).toEqual({
       display: "flex",

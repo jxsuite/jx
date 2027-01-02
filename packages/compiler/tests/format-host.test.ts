@@ -138,9 +138,9 @@ describe("createNodeFormatIO", () => {
       const io = createNodeFormatIO(root);
       const resolved = io.resolvePath(
         join(root, "project.json"),
-        "@jxsuite/parser/Markdown.class.json",
+        "@jxsuite/parser/Markdown.class.jxn",
       );
-      expect(resolved.endsWith("Markdown.class.json")).toBe(true);
+      expect(resolved.endsWith("Markdown.class.jxn")).toBe(true);
     } finally {
       rmSync(root, { force: true, recursive: true });
     }
@@ -152,7 +152,7 @@ describe("createNodeFormatIO", () => {
     try {
       const io = createNodeFormatIO(root);
       expect(() =>
-        io.resolvePath(join(root, "project.json"), "@jxsuite/parser/Markdown.class.json"),
+        io.resolvePath(join(root, "project.json"), "@jxsuite/parser/Markdown.class.jxn"),
       ).toThrow();
     } finally {
       rmSync(root, { force: true, recursive: true });
@@ -314,7 +314,7 @@ describe("buildExtensionsPayload", () => {
       expect(parser!.title).toBe("Content & Markdown");
       // Additive classes list: every manifest class with its resolved descriptor path.
       const collection = parser!.classes.find((cls) => cls.name === "ContentCollection");
-      expect(collection?.path.endsWith("ContentCollection.class.json")).toBe(true);
+      expect(collection?.path.endsWith("ContentCollection.class.jxn")).toBe(true);
       expect(parser!.classes.length).toBeGreaterThanOrEqual(6);
       expect(parser!.contributions).toHaveLength(1);
       const [content] = parser!.contributions;

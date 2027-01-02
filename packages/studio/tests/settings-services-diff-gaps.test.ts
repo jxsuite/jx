@@ -213,7 +213,7 @@ describe("the settings editor's draw guards", () => {
   /**
    * Mount the editor and let its chrome land.
    *
-   * The chrome is a document (`surfaces/settings-pane.json`), so the island a section renders into
+   * The chrome is a document (`surfaces/settings-pane.jxn`), so the island a section renders into
    * does not exist until the mount settles: the pass that reaches a section renderer is the one the
    * mount's own `ready` schedules.
    */

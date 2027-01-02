@@ -1,5 +1,5 @@
 /**
- * Tests for the About dialog — `src/about/about-modal.ts` and `src/surfaces/about.json`.
+ * Tests for the About dialog — `src/about/about-modal.ts` and `src/surfaces/about.jxn`.
  *
  * Asserts lifecycle (open once, Escape, Close), the build-metadata rows (which fall back to
  * "dev"/"unknown" under test since the build-time defines are absent), the lazy package list, and

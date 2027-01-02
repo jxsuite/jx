@@ -6,7 +6,7 @@
  * - Css-vars-editor: font/size row deletion and the scheme-override color swatch input.
  * - Contributed-section: template-less newEntry, array/number template leaves, stale delete clicks,
  *   and the entry-name keydown (Enter/Escape) handling. That section is a Jx document
- *   (`src/surfaces/settings-contributed.json`), so its container is on the page and every render is
+ *   (`src/surfaces/settings-contributed.jxn`), so its container is on the page and every render is
  *   awaited, and Escape no longer blurs a field: the scope moves back to the key on disk, which is
  *   what the field then shows.
  */
@@ -81,7 +81,7 @@ function modalLayer(): HTMLElement {
 // ─── Dependencies editor ─────────────────────────────────────────────────────
 
 /*
- * The Packages section is a document (`src/surfaces/settings-packages.json`), so everything below
+ * The Packages section is a document (`src/surfaces/settings-packages.jxn`), so everything below
  * addresses it by `part` and gives the mount its turns: `flush(4)` rather than the default two,
  * because the surface settles one turn after the document renders and each kit element's own
  * template one turn after that.

@@ -12,7 +12,7 @@
  * it and revoke it (§15). Nothing about this form changed for the move, which is the argument for
  * it having been a reusable form rather than a section of a dialog.
  *
- * This module is the FLOW; `surfaces/ai-credentials-form.json` is what it draws. It keeps the three
+ * This module is the FLOW; `surfaces/ai-credentials-form.jxn` is what it draws. It keeps the three
  * drafts, decides which credentials a listing is sent with, what Save persists and re-reads, and
  * whether there is anything to Save or Cancel; the surface renders those and reports what the
  * reader did. `render()` hands back the surface's own host element rather than a template, because

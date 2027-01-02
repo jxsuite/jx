@@ -25,7 +25,7 @@ import { reactive } from "../reactivity";
 import { launcherSignal } from "../platform";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { APP_NAME, GIT_COMMIT, VERSION } from "../version";
-import bootFailureDoc from "./boot-failure.json";
+import bootFailureDoc from "./boot-failure.jxn?document";
 import type { BootRefusal } from "../platforms/default-platform";
 import type { SurfaceHandle } from "../ui/surface";
 

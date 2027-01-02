@@ -1,0 +1,126 @@
+/- kdl-version 2
+$schema "../document.schema.json"
+$id TodoApp
+
+todo-app {
+    state {
+        items {
+            type array
+            default {
+                - id=1 text="Learn Jx" done=#false
+                - id=2 text="Build something reactive" done=#false
+            }
+            description "Array of todo items: { id, text, done }"
+        }
+        (fn)remaining description="Number of incomplete items" "return state.items.filter((i) => !i.done).length;"
+        (fn)remainingLabel #"""
+            const r = state.remaining;
+            return r + " item" + (r === 1 ? "" : "s") + " left";
+            """#
+        (fn)addItem event #"""
+            if (event.key !== "Enter") return;
+            const text = event.target.value.trim();
+            if (!text) return;
+            state.items.push({ id: Date.now(), text, done: false });
+            event.target.value = "";
+            """#
+        (fn)toggleItem _event #"""
+            const index = state.$map?.index ?? -1;
+            if (index < 0) return;
+            state.items[index].done = !state.items[index].done;
+            """#
+        (fn)clearDone "state.items.splice(0, state.items.length, ...state.items.filter((item) => !item.done));"
+    }
+    style {
+        display block
+        fontFamily "system-ui, sans-serif"
+        maxWidth "480px"
+        margin "2rem auto"
+        padding "0"
+    }
+    header {
+        style padding="1.5rem 1.5rem 0" borderRadius="8px 8px 0 0" backgroundColor="#007bff"
+        h1 todos {
+            style {
+                margin "0 0 0.75rem"
+                fontSize "2.5rem"
+                fontWeight "100"
+                color "rgba(255,255,255,0.7)"
+                letterSpacing "-1px"
+            }
+        }
+        div {
+            style display=flex gap="0.5rem" paddingBottom="1.5rem"
+            input .id=new-todo type=text placeholder="What needs to be done?" onkeydown=(ref)"#/state/addItem" {
+                style {
+                    flex "1"
+                    padding "0.75rem 1rem"
+                    fontSize "1.1rem"
+                    border none
+                    borderRadius "5px"
+                    outline none
+                }
+            }
+        }
+    }
+    ul {
+        style {
+            listStyle none
+            padding "0"
+            margin "0"
+            backgroundColor white
+            border "1px solid #e6e6e6"
+            borderTop none
+        }
+        $array items=(ref)"#/state/items" {
+            li {
+                style {
+                    display flex
+                    alignItems center
+                    padding "0.85rem 1.25rem"
+                    borderBottom "1px solid #ededed"
+                    :last-child borderBottom=none
+                }
+                input type=checkbox aria-label=Done onclick=(ref)"#/state/toggleItem" {
+                    style {
+                        width "1.1rem"
+                        height "1.1rem"
+                        marginRight "0.85rem"
+                        cursor pointer
+                        accentColor "#007bff"
+                    }
+                }
+                span "${$map.item.text}" {
+                    style flex="1" fontSize="1.1rem" color="#4d4d4d"
+                }
+            }
+        }
+    }
+    footer {
+        style {
+            display flex
+            justifyContent space-between
+            alignItems center
+            padding "0.85rem 1.25rem"
+            backgroundColor white
+            borderRadius "0 0 8px 8px"
+            border "1px solid #e6e6e6"
+            borderTop none
+            fontSize "0.875rem"
+            color "#777"
+        }
+        span (ref)"#/state/remainingLabel"
+        button onclick=(ref)"#/state/clearDone" "Clear completed" {
+            style {
+                padding "0.25em 0.6em"
+                border "1px solid #adb5bd"
+                borderRadius "3px"
+                backgroundColor white
+                cursor pointer
+                fontSize "0.8rem"
+                color "#6c757d"
+                :hover backgroundColor="#f8f9fa"
+            }
+        }
+    }
+}

@@ -20,7 +20,7 @@
  * package the registry does not answer for, or a host with no registry lookup at all.
  *
  * **The markup left.** The section is the `settings-packages` surface
- * (`surfaces/settings-packages.json`), mounted by `surfaces/settings-packages.ts`; what is here is
+ * (`surfaces/settings-packages.jxn`), mounted by `surfaces/settings-packages.ts`; what is here is
  * the section itself — what the platform is asked, which of two versions is newer, what each verb
  * runs and what it says when it fails. `renderDependenciesEditor` is unchanged as a contract: the
  * registry hands a container to a `render`, and this one mounts a document into it instead of

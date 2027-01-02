@@ -9,11 +9,8 @@
  * click followed by a click on Content did nothing.
  */
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
-
-const SURFACES = join(import.meta.dir, "../src/surfaces");
+import { readDocument, surfaceFiles } from "./surface-files";
 
 /** A surface document as `JSON.parse` returns it. */
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -95,14 +92,10 @@ export function closedPartDisplays(file: string, doc: JsonValue): string[] {
 
 describe("closable parts in surface documents", () => {
   test("no surface declares a display on one outside its open state", () => {
-    const offenders = readdirSync(SURFACES)
-      .filter((file) => file.endsWith(".json"))
-      .flatMap((file) => {
-        const source = readFileSync(join(SURFACES, file), "utf8");
-        /* SAFETY: every file here is a surface document, and JSON.parse of a document yields
-           exactly the JSON value it encodes. */
-        return closedPartDisplays(file, JSON.parse(source) as JsonValue);
-      });
+    const offenders = surfaceFiles().flatMap((file) =>
+      /* SAFETY: a document read from its file is JSON by construction. */
+      closedPartDisplays(file, readDocument(file) as JsonValue),
+    );
     expect(offenders).toEqual([]);
   });
 
