@@ -267,3 +267,14 @@
   pointer-events: none;
   contain: strict;
 }
+/* The transparent cover an in-app drag lays over each canvas frame (`shieldCanvasesForDrag`):
+   WebKit sends a parent drag nothing over a cross-origin frame, whatever the frame's styles say. */
+[data-jx-drag-shield] {
+  position: relative;
+}
+[data-jx-drag-shield]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}

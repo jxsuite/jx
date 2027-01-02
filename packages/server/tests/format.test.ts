@@ -303,7 +303,37 @@ describe("jx format, in a project", () => {
 
   test("an option there is not prints the usage and exits 2", async () => {
     const { code, lines } = await run("--fix");
-    expect(lines).toEqual(["Usage: jx format [paths…] [--check]"]);
+    expect(lines).toEqual(["Unknown option: --fix", "Usage: jx format [paths…] [--check]"]);
     expect(code).toBe(2);
+  });
+});
+
+describe("an option neither command has", () => {
+  test("is named by format", async () => {
+    const lines: string[] = [];
+    expect(await runFormat(["--chek"], (line) => lines.push(line))).toBe(2);
+    expect(lines[0]).toBe("Unknown option: --chek");
+  });
+
+  test("is not --help, which prints the usage and succeeds", async () => {
+    const { runConvert } = await import("../src/convert.ts");
+    for (const run of [runFormat, runConvert]) {
+      const lines: string[] = [];
+      expect(await run(["--help"], (line) => lines.push(line))).toBe(0);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toStartWith("Usage: jx ");
+    }
+  });
+
+  test("is not a bare --, which is skipped", () => {
+    expect(parseFormatArgs(["--", "pages"])?.paths).toEqual(["pages"]);
+  });
+
+  test("stops convert, so a misspelled --dry-run converts nothing", async () => {
+    const { runConvert } = await import("../src/convert.ts");
+    const lines: string[] = [];
+    const code = await runConvert(["pages", "--to", "jxn", "--dryrun"], (line) => lines.push(line));
+    expect(code).toBe(2);
+    expect(lines[0]).toBe("Unknown option: --dryrun");
   });
 });

@@ -290,6 +290,9 @@ export type BuildPhase = "setup" | "content" | "components" | "routes" | "bundle
 /** Milliseconds per phase, and for the whole build. Measured, never estimated. */
 export type BuildTimings = Record<BuildPhase | "total", number>;
 
+/** How often a large build says how far it has got; a smaller one says nothing. */
+const PAGES_PER_PROGRESS_LINE = 100;
+
 /**
  * Build an entire Jx site from a project directory.
  *
@@ -347,6 +350,13 @@ export async function buildSite(
   // ── 1. Load project configuration ──────────────────────────────────────────
   log("Loading project.json...");
   const { config: projectConfig } = loadProjectConfig(projectRoot);
+  // Caught here by name: the pages would otherwise each fail with only "Invalid URL".
+  if (projectConfig.url && !URL.canParse(projectConfig.url)) {
+    throw new Error(
+      `The url in ${basename(projectFilePath(projectRoot))} is "${projectConfig.url}", which is ` +
+        `not a full web address. Write it with its scheme, as "https://example.com", or leave it empty.`,
+    );
+  }
   /* A reactive style declaration the built page lacks is warned once, after the routes, naming the
      files it was built into. Anything an earlier compile in this process left is not this build's. */
   takeDroppedReactiveStyles();
@@ -1312,7 +1322,16 @@ export async function buildSite(
   /* Head material the build does not render (a flat attribute key, a `<title>` entry) is as silent
      as a mistyped `rel`, and lives in the same shared heads, so it is warned once per message too. */
   const warnedUnrenderedHead = new Set<string>();
-  for (const route of routes) {
+  /* A large build takes long enough to look stuck, and with `verbose` off its only lines are the
+     images being encoded, which have no total. So it says how far through the pages it is. */
+  const reportsPages = routes.length > PAGES_PER_PROGRESS_LINE;
+  if (reportsPages) {
+    console.log(`Building ${routes.length} pages...`);
+  }
+  for (const [built, route] of routes.entries()) {
+    if (built > 0 && built % PAGES_PER_PROGRESS_LINE === 0) {
+      console.log(`  ${built} of ${routes.length} pages built`);
+    }
     const mismatch = undeclaredLocalePrefix(route.urlPattern, i18n);
     if (mismatch && !warnedLocalePrefixes.has(mismatch.segment)) {
       warnedLocalePrefixes.add(mismatch.segment);
