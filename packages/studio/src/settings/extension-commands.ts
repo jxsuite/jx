@@ -38,9 +38,16 @@ import {
   stringProperty,
 } from "../commands/command-args";
 import { beginActivity } from "../panels/activity-panel";
+import { installDependencies } from "../packages/ensure-deps";
+import { loadComponentRegistry } from "../files/components";
 import { buildRows, contentReadersOff, enabledSpecifiers } from "./extension-rows";
 import { getPlatform } from "../platform";
-import { loadExtensionCatalog } from "../format/format-host";
+import {
+  loadExtensionCatalog,
+  loadFormats,
+  refreshExtensionUi,
+  refreshFormats,
+} from "../format/format-host";
 import { notify } from "../services/notify";
 import { notifySettingsDocument } from "./section-registry";
 import { updateSiteConfig } from "../site-context";
@@ -232,6 +239,21 @@ export async function disableExtension(specifier: string): Promise<void> {
 }
 
 /**
+ * Install the project's dependencies again, and read again what comes from `node_modules`: the
+ * formats, the extension settings and the components.
+ */
+export async function reinstallDependencies(): Promise<void> {
+  if (!(await installDependencies("Installing dependencies"))) {
+    return;
+  }
+  refreshFormats();
+  refreshExtensionUi(getPlatform());
+  await loadFormats();
+  await loadComponentRegistry();
+  notify.success("Dependencies installed.");
+}
+
+/**
  * Uninstall an extension's package.
  *
  * Refuses while `project.json` still names it, because removing the package under a live
@@ -394,11 +416,23 @@ export function extensionCommands(): AnyCommand[] {
         removeExtensionPackage(stringArg("packages.remove", args, "package")),
       title: "Remove Package",
     },
+    {
+      category: "Project",
+      group: "7_settings_extensions",
+      id: "packages.install",
+      level: "project",
+      menus: ["palette"],
+      requires: "an open project",
+      enablement: (ctx) => ctx.project.open && Boolean(getPlatform().installDependencies),
+      undo: "none",
+      run: async () => reinstallDependencies(),
+      title: "Reinstall Dependencies",
+    },
   ];
 }
 
 /**
- * Register the three records.
+ * Register the records.
  *
  * @param {CommandRegistry} registry
  */

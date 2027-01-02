@@ -2,7 +2,7 @@
 import { flush, installMockPlatform } from "./harness";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { initLayers } from "../src/ui/layers";
-import { ensureDependenciesInstalled } from "../src/packages/ensure-deps";
+import { ensureDependenciesInstalled, installDependencies } from "../src/packages/ensure-deps";
 import { problems, resetNotifications } from "../src/services/notify";
 import { activities, resetActivities } from "../src/panels/activity-panel";
 
@@ -84,6 +84,39 @@ describe("ensureDependenciesInstalled", () => {
     expect(card()).toBeNull();
     expect(problems[0]?.message).toContain("EACCES denied");
     expect(activities[0]?.state).toBe("failed");
+  });
+
+  test("a failed install offers to run again, and a later success takes the Problem off", async () => {
+    let ok = false;
+    installMockPlatform({
+      dependenciesNeedInstall: async () => true,
+      installDependencies: async () =>
+        ok ? { ok } : { log: "ETARGET: no such version\nat x", ok },
+    });
+    await ensureDependenciesInstalled();
+    await flush();
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      action: "packages.install",
+      detail: "ETARGET: no such version\nat x",
+      message: "Could not install the dependencies: ETARGET: no such version",
+    });
+    ok = true;
+    await ensureDependenciesInstalled();
+    await flush();
+    expect(problems).toEqual([]);
+  });
+
+  test("a second request waits for the install under way", async () => {
+    let installs = 0;
+    installMockPlatform({
+      installDependencies: async () => {
+        installs += 1;
+        return { ok: true };
+      },
+    });
+    await Promise.all([installDependencies("One"), installDependencies("Two")]);
+    expect(installs).toBe(1);
   });
 
   test("skips install entirely in automation mode (never mutates the project)", async () => {

@@ -142,6 +142,14 @@ export function loadComponentRegistry(): Promise<void> {
       }
     }
     _componentRegistryLoaded = true;
+    if (found) {
+      // The scan leaves out what it cannot parse, so say which files those were.
+      const { reportUnreadComponents } = await import("./component-problems");
+      const paths = new Set(found.flatMap((entry) => (entry.path ? [entry.path] : [])));
+      await reportUnreadComponents(paths, () => generation === _generation).catch((error) => {
+        console.warn("Could not check the component files:", error);
+      });
+    }
   })();
   _newest = scan;
   return scan;
