@@ -138,9 +138,14 @@ export const CLIENT_REWRITE_READS = 8;
  * `from` or beneath it names its last segment.
  */
 function needlesOf(from: string, tag: { from: string } | undefined): string[] {
-  const base = from.slice(from.lastIndexOf("/") + 1);
+  const segments = from.split("/");
+  const base = segments.at(-1) ?? "";
   const dot = base.lastIndexOf(".");
-  const stem = dot > 0 ? base.slice(0, dot) : base;
+  let stem = dot > 0 ? base.slice(0, dot) : base;
+  // A link to a folder's index page names the folder.
+  if (stem === "index" && segments[0] === "pages" && segments.length > 2) {
+    stem = segments.at(-2) ?? stem;
+  }
   const needles = new Set([stem, encodeURIComponent(stem), encodeURI(stem)]);
   if (tag !== undefined) {
     needles.add(tag.from);
@@ -193,6 +198,10 @@ export async function planClientRewrites(
   const needles = needlesOf(from, tag);
   const texts = await readAll(deps, unindexed);
   const plan: ClientRewritePlan = { errors: [], rewrites: [] };
+  const folderFiles = deps.store
+    .documents()
+    .filter((doc) => !doc.isDir && doc.path.startsWith(`${from}/`))
+    .map((doc) => doc.path.slice(from.length + 1));
   for (const path of unindexed) {
     try {
       const read = texts.get(path);
@@ -217,6 +226,7 @@ export async function planClientRewrites(
         mounts: deps.mounts(path),
         newAbs: `${WALK_ROOT}/${to}`,
         oldAbs: `${WALK_ROOT}/${from}`,
+        folderFiles,
         root: WALK_ROOT,
       });
       const tags = tag === undefined ? 0 : rewriteTagName(doc, tag.from, tag.to).count;

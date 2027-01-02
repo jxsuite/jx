@@ -1423,6 +1423,8 @@ The studio tracks:
 
 > **Status: Implemented.** The New File, Rename, Convert Format and Delete dialogs, the format picker, collection-aware creation, the consequence lines and the drag-move rules ship (`createFileIn` in `packages/studio/src/files/files.ts`, whose name rules are `files/new-file-name.ts`), and so does Add new (`file.new`, `src/create/add-new.ts`, `src/surfaces/add-new.json`), with every kind opening where its **Then** column says.
 
+**Links to a page follow it.** Renaming or moving a page, or a folder of pages, rewrites the links that name its address, and the rename and delete confirmations count the links to it (`site-architecture.md` §9.3).
+
 Every name the user supplies is collected through the dialog flows in §8.7 of studio-ui-guidelines.md — no native browser prompts:
 
 | Action                                                                                          | Dialog                                                                                                                          |
