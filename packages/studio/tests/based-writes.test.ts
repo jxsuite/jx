@@ -227,6 +227,20 @@ describe("saves against the tab's base (project-state.md §5, §6.1)", () => {
     expect(open.doc.buffer.baseHash).toBe(await contentHash('{"tagName":"section"}'));
   });
 
+  test("Take Disk Copy of a file that is gone closes its tab", async () => {
+    const served = await serve([]);
+    const tab = await editedTab("a.json", '{"tagName":"div"}');
+    served.writeAnswers.push({
+      conflict: { diskHash: null, docId: null, path: "a.json" },
+      ok: false,
+    });
+    const saving = saveWithBase(tab, "a.json", '{"tagName":"p"}');
+    await answer("secondary");
+    expect(await saving).toBe(false);
+    expect(served.writes).toHaveLength(1);
+    expect(workspace.tabs.has("a.json")).toBe(false);
+  });
+
   test("Compare writes nothing and compares the copy on disk with the unsaved version", async () => {
     const served = await serve([], { "a.json": '{"tagName":"section"}' });
     const tab = await editedTab("a.json", '{"tagName":"div"}');

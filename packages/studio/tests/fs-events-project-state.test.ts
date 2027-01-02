@@ -213,8 +213,10 @@ describe("startFsSync beside a project state subscription", () => {
     await host.file("a.json", "d1", '{"tagName":"div"}');
     await host.file("b.json", "d2", '{"tagName":"div"}');
     const changed: string[] = [];
+    const removed: string[] = [];
     const stop = startFsSync({
       onContentChange: (path) => changed.push(path),
+      onFileRemoved: (path) => removed.push(path),
       renderLeftPanel: () => {},
     });
     await settle();
@@ -260,6 +262,7 @@ describe("startFsSync beside a project state subscription", () => {
     host.restart();
     await settle();
     expect(changed).toEqual(["a.json", "b.json"]);
+    expect(removed).toContain("a.json");
     stop();
   });
 

@@ -85,7 +85,7 @@ import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
 import { collectionKeyOfPath, PAGES_COLLECTION } from "../content/content-collections";
 import { componentTagClash } from "./components";
-import { closeDeletedTabs } from "./deleted-tabs";
+import { closeDeletedTabs, closeTabOfRemovedFile, fileIsGone } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
@@ -2843,6 +2843,11 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
            the tab is re-keyed or closed. This window took the file away: nothing to report. */
         const gone = tab.documentPath !== path || ![...workspace.tabs.values()].includes(tab);
         if (diskText === "" && (gone || isLeaving(path))) {
+          return;
+        }
+        // A file that is no longer there has nothing to re-read.
+        if (diskText === "" && (await fileIsGone(path))) {
+          closeTabOfRemovedFile(tab, path);
           return;
         }
         // A tab that never read takes the file's new text: there is no document to keep.

@@ -14,8 +14,8 @@
  *   memory, a format file opened by a path this module never saw) has no base to compare, so it is
  *   never reported conflicted: it is `dirty` or `clean` by its revisions alone, and a save takes
  *   the host's hash at the path as its base.
- * - **The newest read's hash, still being computed.** A read notes its bytes at once and hashes them
- *   asynchronously; a save awaits that hash before it names a base ({@link bufferBase}).
+ * - **The newest read's hash, still being computed.** A read notes its bytes at once and hashes
+ *   them asynchronously; a save awaits that hash before it names a base ({@link bufferBase}).
  * - **The host revision the base was taken at**, so an event older than a save's own reply does not
  *   put an earlier hash back ({@link noteDiskHash}).
  *
@@ -96,10 +96,14 @@ function clearConflictProblem(path: string | null | undefined): void {
 }
 
 /** Say that a tab's unsaved edits now stand against bytes it was not read from. */
-function reportConflict(path: string): void {
-  notify.warn(`${nameOf(path)} changed on disk while it had unsaved edits.`, {
-    detail:
-      "Save it to choose whether to keep your edits, take the copy on disk, or compare the copy on disk with the last commit.",
+function reportConflict(path: string, removed = false): void {
+  const what = removed
+    ? "was removed from disk while it had unsaved edits. Saving writes it again"
+    : "changed on disk while it had unsaved edits";
+  notify.warn(`${nameOf(path)} ${what}.`, {
+    detail: removed
+      ? "Save it to choose whether to write your edits back or discard them."
+      : "Save it to choose whether to keep your edits, take the copy on disk, or compare the copy on disk with the last commit.",
     key: conflictProblemKey(path),
     path,
     source: "Save",
@@ -257,7 +261,7 @@ export function noteDiskHash(
     }
     const after = tabBufferStatus(tab);
     if (before !== "conflicted" && !options.own && after === "conflicted") {
-      reportConflict(path);
+      reportConflict(path, hash === null);
     } else if (before === "conflicted" && after !== "conflicted") {
       // The disk went back to the tab's base: there is no conflict left to report.
       clearConflictProblem(path);

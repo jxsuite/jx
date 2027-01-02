@@ -238,6 +238,8 @@ export interface FsSyncContext {
   renderLeftPanel: () => void;
   /** An open file another writer changed (reload a clean tab). Only while the subscription is live. */
   onContentChange?: (path: string) => void;
+  /** Another writer removed this file: a tab over it has nothing left to show. */
+  onFileRemoved?: (path: string) => void;
   /**
    * Drop every cache keyed on "what files the project contains".
    *
@@ -435,6 +437,7 @@ export function startFsSync(ctx: FsSyncContext): () => void {
           if (!event.isDir) {
             noteDiskHash(workspace.tabs.values(), event.path, null, { own, rev: event.rev });
             if (!own) {
+              ctx.onFileRemoved?.(event.path);
               reportForeignChange(event.path);
             }
           }
@@ -479,6 +482,8 @@ export function startFsSync(ctx: FsSyncContext): () => void {
         const holds = noteDiskHash(workspace.tabs.values(), path, doc?.hash ?? null);
         if (doc && !holds) {
           ctx.onContentChange?.(path);
+        } else if (doc === undefined) {
+          ctx.onFileRemoved?.(path);
         }
         if (doc === undefined || moved(path, doc.hash)) {
           reportForeignChange(path);

@@ -187,6 +187,13 @@ function resolveConflict(tab: Tab, path: string, output: string): Promise<boolea
     take: async () => {
       // Lazily: `files.ts` reaches this module through `file-ops.ts`, and a static edge closes a cycle.
       const { reloadFileInTab } = await import("./files");
+      const { closeTabOfRemovedFile, fileIsGone } = await import("./deleted-tabs");
+      // A file that is gone has no copy to take: the edits are discarded with its tab.
+      if (await fileIsGone(path)) {
+        tab.doc.dirty = false;
+        closeTabOfRemovedFile(tab, path);
+        return;
+      }
       await reloadFileInTab(path);
     },
   });
