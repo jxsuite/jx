@@ -1,9 +1,11 @@
 /** A build that writes a script the browser cannot parse fails, naming the page and the script. */
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import * as esbuild from "esbuild";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { scriptSyntaxError } from "../src/site/bundler";
 import { buildSite } from "../src/site/site-build";
 import type { JsonValue } from "@jxsuite/schema/types";
 
@@ -90,5 +92,15 @@ describe("a script the build writes that does not parse", () => {
         /Error compiling component components\/x-broken\.json: .*x-broken\.js does not parse \(line \d+/,
       ),
     );
+  });
+});
+
+describe("a parser that fails for a reason other than the script", () => {
+  it("is not reported as a fault in the script", async () => {
+    const transform = spyOn(esbuild, "transform").mockRejectedValueOnce(
+      new Error("The service was stopped"),
+    );
+    await expect(scriptSyntaxError("export {};")).rejects.toThrow("The service was stopped");
+    transform.mockRestore();
   });
 });
