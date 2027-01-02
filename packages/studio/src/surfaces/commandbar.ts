@@ -15,9 +15,9 @@
  *
  * What is decided here, and nowhere in the document:
  *
- * - {@link commandTooltip}: the title, plus its chord formatted for THIS platform by `keymap.format`,
- *   or plus the `requires` sentence when the record is off — so no control is ever permanently dead
- *   with no explanation.
+ * - {@link commandTooltip}: the title, plus its chord formatted for THIS platform by
+ *   `keymap.format`, or plus the `requires` sentence when the record is off — so no control is ever
+ *   permanently dead with no explanation.
  * - The **Command Center pill** is the app's address bar: `◈ project › document › selection`,
  *   right-aligned ⌘K, each segment opening the palette pre-scoped. It gives Studio a persistent
  *   project name — the desktop titlebar is `titleBarStyle:"hidden"`.
@@ -55,7 +55,8 @@ import type { BrowserTarget } from "../preview/browser-target";
 import { getNodeAtPath, nodeLabel, projectState } from "../store";
 import { activeRegistry } from "../commands/active-registry";
 import { runActiveReported, runReported } from "../commands/run-reported";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
+import { buildErrorDetail, buildErrorHeadline } from "../publish/build-report";
 import { mountSurface, registerSurface } from "../ui/surface";
 import { rectOf } from "../utils/geometry";
 import { openMenu } from "./menu";
@@ -499,12 +500,16 @@ export async function runBuildSite() {
     return;
   }
   if (result.errors.length > 0) {
-    notify.warn(`Built with ${result.errors.length} error(s): ${result.errors[0]}`, {
+    // A Problem, not a toast: the site has errors to fix, and their text has to stay readable.
+    notify.warn(buildErrorHeadline(result.errors), {
+      detail: buildErrorDetail(result.errors),
       key: BUILD_SITE,
       source: "Build",
+      tier: "problem",
     });
     return;
   }
+  clearProblems((record) => record.key === BUILD_SITE);
   notify.success(`Built ${result.routes} page(s), ${result.files} file(s).`, {
     key: BUILD_SITE,
     source: "Build",

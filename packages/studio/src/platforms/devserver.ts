@@ -404,6 +404,35 @@ export function createDevServerPlatform() {
   }
 
   /**
+   * The one `/__reload` stream of this page, shared by filesystem events and connection state, and
+   * closed when the last of them lets go. One stream, because a browser allows an HTTP/1.1 origin
+   * only six connections and every open `EventSource` holds one.
+   */
+  let _reload: EventSource | null = null;
+  let _reloadUsers = 0;
+
+  function openReload() {
+    _reload ??= new EventSource("/__reload");
+    const source = _reload;
+    _reloadUsers += 1;
+    let released = false;
+    return {
+      release() {
+        if (released) {
+          return;
+        }
+        released = true;
+        _reloadUsers -= 1;
+        if (_reloadUsers === 0) {
+          source.close();
+          _reload = null;
+        }
+      },
+      source,
+    };
+  }
+
+  /**
    * Prefix a project-relative path with the active project root for server API calls.
    *
    * @param {string} rel
@@ -867,15 +896,15 @@ export function createDevServerPlatform() {
       if (typeof EventSource === "undefined") {
         return () => {};
       }
-      const es = new EventSource("/__reload");
+      const { release, source: es } = openReload();
       let opens = 0;
-      es.addEventListener("open", () => {
+      const onOpen = () => {
         opens += 1;
         if (opens > 1) {
           reclaimBinding();
         }
-      });
-      es.addEventListener("fs", (ev: MessageEvent<string>) => {
+      };
+      const onFs = (ev: MessageEvent<string>) => {
         let payload: FsEventBatch;
         try {
           /* SAFETY: `fs` events on /__reload are sent only by @jxsuite/server's watcher, as
@@ -898,9 +927,45 @@ export function createDevServerPlatform() {
         if (events.length > 0) {
           handler(events);
         }
-      });
+      };
+      es.addEventListener("open", onOpen);
+      es.addEventListener("fs", onFs);
       return () => {
-        es.close();
+        es.removeEventListener("open", onOpen);
+        es.removeEventListener("fs", onFs);
+        release();
+      };
+    },
+
+    /**
+     * Whether the dev server is there, read off the `/__reload` stream: `error` is the server gone
+     * (stopped, restarting, or the network), and the next `open` is it back. `EventSource` retries
+     * by itself, so this only reports. Reported on a change of state and never twice for one.
+     */
+    subscribeConnection(handler: (state: { online: boolean; reason?: string }) => void) {
+      if (typeof EventSource === "undefined") {
+        return () => {};
+      }
+      const { release, source: es } = openReload();
+      let online = true;
+      const onError = () => {
+        if (online) {
+          online = false;
+          handler({ online, reason: "Lost connection to the Jx dev server." });
+        }
+      };
+      const onOpen = () => {
+        if (!online) {
+          online = true;
+          handler({ online });
+        }
+      };
+      es.addEventListener("error", onError);
+      es.addEventListener("open", onOpen);
+      return () => {
+        es.removeEventListener("error", onError);
+        es.removeEventListener("open", onOpen);
+        release();
       };
     },
 

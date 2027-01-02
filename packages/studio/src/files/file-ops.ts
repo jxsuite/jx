@@ -30,7 +30,7 @@ import { liveSiteWarning } from "./store-files";
 import { showConfirmDialog } from "../ui/layers";
 import { locateDocument } from "../services/code-services";
 import { errorMessage } from "@jxsuite/schema/parse";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
 import type { NotifyOptions } from "../services/notify";
 import { isString } from "@jxsuite/schema/guards";
 import { validateComponentSlots } from "../services/component-slots";
@@ -278,6 +278,9 @@ export function setDocumentSavedListener(
 }
 
 function reportSaved(tab: Tab) {
+  // An earlier save of this file that failed is fixed, so its Problem goes.
+  const saveKey = `save:${tab.documentPath ?? tab.id}`;
+  clearProblems((record) => record.key === saveKey);
   const doc = tab.doc.document;
   _onDocumentSaved(tab.documentPath, doc, tab);
   const warning =

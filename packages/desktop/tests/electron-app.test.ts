@@ -497,11 +497,36 @@ describe("the app's life", () => {
 
     const exited = await started();
     exited.backend.exit();
+    await Bun.sleep(0);
     expect(exited.fake.quit.mock.calls).toEqual([[]]);
 
     const last = await started();
     last.fake.emitApp("window-all-closed");
     expect(last.fake.quit.mock.calls).toEqual([[]]);
+  });
+
+  test("a backend that stops is explained before the app closes", async () => {
+    const { backend, fake } = await started();
+    backend.emit({ type: "ready" });
+    backend.exit();
+    // The notice is up, and the app waits for it.
+    expect(fake.quit.mock.calls).toEqual([]);
+    expect(fake.messageBoxes.at(-1)?.message).toContain("background process stopped");
+    await Bun.sleep(0);
+    expect(fake.quit.mock.calls).toEqual([[]]);
+  });
+
+  test("a backend that never starts is said to have failed to start", async () => {
+    const { backend, fake } = await started();
+    backend.exit();
+    expect(fake.messageBoxes.at(-1)?.message).toContain("couldn't start its background process");
+  });
+
+  test("a backend ending because the app is quitting says nothing", async () => {
+    const { backend, fake } = await started();
+    fake.emitApp("will-quit");
+    backend.exit();
+    expect(fake.messageBoxes).toEqual([]);
   });
 
   test("the backend does not outlive the app", async () => {
@@ -1458,6 +1483,7 @@ describe("a Mac App Store build, which the App Sandbox lets into a folder only a
     app.backends[0]?.exit();
     expect(app.fake.quit.mock.calls).toEqual([]);
     app.backends[1]?.exit();
+    await Bun.sleep(0);
     expect(app.fake.quit.mock.calls).toHaveLength(1);
   });
 

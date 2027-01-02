@@ -86,6 +86,27 @@ describe("ensureDependenciesInstalled", () => {
     expect(activities[0]?.state).toBe("failed");
   });
 
+  test("a failed install offers to run again, and a later success takes the Problem off", async () => {
+    let ok = false;
+    installMockPlatform({
+      dependenciesNeedInstall: async () => true,
+      installDependencies: async () =>
+        ok ? { ok } : { log: "ETARGET: no such version\nat x", ok },
+    });
+    await ensureDependenciesInstalled();
+    await flush();
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      action: "packages.install",
+      detail: "ETARGET: no such version\nat x",
+      message: "Could not install the dependencies: ETARGET: no such version",
+    });
+    ok = true;
+    await ensureDependenciesInstalled();
+    await flush();
+    expect(problems).toEqual([]);
+  });
+
   test("skips install entirely in automation mode (never mutates the project)", async () => {
     /* SAFETY: the harness registers happy-dom's GlobalRegistrator, which copies the window's members
        onto globalThis, `happyDOM` (the DetachedWindowAPI that owns setURL) among them. */

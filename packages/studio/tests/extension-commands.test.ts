@@ -20,12 +20,17 @@ import {
 } from "../src/settings/extension-commands";
 import { refreshFormats, setExtensionCatalog, setExtensions } from "../src/format/format-host";
 import { isString } from "@jxsuite/schema/guards";
-import { notify, problems, resetNotifications } from "../src/services/notify";
+import { notify, problems, resetNotifications, toasts } from "../src/services/notify";
 import { packageFailureKey } from "../src/services/package-problems";
 import type { CommandContext } from "../src/commands/context";
 import type { ExtensionCatalogEntry } from "../src/types";
 
-const IDS = ["project.enableExtension", "project.disableExtension", "packages.remove"] as const;
+const IDS = [
+  "project.enableExtension",
+  "project.disableExtension",
+  "packages.remove",
+  "packages.install",
+] as const;
 
 const PARSER: ExtensionCatalogEntry = {
   installed: false,
@@ -472,5 +477,27 @@ describe("what the assistant is told afterwards (aiTool.report)", () => {
       "Disabled @jxsuite/parser; its npm package is still installed. Ask before uninstalling it. " +
         "Enabled extensions: none.",
     );
+  });
+});
+
+describe("packages.install", () => {
+  test("installs again, and says so only when it worked", async () => {
+    let ok = false;
+    let installs = 0;
+    installMockPlatform({
+      installDependencies: async () => {
+        installs += 1;
+        return ok ? { ok } : { log: "EACCES", ok };
+      },
+    });
+    resetNotifications();
+    await registryWith(true).run("packages.install");
+    expect(toasts).toEqual([]);
+    expect(problems[0]?.message).toBe("Could not install the dependencies: EACCES");
+    ok = true;
+    await registryWith(true).run("packages.install");
+    expect(installs).toBe(2);
+    expect(problems).toEqual([]);
+    expect(toasts.map((toast) => toast.message)).toEqual(["Dependencies installed."]);
   });
 });
