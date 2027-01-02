@@ -34,6 +34,51 @@ describe("buildSiteStyleCSS", () => {
     expect(css).not.toMatch(/\bbody\b/);
   });
 
+  /* Project Styles writes an element default as `& <tag>`. Spliced onto `:root` it weighed more
+     than a class, so a default beat the style set on one element (a link default hid a button's
+     own text), and its breakpoint copy, left as a raw `& h1`, lost to the base rule. */
+  describe("element defaults (& <tag>)", () => {
+    const media = { "--dark": "(prefers-color-scheme: dark)", "--md": "(max-width: 768px)" };
+
+    test("weigh as the element alone, so one element's own style wins", () => {
+      const css = buildSiteStyleCSS(
+        { "& a": { color: "red", ":hover": { color: "blue" } }, "& h1, & h2": { color: "teal" } },
+        {},
+        id,
+      );
+      expect(css).toBe("a { color: red }\na:hover { color: blue }\nh1, h2 { color: teal }");
+    });
+
+    test("a nested part stays inside its parent", () => {
+      const css = buildSiteStyleCSS({ "& table": { "& th": { color: "teal" } } }, {}, id);
+      expect(css).toBe("table th { color: teal }");
+    });
+
+    test("a breakpoint override uses the selector its base rule uses", () => {
+      const css = buildSiteStyleCSS(
+        { "& h1": { color: "red" }, "@--md": { "& h1": { color: "green" } } },
+        { "--md": media["--md"] },
+        id,
+      );
+      expect(css).toBe("h1 { color: red }\n@media (max-width: 768px) { h1 { color: green } }");
+    });
+
+    test("a color-scheme override reaches the element", () => {
+      const css = buildSiteStyleCSS({ "@--dark": { "& a": { color: "white" } } }, media, id);
+      expect(css).toContain(':where(:root[data-color-scheme="dark"]) a { color: white }');
+      expect(css).not.toContain("&");
+    });
+
+    test("a root state inside a breakpoint stays on the root", () => {
+      const css = buildSiteStyleCSS(
+        { "@--md": { "&[data-theme='light']": { color: "black" } } },
+        { "--md": media["--md"] },
+        id,
+      );
+      expect(css).toBe("@media (max-width: 768px) { :root[data-theme='light'] { color: black } }");
+    });
+  });
+
   test("applies the transpose hook to values", () => {
     const css = buildSiteStyleCSS({ minHeight: "100vh" }, {}, (v) => v.replace("vh", "cqh"));
     expect(css).toContain("body { min-height: 100cqh }");

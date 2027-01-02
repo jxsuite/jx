@@ -43,6 +43,7 @@ import {
   commentedRuleText,
   isNestedSelectorKey,
   pureSchemeOf,
+  splitSelectorList,
 } from "@jxsuite/runtime/css";
 import type { CssBuildOptions, CssValueSite } from "@jxsuite/runtime/css";
 import { isNonNullObject, isRef, isString } from "@jxsuite/schema/guards";
@@ -107,11 +108,27 @@ function describeFirstRule(block: JxStyle, root: JxStyle, body: JxStyle): void {
 }
 
 /**
+ * The selector of an element default, or null when `key` is not one.
+ *
+ * `"& a"` is how Project Styles writes "every link on the site". A project block has no element to
+ * scope to, so the `&` adds nothing but weight: spliced onto `:root` it made `:root a`, which beat
+ * the class a page or component styles one element with, and a default could not be overridden. The
+ * default is therefore the rest of the selector alone. A key naming a state of the root
+ * (`&[data-theme="light"]`) or a child of it (`& > p`) keeps its `&`.
+ */
+function elementDefaultSelector(key: string): string | null {
+  const members = splitSelectorList(key).map((member) => member.trim());
+  const rest = members.map((member) => /^&\s+([^&>+~][^&]*)$/.exec(member)?.[1]);
+  return rest.every((selector) => selector !== undefined) ? rest.join(", ") : null;
+}
+
+/**
  * Build the site-style sheet text: custom properties on `:root`, plain properties on `body`,
- * selector-keyed blocks (`"h1, h2"`, `a`, `.card`) as rules of their own, `&`-keyed blocks as
- * states of `:root`, conditional `@`-blocks resolved against `mediaQueries` (scheme queries
- * dual-emitted per the forced-scheme contract), and the `color-scheme` hint triplet declared when a
- * scheme query exists and the author has not set `colorScheme` (spec.md §9.5).
+ * selector-keyed blocks (`"h1, h2"`, `a`, `.card`) and element defaults (`& a`, which is `a`) as
+ * rules of their own, other `&`-keyed blocks as states of `:root`, conditional `@`-blocks resolved
+ * against `mediaQueries` (scheme queries dual-emitted per the forced-scheme contract), and the
+ * `color-scheme` hint triplet declared when a scheme query exists and the author has not set
+ * `colorScheme` (spec.md §9.5).
  *
  * The `:root` / `body` split is the one decision this builder owns; everything after it is handed
  * to `buildStyleRules`, which is the single definition of what a Jx style object means as CSS. That
@@ -209,15 +226,24 @@ export function buildSiteStyleCSS(
   push(rootProps, roots.root);
   push(bodyProps, roots.body);
 
-  for (const [key, block] of selectorBlocks) {
-    if (key.startsWith("&")) {
+  /* One routing for a selector key, at the top level and inside an `@` block alike: an override has
+     to carry its base rule's selector, or it loses to it. `wrap` puts the `@` key back on. */
+  const pushSelectorBlock = (key: string, block: JxStyle, wrap: (body: JxStyle) => JxStyle) => {
+    const elementDefault = elementDefaultSelector(key);
+    if (elementDefault !== null) {
+      push(wrap(block), elementDefault);
+    } else if (key.startsWith("&")) {
       /* `&` is spliced onto `:root`, so `&[data-theme="light"]` emits `:root[data-theme="light"]`.
          The runtime resolves `&` against a scope and a project block has none but the root. */
-      push({ [key]: block }, roots.root);
+      push(wrap({ [key]: block }), roots.root);
     } else {
       // A top-level selector key IS the selector — `.card` styles `.card`, not `:root .card`.
-      push(block, key);
+      push(wrap(block), key);
     }
+  };
+
+  for (const [key, block] of selectorBlocks) {
+    pushSelectorBlock(key, block, (body) => body);
   }
 
   for (const [atKey, block] of condBlocks) {
@@ -252,7 +278,7 @@ export function buildSiteStyleCSS(
     push({ [atKey]: condRoot }, roots.root);
     push({ [atKey]: condBody }, roots.body);
     for (const [sel, sub] of condSubs) {
-      push({ [atKey]: sub }, sel);
+      pushSelectorBlock(sel, sub, (body) => ({ [atKey]: body }));
     }
   }
 
