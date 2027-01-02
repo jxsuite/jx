@@ -23,12 +23,12 @@ $media {
 }
 
 style {
-    --color-primary "#2f7d55"
+    --color-primary "#2c7650"
     --color-primary-hover "#256845"
     --color-primary-deep "#173a2b"
     --color-primary-soft "#e3efe6"
-    --color-accent "#f26a3d"
-    --color-accent-hover "#e0552b"
+    --color-accent "#b54f2e"
+    --color-accent-hover "#b34422"
     --color-accent-soft "#ffe6da"
     --color-gold "#e9a63d"
     --color-gold-soft "#fbeccf"

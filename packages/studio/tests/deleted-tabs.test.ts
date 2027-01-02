@@ -1,5 +1,6 @@
 import { resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
+import { getRecentFiles, trackRecentFile } from "../src/recent-projects";
 import { closeDeletedTabs, unsavedLostLine } from "../src/files/deleted-tabs";
 import { openTab, workspace } from "../src/workspace/workspace";
 
@@ -23,6 +24,13 @@ describe("tabs a delete takes with it", () => {
     open("b", "pages/b.json").doc.dirty = true;
     expect(unsavedLostLine(["pages/a.json"])).toContain("It is open with unsaved changes");
     expect(unsavedLostLine(["pages"])).toContain("2 open documents have unsaved changes");
+  });
+
+  test("a deleted folder leaves the recent files too", () => {
+    resetStudioState({ projectRoot: "/p" });
+    trackRecentFile({ name: "a.json", path: "pages/a.json", root: "/p" });
+    closeDeletedTabs("pages");
+    expect(getRecentFiles("/p")).toEqual([]);
   });
 
   test("closes the tabs on the path and inside it, and no neighbour with a longer name", () => {

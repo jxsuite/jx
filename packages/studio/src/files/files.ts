@@ -83,8 +83,9 @@ import { runActiveReported, runReported } from "../commands/run-reported";
 import { canMoveInto, cutEntry, forgetCut, movedPath, parentDir, setCutEntry } from "./file-move";
 import type { FileMoveDeps } from "./file-move";
 import { collectionOfPath } from "../content/entry-model";
+import { collectionKeyOfPath, PAGES_COLLECTION } from "../content/content-collections";
 import { componentTagClash } from "./components";
-import { closeDeletedTabs } from "./deleted-tabs";
+import { closeDeletedTabs, closeTabOfRemovedFile, fileIsGone } from "./deleted-tabs";
 import { confirmFileDelete, parseSourceForPath, renamePromptMessage } from "./file-ops";
 import { parseJsonDocument } from "@jxsuite/schema/json-layout";
 import { normalizeDocument } from "../tabs/bare-repeaters";
@@ -119,7 +120,7 @@ import { markSessionRestored, persistedSession, persistedWorkspace } from "../sh
 import type { WorkspaceId } from "../workspace/workspace-ids";
 import { restoreSession } from "../workspace/session";
 import { enterProject, leaveProject, loadOpenedProject } from "./open-sequence";
-import { addRecentProject, trackRecentFile } from "../recent-projects";
+import { addRecentProject, moveRecentFiles, trackRecentFile } from "../recent-projects";
 import { listWindow, revealListRow, watchListWindow } from "../ui/virtual-window";
 import { dragStartsOnTwisty, trackTwistyPress } from "../utils/twisty-press";
 import type { JsonObject, JxMutableNode } from "@jxsuite/schema/types";
@@ -2308,6 +2309,7 @@ export async function settleRename(from: string, to: string, report: RenameResul
   invalidateUsages();
   // A cut entry that moved or took a new name is no longer where the cut said.
   forgetCut(from);
+  moveRecentFiles(requireProjectState().projectRoot, from, to);
   // A store's folders are not in the tree.
   if (storeFileRef(from) === null) {
     const fromDir = parentDirOf(from);
@@ -2345,10 +2347,13 @@ export async function settleRename(from: string, to: string, report: RenameResul
  * @returns What the refactor pass rewrote.
  */
 export async function commitRename(from: string, to: string): Promise<RenameResult> {
+  // Read before the move: afterwards nothing answers to the old name.
+  const repoint = await planEntryRepoint(from);
   if (storeFileRef(from) !== null) {
     const moved = await moveStoreFile(from, to);
     rekeyTabs(from, to);
     await settleRename(from, to, moved);
+    void repoint?.(to);
     return moved;
   }
   markLocalMutation(from, to);
@@ -2364,12 +2369,36 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
     // A rollback that could not move the entry back left it at `to`: its tabs follow it there.
     if (error instanceof RenameRefusedError && error.refusal.unrestored?.includes(to) === true) {
       rekeyTabs(from, to);
+      moveRecentFiles(requireProjectState().projectRoot, from, to);
     }
     throw error;
   }
   rekeyTabs(from, to);
   await settleRename(from, to, report);
+  // Asked once the rename has landed, and not waited on: the caller reports the rename now.
+  void repoint?.(to);
   return report;
+}
+
+/** What to offer the entries that name `from`, when it is a collection entry that others name. */
+async function planEntryRepoint(from: string): Promise<((to: string) => Promise<void>) | null> {
+  const collection = collectionKeyOfPath(from);
+  if (collection === null || collection === PAGES_COLLECTION) {
+    return null;
+  }
+  try {
+    // Dynamic: the reference reader imports the grid modules, which import this one.
+    const { planRepoint } = await import("../content/referrers");
+    return await planRepoint(from);
+  } catch (error) {
+    // Unreadable collections must not stop a rename, but the person should know nothing was offered.
+    notify.warn("Could not check which entries name this one.", {
+      detail: errorMessage(error),
+      path: from,
+      source: "Files",
+    });
+    return null;
+  }
 }
 
 /** Re-key the open tab of `from`, and of everything inside it when it is a folder, to `to`. */
@@ -2738,6 +2767,25 @@ export function reloadCleanTab(path: string): void {
 }
 
 /**
+ * Another writer removed a file: close its tab, or say that the tab's unsaved work is all that is
+ * left. Unlike {@link reloadCleanTab} this hears about edited tabs too.
+ */
+export async function noteFileRemoved(path: string): Promise<void> {
+  // A rename or a delete of this window's own takes the file away: its tab is re-keyed or closed.
+  if (isCollabPath(path) || isLeaving(path)) {
+    return;
+  }
+  imageFileChanged(path);
+  for (const tab of workspace.tabs.values()) {
+    // Asked of the listings: a program that saves by replacing the file removes it for a moment.
+    if (tab.documentPath === path && (await fileIsGone(path))) {
+      closeTabOfRemovedFile(tab, path);
+      return;
+    }
+  }
+}
+
+/**
  * Reload an already-open tab from disk without changing the active tab. Used to refresh after AI
  * assistant writes to a file, an external change, or a reconnect.
  *
@@ -2814,6 +2862,11 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
            the tab is re-keyed or closed. This window took the file away: nothing to report. */
         const gone = tab.documentPath !== path || ![...workspace.tabs.values()].includes(tab);
         if (diskText === "" && (gone || isLeaving(path))) {
+          return;
+        }
+        // A file that is no longer there has nothing to re-read.
+        if (diskText === "" && (await fileIsGone(path))) {
+          closeTabOfRemovedFile(tab, path);
           return;
         }
         // A tab that never read takes the file's new text: there is no document to keep.

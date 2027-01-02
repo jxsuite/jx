@@ -549,6 +549,10 @@ function isDragTarget(host: HostState): boolean {
  * is on its own origin wherever Studio is served with a per-project one. Without this the drag goes
  * dead at the canvas's edge: no preview, and the drop is refused. With it the parent keeps the drag
  * and forwards the cursor to the iframe as messages.
+ *
+ * `pointer-events: none` is not enough in WebKit, which delivers no drag events at all over a
+ * cross-origin frame however it is styled. So each surface also carries `data-jx-drag-shield`,
+ * which lays a transparent pseudo-element over the frame (`styles/canvas.css`).
  */
 export function shieldCanvasesForDrag() {
   const shielded: HTMLIFrameElement[] = [];
@@ -560,6 +564,7 @@ export function shieldCanvasesForDrag() {
       continue;
     }
     iframe.style.pointerEvents = "none";
+    surface.dataset.jxDragShield = "";
     shielded.push(iframe);
     surfaces.push(surface);
   }
@@ -567,6 +572,9 @@ export function shieldCanvasesForDrag() {
     restore: () => {
       for (const iframe of shielded) {
         iframe.style.pointerEvents = "";
+      }
+      for (const surface of surfaces) {
+        delete surface.dataset.jxDragShield;
       }
     },
     surfaces,
@@ -2227,6 +2235,17 @@ export function releaseCanvasHosts(root: HTMLElement): number {
    nothing, which `tests/reachability.test.ts` refuses on principle — and the honest measure was
    already there: {@link releaseCanvasHosts} RETURNS how many it released. */
 
+/**
+ * Release every live host, so the next render of each pane loads a fresh frame. A custom element
+ * registry cannot forget a tag, so a frame that defined a component since deleted keeps drawing
+ * it.
+ */
+export function releaseAllCanvasHosts(): void {
+  for (const host of new Set(liveHosts)) {
+    releaseHost(host);
+  }
+}
+
 function ensureHost(canvasEl: HTMLElement): HostState {
   // Read the platform's canvasUrl when one is registered; otherwise fall back to the default. The
   // Dev server leaves it unset, and some tests mount without a platform registered.
@@ -3223,16 +3242,17 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // The caret is typing in (and a rebuild would replace the marker outright) — so an in-place
       // Commit is echo-suppressed exactly as a page block's is. The instance re-renders for real on
       // Release. A refused commit is the exception: it is drawn again at once, in place or not.
-      let refused = false;
+      // A property, since a local set inside the callback would be read as never changing.
+      const outcome = { refused: false };
       const applyProp = () =>
         applyInlinePropCommit(hostTab(state), msg.path, msg.prop, msg.value, () => {
-          refused = true;
+          outcome.refused = true;
           onPropCommitRefused(state, msg.path);
         });
       if (msg.inPlace) {
         withEchoSuppressed(state, [msg.path], applyProp);
         // A refused commit left no suppressed render for the release to make good.
-        propEchoPending = refused ? null : serializeJxPath(msg.path);
+        propEchoPending = outcome.refused ? null : serializeJxPath(msg.path);
         return;
       }
       const releasedAt = serializeJxPath(msg.path);
@@ -3255,7 +3275,8 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
        * re-render without transacting.
        */
       // A refused release has already been answered with a redraw.
-      const reconciles = !refused && needsReleaseReconcile(transacted, propEchoPending, releasedAt);
+      const reconciles =
+        !outcome.refused && needsReleaseReconcile(transacted, propEchoPending, releasedAt);
       if (reconciles) {
         reconcileInstance(state, msg.path);
       }
@@ -3268,7 +3289,7 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
        * click again. The next `editStart` tells us whether that is what happened. (The reconcile
        * was missing from this condition, so a second slot clicked after an idle commit died.)
        */
-      propRebuildAt = transacted || refused || reconciles ? releasedAt : null;
+      propRebuildAt = transacted || outcome.refused || reconciles ? releasedAt : null;
       return;
     }
     case "editMerge": {

@@ -20,7 +20,7 @@ pf-contact-info {
                 fontWeight "600"
                 textTransform uppercase
                 letterSpacing "0.16em"
-                color "var(--color-accent)"
+                color "var(--color-accent-deep)"
                 marginBottom "0.9rem"
             }
         }
@@ -34,11 +34,11 @@ pf-contact-info {
                 textDecoration none
                 fontSize "0.98rem"
                 marginBottom "0.3rem"
-                :hover color="var(--color-accent)"
+                :hover color="var(--color-accent-deep)"
             }
         }
         a href="${state.emailHref}" "${state.email}" {
-            style display=block color="var(--color-accent)" textDecoration=none fontSize="0.98rem" {
+            style display=block color="var(--color-accent-deep)" textDecoration=none fontSize="0.98rem" {
                 :hover color="var(--color-accent-deep)"
             }
         }
@@ -52,7 +52,7 @@ pf-contact-info {
                 fontWeight "600"
                 textTransform uppercase
                 letterSpacing "0.16em"
-                color "var(--color-accent)"
+                color "var(--color-accent-deep)"
                 marginBottom "0.9rem"
             }
         }

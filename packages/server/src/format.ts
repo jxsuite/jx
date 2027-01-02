@@ -207,6 +207,15 @@ export interface FormatArgs {
   root: string;
 }
 
+const USAGE = "Usage: jx format [paths…] [--check]";
+
+const OPTIONS = new Set(["--check", "--root", "--"]);
+
+/** The first option `jx format` does not have, when the arguments name one. */
+function unknownOption(argv: readonly string[]): string | undefined {
+  return argv.find((arg) => arg.startsWith("-") && !OPTIONS.has(arg));
+}
+
 /**
  * Read `jx format`'s arguments.
  *
@@ -224,7 +233,9 @@ export function parseFormatArgs(argv: readonly string[]): FormatArgs | null {
       root = resolve(argv[index] ?? root);
     } else if (arg === "--check") {
       check = true;
-    } else if (arg.startsWith("-")) {
+    } else if (arg === "--") {
+      continue;
+    } else if (unknownOption([arg]) !== undefined) {
       return null;
     } else {
       paths.push(arg);
@@ -246,9 +257,14 @@ export async function runFormat(
   argv: readonly string[],
   print: (line: string) => void = console.log,
 ): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    print(USAGE);
+    return 0;
+  }
   const args = parseFormatArgs(argv);
   if (!args) {
-    print("Usage: jx format [paths…] [--check]");
+    print(`Unknown option: ${unknownOption(argv)}`);
+    print(USAGE);
     return 2;
   }
   const rows = await formatFiles(args.root, args.paths, args.check);

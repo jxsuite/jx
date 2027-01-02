@@ -25,7 +25,7 @@ import {
 // Compiler asks of it and what it does with the answer.
 installFakeBinding();
 
-const { withSocialImage } = await import("../src/site/social-image.ts");
+const { withAbsoluteImages, withSocialImage } = await import("../src/site/social-image.ts");
 const { buildSite } = await import("../src/site/site-build.ts");
 const { _testResetNpmCacheBase, _testSetNpmCacheBase, usedVariantPaths } =
   await import("../src/site/image-cache.ts");
@@ -58,6 +58,25 @@ const ctx = (extra: Partial<Parameters<typeof withSocialImage>[1]> = {}) => ({
   projectRoot: TMP,
   siteUrl: "https://example.com",
   ...extra,
+});
+
+describe("withAbsoluteImages", () => {
+  test("writes a site-absolute image as a full address under the project url, folder included", () => {
+    const out = withAbsoluteImages([og("/media/hero.jpg")], "https://example.com/docs/");
+    expect(property(out, "og:image")).toBe("https://example.com/docs/media/hero.jpg");
+  });
+
+  test("does not repeat a folder the address already carries", () => {
+    const out = withAbsoluteImages([og("/m/site/hero.jpg")], "https://x.dev/m/site/");
+    expect(property(out, "og:image")).toBe("https://x.dev/m/site/hero.jpg");
+  });
+
+  test("leaves other addresses, and everything without a project url, as written", () => {
+    const head = [og("//cdn.example.net/a.png"), og("https://cdn.example.net/b.png")];
+    expect(withAbsoluteImages(head, "https://example.com")).toEqual(head);
+    const local = [og("/media/hero.jpg")];
+    expect(withAbsoluteImages(local, "")).toEqual([og("/media/hero.jpg")]);
+  });
 });
 
 describe("withSocialImage", () => {

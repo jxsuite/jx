@@ -550,7 +550,7 @@ export interface BufferRewrite {
   /** The buffer revision the operation named for it. */
   bufferRev: number;
   /** Each reference value the rewrite replaced, as authored, with what replaces it. */
-  changes: { from: string; to: string }[];
+  changes: { from: string; to: string; link?: boolean }[];
   /** The component tag the rename renamed, when it renamed one used in this referrer. */
   tag?: { from: string; to: string };
 }
@@ -593,8 +593,8 @@ export interface RenameApplied {
  * of the rollback itself failed, which the refusal names in {@link RenameRefused.unrestored}.
  *
  * - `dirty-referrers`: policy `refuse` and a referrer is dirty; `paths` names those referrers.
- * - `rewrites-required`: the host's graph is partial and the operation carried no `rewrites`; `paths`
- *   names the documents it cannot parse.
+ * - `rewrites-required`: the host's graph is partial and the operation carried no `rewrites`;
+ *   `paths` names the documents it cannot parse.
  * - `conflict`: a file changed between planning and applying, or the destination is taken; `paths`
  *   names it. Any completed step was rolled back.
  * - `failed`: a step failed for another reason, and the completed steps were rolled back.

@@ -20,9 +20,11 @@ import {
   CANVAS_OVERLAY_STYLE_ID,
   EDIT_PLACEHOLDER_CSS,
   EDIT_PLACEHOLDER_STYLE_ID,
+  EMPTY_SLOT_SELECTOR,
   injectHead,
   installCanvasImageRetry,
   makeStamper,
+  MISSING_COMPONENT_STYLE_ID,
   prepareResolvedDocument,
   registerElements,
   STYLEBOOK_STYLE_ID,
@@ -1081,6 +1083,58 @@ describe("registerElements", () => {
   });
 });
 
+describe("a component whose file cannot be defined", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.remove();
+  });
+
+  test("names the dependency that is gone, not the file that imports it", async () => {
+    globalThis.fetch = Object.assign(
+      async (input: RequestInfo | URL) =>
+        String(input).includes("b-card")
+          ? Response.json({ $elements: [{ $ref: "a-card.json" }], tagName: "b-card" })
+          : new Response("", { status: 404 }),
+      { preconnect: realFetch.preconnect },
+    );
+    await registerElements(
+      { $elements: [{ $ref: "components/b-card.json" }] },
+      "http://localhost:3000/dep/a.json",
+    );
+    const css = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.textContent ?? "";
+    expect(css).toContain('content:"Component could not load: b-card (missing a-card)"');
+  });
+
+  test("labels a tag that is the tail of one already labelled", async () => {
+    globalThis.fetch = Object.assign(async () => new Response("", { status: 404 }), {
+      preconnect: realFetch.preconnect,
+    });
+    await registerElements(
+      { $elements: [{ $ref: "xa-tail.json" }, { $ref: "a-tail.json#a-tail" }] },
+      "http://localhost:3000/tail/a.json",
+    );
+    const css = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.textContent ?? "";
+    expect(css).toContain('content:"Missing component: a-tail"');
+    expect(css).toContain('content:"Missing component: xa-tail"');
+  });
+
+  test("is labelled on the canvas by its file's name, once", async () => {
+    globalThis.fetch = Object.assign(() => Promise.reject(new Error("gone")), {
+      preconnect: realFetch.preconnect,
+    });
+    const doc: JxDocument = {
+      $elements: [{ $ref: "../components/gone-card.jxn" }, { $ref: "../components/Bad.jxn" }],
+    };
+    await registerElements(doc, "http://localhost:3000/pages/a.json");
+    await registerElements(doc, "http://localhost:3000/pages/a.json");
+    const css = document.head.querySelector(`#${MISSING_COMPONENT_STYLE_ID}`)?.textContent ?? "";
+    expect(css.split('content:"Component could not load: gone-card"')).toHaveLength(2);
+    expect(css).toContain("gone-card:not(:defined)::before");
+    expect(css).not.toContain("Bad");
+  });
+});
+
 describe("a .jxn component the editing server answers as text", () => {
   const realFetch = globalThis.fetch;
   afterEach(() => {
@@ -1584,6 +1638,20 @@ describe("syncEditModeCss", () => {
     expect(document.head.querySelectorAll(`#${EDIT_PLACEHOLDER_STYLE_ID}`)).toHaveLength(1);
   });
 
+  test("a template's empty slot is marked; a filled one and a component's own are not", () => {
+    const host = document.createElement("div");
+    host.innerHTML =
+      '<slot data-jx-path="1"></slot><slot data-jx-path="2"><p></p></slot><slot></slot>';
+    expect([...host.children].map((el) => el.matches(EMPTY_SLOT_SELECTOR))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    syncEditModeCss(document, "design");
+    expect(sheet()!.textContent).toContain('content: "Slot: content goes here"');
+    expect(sheet()!.textContent).toContain('content: "Slot " attr(name) ": content goes here"');
+  });
+
   test("the text placeholder is gated on DOM emptiness, and yields to the active block", () => {
     // The affordance may not outlive the state it describes. A class stamped from the DOCUMENT
     // Cannot: the first character typed into an empty block reaches the DOM natively, and the
@@ -2023,6 +2091,26 @@ describe("CANVAS_OVERLAY_CSS — the canvas UA substitute", () => {
     expect(layer).toContain("display: none");
   });
 
+  test("a de-linked anchor keeps the link look, inside the layer an author style beats", () => {
+    const css = overlaySheet();
+    const layer = css.slice(
+      css.indexOf("@layer jx-canvas-ua"),
+      css.indexOf("[data-jx-popover][data-jx-popover-open]"),
+    );
+    expect(layer).toMatch(/a\[data-jx-href\] \{\s*color: LinkText;\s*text-decoration: underline;/);
+  });
+
+  test("the editing host takes no wrapping of its own, so long words overflow as they will", () => {
+    const css = overlaySheet();
+    const layer = css.slice(
+      css.indexOf("@layer jx-canvas-ua"),
+      css.indexOf("[data-jx-popover][data-jx-popover-open]"),
+    );
+    expect(layer).toMatch(
+      /\[contenteditable\]:not\(\[contenteditable="false"\]\) \{\s*overflow-wrap: inherit;\s*line-break: inherit;/,
+    );
+  });
+
   test("an open panel is pinned out of its parent's flex alignment", () => {
     // Measured, not reasoned: every drawer in the fleet sits in its header's flex row, and
     // `align-items: center` centred a 904px panel on a 64px header — half of it above the artboard
@@ -2062,6 +2150,15 @@ describe("syncCanvasOverlayCss", () => {
 
   afterEach(() => {
     sheet()?.remove();
+  });
+
+  test("it goes in ahead of the page's CSS, so a page's own cascade layers beat it", () => {
+    const page = document.createElement("style");
+    page.textContent = "@layer base { a { color: red } }";
+    document.head.append(page);
+    syncCanvasOverlayCss(document);
+    expect(document.head.firstElementChild).toBe(sheet()!);
+    page.remove();
   });
 
   test("every render of every mode installs it, because every mode de-links", async () => {

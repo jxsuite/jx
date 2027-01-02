@@ -10,7 +10,7 @@ pf-article-header {
             letterSpacing "0.2em"
             fontSize "0.72rem"
             fontWeight "600"
-            color "var(--color-accent)"
+            color "var(--color-accent-deep)"
             paddingBottom "1rem"
             borderBottom "1px solid var(--color-rule)"
             margin "0 0 1.5rem"

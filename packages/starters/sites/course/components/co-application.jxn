@@ -36,7 +36,6 @@ co-application {
                 color "var(--color-text-primary)"
             }
             "& input:focus, & select:focus, & textarea:focus" {
-                outline none
                 borderColor "var(--color-primary)"
                 boxShadow "0 0 0 3px rgba(79,70,229,0.15)"
             }
@@ -99,7 +98,7 @@ co-application {
             style {
                 fontFamily "var(--font-mono)"
                 fontSize "0.78rem"
-                color "var(--color-text-faint)"
+                color "var(--color-text-muted)"
                 margin "0"
             }
         }

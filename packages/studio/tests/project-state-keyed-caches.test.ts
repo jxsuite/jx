@@ -7,6 +7,7 @@ import { installMockPlatform } from "./harness";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   componentRegistry,
+  goneComponentPath,
   loadComponentRegistry,
   refreshStaleComponents,
 } from "../src/files/components";
@@ -99,6 +100,7 @@ describe("the component registry", () => {
     expect(await refreshStaleComponents()).toBe(true);
     expect(componentRegistry.some((entry) => entry.tagName === "x-card")).toBe(false);
     expect(componentRegistry.some((entry) => entry.tagName === "x-badge")).toBe(true);
+    expect(goneComponentPath("x-card")).toBe("components/card.json");
   });
 
   test("a definition moved and rewritten at once is derived again at its new path", async () => {
@@ -211,6 +213,7 @@ describe("the component registry across snapshots and a late subscription", () =
       "x-card-next",
     );
     expect(componentRegistry.some((entry) => entry.tagName === "x-badge")).toBe(true);
+    expect(goneComponentPath("x-card")).toBe("components/card.json");
   });
 
   test("a registry scanned before the subscription answered is keyed by its first snapshot", async () => {

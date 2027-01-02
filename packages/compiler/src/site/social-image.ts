@@ -26,6 +26,7 @@ import { extname } from "node:path";
 import { getImageMetadata, variantUrl } from "./image-optimizer.ts";
 import { resolveCfMeta, resolveImagePath, resolveManifest } from "./image-transform.ts";
 import { isNonNullObject, isString } from "@jxsuite/schema/guards";
+import { siteBasePath, withBase } from "@jxsuite/schema/asset-paths";
 
 import type { AssetMount } from "@jxsuite/schema/asset-paths";
 import type { JxHeadEntry } from "@jxsuite/schema/types";
@@ -332,6 +333,34 @@ const withContent = (entry: JxHeadEntry, content: string): JxHeadEntry => ({
   ...entry,
   attributes: { ...entry.attributes, content },
 });
+
+/**
+ * Social images still written site-absolute, as addresses a crawler can fetch: it reads the tag
+ * away from the page, so `/media/hero.jpg` names nothing to it. Without a project `url` there is no
+ * origin to name, and the head is returned as it is.
+ *
+ * @param {JxHeadEntry[]} head
+ * @param {string | undefined} siteUrl - The project's `url`, folder included
+ * @returns {JxHeadEntry[]}
+ */
+export function withAbsoluteImages(head: JxHeadEntry[], siteUrl: string | undefined) {
+  if (!siteUrl) {
+    return head;
+  }
+  const { origin } = new URL(siteUrl);
+  const base = siteBasePath(siteUrl);
+  return head.map((entry) => {
+    const key = metaKey(entry);
+    const content = entry.attributes?.content;
+    return isString(key) &&
+      IMAGE_METAS.has(key) &&
+      isString(content) &&
+      content.startsWith("/") &&
+      !content.startsWith("//")
+      ? withContent(entry, `${origin}${withBase(base, content)}`)
+      : entry;
+  });
+}
 
 /**
  * The head as crawlers should read it: each local social image that needs it replaced by a resized

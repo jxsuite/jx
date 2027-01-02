@@ -148,6 +148,8 @@ A link preview is drawn before the image arrives, so `og:image:width` and `og:im
 <meta content="630" property="og:image:height" />
 ```
 
+When your project sets `url`, the build writes a site-absolute image such as `/og/default.png` as the full address (`https://example.com/og/default.png`) in `og:image` and `twitter:image`, because a link preview reads the tag away from your page.
+
 The image counts when its content is a site-absolute path such as `/og/default.png`, or an absolute URL that starts with your project's `url`, and the file sits in `public/` or an [asset mount](/docs/extending/extensions/capabilities). A remote image, a `data:` URI, a missing file and a format whose header cannot be read (an SVG, say) get no size, because a wrong size is worse than none. PNG, JPEG, WebP, TIFF, BMP and GIF are read. If your head already has `og:image:width` or `og:image:height`, at any level, the build leaves it exactly as you wrote it, unless it resizes the image (below).
 
 ### Large social images are resized

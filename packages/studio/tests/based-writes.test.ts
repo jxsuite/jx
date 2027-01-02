@@ -138,10 +138,10 @@ async function editedTab(path: string, text: string): Promise<Tab> {
 }
 
 /** Answer the conflict question with one of its three buttons. */
-async function answer(button: DialogButton) {
+async function answer(button: DialogButton, headline = "a.json Changed on Disk") {
   await flush();
   const dialog = topDialog();
-  expect(dialog?.getAttribute("headline")).toBe("a.json Changed on Disk");
+  expect(dialog?.getAttribute("headline")).toBe(headline);
   pressDialog(button);
 }
 
@@ -227,6 +227,34 @@ describe("saves against the tab's base (project-state.md §5, §6.1)", () => {
     expect(open.doc.buffer.baseHash).toBe(await contentHash('{"tagName":"section"}'));
   });
 
+  test("Take Disk Copy of a file that is gone closes its tab", async () => {
+    const served = await serve([]);
+    const tab = await editedTab("a.json", '{"tagName":"div"}');
+    served.writeAnswers.push({
+      conflict: { diskHash: null, docId: null, path: "a.json" },
+      ok: false,
+    });
+    const saving = saveWithBase(tab, "a.json", '{"tagName":"p"}');
+    await answer("secondary", "a.json Was Removed");
+    expect(await saving).toBe(false);
+    expect(served.writes).toHaveLength(1);
+    expect(workspace.tabs.has("a.json")).toBe(false);
+  });
+
+  test("a removed file's question offers no copy on disk, and Keep Mine writes it again", async () => {
+    const served = await serve([]);
+    const tab = await editedTab("a.json", '{"tagName":"div"}');
+    noteDiskHash([tab], "a.json", null, { rev: 3 });
+    const saving = saveWithBase(tab, "a.json", '{"tagName":"p"}');
+    await flush();
+    const text = topDialog()?.textContent;
+    expect(text).toContain("a.json is no longer on disk. Keep Mine writes it again");
+    expect(text).toContain("Take Disk Copy discards your edits and closes the tab");
+    await answer("confirm", "a.json Was Removed");
+    expect(await saving).toBe(true);
+    expect(served.writes.map((write) => write.baseHash)).toEqual([null]);
+  });
+
   test("Compare writes nothing and compares the copy on disk with the unsaved version", async () => {
     const served = await serve([], { "a.json": '{"tagName":"section"}' });
     const tab = await editedTab("a.json", '{"tagName":"div"}');
@@ -258,7 +286,7 @@ describe("saves against the tab's base (project-state.md §5, §6.1)", () => {
       ok: false,
     });
     const saving = saveWithBase(tab, "a.json", '{"tagName":"p"}');
-    await answer("cancel");
+    await answer("cancel", "a.json Was Removed");
     expect(await saving).toBe(false);
     expect(shell.git.diffState?.originalContent).toBe("");
   });

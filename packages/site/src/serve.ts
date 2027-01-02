@@ -18,7 +18,13 @@ import { isJsonObject } from "@jxsuite/schema/guards";
 import { isJxnPath, parseJxn } from "@jxsuite/schema/jxn";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { candidatePaths, contentTypeFor, normalizeRequestPath } from "./paths.ts";
-import { ComposeError, composeRoute, readProjectConfig, routeTable } from "./compose.ts";
+import {
+  ComposeError,
+  composeRoute,
+  readProjectConfig,
+  registerUsedComponents,
+  routeTable,
+} from "./compose.ts";
 import type { PageRoute, SiteIO } from "./compose.ts";
 import { bakeComposedState } from "./bake-state.ts";
 import type { EntryResolver } from "./bake-state.ts";
@@ -255,6 +261,8 @@ async function composeSafely(
   }
   if (options.resolveEntry) {
     const failures = await bakeComposedState(page, options.resolveEntry);
+    /* A baked content entry brings the elements its body names. */
+    await registerUsedComponents(io, page.doc);
     if (failures.length > 0) {
       return new Response(problemShell(failures.join(" ")), {
         headers: siteHeaders("text/html; charset=utf-8"),

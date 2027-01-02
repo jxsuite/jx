@@ -9,7 +9,7 @@
  */
 
 import { basename, dirname, extname, relative, resolve } from "node:path";
-import { stat, writeFile } from "node:fs/promises";
+import { readdir, stat, writeFile } from "node:fs/promises";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { isUnder } from "./paths.ts";
@@ -142,6 +142,8 @@ export interface PlanRenameOptions {
   documents: Iterable<string> | AsyncIterable<string>;
   /** Read and parse one candidate. */
   load: (abs: string) => Promise<LoadedDoc>;
+  /** For a renamed directory, the files in it, relative to it. */
+  folderFiles?: readonly string[];
 }
 
 /**
@@ -201,6 +203,7 @@ export async function planRename(opts: PlanRenameOptions): Promise<RenamePlan> {
         mounts: opts.mounts,
         newAbs: absTo,
         oldAbs: absFrom,
+        folderFiles: opts.folderFiles ?? [],
         root,
       });
       const tagCount = tagRename ? rewriteTagName(doc, tagRename.from, tagRename.to).count : 0;
@@ -275,10 +278,13 @@ async function rewriteReferences(opts: ApplyRenameOptions): Promise<RenameReport
     }
   }
 
+  const moved = isDir ? await readdir(absTo, { recursive: true }) : [];
+  const folderFiles = moved.map((file) => fwd(file));
   const plan = await planRename({
     absFrom,
     absTo,
     documents: documents(),
+    folderFiles,
     load: (fp) => loadDoc(fp, opts.registry),
     mounts,
     phase: "after",

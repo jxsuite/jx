@@ -87,7 +87,7 @@ co-faq {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Do I need prior coding experience?" onclick=(ref)"#/state/toggle0" {
+        button aria-expanded="${state.open === 0}" type=button aria-label="Do I need prior coding experience?" onclick=(ref)"#/state/toggle0" {
             style {
                 width "100%"
                 display flex
@@ -139,7 +139,7 @@ co-faq {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="How much time should I plan to commit?" onclick=(ref)"#/state/toggle1" {
+        button aria-expanded="${state.open === 1}" type=button aria-label="How much time should I plan to commit?" onclick=(ref)"#/state/toggle1" {
             style {
                 width "100%"
                 display flex
@@ -191,7 +191,7 @@ co-faq {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Is the program online or in person?" onclick=(ref)"#/state/toggle2" {
+        button aria-expanded="${state.open === 2}" type=button aria-label="Is the program online or in person?" onclick=(ref)"#/state/toggle2" {
             style {
                 width "100%"
                 display flex
@@ -243,7 +243,7 @@ co-faq {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="Will I get help when I'm stuck?" onclick=(ref)"#/state/toggle3" {
+        button aria-expanded="${state.open === 3}" type=button aria-label="Will I get help when I'm stuck?" onclick=(ref)"#/state/toggle3" {
             style {
                 width "100%"
                 display flex
@@ -295,7 +295,7 @@ co-faq {
     }
     div {
         style borderBottom="1px solid var(--color-border)"
-        button type=button aria-label="What will I have to show at the end?" onclick=(ref)"#/state/toggle4" {
+        button aria-expanded="${state.open === 4}" type=button aria-label="What will I have to show at the end?" onclick=(ref)"#/state/toggle4" {
             style {
                 width "100%"
                 display flex

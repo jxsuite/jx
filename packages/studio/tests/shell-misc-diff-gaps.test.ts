@@ -461,6 +461,7 @@ describe("the bootstrap's saveDocument hook", () => {
       handOverCanvasStage: mock(() => {}),
       initCanvasRender: mock(() => {}),
       redefineElementOnCanvases: mock(() => 0),
+      replaceCanvasRealms: mock(() => Promise.resolve()),
       registerSelectionSetCommand: mock(() => {}),
       renderCanvas: mock(() => {}),
       renderOverlays: mock(() => {}),

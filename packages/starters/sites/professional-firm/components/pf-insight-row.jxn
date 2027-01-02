@@ -32,7 +32,7 @@ pf-insight-row {
                 fontWeight "600"
                 fontSize "clamp(1.1rem, 2.2vw, 1.5rem)"
                 lineHeight "1.1"
-                color "var(--color-accent)"
+                color "var(--color-accent-deep)"
                 fontVariantNumeric tabular-nums
             }
         }
@@ -103,7 +103,7 @@ pf-insight-row {
                     fontWeight "600"
                     textTransform uppercase
                     letterSpacing "0.12em"
-                    color "var(--color-accent)"
+                    color "var(--color-accent-deep)"
                 }
             }
         }

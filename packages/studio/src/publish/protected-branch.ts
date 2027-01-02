@@ -86,6 +86,11 @@ export function clearRefusedPush(): void {
   clearProblems((record) => record.key === key);
 }
 
+/** A branch name as typed: git refuses a space, and a person naming a branch types words. */
+export function typedBranchName(typed: string): string {
+  return typed.trim().replaceAll(/\s+/gu, "-");
+}
+
 /**
  * The branch a review is sent from: `studio/` and the summary as a slug, cut short enough to read
  * in a branch picker. A summary with nothing sluggable in it still names a branch.
@@ -179,7 +184,7 @@ export async function offerBranchForRefusedPush(
     shell.git.error = refusalSentence(where);
     return false;
   }
-  const head = name.trim();
+  const head = typedBranchName(name);
   shell.git.loading = true;
   shell.git.error = null;
   try {

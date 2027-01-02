@@ -77,6 +77,15 @@ export function resolvePreviewFile(distDir: string, pathname: string): string | 
   return isRoute && existsSync(flat) ? flat : null;
 }
 
+/** The path a request names, or null when its percent-encoding does not decode. */
+function decodePathname(pathname: string): string | null {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Where to send a directory index asked for without its trailing slash, or null. A page's relative
  * URLs (its `./app.js`) resolve beside it only under the slash. The answer is relative, so a base
@@ -132,7 +141,13 @@ export function startPreviewServer(distDir: string, port: number, projectRoot?: 
   const formats = projectRoot === undefined ? Promise.resolve(null) : previewFormats(projectRoot);
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    const filePath = resolvePreviewFile(dist, decodeURIComponent(url.pathname));
+    const pathname = decodePathname(url.pathname);
+    if (pathname === null) {
+      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Bad request");
+      return;
+    }
+    const filePath = resolvePreviewFile(dist, pathname);
 
     const location = filePath && directoryRedirect(url, filePath);
     if (location) {
@@ -160,6 +175,20 @@ export function startPreviewServer(distDir: string, port: number, projectRoot?: 
     }
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Not found");
+  });
+  if (port > 65_535) {
+    console.error(`${port} is not a port number. Pick one from 0 to 65535 with --port.`);
+    // A CLI message and no stack: `jx preview` has nothing to do without a port.
+    // oxlint-disable-next-line unicorn/no-process-exit
+    process.exit(1);
+  }
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    console.error(
+      error.code === "EADDRINUSE"
+        ? `Port ${port} is already in use, so the preview did not start. Stop whatever is using it, or pick another with --port.`
+        : `The preview could not start: ${error.message}`,
+    );
+    process.exitCode = 1;
   });
   server.listen(port);
   return server;

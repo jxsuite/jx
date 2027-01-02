@@ -27,6 +27,7 @@ import {
 import type { AssetLane, AssetMount } from "@jxsuite/schema/asset-paths";
 import { STORE_URL_ROOT, encodeStorePath } from "@jxsuite/schema/asset-store";
 import { isString } from "@jxsuite/schema/guards";
+import { fileToRoute, isRoutedPageFile } from "@jxsuite/site/routes";
 import type { JsonValue } from "@jxsuite/schema/types";
 
 /**
@@ -116,7 +117,7 @@ export function classifyRef(value: JsonValue | undefined): RefClass {
 }
 
 /** The reference types (`refs.ts`) whose value a browser reads as a URL, so it may be encoded. */
-export const URL_REF_TYPES: ReadonlySet<string> = new Set(["attr", "url", "path"]);
+export const URL_REF_TYPES: ReadonlySet<string> = new Set(["attr", "href", "url", "path"]);
 
 /**
  * A relative path as the file system spells it. A URL reference is decoded; a binding, and a
@@ -332,6 +333,109 @@ export interface RemapCtx {
    * is the same as none, which leaves the `root` and `public/` lanes.
    */
   mounts?: readonly AssetMount[];
+  /** For a renamed directory, the files in it, relative to it: which addresses under it are pages. */
+  folderFiles?: readonly string[];
+}
+
+/** The extensions a page is written in. */
+const PAGE_FILE_RE = /\.(?:md|jxn|json)$/u;
+
+/** The address a page file is served at, `null` for anything that is not one fixed page. */
+function staticPageRoute(path: string): string | null {
+  if (!path.startsWith("pages/") || !PAGE_FILE_RE.test(path) || !isRoutedPageFile(path)) {
+    return null;
+  }
+  const { isDynamic, urlPattern } = fileToRoute(path);
+  return isDynamic ? null : urlPattern;
+}
+
+/**
+ * What a link's path adds to the address of the page, or folder of pages, at `target`: `""` for
+ * that address itself, `/more` for a page inside a folder, and `null` for a link that goes
+ * elsewhere.
+ *
+ * A link to a page is a URL and names no file, so no lane of the asset math can see it. The home
+ * page's `/` is never counted: it means "the home page", whichever file that is.
+ *
+ * @param core - The link's path, without its query or fragment
+ * @param target - A project-relative page file or folder under `pages/`
+ * @param folderFiles - The files in a folder `target`, relative to it; only an address one of them
+ *   serves counts, so a link to an asset or a feed under the same prefix is left alone
+ */
+export function pageLinkRest(
+  core: string,
+  target: string,
+  folderFiles: readonly string[] = [],
+): string | null {
+  if (!core.startsWith("/") || !target.startsWith("pages/")) {
+    return null;
+  }
+  const link = namedPath(core, true).replace(/(?<=.)\/+$/u, "");
+  const page = staticPageRoute(target);
+  if (page !== null) {
+    return page !== "/" && link === page ? "" : null;
+  }
+  if (PAGE_FILE_RE.test(target) || !isPageFolder(target)) {
+    return null;
+  }
+  const folder = target.slice("pages".length);
+  if (link !== folder && !link.startsWith(`${folder}/`)) {
+    return null;
+  }
+  const rest = link.slice(folder.length);
+  return folderFiles.some((file) => servesRest(file, rest)) ? rest : null;
+}
+
+/** Whether a folder under `pages/` is a fixed, routed stretch of an address. */
+function isPageFolder(path: string): boolean {
+  return path.startsWith("pages/") && !path.includes("[") && isRoutedPageFile(path);
+}
+
+/** Whether the page file at `file`, relative to its folder, answers that folder's `rest`. */
+function servesRest(file: string, rest: string): boolean {
+  if (!PAGE_FILE_RE.test(file) || !isRoutedPageFile(file)) {
+    return false;
+  }
+  const { urlPattern } = fileToRoute(file);
+  const pattern = urlPattern === "/" ? [] : urlPattern.slice(1).split("/");
+  const parts = rest === "" ? [] : rest.slice(1).split("/");
+  if (pattern.at(-1) === "*") {
+    pattern.pop();
+    parts.length = Math.min(parts.length, pattern.length);
+  }
+  return (
+    pattern.length === parts.length &&
+    pattern.every((segment, i) => segment.startsWith(":") || segment === parts[i])
+  );
+}
+
+/**
+ * A link to a page, after the rename moved that page: the new address, written with the authored
+ * trailing slash, or `null` when the link is not one the rename moved, or the file is no longer a
+ * page with an address of its own.
+ */
+export function rewritePageLink(core: string, ctx: RemapCtx): string | null {
+  const from = relativeChain(ctx.root, ctx.oldAbs);
+  const to = relativeChain(ctx.root, ctx.newAbs);
+  const rest = pageLinkRest(core, from, ctx.folderFiles);
+  if (rest === null || !to.startsWith("pages/")) {
+    return null;
+  }
+  let route: string | null = null;
+  if (PAGE_FILE_RE.test(to)) {
+    route = staticPageRoute(to);
+  } else if (isPageFolder(to)) {
+    route = to.slice("pages".length);
+  }
+  if (route === null) {
+    return null;
+  }
+  const slash = core.length > 1 && core.endsWith("/");
+  const moved = `${route}${rest}`;
+  const address = slash && !moved.endsWith("/") ? `${moved}/` : moved;
+  // Written as the author wrote it: a link that was percent-encoded stays so.
+  const out = namedPath(core, true) === core ? encodeRefPath(address) : encodeProjectPath(address);
+  return out === core ? null : out;
 }
 
 /**

@@ -761,6 +761,20 @@ describe("compileClient — $ref bindings and attributes", () => {
     expect(files[0]!.content).toContain("() => state.link");
   });
 
+  test("one whole expression on a reflected property binds the attribute, which can be removed", () => {
+    const doc = {
+      children: [
+        { tagName: "p", title: "${state.note}" },
+        { tagName: "p", title: "Note: ${state.note}" },
+      ],
+      state: { note: "" },
+      tagName: "div",
+    };
+    const { html } = compileClient(doc, { title: "Test" });
+    expect(html).toContain(':attr.title="_t0"');
+    expect(html).toContain(':title="_t1"');
+  });
+
   test("template attribute creates :attr binding", () => {
     const doc = {
       children: [
@@ -2527,5 +2541,31 @@ describe("compileClient: a lit template writes one style attribute", () => {
       expect(content).toMatch(/ style="--jx-s[^\n]*\}; \$\{__jxRow\(/);
       expect(content).not.toContain("__jxAttrText('style'");
     }
+  });
+});
+
+describe("a finished instance drawn into a lit region (compiler.md §4.4)", () => {
+  test("keeps its static stamp, except a shadow one, whose module has to draw it", () => {
+    const { files } = compileClient({
+      children: [
+        { $static: true, innerHTML: "<b>Apple</b>", tagName: "x-card" },
+        {
+          $static: true,
+          innerHTML: '<template shadowrootmode="open"><b>Pear</b></template>',
+          tagName: "x-shade",
+        },
+        {
+          $prototype: "Array",
+          items: { $ref: "#/state/rows" },
+          map: { tagName: "p", textContent: "row" },
+        },
+      ],
+      state: { rows: [1] },
+      tagName: "div",
+    });
+    const code = files.map((file) => file.content).join("\n");
+
+    expect(code).toContain("<x-card data-jx-static>");
+    expect(code).not.toContain("<x-shade data-jx-static>");
   });
 });

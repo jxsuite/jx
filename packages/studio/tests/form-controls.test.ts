@@ -7,14 +7,15 @@
  * - It is registered as a MOUNT, not as a template. `builder.mount(host, args)` is called once and
  *   every later paint of the form reaches it through `handle.update(args)` — which is what the
  *   engine does, and what {@link mountBuilder} imitates for a host of its own.
- * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a detached
- *   host gets `<jx-textfield>` tags with nothing inside them and every assertion about a control
- *   reads `null` — a failure that looks like a missing element rather than a missing connection.
+ * - The host is APPENDED TO THE DOCUMENT. A kit element renders in `connectedCallback`, so a
+ *   detached host gets `<jx-textfield>` tags with nothing inside them and every assertion about a
+ *   control reads `null` — a failure that looks like a missing element rather than a missing
+ *   connection.
  * - Everything is addressed by `part` and by the field's `data-field` key. There is no
  *   `.schema-field-card` or `sp-picker` to find, and a card is never addressed by its position.
- * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit hears
- *   its own input's event and lets it bubble on, so writing the host's `value` property would be
- *   moving the control without telling it.
+ * - An edit is made on the NATIVE control inside the kit element, never on the element: the kit
+ *   hears its own input's event and lets it bubble on, so writing the host's `value` property would
+ *   be moving the control without telling it.
  *
  * The secret control is a document too (`src/surfaces/secret-field.json`), so the same four apply
  * to the second half of this file — with one addition it is the whole reason that control exists: a
@@ -316,6 +317,21 @@ describe("the field cards", () => {
 // ─── Adding a field ──────────────────────────────────────────────────────────
 
 describe("adding a field", () => {
+  test("a new reference points at the first content type, not at nothing", async () => {
+    const m = await mountBuilder(
+      { properties: {}, required: [], type: "object" },
+      { ctx: contentTypesCtx },
+    );
+    pointer(part(m.host, "add-open"), "click");
+    await m.settle();
+    setAndFire(part(m.host, "add-name"), "Author", "input");
+    setAndFire(part(m.host, "add-type"), "reference");
+    await m.settle();
+    pointer(part(m.host, "add-confirm"), "click");
+    await m.settle();
+    expect(schemaOf(m).properties.author).toEqual({ $ref: "#/content/page" });
+  });
+
   test("the add form commits a camelCased, formatted, required field and closes", async () => {
     const m = await mountBuilder({ properties: {}, required: [], type: "object" });
     expect(m.host.querySelector('[part="add-form"]')).toBeNull();
@@ -481,6 +497,110 @@ describe("editing a field", () => {
   });
 });
 
+// ─── Order, and fields that entries hold values for ──────────────────────────
+
+describe("the order of fields", () => {
+  test("a field is left as it was when the entries cannot be checked", async () => {
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: async () => {
+        throw new Error("no disk");
+      },
+    };
+    const m = await mountBuilder({ properties: { a: { type: "string" } } }, { ctx });
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    await m.settle();
+    expect(m.patches).toEqual([]);
+    expect(shows(fieldPart(m, "a", "field-name"))).toBe("a");
+  });
+
+  const three = () => ({
+    properties: {
+      a: { type: "string" },
+      b: { properties: { x: { type: "string" }, y: { type: "string" } }, type: "object" },
+      c: { type: "string" },
+    },
+    required: ["c"],
+    type: "object",
+  });
+
+  test("a move past an end, and a rename of a field gone meanwhile, write nothing", async () => {
+    const answers: ((go: boolean) => void)[] = [];
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    };
+    const m = await mountBuilder(three(), { ctx });
+    // The button is disabled, so this is the event reaching the action all the same.
+    pointer(fieldPart(m, "a", "field-up"), "click");
+    await m.settle();
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    setAndFire(nestedPart(m, "b", "x", "field-name"), "ex");
+    await m.settle();
+    m.handle.update({
+      ctx,
+      key: "schema",
+      onChange: (next) => {
+        m.patches.push(next);
+      },
+      schema: { format: "json-schema", type: "object" },
+      value: { properties: { b: { properties: {}, type: "object" } }, type: "object" },
+    });
+    for (const answer of answers) {
+      answer(true);
+    }
+    await m.settle();
+    expect(answers).toHaveLength(2);
+    expect(m.patches).toEqual([]);
+  });
+
+  test("the arrows move a field and a sub-field, and stop at the ends", async () => {
+    const m = await mountBuilder(three());
+    pointer(part(fieldPart(m, "c", "field-up"), "control"), "click");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["a", "c", "b"]);
+    pointer(part(fieldPart(m, "a", "field-down"), "control"), "click");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["c", "a", "b"]);
+    pointer(part(nestedPart(m, "b", "y", "field-up"), "control"), "click");
+    await m.settle();
+    const { properties: subFields } = objectSchema(schemaOf(m).properties.b);
+    expect(Object.keys(subFields)).toEqual(["y", "x"]);
+    expect(part(fieldPart(m, "c", "field-up"), "control").hasAttribute("disabled")).toBe(true);
+    expect(part(fieldPart(m, "b", "field-down"), "control").hasAttribute("disabled")).toBe(true);
+    expect(schemaOf(m).required).toEqual(["c"]);
+  });
+
+  test("a rename or delete the person turns down leaves the schema alone", async () => {
+    const asked: [string[], string | null][] = [];
+    let answer = false;
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: async (path, to) => {
+        asked.push([path, to]);
+        return answer;
+      },
+    };
+    const m = await mountBuilder(three(), { ctx });
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    pointer(part(nestedPart(m, "b", "x", "field-delete"), "control"), "click");
+    await m.settle();
+    expect(m.patches).toEqual([]);
+    answer = true;
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    await m.settle();
+    expect(fieldKeys(m)).toEqual(["title", "b", "c"]);
+    expect(asked).toEqual([
+      [["a"], "title"],
+      [["b", "x"], null],
+      [["a"], "title"],
+    ]);
+  });
+});
+
 // ─── References ──────────────────────────────────────────────────────────────
 
 describe("reference fields", () => {
@@ -497,14 +617,14 @@ describe("reference fields", () => {
     expect(schemaOf(m).properties.related).toEqual({ $ref: "#/content/post" });
   });
 
-  test("choosing the reference type from a plain field writes the empty pointer", async () => {
+  test("choosing the reference type from a plain field points it at the first content type", async () => {
     const m = await mountBuilder(
       { properties: { summary: { type: "string" } }, required: [], type: "object" },
       { ctx: contentTypesCtx },
     );
     setAndFire(fieldPart(m, "summary", "field-type"), "reference");
     await m.settle();
-    expect(schemaOf(m).properties.summary).toEqual({ $ref: "#/content/" });
+    expect(schemaOf(m).properties.summary).toEqual({ $ref: "#/content/page" });
     expect(card(m, "summary").querySelector('[part="ref-target"]')).not.toBeNull();
   });
 

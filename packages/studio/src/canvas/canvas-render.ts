@@ -150,6 +150,8 @@ import {
   postOpenSlash,
   postRedefineElementToLiveHosts,
   postStyleUpdateToStylebookHosts,
+  flushCanvasEdits,
+  releaseAllCanvasHosts,
   releaseCanvasHosts,
 } from "./iframe-host";
 import { findEnclosingRepeater } from "../editor/repeater-scope";
@@ -1057,6 +1059,18 @@ export function redefineElementOnCanvases(doc: JxMutableNode, base: string): num
 }
 
 /**
+ * Draw every pane in a fresh frame, committing any text still being typed first. For a component
+ * that no longer exists: a redefinition cannot take a tag away, only a new realm can.
+ */
+export async function replaceCanvasRealms(): Promise<void> {
+  await Promise.all(workspace.panes.map((pane) => flushCanvasEdits(pane.activeTabId)));
+  releaseAllCanvasHosts();
+  for (const pane of workspace.panes) {
+    renderCanvas(pane.id);
+  }
+}
+
+/**
  * Say, on this stage, why a derived pane has nothing to draw.
  *
  * **`derived.reason` had a writer, a render-input tracker and no reader at all.** It is written by
@@ -1616,9 +1630,9 @@ function renderCanvasImpl(surface: CanvasSurface) {
        decided rather than the opener: a comparison reaches this branch from three doors (the panel,
        a Diff lens, the Editor axis) and only this one sees every arrival. Forcing it here also
        leaves `diffView` alone, so a document opened after a `.css` still comes up Visual. */
-    const renderable = canRenderComparison(
-      gitDiffState.filePath,
-      gitDiffState.currentContent || gitDiffState.originalContent,
+    // Both sides have to be drawable: a blank board beside a drawn one compares nothing.
+    const renderable = [gitDiffState.originalContent, gitDiffState.currentContent].every((text) =>
+      canRenderComparison(gitDiffState.filePath, text),
     );
     // Stored before either half draws, so the Compare bar offers a switch exactly when there is one.
     setDiffRenderable(surface.paneId, renderable);

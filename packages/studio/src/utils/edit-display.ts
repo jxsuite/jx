@@ -211,7 +211,7 @@ export function refAccessor(ref: string): string | null {
 export const SAMPLE_ROW_KEY = "$__sample";
 
 /** A template that reads the repeater row (`item`, `index`, `$map`). */
-const ROW_BINDING_RE = /(?<![\w$.])(?:item|index|\$map)\b/u;
+export const ROW_BINDING_RE = /(?<![\w$.])(?:item|index|\$map)\b/u;
 
 /**
  * The comment an attribute binding carries once {@link templateRowAttribute} has guarded it. A page
@@ -760,7 +760,8 @@ export function unescapeTemplateText(text: string): string | null {
  * makes the chip's one whole `${…}` yield a string.
  */
 function interpolated(expr: string): string {
-  return `\${\`\${${expr}}\`}`;
+  // No value is no text, so the chip is empty and drawn as its name, never "undefined" or "null".
+  return `\${((v) => (v == null ? "" : \`\${v}\`))((${expr}))}`;
 }
 
 /**

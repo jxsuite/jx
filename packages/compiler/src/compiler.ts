@@ -97,6 +97,8 @@ export interface CompileOptions {
    * site build supplies it so a lowered external `$switch` case loads its module on first use.
    */
   caseModules?: ReadonlyMap<string, string>;
+  /** A page with nothing for its module to do gets none (compiler.md §2.1). The site build sets it. */
+  dropInertModule?: boolean;
 }
 
 /** The page-target options {@link compile} forwards only when its caller set them. */
@@ -242,6 +244,9 @@ export async function compile(sourcePath: string | JxDocument, opts: CompileOpti
   }
   if (opts.runtimeImports !== undefined) {
     clientOptions.runtimeImports = opts.runtimeImports;
+  }
+  if (opts.dropInertModule !== undefined) {
+    clientOptions.dropInertModule = opts.dropInertModule;
   }
   if (opts.caseModules !== undefined) {
     clientOptions.caseModules = opts.caseModules;

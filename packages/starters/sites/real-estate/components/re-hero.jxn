@@ -213,7 +213,6 @@ re-hero {
                     style {
                         flex "1"
                         border none
-                        outline none
                         padding "0.8rem 0"
                         fontSize "0.98rem"
                         fontFamily inherit

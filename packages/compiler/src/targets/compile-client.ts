@@ -210,6 +210,11 @@ export interface CompileClientOptions {
    * (spec.md §14.1). Only a site build has any.
    */
   caseModules?: ReadonlyMap<string, string>;
+  /**
+   * Write no module for a page with nothing for one to do (compiler.md §2.1). The site build sets
+   * it.
+   */
+  dropInertModule?: boolean;
 }
 
 /**
@@ -485,6 +490,16 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
     { builtInHelpers, needsRequestUrl },
   );
 
+  /* With nothing to bind, handle, run or import, the module would only declare state that nothing
+     reads (a computed is lazy), and loading it would cost the reactivity runtime for no change to
+     the page (compiler.md §2.1). */
+  const inert =
+    opts.dropInertModule === true &&
+    [bindEntries, onEntries, initBlocks, serverCalls, clientClasses.entries].every(
+      (list) => list.length === 0,
+    ) &&
+    srcImports.eager.size + srcImports.lazy.size === 0;
+
   // The page's import map: lit-html always, since compiled custom elements need it.
   const importMap = pageImportMap({
     litHtmlSrc,
@@ -507,14 +522,14 @@ function compileClientDocument(raw: JxDocument, opts: CompileClientOptions) {
   <title>${escapeHtml(title)}</title>
   ${prePaint}${importMap}
   ${styleBlock}
-  <script type="module" src="${moduleSrc}"></script>
+  ${inert ? "" : `<script type="module" src="${moduleSrc}"></script>`}
 </head>
 <body>
   ${bodyContent}
 </body>
 </html>`;
 
-  return { files: [{ content: moduleContent, path: modulePath }], html };
+  return { files: inert ? [] : [{ content: moduleContent, path: modulePath }], html };
 }
 
 // ─── HTML tree walker ─────────────────────────────────────────────────────────
@@ -546,7 +561,8 @@ function buildClientNode(
     const key = `_t${counter.t}`;
     counter.t += 1;
     counter.textParts = true;
-    bindings.set(key, `() => \`${def}\``);
+    // One whole expression keeps its type, so a value that is not there writes nothing.
+    bindings.set(key, `() => ${textValueSource(def)}`);
     const value = resolveStaticValue(def, context.scope);
     const text = value == null ? "" : escapeHtml(String(value));
     return `<!--jx-text:${key}-->${text}<!--/jx-text-->`;
@@ -590,6 +606,16 @@ function buildClientNode(
   );
 }
 
+/**
+ * The text a bound template writes. One whole expression with no value writes nothing, as it does
+ * on the canvas, and not the words "null" or "undefined".
+ */
+function textValueSource(template: string): string {
+  return isSingleExpression(template)
+    ? `String(${templateValueSource(template)} ?? "")`
+    : templateValueSource(template);
+}
+
 /** {@link buildClientNode} for an element with a literal tag, its own context already made. */
 function buildClientElement(
   def: JxMutableNode,
@@ -618,7 +644,7 @@ function buildClientElement(
       const key = `_t${counter.t}`;
       counter.t += 1;
       bindAttrs.push(`:text-content="${key}"`);
-      bindings.set(key, `() => \`${tc}\``);
+      bindings.set(key, `() => ${textValueSource(tc)}`);
       needsBind = true;
     }
   }
@@ -765,7 +791,14 @@ function buildClientElement(
     } else if (isTemplateString(val)) {
       const key = `_t${counter.t}`;
       counter.t += 1;
-      bindAttrs.push(`:${camelToKebab(prop)}="${key}"`);
+      const bound = boundPropertyForm(def, prop);
+      /* A reflected property set to `null` would read "null", so one whole expression binds its
+         attribute, which the writer removes. Any other template is always text. */
+      bindAttrs.push(
+        bound.form === "attribute" && isSingleExpression(val)
+          ? `:attr.${bound.name}="${key}"`
+          : `:${camelToKebab(prop)}="${key}"`,
+      );
       // One whole expression keeps its type, so `hidden` is written a boolean and not "false".
       bindings.set(key, `() => ${templateValueSource(val)}`);
       needsBind = true;
@@ -1178,6 +1211,13 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
     } else {
       attrs += ` .${key}="\${${JSON.stringify(val)}}"`;
     }
+  }
+
+  /* A finished instance drawn into a lit region carries the stamp it has in the page, or the module
+     the region's tag loads would draw it again from its state defaults (compiler.md §4.4). Not a
+     shadow one: a cloned `<template shadowrootmode>` never becomes a root, so its module draws it. */
+  if (def.$static && !String(def.innerHTML).startsWith("<template shadowrootmode")) {
+    attrs += " data-jx-static";
   }
 
   /* A row can hold a component instance, whose children its slots redistribute; a child part

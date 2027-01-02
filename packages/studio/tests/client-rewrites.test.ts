@@ -105,6 +105,20 @@ describe("planClientRewrites", () => {
     });
   });
 
+  test("a link to a folder's index page is found by the folder's name and rewritten", async () => {
+    const store = storeOf([
+      { indexed: true, path: "pages/blog/index.md" },
+      { indexed: false, path: "content/post.md" },
+    ]);
+    const post = JSON.stringify({ attributes: { href: "/blog" }, tagName: "a" });
+    const planned = await planClientRewrites(
+      "pages/blog/index.md",
+      "pages/news/index.md",
+      deps(store, { "content/post.md": post }),
+    );
+    expect(planned?.rewrites[0]?.changes).toEqual([{ from: "/blog", to: "/news" }]);
+  });
+
   test("a document inside the moved folder is rewritten from its new place", async () => {
     const store = storeOf([
       { indexed: false, path: "content/post.md" },

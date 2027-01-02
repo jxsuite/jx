@@ -47,7 +47,7 @@ hs-hero {
                     alignItems center
                     gap "0.55rem"
                     padding "0.35rem 0.85rem 0.35rem 0.7rem"
-                    backgroundColor "var(--color-primary)"
+                    backgroundColor "var(--color-primary-text)"
                     color "var(--color-text-white)"
                     fontFamily "var(--font-heading)"
                     textTransform uppercase
@@ -141,7 +141,7 @@ hs-hero {
                 a href="${state.ctaHref}" "${state.cta}" {
                     style {
                         display inline-block
-                        backgroundColor "var(--color-primary)"
+                        backgroundColor "var(--color-primary-text)"
                         color "var(--color-text-white)"
                         padding "0.95rem 2.1rem"
                         borderRadius "var(--radius-sm)"
@@ -275,7 +275,7 @@ hs-hero {
                     style {
                         width "100%"
                         boxSizing border-box
-                        backgroundColor "var(--color-primary)"
+                        backgroundColor "var(--color-primary-text)"
                         color "var(--color-text-white)"
                         padding "0.85rem 1.5rem"
                         border none

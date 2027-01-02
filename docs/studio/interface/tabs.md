@@ -91,13 +91,13 @@ Saving writes the file in place, in your project folder, as plain Markdown, JSON
 
 Another program, a script or a git checkout can change a file you have open. In the desktop app, on the dev server and in Jx Cloud, Studio notices, and a change made while Studio was disconnected (the machine slept, or the server restarted) arrives as soon as it reconnects:
 
-- A document with no unsaved changes shows the new version.
+- A document with no unsaved changes shows the new version. If the file is gone, its tab closes and Studio says why.
 - A document with unsaved changes keeps them, and [Problems](/docs/studio/interface/problems-and-progress) says the file changed on disk.
 
 Saving such a document asks first, before anything is written, and the question has three answers:
 
 - **Keep Mine** replaces the copy on disk with your version.
-- **Take Disk Copy** throws your edits away and shows the file as it is on disk.
+- **Take Disk Copy** throws your edits away and shows the file as it is on disk. Where the file has been removed, the question says so, and taking the disk copy closes the tab.
 - **Compare** saves nothing and shows the document as a comparison: the copy **On Disk** beside **Your Unsaved Version**, so you can see what differs before you decide. A file with nothing to draw, such as a collection entry stored as JSON, is compared as text. Your edits stay in the document, and saving again asks the same question. Closing the question does the same.
 
 A save that finds the file changed since you opened it asks the same question. A document you are [co-editing](/docs/studio/publish/collaboration#syncing-is-not-saving) asks it too, about the session's shared edits. The notice in Problems goes away once you save, take the disk copy, close the document, or the file on disk goes back to what you opened.

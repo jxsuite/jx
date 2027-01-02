@@ -1,6 +1,7 @@
 import { installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { answerSubscribe, createMemoryEventLog } from "@jxsuite/protocol/project-state";
+import type { JxMutableNode } from "@jxsuite/schema/types";
 import type {
   IndexedFile,
   ProjectEvent,
@@ -19,6 +20,8 @@ const {
 } = await import("../src/files/rename-operation");
 const { setProjectState } = await import("../src/state");
 const { commitRename } = await import("../src/files/files");
+const { getRecentFiles, trackRecentFile } = await import("../src/recent-projects");
+const { requireProjectState } = await import("../src/store");
 const { startProjectStateSync, stopProjectStateSync } =
   await import("../src/project-state/subscription");
 const { openTab, workspace } = await import("../src/workspace/workspace");
@@ -458,9 +461,36 @@ describe("a rename as one operation", () => {
       "keep.txt",
     ]);
   });
+
+  test("a renamed page's address is replaced only where a link is held", () => {
+    const tab = resetWorkspaceWithTab(
+      {
+        children: [{ attributes: { href: "/about" }, tagName: "a" }],
+        state: { ctaHref: { default: "/about" }, slug: { default: "/about" } },
+        tagName: "main",
+        title: "/about",
+      },
+      { documentPath: "pages/menu.json", id: "pages/menu.json" },
+    );
+    applyBufferRewrite(tab, {
+      bufferRev: tab.doc.buffer.bufferRev,
+      changes: [{ from: "/about", link: true, to: "/story" }],
+      path: "pages/menu.json",
+    });
+    const { children, state, title } = tab.doc.document;
+    // SAFETY: the document above sets `children` to one element.
+    expect((children as JxMutableNode[])[0]?.attributes?.href).toBe("/story");
+    expect(state?.ctaHref).toEqual({ default: "/story" });
+    expect(state?.slug).toEqual({ default: "/about" });
+    expect(title).toBe("/about");
+  });
 });
 
+const projectRoot = () => requireProjectState().projectRoot;
+
 describe("commitRename", () => {
+  beforeEach(() => localStorage.clear());
+
   test("goes through the host when it serves one, and re-keys the tab", async () => {
     const served = await serve(() => ({ ...APPLIED, files: ["media/brand.png"] }));
     const { renameFile } = served.platform;
@@ -470,7 +500,9 @@ describe("commitRename", () => {
       return renameFile(from, to);
     };
     openTab({ document: { tagName: "img" }, documentPath: "media/logo.png", id: "media/logo.png" });
+    trackRecentFile({ name: "logo.png", path: "media/logo.png", root: projectRoot() });
     const report = await commitRename("media/logo.png", "media/brand.png");
+    expect(getRecentFiles().map((f) => f.path)).toEqual(["media/brand.png"]);
     expect(report.references?.filesChanged).toBe(1);
     expect(served.sent).toHaveLength(1);
     expect(legacy).toBe(0);
@@ -487,10 +519,13 @@ describe("commitRename", () => {
       unrestored: ["media/brand.png"],
     }));
     openTab({ document: { tagName: "img" }, documentPath: "media/logo.png", id: "media/logo.png" });
+    localStorage.clear();
+    trackRecentFile({ name: "logo.png", path: "media/logo.png", root: projectRoot() });
     const failure = await commitRename("media/logo.png", "media/brand.png").then(
       () => null,
       (error: Error) => error,
     );
+    expect(getRecentFiles().map((f) => f.path)).toEqual(["media/brand.png"]);
     expect(failure).toBeInstanceOf(RenameRefusedError);
     expect(workspace.tabs.has("media/brand.png")).toBe(true);
   });

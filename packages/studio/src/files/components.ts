@@ -103,6 +103,49 @@ let _generation = 0;
 /** The newest scan, which a superseded one waits on so its caller still sees a loaded registry. */
 let _newest: Promise<void> = Promise.resolve();
 
+/** Told when a rescan of the same project no longer finds a component tag it held. */
+let _onRemoved: (() => void) | null = null;
+let _scannedRoot: string | undefined;
+
+export function onComponentsRemoved(listener: (() => void) | null): void {
+  _onRemoved = listener;
+}
+
+/** The file each tag lost since the project opened was last defined in. */
+const _gone = new Map<string, string>();
+
+/** The tags of `before`, and where they were, as the registry holds them now. */
+function projectPaths(): Map<string, string> {
+  return new Map(
+    componentRegistry.flatMap((entry) =>
+      isProjectEntry(entry) ? [[entry.tagName, entry.path] as const] : [],
+    ),
+  );
+}
+
+/** Where a component that has since gone was defined, if this session saw it go. */
+export function goneComponentPath(tag: string): string | undefined {
+  return _gone.get(tag);
+}
+
+/** Tell the listener when any of `before` is no longer defined. */
+function noteRemovals(before: ReadonlyMap<string, string>): void {
+  const now = new Set(componentRegistry.map((entry) => entry.tagName));
+  let removed = false;
+  for (const tag of now) {
+    _gone.delete(tag);
+  }
+  for (const [tag, path] of before) {
+    if (!now.has(tag)) {
+      _gone.set(tag, path);
+      removed = true;
+    }
+  }
+  if (removed) {
+    _onRemoved?.();
+  }
+}
+
 /**
  * Scan the project's components into the registry.
  *
@@ -115,8 +158,9 @@ export function loadComponentRegistry(): Promise<void> {
   const generation = _generation;
   const scan = (async () => {
     let found: ComponentEntry[] | null = null;
+    const root = projectState?.projectRoot || undefined;
     try {
-      found = await getPlatform().discoverComponents(projectState?.projectRoot || undefined);
+      found = await getPlatform().discoverComponents(root);
     } catch {
       found = null;
     }
@@ -125,7 +169,14 @@ export function loadComponentRegistry(): Promise<void> {
       return;
     }
     if (found) {
+      // Another project's tags are not removals.
+      if (root !== _scannedRoot) {
+        _gone.clear();
+      }
+      const before = root === _scannedRoot ? projectPaths() : new Map<string, string>();
+      _scannedRoot = root;
       componentRegistry = found;
+      noteRemovals(before);
       entryKeys.clear();
       scannedUnkeyed.clear();
       unkeyedHeld.clear();
@@ -177,6 +228,15 @@ export function componentPathOf(tag: string): string | undefined {
  * @returns {boolean} Whether the registry changed, so a caller knows to repaint what reads it.
  */
 export function noteComponentSaved(path: string | null, doc: JxMutableNode): boolean {
+  const before = projectPaths();
+  const changed = applyComponentSaved(path, doc);
+  if (changed) {
+    noteRemovals(before);
+  }
+  return changed;
+}
+
+function applyComponentSaved(path: string | null, doc: JxMutableNode): boolean {
   if (!path) {
     return false;
   }
@@ -221,6 +281,7 @@ export function noteComponentSaved(path: string | null, doc: JxMutableNode): boo
  * Only meaningful while the store follows the host; a caller without a live subscription re-scans.
  */
 export async function refreshStaleComponents(): Promise<boolean> {
+  const before = projectPaths();
   let changed = false;
   /** The definitions whose bytes changed, at the paths they hold now. */
   const stale: string[] = [];
@@ -281,6 +342,7 @@ export async function refreshStaleComponents(): Promise<boolean> {
     }
   }
   const rederived = await Promise.all(stale.map((path) => rederive(path)));
+  noteRemovals(before);
   return changed || rederived.includes(true);
 }
 

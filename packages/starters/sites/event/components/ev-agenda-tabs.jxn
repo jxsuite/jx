@@ -21,7 +21,7 @@ ev-agenda-tabs {
             borderBottom "1px solid var(--color-border)"
             backgroundColor "var(--color-bg-elev2)"
         }
-        button "All tracks" {
+        button aria-pressed="${state.track === 'all'}" "All tracks" {
             (on)onclick {
                 $expression operator="=" target=(ref)"#/state/track" value=all
             }
@@ -39,7 +39,7 @@ ev-agenda-tabs {
                 boxShadow "${state.track === 'all' ? '0 8px 22px -8px var(--glow)' : 'none'}"
             }
         }
-        button "Main Stage" {
+        button aria-pressed="${state.track === 'main'}" "Main Stage" {
             (on)onclick {
                 $expression operator="=" target=(ref)"#/state/track" value=main
             }
@@ -57,7 +57,7 @@ ev-agenda-tabs {
                 boxShadow "${state.track === 'main' ? '0 8px 22px -8px var(--glow)' : 'none'}"
             }
         }
-        button Workshops {
+        button aria-pressed="${state.track === 'workshops'}" Workshops {
             (on)onclick {
                 $expression operator="=" target=(ref)"#/state/track" value=workshops
             }
@@ -75,7 +75,7 @@ ev-agenda-tabs {
                 boxShadow "${state.track === 'workshops' ? '0 8px 22px -8px var(--glow)' : 'none'}"
             }
         }
-        button Design {
+        button aria-pressed="${state.track === 'design'}" Design {
             (on)onclick {
                 $expression operator="=" target=(ref)"#/state/track" value=design
             }

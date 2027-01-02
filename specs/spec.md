@@ -798,7 +798,7 @@ Template strings in text node children are reactive:
 { "children": ["Welcome, ${state.name}!"] }
 ```
 
-A string member that is one whole `${…}` and resolves to an array stands for the nodes the array holds, which are spliced in where the string stood, every member of the array and in every tier: the site build's template pass replaces the string with them, and the interpreter draws them in its place and replaces only that range when the value changes. A value that is not an array leaves the member a text node.
+A string member that is one whole `${…}` and resolves to an array stands for the nodes the array holds, which are spliced in where the string stood, every member of the array and in every tier: the site build's template pass replaces the string with them, and the interpreter draws them in its place and replaces only that range when the value changes. A value that is not an array leaves the member a text node, and one whole `${…}` that is `null` or `undefined` leaves it empty.
 
 When all children are bare strings with no element siblings, prefer the simpler `textContent` representation instead.
 
@@ -1977,9 +1977,9 @@ One boundary separates the two sides. The interpreter asks rule 1 only within a 
 
 ### 16.10 Adopting a Prerendered Instance
 
-> **Status: Pending.** A prerendered instance is replaced when its element upgrades, in every tier; nothing adopts the nodes the build wrote. The compiled element clears its children and renders its own tree (`emitElementModule` in `packages/compiler/src/targets/compile-element.ts`), and the interpreter treats every existing child as slot content and clears the host (`packages/runtime/src/runtime.ts`).
+> **Status: Pending.** A prerendered instance is replaced when its element upgrades, in every tier; nothing adopts the nodes the build wrote. The one instance that is kept is a finished `data-jx-static` one, which has nothing to draw again ([compiler.md](./compiler.md) §4.4). The compiled element clears its children and renders its own tree (`emitElementModule` in `packages/compiler/src/targets/compile-element.ts`), and the interpreter treats every existing child as slot content and clears the host (`packages/runtime/src/runtime.ts`).
 
-A built page carries each live component instance as markup: the definition rendered with that instance's props, its repeaters' initial rows and the initial value of state a handler writes ([compiler.md](./compiler.md) §8.1). When the element's module loads, the element **replaces** that markup: it clears its children, or its shadow root, and renders its own tree, in one synchronous pass, so the browser does not paint between the two. The build keeps the two renders the same markup, which makes the prerender a first paint that does not move.
+A built page carries each live component instance as markup: the definition rendered with that instance's props, its repeaters' initial rows and the initial value of state a handler writes ([compiler.md](./compiler.md) §8.1). When the element's module loads, the element **replaces** that markup: it clears its children, or its shadow root, and renders its own tree, in one synchronous pass, so the browser does not paint between the two (a finished static instance is the exception, [compiler.md](./compiler.md) §4.4). The build keeps the two renders the same markup, which makes the prerender a first paint that does not move.
 
 It is not the same nodes. Whatever was done to a prerendered node before the upgrade is lost with it: focus, a value typed into a field, an inner scroll offset, a `<details>` the visitor toggled, media playback, a running transition, and an observer another script attached. A light-DOM instance recovers the children it was given from its brackets, not from the host's children (§8.5), so those nodes do survive.
 

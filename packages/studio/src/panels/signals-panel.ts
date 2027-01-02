@@ -1842,6 +1842,7 @@ function placeSchemaForm(
   const form = mountSchemaForm(formKey, { ...schema, properties }, def as JsonObject, {
     context: {
       fieldKeyPrefix: name,
+      recordKey: S.documentPath ?? "",
       params: dynamicRouteParams(S.documentPath),
       resolvePointer: resolveSignalsContextPointer,
       // A config value may point at any signal but this one — a def that reads itself is a cycle.

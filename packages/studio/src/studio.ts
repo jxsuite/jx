@@ -28,6 +28,7 @@ import {
   getEffectiveRenderLocale,
   invalidateLayoutCache,
   invalidateLayoutCacheFor,
+  isLayoutFile,
 } from "./site-context";
 import { documentBase } from "./canvas/canvas-origin";
 import { invalidatePageIndexFor } from "./canvas/page-index";
@@ -71,6 +72,7 @@ import {
   initCanvasRender,
   registerSelectionSetCommand,
   redefineElementOnCanvases,
+  replaceCanvasRealms,
   renderCanvas,
   renderOverlays,
   scheduleCanvasRender,
@@ -139,6 +141,7 @@ import {
   openFileInPane,
   openFileInTab,
   openLastSessionOrHome,
+  noteFileRemoved,
   reloadCleanTab,
   reloadFileInTab,
   setSessionWorkspaceShow,
@@ -206,7 +209,7 @@ import {
   registerSignalsCommands,
 } from "./panels/signals-panel";
 import { outlineCommands } from "./panels/outline-expansion";
-import { componentPathOf, noteComponentSaved } from "./files/components";
+import { componentPathOf, noteComponentSaved, onComponentsRemoved } from "./files/components";
 import { maybePromptJxsuiteUpdate } from "./packages/jxsuite-update";
 
 import webdata from "../data/webdata.json";
@@ -224,7 +227,7 @@ import { registerKit } from "./ui/kit";
 import "./ui/panel-resize.js";
 import { focusOpenedDocumentTab } from "./ui/keyboard-home";
 // Built-in schema-form controls (schema-builder, secret) register on import
-import "./ui/form-controls.js";
+import { invalidateReferenceEntries } from "./ui/form-controls.js";
 import { initLayers, isModalOpen, showAlertDialog } from "./ui/layers";
 import {
   focusActivePane,
@@ -1135,6 +1138,7 @@ function ensureFsSync() {
       }
       if (drops.entries) {
         invalidateEntrySummaries();
+        invalidateReferenceEntries();
         invalidateRepeaterSources();
       }
       /* The media listing is a walk of `public/` and every collection's `images/`, so only a batch
@@ -1154,13 +1158,27 @@ function ensureFsSync() {
       invalidateEntryPreview();
       /* A layout is read once and kept, so a layout or component changed on disk (git, another
          editor, an agent) must drop it, or the next canvas render frames the page with the copy
-         read before the change. Dropped only; the pane redraws on its own next render. */
+         read before the change. A change under layouts/ also redraws the panes: nothing else would,
+         and a renamed or deleted template stayed drawn around its pages. */
       invalidateLayoutCacheFor(paths);
+      if (paths?.some((path) => isLayoutFile(path))) {
+        /* A pane editing a template or a component is left alone: a full render ends the caret's
+           session, and saving either one puts the templates that depend on it in this batch. Only a
+           document a template frames is redrawn. */
+        for (const pane of workspace.panes) {
+          const open = pane.activeTabId ? workspace.tabs.get(pane.activeTabId) : undefined;
+          const path = open?.documentPath ?? "";
+          if (!isLayoutFile(path) && !path.startsWith("components/")) {
+            scheduleCanvasRender(pane.id);
+          }
+        }
+      }
       /* The page index reads each page's `$translationKey` once, so a page changed on disk is read
          again (`$page.alternates`, studio.md §4.1). */
       invalidatePageIndexFor(paths);
     },
     onContentChange: reloadCleanTab,
+    onFileRemoved: noteFileRemoved,
     // A component rewritten on disk reaches every canvas frame that defined it.
     onDocumentChange: (path) => {
       void liveComponents.changedOnDisk(path);
@@ -1530,6 +1548,7 @@ async function openProject(target: ProjectOpenTarget = "thisWindow"): Promise<Pr
  * screen), so neither can show the previous project's pages or media.
  */
 function resetProjectCaches(): void {
+  invalidateReferenceEntries();
   resetSitePanel();
   resetContentView();
   resetCollectionPages();
@@ -1891,6 +1910,10 @@ const liveComponents = createLiveComponentLane({
   redefineOnCanvases: redefineElementOnCanvases,
   repaint: renderLeftPanel,
   workspace,
+});
+/* A component that is gone cannot be redefined away, so the frames that defined it are replaced. */
+onComponentsRemoved(() => {
+  void replaceCanvasRealms();
 });
 /* The third is the component registry: a saved definition rewrites its own entry, so an instance's
    Component Settings and the Library read the props the file has now rather than the ones the scan

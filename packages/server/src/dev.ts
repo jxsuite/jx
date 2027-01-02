@@ -5,8 +5,8 @@
  *
  * For a site project (a project.json at the root), the entry builds the site up front, serves the
  * built pages from dist/ ahead of the static-source fallback, and rebuilds before each live-reload
- * broadcast so the browser always reloads into fresh output. Argument parsing and the middleware
- * factory are exported for tests; the server boot runs only when executed directly
+ * broadcast so the browser always reloads into fresh output. Argument parsing, the middleware
+ * factory and the startup are exported for tests; the server boots only when executed directly
  * (import.meta.main).
  *
  * @module @jxsuite/server/dev
@@ -14,6 +14,7 @@
 
 import { directoryRedirect, resolvePreviewFile } from "@jxsuite/compiler/preview-server";
 import { join, resolve } from "node:path";
+import { errorMessage } from "@jxsuite/schema/parse";
 import type { SiteServerEntry } from "@jxsuite/compiler/server-request";
 import type { JsonObject } from "@jxsuite/schema/types";
 import { projectDevEnv } from "./dev-vars.ts";
@@ -183,7 +184,7 @@ export async function startDev({ port, root }: DevArgs): Promise<DevServerHandle
   // What the last build collected, which the server-function route answers from.
   let serverEntries: readonly SiteServerEntry[] = [];
   const rebuild = () => {
-    building = building.then(async () => {
+    const build = async () => {
       const { buildSite } = await import("@jxsuite/compiler/site");
       // A dev server shows authors their work, so entries a project holds back stay in it. It
       // Serves every locale from its own origin, so an `origin`-routed site is built as one
@@ -197,7 +198,10 @@ export async function startDev({ port, root }: DevArgs): Promise<DevServerHandle
       for (const err of result.errors) {
         console.error(`  build error: ${err}`);
       }
-    });
+    };
+    // Runs after the build before it whether that one worked or not: one save that does not read
+    // Must not stop every rebuild after it.
+    building = building.then(build, build);
     return building;
   };
 
@@ -226,8 +230,44 @@ export async function startDev({ port, root }: DevArgs): Promise<DevServerHandle
   })) as DevServerHandle;
 }
 
-if (import.meta.main) {
-  const { port, root } = parseDevArgs(process.argv.slice(2));
-  const server = await startDev({ port, root });
-  console.log(`Jx dev server running at http://localhost:${server.port} (root: ${root})`);
+/**
+ * What to tell someone whose dev server did not start.
+ *
+ * @param {unknown} error - What `startDev` threw
+ * @param {number} port - The port it was asked to listen on
+ */
+export function describeStartError(error: NodeJS.ErrnoException, port: number): string {
+  if (error.code === "EADDRINUSE") {
+    return `Port ${port} is already in use, so the dev server did not start. Stop whatever is using it, or pick another with --port.`;
+  }
+  return `The dev server could not start: ${errorMessage(error)}`;
 }
+
+/**
+ * Start the dev server from its command-line arguments, and say where it is or why it is not.
+ *
+ * @param {string[]} argv - Raw arguments (process.argv.slice(2))
+ * @param {boolean} asCommand - Whether this file is what was run, not something importing it
+ * @returns {Promise<DevServerHandle | null>} The listening server, or null when imported. A failed
+ *   start ends the process.
+ */
+export async function runDev(argv: string[], asCommand: boolean): Promise<DevServerHandle | null> {
+  if (!asCommand) {
+    return null;
+  }
+  const { port, root } = parseDevArgs(argv);
+  try {
+    const server = await startDev({ port, root });
+    console.log(`Jx dev server running at http://localhost:${server.port} (root: ${root})`);
+    return server;
+  } catch (error) {
+    const failure = error instanceof Error ? error : new Error(String(error));
+    console.error(describeStartError(failure, port));
+    // The watcher may already be running, which would keep a failed start alive.
+    // oxlint-disable-next-line unicorn/no-process-exit
+    process.exit(1);
+  }
+}
+
+// Called on import too, so that a test runs this line.
+await runDev(process.argv.slice(2), import.meta.main);

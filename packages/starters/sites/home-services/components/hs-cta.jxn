@@ -55,7 +55,7 @@ hs-cta {
                     style {
                         width "1.6rem"
                         height "0.2rem"
-                        backgroundColor "var(--color-primary)"
+                        backgroundColor "var(--color-primary-text)"
                         display inline-block
                     }
                 }
@@ -89,7 +89,7 @@ hs-cta {
                 style {
                     display block
                     textAlign center
-                    backgroundColor "var(--color-primary)"
+                    backgroundColor "var(--color-primary-text)"
                     color "var(--color-text-white)"
                     padding "1.05rem 2rem"
                     borderRadius "var(--radius-sm)"

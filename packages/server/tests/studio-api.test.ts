@@ -1076,6 +1076,26 @@ describe("files — listing", () => {
     expect(data.every((f: { name: string }) => f.name.endsWith(".json"))).toBe(true);
   });
 
+  test("leaves installed packages and build output out of a glob search", async () => {
+    const dir = join(FIXTURES, "searched");
+    rmSync(dir, { force: true, recursive: true });
+    for (const path of ["pages/a.md", "node_modules/pkg/b.md", "dist/c.md", "redist/distance.md"]) {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), "x", "utf8");
+    }
+    const search = async (glob: string) => {
+      const url = new URL(`http://localhost/__studio/files?dir=${dir}&glob=${glob}`);
+      const res = await callApi(new Request(url, { method: "GET" }), url, FIXTURES);
+      const listed = await res.json();
+      return listed.map((f: { name: string }) => f.name);
+    };
+    expect(await search("**/*.md")).toEqual(["a.md", "distance.md"]);
+    // A file query that merely spells a skipped folder's name does not open that folder.
+    expect(await search("**/*dist*.md")).toEqual(["distance.md"]);
+    expect(await search("node_modules/**/*.md")).toEqual(["b.md"]);
+    rmSync(dir, { force: true, recursive: true });
+  });
+
   test("rejects directory traversal", async () => {
     const url = new URL("http://localhost/__studio/files?dir=../../etc");
     const req = new Request(url, { method: "GET" });

@@ -284,6 +284,7 @@ void mock.module("../src/canvas/canvas-render.ts", () => ({
     canvasRenderCtx = ctx;
   },
   redefineElementOnCanvases: mock(() => 0),
+  replaceCanvasRealms: mock(() => Promise.resolve()),
   registerSelectionSetCommand: mock(() => {}),
   renderCanvas: renderCanvasMock,
   renderOverlays: mock(() => {}),
@@ -1670,6 +1671,30 @@ describe("filesystem events drop the derived caches", () => {
     expect(
       state.calls.filter((c) => c[0] === "listDirectory" && c[1] === "layouts").length,
     ).toBeGreaterThan(afterFirst);
+  });
+});
+
+describe("a template changed on disk", () => {
+  test("redraws the pages it frames; a component does not ask for it", async () => {
+    openShellTab();
+    await flush();
+    expect(fsWatcher, "the boot must subscribe to the backend watcher").not.toBeNull();
+    scheduleCanvasRenderMock.mockClear();
+    fsWatcher!([{ isDir: false, path: "components/card.json", type: "change" }]);
+    expect(scheduleCanvasRenderMock).not.toHaveBeenCalled();
+    fsWatcher!([{ isDir: false, path: "layouts/frame.json", type: "unlink" }]);
+    expect(scheduleCanvasRenderMock).toHaveBeenCalledWith(PRIMARY_PANE);
+  });
+});
+
+describe("a template in the batch while a component is open", () => {
+  test("leaves the component's pane, so its caret stays", async () => {
+    openShellTab(undefined, { documentPath: "components/card.json", id: "card-tab" });
+    await flush();
+    scheduleCanvasRenderMock.mockClear();
+    fsWatcher!([{ isDir: false, path: "layouts/frame.json", type: "change" }]);
+    expect(scheduleCanvasRenderMock.mock.calls).toEqual([]);
+    closeAllTabs();
   });
 });
 

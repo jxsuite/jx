@@ -4195,8 +4195,21 @@ describe("cross-frame drag session (Phase 4c)", () => {
     const { restore, surfaces } = shieldCanvasesForDrag();
     expect(surfaces).toContain(canvasEl);
     expect(host.iframe.style.pointerEvents).toBe("none");
+    /* WebKit sends a drag nothing over a cross-origin frame, so the surface is marked for the
+       stylesheet's cover too. */
+    expect(canvasEl.dataset.jxDragShield).toBe("");
     restore();
     expect(host.iframe.style.pointerEvents).toBe("");
+    expect(canvasEl.dataset.jxDragShield).toBeUndefined();
+  });
+
+  /* Happy DOM does not hit-test, so the rule that makes the mark cover the frame is read from the
+     sheet. Without it the mark does nothing and WebKit drags reach nothing. */
+  test("the shield's mark has a cover over the frame in the stylesheet", async () => {
+    const css = await Bun.file(new URL("../styles/canvas.css", import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-jx-drag-shield\]::after\s*\{[^}]*position: absolute;[^}]*inset: 0;/,
+    );
   });
 
   test("clearDropIndicator hides the host's indicator", async () => {
