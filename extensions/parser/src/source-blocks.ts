@@ -9,7 +9,7 @@
 import { startOffset } from "./source-style.ts";
 import type { MdastNode } from "./types.ts";
 
-const COMMENT = /<!--(?:(?!-->)[\s\S])*-->/g;
+export const COMMENT = /<!--(?:(?!-->)[\s\S])*-->/g;
 const TAG = /<(\/?)([A-Za-z][A-Za-z0-9-]*)(?:[^<>"']|"[^"]*"|'[^']*')*?(\/?)>/g;
 
 const CLOSING = /<\/([A-Za-z][A-Za-z0-9-]*)/g;
@@ -102,12 +102,19 @@ function spans(source: string, nodes: readonly MdastNode[]) {
   }));
 }
 
+/** A run of source that stands or falls together. */
+export interface Chunk {
+  from: number;
+  to: number;
+  text: string;
+}
+
 /**
  * The source cut at its top-level blocks. An element opened in one block and closed in a later one,
  * or math with blank lines in it, is one chunk.
  */
-function chunks(source: string, nodes: readonly MdastNode[]): string[] {
-  const out: string[] = [];
+export function chunks(source: string, nodes: readonly MdastNode[]): Chunk[] {
+  const out: Chunk[] = [];
   const open: string[] = [];
   let math = false;
   let begun: number | null = null;
@@ -131,7 +138,7 @@ function chunks(source: string, nodes: readonly MdastNode[]): string[] {
       }
     }
     if ((open.length === 0 && !math) || index === all.length - 1) {
-      out.push(source.slice(begun, to));
+      out.push({ from: begun, text: source.slice(begun, to), to });
       begun = null;
     }
   }
@@ -144,7 +151,7 @@ export interface SourceBlockTools {
   rewrite: (markdown: string) => string;
 }
 
-interface Swap {
+export interface Swap {
   at: number;
   length: number;
   text: string;
@@ -157,7 +164,7 @@ interface Swap {
  */
 function placements(body: string, source: string, { parse, rewrite }: SourceBlockTools): Swap[] {
   const alike = new Map<string, string[]>();
-  for (const text of chunks(source, parse(source).children ?? [])) {
+  for (const { text } of chunks(source, parse(source).children ?? [])) {
     const written = rewrite(text);
     if (written !== "") {
       alike.set(written, [...(alike.get(written) ?? []), text]);
@@ -206,15 +213,29 @@ export function keepSourceBlocks(
   if (swaps.length === 0) {
     return body;
   }
-  const { rewrite } = tools;
+  return applySwaps(body, readingSame(body, swaps, tools.rewrite));
+}
+
+/** `body` with each swap made. Swaps at one offset keep their order. */
+export function applySwaps(body: string, swaps: readonly Swap[]): string {
+  let out = body;
+  for (const { at, length, text } of swaps.toSorted((a, b) => a.at - b.at).toReversed()) {
+    out = out.slice(0, at) + text + out.slice(at + length);
+  }
+  return out;
+}
+
+/** Those of `swaps` that, made beside `held`, leave the writer reading `body` the same. */
+export function readingSame(
+  body: string,
+  swaps: readonly Swap[],
+  rewrite: SourceBlockTools["rewrite"],
+  held: readonly Swap[] = [],
+): Swap[] {
+  if (swaps.length === 0) {
+    return [];
+  }
   const meaning = rewrite(body);
-  const apply = (chosen: readonly Swap[]) => {
-    let out = body;
-    for (const { at, length, text } of chosen.toReversed()) {
-      out = out.slice(0, at) + text + out.slice(at + length);
-    }
-    return out;
-  };
   const same = (markdown: string) => {
     const written = rewrite(markdown);
     return written === meaning || written === body.trim();
@@ -223,7 +244,7 @@ export function keepSourceBlocks(
   // Whole document, so trying them one by one would cost a pass per swap.
   const safe: Swap[] = [];
   const keep = (some: readonly Swap[]) => {
-    if (same(apply([...safe, ...some].toSorted((a, b) => a.at - b.at)))) {
+    if (same(applySwaps(body, [...held, ...safe, ...some]))) {
       safe.push(...some);
     } else if (some.length > 1) {
       const half = Math.ceil(some.length / 2);
@@ -232,5 +253,5 @@ export function keepSourceBlocks(
     }
   };
   keep(swaps);
-  return apply(safe.toSorted((a, b) => a.at - b.at));
+  return safe;
 }

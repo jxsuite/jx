@@ -2,9 +2,9 @@
 
 ## Static HTML Compiler, Custom Element Emitter, and Island Detector
 
-**Version:** 0.9.14\
+**Version:** 0.9.19\
 **Status:** Implemented\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -1004,6 +1004,11 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ## Changelog
 
+- **0.9.19** (2027-01-02) — A site build fails when a page module, component module or extension-emitted script it writes does not parse.
+- **0.9.18** (2027-01-02) — §4.1: the IndexedDB helper's rule is cited from spec.md §11.2b.
+- **0.9.17** (2027-01-02) — §4.1, §9.1: both targets lower every built-in data prototype but Request through one shared emitter, which binds storage and cookies in the element's constructor.
+- **0.9.16** (2027-01-02) — §8.1: a page loads the modules of the components an external $switch case draws, except those the case imports itself.
+- **0.9.15** (2027-01-02) — A repeater row, switch case or chosen tag inside svg or math is parsed in that namespace, so its elements draw (4.3).
 - **0.9.14** (2027-01-01) — §8.1: each hole of a row drawn in the browser is guarded on its own and warns once after pending lookups, and a component’s data handlers reach their row.
 - **0.9.13** (2027-01-01) — §2.3: converting the project root reports only the project file and documents.
 - **0.9.12** (2027-01-01) — §8.1: a component that declares formAssociated is never static, so its module loads and it joins the form.
@@ -1119,4 +1124,4 @@ An earlier revision of this table claimed ~7 kB and ~3 kB (~10 kB total); those 
 
 ---
 
-_`@jxsuite/compiler` Specification v0.9.14_
+_`@jxsuite/compiler` Specification v0.9.19_

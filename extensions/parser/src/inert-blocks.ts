@@ -30,7 +30,7 @@ const blockKey = (node: MdastNode) =>
   JSON.stringify(node, (key, value: JsonValue) => (key === "position" ? undefined : value));
 
 /** For each source block, the written block it is, along the longest run both keep in order. */
-function align(source: string[], written: string[]): (number | undefined)[] {
+export function align(source: string[], written: string[]): (number | undefined)[] {
   const width = written.length + 1;
   const longest = new Uint32Array((source.length + 1) * width);
   const at = (i: number, j: number) => longest[i * width + j] ?? 0;

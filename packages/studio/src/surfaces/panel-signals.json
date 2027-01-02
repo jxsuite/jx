@@ -128,12 +128,12 @@
       "fontStyle": "italic",
       "opacity": "0.7"
     },
-    "& [part=\"delete\"]": {
+    "& [part=\"entry\"] > [part=\"delete\"]": {
       "flexShrink": "0",
       "visibility": "hidden",
       "color": "var(--danger)"
     },
-    "& [part=\"entry\"]:hover [part=\"delete\"], & [part=\"entry\"]:focus-within [part=\"delete\"]": {
+    "& [part=\"entry\"]:hover > [part=\"delete\"], & [part=\"entry\"]:focus-within > [part=\"delete\"]": {
       "visibility": "visible"
     },
     "& [part=\"clear-value\"]": {

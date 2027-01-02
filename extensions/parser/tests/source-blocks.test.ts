@@ -159,7 +159,7 @@ describe("text that would join the block above", () => {
     const doc = transpileJxMarkdown(source);
     // SAFETY: a transpiled Markdown body always has a child list.
     (doc.children as unknown[]).splice(1, 1);
-    expect(serializeJxMarkdown(doc, { source })).toBe("- a\n\nb&#x20;\n\nK <!-- k --> k.\n");
+    expect(serializeJxMarkdown(doc, { source })).toBe("- a\n\nb <!-- c -->\n\nK <!-- k --> k.\n");
   });
 });
 

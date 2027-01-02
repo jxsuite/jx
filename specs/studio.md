@@ -2,9 +2,9 @@
 
 ## Visual Builder for Jx Documents
 
-**Version:** 0.18.86-draft\
+**Version:** 0.18.90-draft\
 **Status:** Partial\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -1521,7 +1521,7 @@ Two rules, and both are about the stack rather than about any one target.
 1.  **The innermost target decides, and its refusal ends the gesture.** Pragmatic Drag and Drop documents that blocking a drop target does not block its ancestors, so a row that answers `canDrop: false` is not a refusal — it is an absence, and the drop lands on whatever is behind it. A row therefore participates in every tree drag and carries its verdict in its DATA; a file row, which has no inside to move something into, participates in order to say so. Dropping an entry on the folder it is already in must do nothing, and it did the most surprising thing available instead: it moved the entry to the project root, silently, with the tree's own background lit for a target the author never aimed at.
 2.  **A move that cannot be made is not offered.** The predicate is one function, shared by the affordance, the monitor and the background's own `canDrop`, and it refuses four things: a directory onto itself, an entry already inside the target at any depth, a directory into its own descendant (a rename onto a path underneath the thing being renamed, which the tree offered until the server answered 500), and an entry already directly in the target. Path spellings are normalised before any of that, because `assets\logo.png` and `assets/logo.png` name one entry and a predicate that agreed with itself on only one of them is a predicate with a hole. The Files tree's Paste reads the same predicate, so a paste is offered only where a drop would land.
 
-**The affordance is derived from the same answer, and only one thing may claim the drop.** A row highlights only when it will take the entry, and the tree background offers the project root only while no row is under the pointer — the two used to be written independently, so a refused row left the background saying the root would take it, which was the untruth and then also the outcome.
+**The affordance is derived from the same answer, and only one thing may claim the drop.** A row highlights only when it will take the entry, and the tree background offers the project root only while no row is under the pointer — the two used to be written independently, so a refused row left the background saying the root would take it, which was the untruth and then also the outcome. **The empty space below the tree is part of that background**: the Files panel fills its dock however few rows it has, and keeps a row of room under the last one when there are more than it holds, so there is always somewhere to drop that names the project root, for an entry already in the tree and for a file from the operating system (§9.3). A drag that starts in the tree lights it as soon as it is off every row; an operating-system drag lights it while over it.
 
 ### 9.1.2 The Library
 
@@ -2366,7 +2366,7 @@ Its rules live in `@jxsuite/schema/overlays` rather than in the studio, because 
 
 The scope decides STRUCTURE only. The style rules — a base `display`, a missing `:popover-open`, a transition that cuts the exit — still judge only a node that declares `popover` ITSELF, because they read the style that node carries and a component's use site carries none. Judging a use site by them would report a warning on every correct one.
 
-Every finding that can be repaired carries the command that repairs it, and the ones that cannot carry none. Moving `display` into `:popover-open`, removing two attributes that do nothing on the element they are written on, and writing the house spelling of `popover` are all mechanical, and each is ONE transaction so undo takes one press. "Point this invoker at the right panel" is not — which panel is the author's decision — so that finding is a sentence.
+Every finding that can be repaired carries the command that repairs it, and the ones that cannot carry none. Moving `display` into `:popover-open`, removing two attributes that do nothing on the element they are written on, and writing the house spelling of `popover` are all mechanical, and each is ONE transaction so undo takes one press. "Point this invoker at the right panel" is not — which panel is the author's decision — so that finding is a sentence. A repair refuses unless the row's document is the one open, and takes the rows it fixed off the list, leaving the rest where they are.
 
 **Why Problems and not a panel of their own.** Problems is where this app keeps the records that outlive the frame the reader was not watching, and both of these are exactly that: a page shipped with no description, or with an unlabelled image, is a fact worth knowing whether or not the author thought to open a window. The Search appearance window keeps rendering its own list — the previews are what that window is for — and files the same warnings, keyed by warning id, so the two surfaces are naming one thing rather than two.
 
@@ -2550,7 +2550,7 @@ The segment and the bar's summary name the language **only when it differs from 
 
 ### 20.4 Translation Parity
 
-A project-level Navigator panel, **Languages**, listing one row per translation key and one column per declared locale. A cell is `present`, `stale` or `missing`, and each is a button that runs a command by id rather than calling a function — which is what makes every cell reachable from the palette and from automation, and what gets the per-state refusal for free. Only files that can be translated take a row: an entry of a content collection whose `source` has no `{locale}` segment serves every language and is not listed (`site-architecture.md` §13.3).
+A project-level Navigator panel, **Languages**, listing one row per translation key and one column per declared locale. A cell is `present`, `stale` or `missing`, and each is a button that runs a command by id rather than calling a function — which is what makes every cell reachable from automation, and what gets the per-state refusal for free. Only files that can be translated take a row: an entry of a content collection whose `source` has no `{locale}` segment serves every language and is not listed (`site-architecture.md` §13.3).
 
 **This is the surface the rest of the toolchain cannot provide.** The build is happy to ship a French page that has been wrong for six months, and `site-architecture.md` §13.5 will dutifully advertise it; the Files panel draws `fr/` the way it draws any directory, and a page nobody has translated is invisible precisely because the file that would prove it does not exist. Parity is a grid over absence.
 
@@ -2566,7 +2566,7 @@ A project-level Navigator panel, **Languages**, listing one row per translation 
 
 A **Locales** section in Project Settings, writing through the single `project.json` commit chokepoint (§17). It is the one place a malformed tag is refused with words, and the one writer of `i18n.locales` — `i18n.addLocale` performs the same write rather than a second one, because two writers of one key is how the two come to disagree.
 
-The patch is merged at the top level only (§17.3), so the section spreads the parent block itself: a patch of `{ i18n: { locales } }` would delete `defaultLocale` and `routing`. `i18n.addLocale` is the one verb here **not** gated on `isMultilingual` — a project with no locales is exactly where it is needed.
+The patch is merged at the top level only (§17.3), so the section spreads the parent block itself: a patch of `{ i18n: { locales } }` would delete `defaultLocale` and `routing`. `i18n.addLocale` is the one verb here **not** gated on `isMultilingual` — a project with no locales is exactly where it is needed. The palette cannot prompt for a typed tag, so its **Add Language** row is a verb of its own, `i18n.promptAddLocale`, which opens the Locales section.
 
 **Origins** (`site-architecture.md` §13.8). The routing picker offers `origin` beside the two prefix modes, and under it each language's row grows a field for its origin, written to `i18n.origins` on commit rather than on every keystroke — a half-typed host is not an origin, and saving one would put the build's refusal under the field while the author is still typing. The value is written as typed, trimmed; the build serializes it. Clearing a field removes that key, and the map with its last key, rather than writing an empty string or an empty object. Removing a language takes its origin with it, because an origin for an undeclared locale is a build error the author would have reached only by deleting a row. **Leaving the mode takes the map out of the file**, because the build refuses `origins` under any other routing and the fields that would let the author clear it are drawn only under `origin`: kept, it would be a build error with no control in reach. The section parks the map instead and gives it back if the author returns to `origin` before the section goes away, less any language removed meanwhile, so trying a prefix mode does not mean typing every origin again. A map written into `project.json` by hand under another mode is not removed by a write the author did not make; it is reported, as below.
 
@@ -2847,6 +2847,10 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.18.90-draft** (2027-01-02) — The empty space below the Files tree takes a drop again, and lights while it would (§9.1.1).
+- **0.18.89-draft** (2027-01-02) — §8.2.5: an in-app drag stays with the parent over a canvas, and Esc or a release over nothing applies nothing.
+- **0.18.88-draft** (2027-01-02) — A collection's own page binds the collection's title and image fields, and the Languages panel lists only files that can be translated.
+- **0.18.87-draft** (2027-01-02) — The block action bar's Insert list leaves out objects and lists (§6.9).
 - **0.18.86-draft** (2027-01-01) — The Data panel keeps the definition hint on an expression that declares parameters, as it does on functions and assignments.
 - **0.18.85-draft** (2027-01-01) — An entry's form gives a field to each key its collection does not declare.
 - **0.18.84-draft** (2027-01-01) — Edit Text (F2) puts a caret in the selected block.
@@ -3230,4 +3234,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_`@jxsuite/studio` Specification v0.18.86-draft_
+_`@jxsuite/studio` Specification v0.18.90-draft_

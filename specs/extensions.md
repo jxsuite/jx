@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.46-draft\
+**Version:** 0.5.49-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -665,7 +665,9 @@ A class provides connections iff it has a top-level `connector` object: a databa
   "provider": "d1",
   "kind": "sqlite",
   "local": "sqlite",
-  "module": "@jxsuite/connector/d1"
+  "module": "@jxsuite/connector/d1",
+  "section": "connections",
+  "entrySchema": { "type": "object" }
 }
 ```
 
@@ -678,7 +680,7 @@ A class provides connections iff it has a top-level `connector` object: a databa
 | `local`       | The provider whose class stands in for this one in the dev and desktop servers. Their data mount, studio data routes and studio schema push resolve this connector to the registered class whose `provider` equals `local`, or to its own class when none is registered. `"sqlite"` stands it in with a local SQLite file (`.jx/data/<connection>.sqlite`, auto-synced on first use). The generated site worker always imports the connector's own `module`.                                                                                           |
 | `module`      | Bare import specifier for the provider's implementation. The generated site worker imports the provider class from it statically (`import { D1 } from "@jxsuite/connector/d1"`) and hands it to mounts via `options.connectors`; required for a deployable build when any section entry, or any state entry a mount serves (§11.2), names this `provider` (Workers cannot import filesystem paths), unless the class carries its own module (spec.md §22.7), which the worker then imports by its `jx-script:` specifier, bundled from the class file. |
 
-A connector names no serving module. The `data` section's owner, `Data.class.json`, is the one data mount (§11: `/_jx/data`, order 20). Hosts hand it the provider classes in `options.connectors`, keyed by `provider`, and it opens each connection through that class's `dialect` capability (§8). A provider therefore joins the data mount by declaring this block and the connector capabilities. A `"storage"` provider is never imported by the generated worker and needs no `module`: the build and the authoring hosts open stores (§8.7), and no mount does. The block is open: a key a provider adds for its own use validates, and no host reads it.
+A connector names no serving module. The `data` section's owner, `Data.class.json`, is the one data mount (§11: `/_jx/data`, order 20). Hosts hand it the provider classes in `options.connectors`, keyed by `provider`, and it opens each connection through that class's `dialect` capability (§8). A provider therefore joins the data mount by declaring this block and the connector capabilities. A database provider also names `section: "connections"` with an `entrySchema` (`{ "type": "object" }` when it adds no keys): once one provider names that section, the composed project schema accepts only the providers that do. A `"storage"` provider is never imported by the generated worker and needs no `module`: the build and the authoring hosts open stores (§8.7), and no mount does. The block is open: a key a provider adds for its own use validates, and no host reads it.
 
 ---
 
@@ -906,6 +908,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.49-draft** (2027-01-02) — §12 a database provider names the connections section with an entrySchema, as the first-party D1, Supabase and SQLite providers now do.
+- **0.5.48-draft** (2027-01-02) — The guestbook example declares its table in the data section, closed to the data mount, and posts to its own mount.
+- **0.5.47-draft** (2027-01-02) — §5.3: the schema generator emits no format-name enum, so the example of a generated enum is now the connection provider names.
 - **0.5.46-draft** (2026-12-30) — §9.1 a provider's entrySchema can describe one of its section's keys its own way, or set it to false to leave it out of the entry form.
 - **0.5.45-draft** (2026-12-30) — §7 a format may declare store: true, reading an external store itself and claiming no extension; §8 projectData receives openStore, and such a format's load receives store, loadDocument and excluded.
 - **0.5.44-draft** (2026-12-30) — env and root reach load, projectData, assets, head and emit; a remote source that cannot be read fails the load, and an authoring host may ask for the last copy instead (keepLast) (§7, §8).
@@ -991,4 +996,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.46-draft_
+_Jx Extensions Specification v0.5.49-draft_

@@ -2,9 +2,9 @@
 
 ## File-Based Routing, Content Collections, Layouts, and Static Site Generation
 
-**Version:** 0.9.51-draft\
+**Version:** 0.9.52-draft\
 **Status:** Partial\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -2568,6 +2568,7 @@ This spec builds on existing Jx primitives wherever possible:
 
 ## Changelog
 
+- **0.9.52-draft** (2027-01-02) — A precached page brings the scripts and stylesheets it loads, with what those import, so it runs offline after one visit (14.6).
 - **0.9.51-draft** (2027-01-01) — §4.3: an unusable $ref data file is a build error naming the route.
 - **0.9.50-draft** (2027-01-01) — §3.1: url is read without a trailing slash.
 - **0.9.49-draft** (2027-01-01) — §12.2: the preview servers redirect a directory route to its trailing slash and serve <route>.html.

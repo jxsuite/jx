@@ -49,6 +49,7 @@ import {
   transpileJxMarkdown,
 } from "./transpile.ts";
 import { keepInertBlocks } from "./inert-blocks.ts";
+import { keepInlineComments } from "./inline-comments.ts";
 import { keepSourceBlocks } from "./source-blocks.ts";
 import {
   bodyText,
@@ -2722,10 +2723,12 @@ function serializeRoundtrip<ScopeValue>(
     }
     if (opts.source !== undefined) {
       const source = bodyText(opts.source);
-      body = keepSourceBlocks(keepInertBlocks(body, source, parseMarkdown), source, {
+      const tools = {
         parse: parseMarkdown,
-        rewrite: (markdown) => writeBody(readBody(markdown), chunkOpts, markers).trim(),
-      });
+        rewrite: (markdown: string) => writeBody(readBody(markdown), chunkOpts, markers).trim(),
+      };
+      body = keepSourceBlocks(keepInertBlocks(body, source, parseMarkdown), source, tools);
+      body = keepInlineComments(body, source, tools);
     }
   } else if (opts.source !== undefined) {
     body = keepInertBlocks(body, bodyText(opts.source), parseMarkdown);

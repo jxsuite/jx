@@ -10,7 +10,9 @@
   "connector": {
     "provider": "sqlite",
     "kind": "sqlite",
-    "module": "@jxsuite/connector/sqlite"
+    "module": "@jxsuite/connector/sqlite",
+    "section": "connections",
+    "entrySchema": { "type": "object" }
   },
 
   "$defs": {

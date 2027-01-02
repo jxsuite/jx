@@ -280,9 +280,9 @@ let _standing: StandingPanel | null = null;
 
 /** Mount the surface into `host`, or bring the one already there up to date. */
 function mountInto(host: HTMLElement): void {
-  /* Read before looking at what stands: the first read starts the count scan, whose state change
-     repaints the Navigator and re-enters here before this call ends. Looking first, both calls found
-     nothing standing and each mounted a list, so the sidebar drew every collection twice. */
+  /* READ BEFORE LOOKING AT WHAT IS STANDING. Building the values can repaint the Navigator before
+     it returns, which calls this again; checking first would let both calls see an empty slot, and
+     the host would be left drawing two lists, one of which nothing ever updates. */
   const values = collectionsPanelValues();
   if (_standing && (_standing.host !== host || !_standing.handle.connected())) {
     _standing.handle.dispose();

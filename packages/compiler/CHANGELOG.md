@@ -1,5 +1,41 @@
 # Changelog
 
+## [13.0.0](https://github.com/jxsuite/jx/compare/compiler-v12.4.0...compiler-v13.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125))
+
+### Features
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125)) ([ad77148](https://github.com/jxsuite/jx/commit/ad77148b6ab6ba3183e595666519028a33fa69ab))
+* **compiler:** precache what a precached page loads ([#1139](https://github.com/jxsuite/jx/issues/1139)) ([6103bb0](https://github.com/jxsuite/jx/commit/6103bb03185a6d23a25b01fdfc4afa4556f0e76b))
+
+
+### Bug Fixes
+
+* **compiler:** draw repeated and switched elements inside svg ([#1137](https://github.com/jxsuite/jx/issues/1137)) ([889a398](https://github.com/jxsuite/jx/commit/889a39854e8ffd6866bf82f57fb8ae0abe965dd7))
+* **compiler:** fail the build when a script it writes does not parse ([#1225](https://github.com/jxsuite/jx/issues/1225)) ([afdec8a](https://github.com/jxsuite/jx/commit/afdec8ab560802156fc711c4f089ead74742e608))
+* **compiler:** load the styles of a component first drawn in the browser ([#1138](https://github.com/jxsuite/jx/issues/1138)) ([06b94ba](https://github.com/jxsuite/jx/commit/06b94ba3749ffae600548eebae07500cb37cfad2))
+* **connector:** keep the built-in database providers valid beside another extension's ([#1228](https://github.com/jxsuite/jx/issues/1228)) ([e24253a](https://github.com/jxsuite/jx/commit/e24253a079967e75d06664b87e42a4f77f80895b))
+* **runtime:** give IndexedDB entries that share a database their own stores ([#1126](https://github.com/jxsuite/jx/issues/1126)) ([b243976](https://github.com/jxsuite/jx/commit/b2439762385882b729d3e15a61d6906fc688616e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 2.2.1
+    * @jxsuite/erase bumped to 0.4.5
+    * @jxsuite/runtime bumped to 11.0.0
+    * @jxsuite/schema bumped to 10.0.0
+    * @jxsuite/site bumped to 5.1.2
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.4
+    * @jxsuite/connector bumped to 1.1.3
+    * @jxsuite/parser bumped to 7.0.1
+
 ## [12.4.0](https://github.com/jxsuite/jx/compare/compiler-v12.3.0...compiler-v12.4.0) (2027-01-01)
 
 
