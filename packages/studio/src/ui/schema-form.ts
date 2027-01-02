@@ -1389,12 +1389,12 @@ function deriveField(prop: string, ps: JsonSchema, args: DeriveArgs): SchemaForm
 /**
  * The native input a string format is typed in. `date` is the one that changes what can be typed: a
  * date picker, and a value that is always `YYYY-MM-DD`, the `full-date` JSON Schema's `date` names.
- * `email` and `uri` only change the keyboard a phone shows, and the value stays the text typed.
+ * `email` only changes the keyboard a phone shows. A `uri` stays a text input: a native `url` input
+ * draws a link within the site (`/about`) as invalid, which the form accepts.
  */
 const TEXT_INPUT_TYPES: ReadonlyMap<string, string> = new Map([
   ["date", "date"],
   ["email", "email"],
-  ["uri", "url"],
 ]);
 
 /** The property chips above a JSON-Schema field: what shape is in there right now. */

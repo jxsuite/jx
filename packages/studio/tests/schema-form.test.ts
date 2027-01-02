@@ -381,7 +381,7 @@ describe("form dispatch", () => {
     expect([typeOf("publishedAt"), typeOf("stamp"), typeOf("link"), typeOf("title")]).toEqual([
       "date",
       "date",
-      "url",
+      "text",
       "text",
     ]);
     expect(control(m, "stamp", "text").value).toBe("2026-10-01");
