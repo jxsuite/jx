@@ -4,13 +4,14 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listBranches, switchBranch } from "../src/git-branches";
+import { defaultRemote, listBranches, switchBranch } from "../src/git-branches";
 
 const REPO = mkdtempSync(join(tmpdir(), "jx-git-branches-"));
+const REMOTES_REPO = mkdtempSync(join(tmpdir(), "jx-git-remotes-"));
 
-function git(...args: string[]): string {
+function gitIn(cwd: string, ...args: string[]): string {
   const proc = Bun.spawnSync(["git", ...args], {
-    cwd: REPO,
+    cwd,
     // The developer's own git config must not decide what these tests see.
     env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
     stderr: "pipe",
@@ -22,10 +23,25 @@ function git(...args: string[]): string {
   return proc.stdout.toString().trim();
 }
 
+const git = (...args: string[]) => gitIn(REPO, ...args);
 const run = async (args: string[]) => git(...args);
 
 afterAll(() => {
   rmSync(REPO, { force: true, recursive: true });
+  rmSync(REMOTES_REPO, { force: true, recursive: true });
+});
+
+test("the default remote is the only one, whatever its name, else origin", async () => {
+  const remotes = (...args: string[]) => gitIn(REMOTES_REPO, ...args);
+  const pick = () => defaultRemote(async (args) => remotes(...args));
+  remotes("init", "-q");
+  expect(await pick()).toBe("origin");
+  remotes("remote", "add", "fork", "./no-such-remote");
+  expect(await pick()).toBe("fork");
+  remotes("remote", "add", "origin", "./no-such-remote");
+  expect(await pick()).toBe("origin");
+  remotes("remote", "rename", "origin", "backup");
+  expect(await pick()).toBe("origin");
 });
 
 describe("branches", () => {
