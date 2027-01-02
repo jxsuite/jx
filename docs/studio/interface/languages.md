@@ -106,6 +106,8 @@ The [Content workspace](/docs/studio/projects/browse) has a **Language** column 
 | **Set Rendering Language**  | sets the language the pane's artboard renders as             |
 | **Set Working Language**    | lists only one language's pages and entries, or all of them  |
 
+**Open Translation** and **Create Translation** need to be told a language and a file, so they are not palette rows: click a cell in the Languages panel.
+
 ## Related
 
 - [Locales and languages](/docs/framework/site/i18n): what the framework does with all this at build time

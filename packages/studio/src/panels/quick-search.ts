@@ -282,7 +282,7 @@ export function paletteArgs(command: AnyCommand): PaletteArgs {
       ],
     };
   }
-  return { kind: command.runsBare ? "none" : "unsupported" };
+  return { kind: "unsupported" };
 }
 
 // ─── Recently-used commands ───────────────────────────────────────────────────

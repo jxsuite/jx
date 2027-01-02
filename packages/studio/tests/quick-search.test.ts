@@ -388,11 +388,6 @@ describe("paletteArgs", () => {
     expect(paletteArgs({ ...base, args, runsBare: true }).kind).toBe("none");
     expect(paletteArgs({ ...base, args, menus: ["palette"] }).kind).toBe("unsupported");
   });
-
-  test("a command with one typed argument is listed when it says it runs bare", () => {
-    const args = { properties: { tag: { type: "string" } } };
-    expect(paletteArgs({ ...base, args, runsBare: true }).kind).toBe("none");
-  });
 });
 
 // ─── Open / close ─────────────────────────────────────────────────────────────

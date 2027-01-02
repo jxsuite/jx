@@ -1,6 +1,6 @@
 ---
 spec: studio.md
-level: patch
+level: minor
 ---
 
-The palette's Add Language row opens Settings › Locales, since the palette cannot prompt for a language tag. A popover repair checks the document again, so the fixed Problem leaves the list.
+The palette gains an Add Language row that opens Settings › Locales. A popover repair takes the fixed Problem off the list. A translation cell is no longer described as a palette row.

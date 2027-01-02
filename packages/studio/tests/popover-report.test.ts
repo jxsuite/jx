@@ -100,7 +100,7 @@ describe("reportPopoverProblems", () => {
     const [rec] = forRule("base-display");
     expect(rec?.severity).toBe("error");
     expect(rec?.action).toBe("document.repairPopoverDisplay");
-    expect(rec?.actionArgs).toEqual({ path: ["children", 1] });
+    expect(rec?.actionArgs).toEqual({ file: "components/header.json", path: ["children", 1] });
     expect(rec?.path).toBe("components/header.json");
   });
 
@@ -201,10 +201,18 @@ describe("document.repairPopoverDisplay", () => {
 
   test("takes the repaired row off the list", () => {
     const tab = openTab(docWith({ ...GOOD, display: "flex" }));
-    reportPopoverProblems(tab.doc.document);
+    reportPopoverProblems(tab.doc.document, tab.documentPath ?? undefined);
     expect(forRule("base-display")).toHaveLength(1);
     void run("document.repairPopoverDisplay", { path: ["children", 1] });
     expect(forRule("base-display")).toHaveLength(0);
+  });
+
+  test("refuses a row that is about another document", () => {
+    openTab(docWith({ ...GOOD, display: "flex" }));
+    expect(() =>
+      run("document.repairPopoverDisplay", { file: "pages/other.json", path: ["children", 1] }),
+    ).toThrow("open pages/other.json first");
+    expect(panelNow().style?.display).toBe("flex");
   });
 
   test("keeps an existing open display and just deletes the base one", () => {

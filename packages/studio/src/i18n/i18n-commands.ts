@@ -360,19 +360,17 @@ export function i18nCommands(): AnyCommand[] {
       title: "Show Translation Parity",
     },
     {
-      args: argsSchema(
-        {
-          locale: stringProperty(
-            "A BCP 47 language tag to declare — `fr`, `pt-BR`, `zh-Hant`. Canonicalized on the way " +
-              "in; a malformed tag is refused rather than written. Without it, Settings › Locales opens.",
-          ),
-        },
-        [],
-      ),
+      args: argsSchema({
+        locale: stringProperty(
+          "A BCP 47 language tag to declare — `fr`, `pt-BR`, `zh-Hant`. Canonicalized on the way " +
+            "in; a malformed tag is refused rather than written.",
+        ),
+      }),
       category: "Project",
       id: "i18n.addLocale",
       level: "project",
-      menus: ["palette"],
+      /* No palette row: the row of this name is `i18n.promptAddLocale`, below. */
+      menus: [],
       group: "7_settings",
       /* THE ONE RECORD HERE THAT IS NOT GATED ON `isMultilingual`, and the reason the gate is
          spelled out at each record rather than applied to the family: a project declaring zero or
@@ -380,10 +378,6 @@ export function i18nCommands(): AnyCommand[] {
       requires: "an open project",
       when: (ctx) => ctx.project.open,
       undo: "project",
-      /* The palette cannot prompt for free text, so its row runs this with no tag, and a run with
-         no tag opens Settings › Locales, where the tag is typed. Without it the first language of
-         a project had no palette door at all. */
-      runsBare: true,
       aiTool: {
         description:
           "Declare a language for this project, adding it to the project file's i18n.locales. Every " +
@@ -396,13 +390,6 @@ export function i18nCommands(): AnyCommand[] {
            and returns `false`, the sentence here says so rather than reporting a declaration, and
            `wrote: []` keeps the ledger from filing a `project.json` the run never touched. */
         report: ({ args }) => {
-          if (optionalStringArg("i18n.addLocale", args, "locale") === undefined) {
-            return {
-              summary:
-                "Opened Settings › Locales. No language was declared; pass `locale` to do it.",
-              wrote: [],
-            };
-          }
           const canonical = canonicalizeLocale(stringArg("i18n.addLocale", args, "locale")) ?? "";
           const declared = declaredLocales().join(", ") || canonical;
           return _lastAddLocaleWrote
@@ -414,13 +401,7 @@ export function i18nCommands(): AnyCommand[] {
         },
       },
       run: async (_ctx, args) => {
-        const tag = optionalStringArg("i18n.addLocale", args, "locale");
-        if (tag === undefined) {
-          _lastAddLocaleWrote = false;
-          const { openProjectSettings } = await import("../settings/settings-document");
-          await openProjectSettings("locales");
-          return;
-        }
+        const tag = stringArg("i18n.addLocale", args, "locale");
         /* Refuse by THROWING, not by toasting. `addProjectLocale` notifies a malformed tag and
            returns, because its other caller is the Locales form, which has already refused it under
            the field — but a projected `run` is read by the model, and a toast is a refusal only the
@@ -435,6 +416,24 @@ export function i18nCommands(): AnyCommand[] {
         _lastAddLocaleWrote = await addProjectLocale(tag);
       },
       title: "Add Language",
+    },
+    {
+      /* The palette's door. `i18n.addLocale` takes a tag the palette cannot prompt for, and giving
+         that argument up would let the assistant "add a language" by opening a dialog, which is
+         not a tool (studio-ui-guidelines.md §12.4). Without this a project with no language yet
+         had nothing in the palette at all. */
+      category: "Project",
+      group: "7_settings",
+      id: "i18n.promptAddLocale",
+      level: "project",
+      menus: ["palette"],
+      requires: "an open project",
+      run: async () => {
+        const { openProjectSettings } = await import("../settings/settings-document");
+        await openProjectSettings("locales");
+      },
+      title: "Add Language",
+      when: (ctx) => ctx.project.open,
     },
     {
       args: argsSchema(

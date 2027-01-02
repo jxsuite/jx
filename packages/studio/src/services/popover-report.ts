@@ -114,7 +114,7 @@ export function reportPopoverProblems(doc: JxElement, path?: string): number {
     };
     if (action !== undefined) {
       options.action = action;
-      options.actionArgs = { path: defect.path };
+      options.actionArgs = { path: defect.path, ...(path !== undefined && { file: path }) };
     }
     if (path !== undefined) {
       options.path = path;
@@ -153,13 +153,28 @@ function repairPath(id: string, args: CommandArgValues | undefined): JxPath {
   return path as JxPath;
 }
 
-/** The active tab, or a refusal naming the command that needed one. */
-function repairTab(id: string) {
+/** The active tab, or a refusal: none open, or not the document the row is about. */
+function repairTab(id: string, args?: CommandArgValues) {
   const tab = activeTab.value;
   if (!tab) {
     throw new RangeError(`command "${id}" needs an open document`);
   }
+  const file = args?.file;
+  if (file !== undefined && file !== tab.documentPath) {
+    throw new RangeError(
+      `command "${id}": open ${String(file)} first, the row is about that document`,
+    );
+  }
   return tab;
+}
+
+/** The keys `reportPopoverProblems` would file for `doc` now. */
+function standingKeys(doc: JxElement): Set<string> {
+  const seen = new Map<string, number>();
+  return new Set([
+    ...findPopoverDefects(doc, KIT_SCOPE).map((d) => problemKey(seen, "popover", d.rule, d.path)),
+    ...findDialogDefects(doc, KIT_SCOPE).map((d) => problemKey(seen, "dialog", d.rule, d.path)),
+  ]);
 }
 
 /**
@@ -168,8 +183,16 @@ function repairTab(id: string) {
  * Left standing, it offers a button that now refuses, and the rows beside it name paths from before
  * the edit.
  */
-function refile(tab: ReturnType<typeof repairTab>): void {
-  reportPopoverProblems(tab.doc.document, tab.documentPath ?? undefined);
+function retireFixed(tab: ReturnType<typeof repairTab>): void {
+  const standing = standingKeys(tab.doc.document);
+  /* Removed rather than filed again: filing again would move every surviving row. */
+  clearProblems(
+    (record) =>
+      record.source === POPOVER_PROBLEM_SOURCE &&
+      record.path === (tab.documentPath ?? undefined) &&
+      record.key !== undefined &&
+      !standing.has(record.key),
+  );
 }
 
 /**
@@ -227,6 +250,7 @@ export function popoverCommands(): AnyCommand[] {
       args: {
         additionalProperties: false,
         properties: {
+          file: { type: "string" },
           path: { items: { type: ["string", "number"] }, type: "array" },
         },
         required: ["path"],
@@ -240,7 +264,7 @@ export function popoverCommands(): AnyCommand[] {
       requires: "a popover whose base rule sets display",
       run: (_ctx, args) => {
         const id = "document.repairPopoverDisplay";
-        const tab = repairTab(id);
+        const tab = repairTab(id, args);
         const path = repairPath(id, args);
         const node = getNodeAtPath(tab.doc.document, path);
         const repair = popoverDisplayRepair(node?.style);
@@ -260,7 +284,7 @@ export function popoverCommands(): AnyCommand[] {
             mutateUpdateNestedStyle(t, path, ":popover-open", "display", repair.openDisplay);
           }
         });
-        refile(tab);
+        retireFixed(tab);
         notify.success("Moved `display` into `:popover-open`.", {
           key: "popover.repaired.display",
           source: POPOVER_PROBLEM_SOURCE,
@@ -273,6 +297,7 @@ export function popoverCommands(): AnyCommand[] {
       args: {
         additionalProperties: false,
         properties: {
+          file: { type: "string" },
           path: { items: { type: ["string", "number"] }, type: "array" },
         },
         required: ["path"],
@@ -286,7 +311,7 @@ export function popoverCommands(): AnyCommand[] {
       requires: "an element carrying popovertarget that cannot invoke",
       run: (_ctx, args) => {
         const id = "document.repairPopoverInvoker";
-        const tab = repairTab(id);
+        const tab = repairTab(id, args);
         const path = repairPath(id, args);
         /* REMOVES rather than converting the element to a <button>. The two attributes do nothing
            where they are, so removing them changes no behaviour and tells the truth; turning a link
@@ -296,7 +321,7 @@ export function popoverCommands(): AnyCommand[] {
           mutateUpdateAttribute(t, path, "popovertarget");
           mutateUpdateAttribute(t, path, "popovertargetaction");
         });
-        refile(tab);
+        retireFixed(tab);
         notify.success("Removed the attributes, which did nothing on this element.", {
           key: "popover.repaired.invoker",
           source: POPOVER_PROBLEM_SOURCE,
@@ -309,6 +334,7 @@ export function popoverCommands(): AnyCommand[] {
       args: {
         additionalProperties: false,
         properties: {
+          file: { type: "string" },
           path: { items: { type: ["string", "number"] }, type: "array" },
         },
         required: ["path"],
@@ -322,12 +348,12 @@ export function popoverCommands(): AnyCommand[] {
       requires: "a popover whose mode is not one of the three keywords",
       run: (_ctx, args) => {
         const id = "document.repairPopoverMode";
-        const tab = repairTab(id);
+        const tab = repairTab(id, args);
         const path = repairPath(id, args);
         transactDoc(tab, (t) => {
           mutateUpdateAttribute(t, path, "popover", POPOVER_DEFAULT_MODE);
         });
-        refile(tab);
+        retireFixed(tab);
         notify.success(`Set \`popover\` to "${POPOVER_DEFAULT_MODE}".`, {
           key: "popover.repaired.mode",
           source: POPOVER_PROBLEM_SOURCE,
