@@ -329,8 +329,9 @@ describe("preRenderComponentHtml — a nested instance's host style", () => {
       tagName: "face-holder",
     };
     const html = preRenderComponentHtml(holder, null, null, registry(def));
-    // The instance's own declaration is its rule, which an inline value would outweigh.
-    expect(html).not.toContain("serif");
+    // The instance's own declaration is its rule, which an inline `--face` would outweigh.
+    expect(html).toContain(`style="${styleVariable("face-tag", "${state.face}")}: serif"`);
+    expect(html).not.toContain("--face:");
   });
 
   test("a literal host declaration stays in the stylesheet, not on the element", () => {

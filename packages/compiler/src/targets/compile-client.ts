@@ -1046,11 +1046,34 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
     }
   }
 
+  /* Only custom properties, never a declaration (spec.md §9.1): every declaration is a rule on the
+     element's handle in the page sheet (`collectStyles` walks row templates, `$switch` cases and
+     mixed children), and an inline copy would outweigh that rule's own `:hover` and `@media`
+     blocks. The row sets the ones its rules read. */
+  const variables = inlineStyleSources(def.style, styleHandleOf(def)).map(({ name, value }) =>
+    isRefObject(value)
+      ? `${name}: \${${mapRefToClientExpr(value.$ref)}}`
+      : `${name}: ${mapRefsToLit(value)}`,
+  );
+  // An author's `attributes.style` joins them in the one `style` attribute, after them.
+  let authorStyle = "";
+
   // Attributes object
   if (isNonNullObject(def.attributes)) {
     for (const [k, v] of Object.entries(def.attributes)) {
       // Written once above, merged with the style handle.
       if (mergesClass && k === "class") {
+        continue;
+      }
+      if (variables.length > 0 && k.toLowerCase() === "style") {
+        if (isRefObject(v)) {
+          // `?? ""`: lit drops the whole attribute for `nothing`, and the variables with it.
+          authorStyle = `\${${mapRefToClientExpr(v.$ref)} ?? ""}`;
+        } else if (isString(v) && isSingleExpression(v)) {
+          authorStyle = `\${(${mapRefsToLit(v).slice(2, -1)}) ?? ""}`;
+        } else if (isString(v)) {
+          authorStyle = isTemplateString(v) ? mapRefsToLit(v) : escapeHtml(v);
+        }
         continue;
       }
       /* A bound value's type is not known until it is read, so the emitted helper decides it, and
@@ -1084,17 +1107,8 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
     }
   }
 
-  /* Only custom properties, never a declaration (spec.md §9.1): every declaration is a rule on the
-     element's handle in the page sheet (`collectStyles` walks row templates, `$switch` cases and
-     mixed children), and an inline copy would outweigh that rule's own `:hover` and `@media`
-     blocks. The row sets the ones its rules read. */
-  const variables = inlineStyleSources(def.style, styleHandleOf(def)).map(({ name, value }) =>
-    isRefObject(value)
-      ? `${name}: \${${mapRefToClientExpr(value.$ref)}}`
-      : `${name}: ${mapRefsToLit(value)}`,
-  );
   if (variables.length > 0) {
-    attrs += ` style="${variables.join("; ")}"`;
+    attrs += ` style="${[...variables, authorStyle].filter(Boolean).join("; ")}"`;
   }
 
   // Event handlers in map template

@@ -280,8 +280,9 @@ describe("buildSite — a resolved host value that holds `${`", () => {
   it("is data, and the page's style pass does not evaluate it", () => {
     expect(errors).toEqual([]);
     const html = readFileSync(resolve(TMP, "dist/index.html"), "utf8");
-    expect(html).toContain(".jx-0 { --note: $\u200B{1 + 1} }");
-    expect(html).not.toContain("--note: 2");
+    const note = styleVariable("tag-note", "${state.parts.join('')}");
+    expect(html).toContain(`.jx-0 { ${note}: $\u200B{1 + 1} }`);
+    expect(html).not.toContain(`${note}: 2`);
   });
 });
 

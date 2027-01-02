@@ -858,7 +858,7 @@ describe("compileElement — dynamic host styles", () => {
     expect(content).not.toContain("this.style['");
   });
 
-  test("a host custom property is set under its own name", () => {
+  test("a host custom property goes through a variable an instance's rule can outrank", () => {
     const content = emitElementModule(
       {
         state: { face: "serif" },
@@ -869,8 +869,9 @@ describe("compileElement — dynamic host styles", () => {
       [],
     );
     expect(content).toContain(
-      'this.style.setProperty("--rowFace", String((this.state.face) ?? ""));',
+      `this.style.setProperty("${styleVariable("test-prop-host", "${state.face}")}", String((this.state.face) ?? ""));`,
     );
+    expect(content).not.toContain('setProperty("--rowFace"');
   });
 
   test("a host $ref, and a template mixing text, are set", () => {

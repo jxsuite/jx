@@ -2793,19 +2793,23 @@ function holdsReactiveValue(value: JxStyle | JxStyle[keyof JxStyle] | null): boo
  * The builder's answer for a reactive value, the static form of the runtime's indirection (spec.md
  * §9.6): the rule reads a custom property, and `sink` lists what the element must set. A custom
  * property in a rule targeting the element itself is set under the author's own name and adds no
- * declaration. A declaration-body at-rule has no element to set anything on, so `onDrop` is told.
+ * declaration, except on a component's `host`, where an inline value would outrank the rule an
+ * instance writes. A declaration-body at-rule has no element to set anything on, so `onDrop` is
+ * told.
  */
 function styleVariableResolver(
   key: string,
   sink: InlineStyleSource[],
   onDrop: (property: string, value: string | JxRef, path: readonly string[]) => void,
+  host: boolean,
 ): NonNullable<CssBuildOptions["resolveValue"]> {
   return (property, value, target, site) => {
     if (target === "unscoped") {
       onDrop(property, value, site.path);
       return null;
     }
-    const own = target === "self" && property.startsWith("--");
+    // A component's host keeps the indirection: an instance's rule has to be able to outrank it.
+    const own = !host && target === "self" && property.startsWith("--");
     const name = own ? property : styleVariable(key, value);
     // A name is set once. The last value written under it wins, as the runtime's later effect does.
     const at = sink.findIndex((source) => source.name === name);
@@ -2833,7 +2837,7 @@ export function inlineStyleSources(
   if (style && key && holdsReactiveValue(style)) {
     buildStyleRules(style, {
       ...tree,
-      resolveValue: styleVariableResolver(key, sink, () => null),
+      resolveValue: styleVariableResolver(key, sink, () => null, tree.host !== undefined),
       scope: key,
     });
   }
@@ -2901,15 +2905,20 @@ function pushStyleRules(
     ...tree,
     mediaQueries,
     // Only a value no element can carry is recorded: the warning the build prints (spec.md §9.3).
-    resolveValue: styleVariableResolver(key, [], (property, value, path) => {
-      recordDroppedReactive({
-        origin: "element",
-        path,
-        property,
-        selector,
-        source: isString(value) ? value : value.$ref,
-      });
-    }),
+    resolveValue: styleVariableResolver(
+      key,
+      [],
+      (property, value, path) => {
+        recordDroppedReactive({
+          origin: "element",
+          path,
+          property,
+          selector,
+          source: isString(value) ? value : value.$ref,
+        });
+      },
+      tree.host !== undefined,
+    ),
     scope: selector,
   })) {
     rules.push(commentedRuleText(rule));
@@ -5241,11 +5250,7 @@ function renderComponentInstance(
     innerHTML = renderInner(def, instanceScope, fill, nested);
   }
 
-  /* A custom property the instance's own style declares stays the instance's: an inline value of
-     the definition's would outweigh the instance's rule (spec.md §9.6). */
-  const own = isNonNullObject(node.style) ? node.style : {};
   const hostStyle = Object.entries(resolveHostStyle(def.style, tag, instanceScope))
-    .filter(([name]) => !Object.hasOwn(own, name))
     .map(([name, value]) => `${name}: ${value}`)
     .join("; ");
 

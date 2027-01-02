@@ -2471,3 +2471,34 @@ describe("compileClient — a page-level instance's $props (spec.md §13.3)", ()
     expect(files[0]!.content).toContain("fetch(");
   });
 });
+
+describe("compileClient: a lit template writes one style attribute", () => {
+  test("a row and an element under it keep the author's style beside their variables", () => {
+    const { files } = compileClient(
+      {
+        children: {
+          $prototype: "Array",
+          items: { $ref: "#/state/rows" },
+          map: {
+            attributes: { style: "margin-top: 2px" },
+            children: [
+              {
+                attributes: { style: "margin-left: ${$map.item}" },
+                style: { color: "${$map.item}" },
+                tagName: "b",
+              },
+            ],
+            style: { color: "${$map.item}" },
+            tagName: "li",
+          },
+        },
+        state: { rows: ["red"] },
+        tagName: "ul",
+      },
+      { title: "T" },
+    );
+    const { content } = files[0]!;
+    expect(content.match(/ style="/g)).toHaveLength(2);
+    expect(content.match(/ style="--jx-s[^"]*; margin-(top|left): /g)).toHaveLength(2);
+  });
+});
