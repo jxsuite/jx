@@ -1094,6 +1094,13 @@ describe("a page for a collection that has none", () => {
     expect(fileJson("project.json").extensions).toEqual(["@acme/other", "@jxsuite/parser"]);
   });
 
+  test("keeps the page when that extension cannot be installed, and says so", async () => {
+    setup({}, { content: RECIPES }, { addPackage: () => Promise.reject(new Error("offline")) });
+    setExtensionCatalog([{ ...CONTENT_READER, installed: false }]);
+    expect(await flow.addCollectionPage("recipes")).toBe("pages/recipes/[slug].jxn");
+    expect(toasts.at(-1)?.message).toContain("cannot show entries");
+  });
+
   test("binds the heading and picture to the fields the collection has", async () => {
     const menu = {
       menu: {
