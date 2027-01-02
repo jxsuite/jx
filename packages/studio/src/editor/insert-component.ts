@@ -68,20 +68,6 @@ function elementsImporting(tab: Tab, tagName: JxMutableNode["tagName"]): Element
   return after.length === before.length ? null : after;
 }
 
-/**
- * Whether a node is an instance of a project component that has no default slot, so anything put
- * inside it is drawn nowhere. An insert lands beside such a node instead. A package component is
- * left alone: its manifest is not read for slots.
- */
-export function instanceHoldsNothing(node: JxMutableNode | null | undefined): boolean {
-  const tagName = node?.tagName;
-  if (!isString(tagName) || !tagName.includes("-")) {
-    return false;
-  }
-  const comp = componentRegistry.find((entry) => entry.tagName === tagName);
-  return comp !== undefined && comp.source !== "npm" && !comp.slots?.some((slot) => !slot.name);
-}
-
 /** A fresh instance of a registered component, or null for a tag the registry does not know. */
 export function componentInstance(tagName: string): JxMutableNode | null {
   const comp = componentRegistry.find((entry) => entry.tagName === tagName);

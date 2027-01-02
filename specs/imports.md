@@ -120,7 +120,7 @@ Returns the component registry for a project. Each entry includes:
 }
 ```
 
-`uses` lists the custom-element tags the component's own tree renders, sorted, through `children`, a repeater's `map` and a `$switch`'s `cases` (`componentMetaFrom` in `packages/schema/src/component-meta.ts`, shared by every backend), and is absent when there are none. Components address one another by bare `tagName` and declare no `$elements`, so it is how the canvas registers a component that appears only inside another one without fetching every definition.
+`uses` lists the custom-element tags the component's own tree renders, sorted, through `children`, a repeater's `map` and a `$switch`'s `cases` (`componentMetaFrom` in `packages/schema/src/component-meta.ts`, shared by every backend), and is absent when there are none. Components address one another by bare `tagName` and declare no `$elements`, so it is how the canvas registers a component that appears only inside another one without fetching every definition. `branchSlot` is `true` when a default `<slot>` sits in a `$switch` case or a repeater template, which `slots` does not list, so a caller does not read the component as one that shows nothing it is handed.
 
 For npm packages with CEM:
 

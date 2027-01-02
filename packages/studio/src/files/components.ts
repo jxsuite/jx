@@ -297,11 +297,12 @@ async function rederive(path: string): Promise<boolean> {
 }
 
 /**
- * Build a fresh instance definition for a component: $props from prop defaults, plus the
- * component's slot fallback children cloned in as starting content so editors can edit from the
- * defaults. Children destined for a named slot carry a `slot` attribute (required for runtime
- * distribution); fallback for the default slot is inserted as-is. When the component has no slot
- * fallback, no `children` key is emitted so slotless instances stay atomic in the layers tree.
+ * Build a fresh instance definition for a component: no `$props`, so every prop follows the
+ * component's default, plus the component's slot fallback children cloned in as starting content so
+ * editors can edit from the defaults. Children destined for a named slot carry a `slot` attribute
+ * (required for runtime distribution); fallback for the default slot is inserted as-is. When the
+ * component has no slot fallback, no `children` key is emitted so slotless instances stay atomic in
+ * the layers tree.
  *
  * @param {ComponentEntry} comp
  * @returns {JxMutableNode}

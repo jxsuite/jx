@@ -151,3 +151,35 @@ describe("dropping into a component", () => {
     ]);
   });
 });
+
+describe("moving and dropping around a slotless component", () => {
+  const doc = () => ({
+    children: [{ tagName: "p" }, { children: [{ tagName: "b" }], tagName: "site-card" }],
+    tagName: "div",
+  });
+  const tags = (tab: Tab) =>
+    /* SAFETY: the fixture's root children are all element objects. */
+    (tab.doc.document.children as JxMutableNode[]).map((child) => child.tagName);
+
+  test("moving an existing element into it lands the element after it", () => {
+    const tab = resetWorkspaceWithTab(doc());
+    applyDropInstruction(
+      tab,
+      { type: "make-child" },
+      { path: ["children", 0], type: "tree-node" },
+      ["children", 1],
+    );
+    expect(tags(tab)).toEqual(["site-card", "p"]);
+  });
+
+  test("a drop aimed at something inside it lands after it", () => {
+    const tab = resetWorkspaceWithTab(doc());
+    applyDropInstruction(
+      tab,
+      { type: "make-child" },
+      { fragment: { tagName: "h2" }, type: "block" },
+      ["children", 1, "children", 0],
+    );
+    expect(tags(tab)).toEqual(["p", "site-card", "h2"]);
+  });
+});

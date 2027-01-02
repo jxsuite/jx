@@ -169,8 +169,15 @@ export function insertBesidePath(
       }
     }
   }
-  const target = path.length > 0 ? getNodeAtPath(doc, path) : null;
-  if (!blocked && target && (VOID_TAGS.has(tagOf(target)) || holdsNothing?.(target))) {
+  /* The outermost one, since nothing at or under it is drawn. It wins over a phrasing host only
+     when it is the outer of the two. */
+  for (let end = 1; end <= path.length; end += 1) {
+    if (holdsNothing?.(getNodeAtPath(doc, path.slice(0, end)))) {
+      blocked = !blocked || end < blocked.length ? path.slice(0, end) : blocked;
+      break;
+    }
+  }
+  if (!blocked && path.length > 0 && VOID_TAGS.has(tagOf(getNodeAtPath(doc, path)))) {
     blocked = path;
   }
   while (blocked && blocked.length > 0 && !isNumber(blocked.at(-1))) {

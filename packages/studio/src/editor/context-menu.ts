@@ -60,6 +60,7 @@ import type { AnyCommand, CommandRegistry } from "../commands/registry";
 import type { CommandContext } from "../commands/context";
 import type { Placement } from "../commands/levels";
 import type { JxPath } from "../state";
+import { instanceHoldsNothing } from "./slotless";
 import type { JxAttributeValue, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 
 // ─── Clipboard helpers ───────────────────────────────────────────────────────
@@ -496,7 +497,12 @@ export function elementCommands(deps: ElementCommandDeps): AnyCommand[] {
       // Canvas itself rather than by an element menu.
       enablement: () => {
         const target = deps.target();
-        return target !== null && target.path.length >= 2 && notRepeater();
+        return (
+          target !== null &&
+          target.path.length >= 2 &&
+          notRepeater() &&
+          !instanceHoldsNothing(target.node)
+        );
       },
       requires: "a container element that is not a repeater",
       run: async () => {

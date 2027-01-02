@@ -354,3 +354,32 @@ describe("applyFileDrop", () => {
     ]);
   });
 });
+
+// ─── Beside a component that shows nothing it is handed ──────────────────────
+
+describe("applyFileDrop onto a slotless component", () => {
+  test("several images land after it, in order", async () => {
+    /* SAFETY: the slotless rule reads only these fields. */
+    setRegistry({ tagName: "site-card" } as RegistryEntry);
+    uploadResult = [asset(), asset({ name: "b.png", path: "public/b.png", ref: "/b.png" })];
+    const card = createTab({
+      document: {
+        children: [{ children: [{ tagName: "b" }], tagName: "site-card" }],
+        tagName: "div",
+      },
+      id: "file-drop-card",
+    });
+
+    await applyFileDrop(
+      card,
+      [new File([], "a.png"), new File([], "b.png")],
+      null,
+      preview({ instruction: "make-child", targetPath: ["children", 0] }),
+    );
+
+    expect(dropCalls.map((c) => [c.instruction.type, c.targetPath])).toEqual([
+      ["reorder-below", ["children", 0]],
+      ["reorder-below", ["children", 1]],
+    ]);
+  });
+});
