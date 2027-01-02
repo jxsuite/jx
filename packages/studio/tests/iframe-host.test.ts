@@ -2660,7 +2660,10 @@ describe("iframe canvas inline-edit bridge", () => {
       tagName: "div",
       title: "Draft",
     });
-    await mountReady();
+    // The artboard is in a pane's stage, which is what names the pane to draw again.
+    const redrawn: string[] = [];
+    setIframePatchEscalation((paneId) => redrawn.push(paneId));
+    canvasPanels.push(stagePanel({ canvas: await mountReady(), mediaName: "base" }));
     setEntryFieldWriter(commitEntryTextField);
     const { resetNotifications, toasts } = await import("../src/services/notify");
     resetNotifications();
@@ -2679,9 +2682,11 @@ describe("iframe canvas inline-edit bridge", () => {
       resetNotifications();
       channels[0]!.deliver({ field: "title", kind: "editCommitField", value: "Typed" });
       expect(told()).toHaveLength(1);
+      expect(redrawn).toEqual([PRIMARY_PANE]);
       resetNotifications();
     } finally {
       setTransactGate(null);
+      canvasPanels.length = 0;
     }
     const doc = activeTab.value!.doc.document;
     expect(elementChildren(doc)[0]!.$props?.title).toBe("Local");
