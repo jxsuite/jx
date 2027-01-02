@@ -1846,7 +1846,7 @@ registerShellViewCommands(commandRegistry, {
   },
   inspectorTab: () => rightPanelMod.inspectorTab(),
   restingInspectorTab: () => rightPanelMod.restingInspectorTab(),
-  afterWorkspaceSwitch: () => settleKeyboard("pane"),
+  afterWorkspaceSwitch: settleKeyboard,
   setInspectorTab: (tab) => rightPanelMod.setInspectorTab(tab),
   showWorkspace: showWorkspaceWithHomes,
 });
