@@ -1,5 +1,6 @@
 import "./with-dom.js";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { setTransactGate,mutateUpdateProp,transactDoc } from "../src/tabs/transact";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import {
@@ -41,7 +42,6 @@ import type { Tab, TabUi } from "../src/tabs/tab";
 import { primarySelection } from "../src/tabs/selection";
 import { setPatchConsumer } from "../src/tabs/patch-ops";
 import { refreshRemoteData, remoteSession } from "../src/canvas/remote-data";
-import { mutateUpdateProp, transactDoc } from "../src/tabs/transact";
 import { registerCanvasSurface } from "../src/canvas/surface-registry";
 
 /* The panels of the FOCUSED pane's stage. Panels belong to a pane's surface now, not to the
@@ -2652,6 +2652,38 @@ describe("iframe canvas inline-edit bridge", () => {
     setEntryFieldWriter(commitEntryTextField);
     channels[0]!.deliver({ field: "title", kind: "editCommitField", value: "Spring planting" });
     expect(activeTab.value!.doc.document.title).toBe("Spring planting");
+  });
+
+  test("while the Code view holds the document, canvas typing is not kept and the author is told", async () => {
+    resetWorkspaceWithTab({
+      children: [{ $props: { title: "Local" }, tagName: "x-card" }],
+      tagName: "div",
+      title: "Draft",
+    });
+    await mountReady();
+    setEntryFieldWriter(commitEntryTextField);
+    const { resetNotifications, toasts } = await import("../src/services/notify");
+    resetNotifications();
+    const told = () => toasts.filter((n) => n.message.startsWith("The Code view holds"));
+    setTransactGate(() => "source-canonical");
+    try {
+      channels[0]!.deliver({ kind: "editInput" });
+      expect(activeTab.value!.doc.dirty).toBeFalsy();
+      channels[0]!.deliver({
+        kind: "editCommitProp",
+        path: ["children", 0],
+        prop: "title",
+        value: "Typed",
+      });
+      expect(told()).toHaveLength(1);
+      channels[0]!.deliver({ field: "title", kind: "editCommitField", value: "Typed" });
+    } finally {
+      setTransactGate(null);
+    }
+    const doc = activeTab.value!.doc.document;
+    expect(elementChildren(doc)[0]!.$props?.title).toBe("Local");
+    expect(doc.title).toBe("Draft");
+    expect(told().length).toBeGreaterThan(0);
   });
 
   test("editPickEntryImage asks the registered picker for the field, in the host's tab", async () => {
