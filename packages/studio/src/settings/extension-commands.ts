@@ -40,6 +40,7 @@ import {
 import { beginActivity } from "../panels/activity-panel";
 import { buildRows, enabledSpecifiers } from "./extension-rows";
 import { getPlatform } from "../platform";
+import { loadExtensionCatalog } from "../format/format-host";
 import { notify } from "../services/notify";
 import { notifySettingsDocument } from "./section-registry";
 import { updateSiteConfig } from "../site-context";
@@ -88,6 +89,22 @@ function enableable(): string[] {
   return buildRows()
     .filter((row) => row.unavailable === undefined)
     .map((row) => row.name);
+}
+
+/**
+ * Turn on the extension that reads the `content` section, when no enabled one does.
+ *
+ * A collection is only a declaration until something reads it: without that, its pages have no
+ * entries and a `ContentEntry` finds nothing. Which package reads it is the catalogue's answer, not
+ * a name written here. A backend that offers none is left alone.
+ */
+export async function enableContentExtension(): Promise<void> {
+  await loadExtensionCatalog();
+  const readers = buildRows().filter((row) => row.sections.includes("content"));
+  const offer = readers.find((row) => row.unavailable === undefined);
+  if (offer && !readers.some((row) => row.enabled)) {
+    await enableExtension(offer.specifier);
+  }
 }
 
 /**

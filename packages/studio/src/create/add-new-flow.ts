@@ -51,6 +51,7 @@ import {
 import { slugifyFileName } from "@jxsuite/schema/slug";
 import { uploadAccept, uploadAssets } from "../files/media-upload";
 import { commitProjectConfig } from "../tabs/project-config";
+import { enableContentExtension } from "../settings/extension-commands";
 import { convertibleSelection, convertSelectionToComponent } from "../editor/convert-to-component";
 import { invalidateLayoutPickerCache, listLayoutEntries } from "../panels/head-panel";
 import { invalidateReferenceEntries } from "../ui/form-controls";
@@ -389,6 +390,18 @@ async function writeOne(path: string, body: CreationBody, quiet: boolean): Promi
   }
 }
 
+/** A collection nothing reads is still written and edited, so a refusal only warns. */
+async function ensureContentIsRead(): Promise<void> {
+  try {
+    await enableContentExtension();
+  } catch (error) {
+    notify.warn("Pages cannot show this collection's entries until a content extension is on.", {
+      detail: `Turn one on under Site settings › Extensions. ${error instanceof Error ? error.message : String(error)}`,
+      source: SOURCE,
+    });
+  }
+}
+
 /** Add a collection's `project.json` entry, then its first entry and its own page. */
 async function performCollection(creation: Creation): Promise<AddNewResult | null> {
   const config = creation.config!;
@@ -399,6 +412,7 @@ async function performCollection(creation: Creation): Promise<AddNewResult | nul
   if (!committed.ok) {
     return null;
   }
+  await ensureContentIsRead();
   const wrote: string[] = [projectConfigPath()];
   const missed: string[] = [];
   for (const write of [{ body: creation.content, path: creation.path }, ...creation.extraWrites]) {
@@ -599,6 +613,7 @@ export async function addCollectionPage(name: string, locale?: string): Promise<
   } catch {
     return null;
   }
+  await ensureContentIsRead();
   announce([path]);
   return path;
 }
