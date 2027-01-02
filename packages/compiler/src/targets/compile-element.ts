@@ -720,12 +720,9 @@ function emitElementModuleText(
   /* A fully static definition is also loaded where another instance of it is drawn client-side, and
      the instances the build finished carry no props to draw them again from. */
   const mayBeFinished = isComponentFullyStatic(doc);
-  /* A later property write draws such an instance from scratch, except under a `<slot>`: the
-     finished markup has no brackets to recover the given children from, so it stays. */
-  const mayRedraw =
-    mayBeFinished &&
-    bridgedKeys.length > 0 &&
-    !(shadow === null && definitionHasSlot(doc.children));
+  /* A later property write draws such an instance from scratch, its given children recovered from
+     the brackets the build wrote (`keepsSlotBrackets`). */
+  const mayRedraw = mayBeFinished && bridgedKeys.length > 0;
   /* An inherited project formula is in the scope and not in the element's interface (spec.md
      §13.4): it is bridged only on an instance that was given a prop of that name. */
   const inheritedKeys = bridgedKeys.filter((key) => inherited.includes(key));

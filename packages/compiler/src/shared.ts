@@ -69,6 +69,7 @@ import {
   isNamedFormulaDef,
   isNodeObject,
   isNonNullObject,
+  isPrivateStateKey,
   isNumber,
   isPrototypeDef,
   isPureTypeDef,
@@ -4007,6 +4008,13 @@ export const LIT_PART_GUARD = "<!---->";
  * @param {JxMutableNode["children"]} children
  * @returns {boolean}
  */
+export function keepsSlotBrackets(def: JxElement, isStatic: boolean): boolean {
+  return (
+    definitionHasSlot(def.children) &&
+    (!isStatic || Object.keys(def.state ?? {}).some((key) => !isPrivateStateKey(key)))
+  );
+}
+
 export function definitionHasSlot(children: SlotChildren): boolean {
   for (const child of slotChildList(children)) {
     if (isMappedArray(child)) {
@@ -5250,7 +5258,7 @@ function renderComponentInstance(
       `<link rel="stylesheet" href="${componentStylesheetHref(tag)}">` +
       `${renderInner(def, instanceScope, null, nested)}</template>${light}`;
   } else {
-    slotId = !isStatic && definitionHasSlot(def.children) ? nextSlotId(context) : null;
+    slotId = keepsSlotBrackets(def, isStatic) ? nextSlotId(context) : null;
     const fill = createSlotFill(children, scope, renderChild, slotId);
     innerHTML = renderInner(def, instanceScope, fill, nested);
   }

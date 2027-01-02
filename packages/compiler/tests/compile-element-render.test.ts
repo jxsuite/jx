@@ -1604,12 +1604,18 @@ describe("compiled element — an instance the build finished (compiler.md §4.4
     expect(Object.hasOwn(el.dataset, "jxStatic")).toBe(false);
   });
 
-  test("keeps slotted markup even when a property is written", async () => {
+  test("draws a slotted instance again with the children it was given", async () => {
     await load("ls-slotted", true);
-    const el = finished("ls-slotted");
+    win.document.body.innerHTML =
+      '<ls-slotted data-jx-static data-jx-slots="1"><b>Apple</b><i>3</i><!--jx-slot 1 --><em>given</em><!--/jx-slot 1--></ls-slotted>';
+    // SAFETY: happy-dom builds the tag as an HTML element, and the module bridges `price` onto it.
+    const el = rendered(win.document.querySelector("ls-slotted"), "ls-slotted") as HTMLElement & {
+      price: number;
+    };
     el.price = 9;
 
-    expect(el.textContent).toBe("Apple3");
+    expect(el.querySelector("i")?.textContent).toBe("9");
+    expect(el.querySelectorAll("em")).toHaveLength(1);
   });
 
   test("a shadow definition with a slot draws a property write", async () => {
