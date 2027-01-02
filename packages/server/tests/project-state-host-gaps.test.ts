@@ -22,6 +22,7 @@ import type {
   ProjectWatchSink,
   ProjectWatcherFactory,
 } from "../src/project-state/host.ts";
+import { sourceCollections } from "../src/project-state/host-deps.ts";
 import type { ProjectFormats } from "../src/project-state/host-deps.ts";
 
 type Host = Awaited<ReturnType<typeof createProjectStateHost>>;
@@ -267,6 +268,55 @@ describe("the host's requests", () => {
     });
     expect(outside.ok).toBe(false);
     expect(types(events)).toEqual(["conflict"]);
+  });
+});
+
+describe("collection lists (§8.1)", () => {
+  /** A host over `content`, and how many times one write then reads the lists. */
+  async function writer(content: JsonValue, files: Record<string, string>) {
+    const root = await project({ ...files, "project.json": json({ content, name: "x" }) });
+    let reads = 0;
+    const { host } = await start(root, {
+      collections: (input) => {
+        reads += 1;
+        return sourceCollections(input);
+      },
+      watcher: fakeWatcher().factory,
+    });
+    await host.idle(0);
+    return async (path: string, contents: string) => {
+      reads = 0;
+      const before = files[path];
+      const result = await host.write({
+        baseHash: before === undefined ? null : await contentHash(before),
+        contents,
+        path,
+        writeId: path,
+      });
+      expect(result.ok).toBe(true);
+      return reads;
+    };
+  }
+
+  const post = json({ title: "One" });
+  const page = json({ tagName: "main" });
+  const files = { "content/posts/one.json": post, "pages/index.json": page };
+  const posts = { source: "./content/posts/" };
+
+  test("a save that cannot change a list does not read them again", async () => {
+    const write = await writer({ posts }, files);
+    expect(await write("pages/index.json", "{}\n")).toBe(0);
+    expect(await write("content/posts/one.json", json({ title: "Two" }))).toBe(0);
+    expect(await write("content/posts/two.json", json({ title: "New" }))).toBe(1);
+  });
+
+  test.each([
+    ["a second type filters the same files", { live: { ...posts, where: { live: true } }, posts }],
+    ["a type routes its entries", { posts: { ...posts, route: "/posts/:slug" } }],
+  ])("an entry save reads them again when %s", async (_why, content) => {
+    const write = await writer(content, files);
+    expect(await write("content/posts/one.json", json({ live: true }))).toBe(1);
+    expect(await write("pages/index.json", "{}\n")).toBe(0);
   });
 });
 

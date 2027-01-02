@@ -677,6 +677,13 @@ function argRows(query: string): ArgRow[] {
   return rankBy(rows, query.trim(), (row) => row.name);
 }
 
+/**
+ * The most file rows the list draws. Every row is a live `jx-option`, so a large project drawing
+ * each match stalled every keystroke; the ranking puts the wanted row near the top, and a longer
+ * query reaches the rest.
+ */
+export const MAX_LIST_ROWS = 100;
+
 /** What the list draws: its rows, and whether they are a "recent" listing rather than a search. */
 interface CurrentRows {
   rows: PaletteRow[];
@@ -1033,6 +1040,20 @@ function focusInput(): void {
   }, 0);
 }
 
+/** The heading over the list, whether or not it is shown. */
+function sectionLabel(mode: PaletteMode, cut: { drawn: number; of: number } | null): string {
+  if (_pending) {
+    return `${_pending.command.title} — ${_pending.name}`;
+  }
+  if (cut) {
+    return `First ${cut.drawn} of ${cut.of}. Type more to narrow.`;
+  }
+  if (mode === "projects") {
+    return "Recent projects";
+  }
+  return mode === "commands" ? "Recently used" : "Recently opened";
+}
+
 /**
  * Project the palette's state onto the document's scope.
  *
@@ -1053,7 +1074,10 @@ function renderOverlay() {
     return;
   }
   const { mode, query } = current();
-  const { rows, showingRecent } = currentRows();
+  const { rows: ranked, showingRecent } = currentRows();
+  // Only the file list is cut: a file is ranked on its name and folder, so typing reaches any of
+  // Them, while elements often share a label and a cut would strand the later ones.
+  const rows = mode === "files" ? ranked.slice(0, MAX_LIST_ROWS) : ranked;
   const spec = modeSpec(mode);
   _rows = rows;
   state.placeholder = _pending
@@ -1081,12 +1105,7 @@ function renderOverlay() {
   state.emptyHint = emptyHint(mode, query);
   const pinnedCommands =
     query.trim() === "" && rows.some((row) => row.kind === "command" && row.recent);
-  state.showSection = (showingRecent && rows.length > 0) || pinnedCommands;
-  state.sectionLabel = _pending
-    ? `${_pending.command.title} — ${_pending.name}`
-    : mode === "projects"
-      ? "Recent projects"
-      : mode === "commands"
-        ? "Recently used"
-        : "Recently opened";
+  const cut = ranked.length > rows.length;
+  state.showSection = cut || (showingRecent && rows.length > 0) || pinnedCommands;
+  state.sectionLabel = sectionLabel(mode, cut ? { drawn: rows.length, of: ranked.length } : null);
 }

@@ -100,6 +100,11 @@ export interface GridController {
   groups: () => GridGroup[];
   /** Plain row objects (committed + pending overlay + pending inserts) for the grid engine. */
   effectiveRows: () => Record<string, GridCellValue>[];
+  /**
+   * How many rows {@link GridController.effectiveRows} would emit, without building them. A view
+   * that only counts asks this: it is read again on every cell a paste or an undo writes.
+   */
+  rowCount: () => number;
   /** Current file text including pending edits, for source-mode display (file grids only). */
   serializeForSource: () => Promise<string> | null;
   /** Attach/detach the engine wrapper. Edits flowing FROM the table never round-trip back. */
@@ -341,6 +346,10 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
         rows.push(rowObject(tempKey));
       }
       return rows;
+    },
+
+    rowCount() {
+      return state.rows.length + buffer.state.inserts.size;
     },
 
     groups() {

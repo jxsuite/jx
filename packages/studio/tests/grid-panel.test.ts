@@ -236,6 +236,24 @@ describe("renderGridMode", () => {
     expect(host.isConnected).toBeTrue();
   });
 
+  test("an edited cell updates the Save badge without rebuilding every row", async () => {
+    const { controller, wrap } = await mountGrid(stubSource());
+    let builds = 0;
+    const build = controller.effectiveRows;
+    controller.effectiveRows = () => {
+      builds += 1;
+      return build();
+    };
+
+    controller.buffer.setCell("a", "title", "Changed");
+    await flush(3);
+    const drawn = text(wrap);
+    expect(drawn).toContain("Save (1)");
+    expect(drawn).toContain("1 row");
+    // A paste writes hundreds of cells; building all rows for each one froze the page.
+    expect(builds).toBe(0);
+  });
+
   test("a cold rebuild that resolves after the pane detaches builds nothing", async () => {
     const { wrap } = await mountGrid(viewSource());
     const before = FakeTabulator.instances.at(-1)!;

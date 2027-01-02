@@ -27,6 +27,7 @@ const {
   initQuickSearch,
   getRecentCommands,
   isQuickSearchOpen,
+  MAX_LIST_ROWS,
   modeSpec,
   openQuickSearch,
   PALETTE_MODES,
@@ -1105,5 +1106,25 @@ describe("an argument named with a vowel", () => {
     keydown("Enter");
     await flush();
     expect(input().getAttribute("placeholder")).toBe("Choose an include…");
+  });
+});
+
+describe("a large project", () => {
+  test("the file list draws its best matches and says how many more there are", async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: MAX_LIST_ROWS + 20 }, (_, i) => [
+        `/project/pages/entry-${String(i).padStart(3, "0")}.json`,
+        "{}",
+      ]),
+    );
+    installMockPlatform({}, many);
+    await open("files");
+    await type("entry");
+    expect(items()).toHaveLength(MAX_LIST_ROWS);
+    expect(document.querySelector('[part="overlay"]')?.textContent).toContain(
+      "First 100 of 120. Type more to narrow.",
+    );
+    await type("entry-119");
+    expect(names()).toEqual(["entry-119.json"]);
   });
 });

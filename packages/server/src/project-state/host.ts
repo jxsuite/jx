@@ -798,6 +798,37 @@ export async function createProjectStateHost(
     }
   };
 
+  /**
+   * Whether new bytes at `path` can move collection membership (§8.1). Resolving the lists loads
+   * every entry, which on a large collection takes far longer than the write itself, so it is
+   * skipped when no list can change: no source covers the path, or every type that covers it
+   * already lists it and no type declares `where` or `route`. Either rule can drop an entry on its
+   * new bytes, and while one exists the lists may also be the resolver's source-only fallback,
+   * which only another resolve corrects. Coverage asks `sourceCollections`, which loads nothing.
+   */
+  const canMoveEntry = async (path: string, with_: ProjectConfig | undefined): Promise<boolean> => {
+    const covered = await sourceCollections({ config: with_, files: [path], root });
+    const listed = typesOf(path);
+    const types = Object.entries(covered)
+      .filter(([, files]) => files.length > 0)
+      .map(([type]) => type);
+    if (types.length === 0 && listed.length === 0) {
+      return false;
+    }
+    const content: unknown = with_?.content;
+    const filtered =
+      isJsonObject(content) &&
+      Object.values(content).some(
+        (def) => isJsonObject(def) && (def.where !== undefined || def.route !== undefined),
+      );
+    return filtered || types.some((type) => !listed.includes(type));
+  };
+
+  /** The content types that list `path`. */
+  const typesOf = (path: string): string[] =>
+    // SAFETY: written by typesByPath as a JSON array of strings.
+    JSON.parse(entryTypes.get(path) ?? "[]") as string[];
+
   /** Each path's content types, from the loader's lists. */
   const typesByPath = (
     collections: Readonly<Record<string, readonly string[]>>,
@@ -865,9 +896,10 @@ export async function createProjectStateHost(
     const described = await describe(path, bytes);
     const isConfig = isConfigPath(path);
     const nextConfig = isConfig ? readConfig(path, bytes) : config;
-    const collections = graphBuilt
-      ? await collectionsFor([...new Set([...indexedFiles(), path])], nextConfig)
-      : null;
+    const collections =
+      graphBuilt && (isConfig || (await canMoveEntry(path, nextConfig)))
+        ? await collectionsFor([...new Set([...indexedFiles(), path])], nextConfig)
+        : null;
     // ── one synchronous segment from here ──
     const existing = index.get(path);
     let entry: Entry;
@@ -906,12 +938,14 @@ export async function createProjectStateHost(
       config = nextConfig;
       emit({ hash, origin, path, type: "projectConfigChanged" });
     }
-    if (graphBuilt && collections !== null) {
-      if (isConfig) {
-        graph.configure(graphConfig(collections));
-        entryTypes = typesByPath(collections);
-      } else {
-        applyEntryTypes(collections);
+    if (graphBuilt) {
+      if (collections !== null) {
+        if (isConfig) {
+          graph.configure(graphConfig(collections));
+          entryTypes = typesByPath(collections);
+        } else {
+          applyEntryTypes(collections);
+        }
       }
       emitInvalidations(docId, graph.update(docId, path, described.refs), origin);
     }
