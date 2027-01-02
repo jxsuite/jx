@@ -2246,7 +2246,27 @@ describe("a default template that is gone", () => {
     await draw({ tagName: "div" });
     await flush();
     const drawn = await draw({ tagName: "div" });
-    expect(section(drawn.host, "layout")!.textContent).toContain("(missing)");
+    const layout = section(drawn.host, "layout")!;
+    expect(layout.textContent).toContain("(missing)");
+    expect(layout.textContent).toContain("layouts/gone.json does not exist");
+    expect(layout.textContent).not.toContain("Edit template");
+  });
+
+  test("is still marked on a page that uses none", async () => {
+    setupSitePage();
+    resetStudioState({
+      isSiteProject: true,
+      projectConfig: { defaults: { layout: "./layouts/gone.json" } },
+    });
+    const doc = { $layout: false, tagName: "div" } as const;
+    await draw({ ...doc });
+    await flush();
+    await draw({ ...doc });
+    await flush();
+    const drawn = await draw({ ...doc });
+    const layout = section(drawn.host, "layout")!;
+    expect(layout.textContent).toContain("(missing)");
+    expect(layout.textContent).not.toContain("does not exist");
   });
 });
 
@@ -2273,6 +2293,11 @@ describe("a template that cannot be checked", () => {
     name,
     path,
     type,
+  });
+
+  test("is called missing when a folder lacks the next step of its path", async () => {
+    const text = await judged(async () => []);
+    expect(text).toContain("does not exist");
   });
 
   test("is not called missing when a folder cannot be listed", async () => {
