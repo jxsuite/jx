@@ -1,7 +1,7 @@
 /**
  * What a starter needs on a phone: long words wrap in running text, a hero picture is not held back
  * by lazy loading, and a picture drawn at another width than half the page says so
- * (site-architecture.md §9.2.7).
+ * (site-architecture.md §9.2.2, §9.2.7).
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
