@@ -75,7 +75,7 @@ Under the list, **Moved** names what used to be here and where it went: **Colors
 
 ## Changes save as you make them
 
-There is no Save or Apply button, because there is nothing to confirm: every section writes the project file the moment a change is complete, such as when you leave a field or flip a switch.
+There is no Save or Apply button, because there is nothing to confirm: every section writes the project file the moment a change is complete, such as when you leave a field or flip a switch. :kbd[⌘S] (:kbd[Ctrl+S]) also saves the field you are still typing in.
 
 - **A failed write is visible.** If the file cannot be written (a read-only project, a full disk, a backend that has gone away), the change is not quietly dropped. Studio raises a problem naming the file in the [Problems list](/docs/studio/interface/problems-and-progress).
 - **An edit that changes nothing writes nothing.** Re-committing a field's existing value leaves the file untouched, so your project's diff only ever shows what you actually changed.

@@ -1135,6 +1135,15 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
     if ((e.ctrlKey || e.metaKey) && !["Control", "Meta", "Alt", "Shift"].includes(e.key)) {
       flushPendingEdits();
     }
+    // A field that saves when left (a setting, a picture's alt text) has not been left: ⌘S says now.
+    const field = document.activeElement;
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === "s" &&
+      (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)
+    ) {
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     dispatchKey(registry, e);
     // Space is not a chord: it arms the stage pan only when nothing else has the key (§4.3).
     if (spaceArmsPan(e, registry.context())) {
