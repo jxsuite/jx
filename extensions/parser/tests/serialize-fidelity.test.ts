@@ -369,6 +369,47 @@ describe("a colon after an underscore emphasis", () => {
   });
 });
 
+describe("a colon-name at the end of an underscore emphasis", () => {
+  const save = (source: string) =>
+    serializeJxMarkdown(transpileJxMarkdown(source), { source: `${source}\n` });
+
+  test.each([
+    String.raw`_Note\:this_`,
+    String.raw`__Note\:this__`,
+    String.raw`_Note\:this_-foo`,
+    String.raw`__Note\:this__-foo`,
+    String.raw`_Note\:this_--foo bar`,
+    // The outer mark closes right after the inner one, and the name would run over both.
+    String.raw`_a __b\:c___-foo`,
+  ])("%s keeps its emphasis", (source) => {
+    const { children } = transpileJxMarkdown(source);
+    expect(JSON.stringify(children)).toMatch(/"tagName":"(em|strong)"/);
+    expect(transpileJxMarkdown(save(source)).children).toEqual(children);
+  });
+
+  // No name ends in `_`, so these need no escape; nor does one that stops at a `*`.
+  test.each(["_Note:this_", "_Note:this_ and more", "_Note:this_.", "*Note:this*-foo"])(
+    "%s saves as written",
+    (source) => {
+      expect(save(source)).toBe(`${source}\n`);
+    },
+  );
+
+  test("stays escaped where the name would go on after the mark", () => {
+    const source = String.raw`_Note\:this_-foo`;
+    expect(save(source)).toBe(`${source}\n`);
+  });
+
+  test("keeps a name whose last letter is written as a character reference", () => {
+    // Between two letters an `_` needs both encoded, which would leave a bare `:hr`.
+    const children: JxElement[] = [
+      { tagName: "p", children: [{ tagName: "em", textContent: "a:hrs" }, "foo"] },
+    ];
+    const saved = serializeJxMarkdown({ children }, { source: "_x_\n" });
+    expect(transpileJxMarkdown(saved).children).toEqual(children);
+  });
+});
+
 describe("colons the writer must leave to remark", () => {
   test.each([
     "<http://localhost:3000>",
