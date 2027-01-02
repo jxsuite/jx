@@ -6,6 +6,10 @@
     "Storage": "./src/Storage.class.jxn",
     "MediaFolders": "./src/MediaFolders.class.jxn"
   },
+  "moved": {
+    "./Storage.class.json": "./Storage.class.jxn",
+    "./MediaFolders.class.json": "./MediaFolders.class.jxn"
+  },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json"
   }

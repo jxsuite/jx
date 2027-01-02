@@ -14,6 +14,18 @@
     "TableUpdate": "./src/TableUpdate.class.jxn",
     "TableDelete": "./src/TableDelete.class.jxn"
   },
+  "moved": {
+    "./D1.class.json": "./D1.class.jxn",
+    "./Supabase.class.json": "./Supabase.class.jxn",
+    "./Sqlite.class.json": "./Sqlite.class.jxn",
+    "./Connections.class.json": "./Connections.class.jxn",
+    "./Data.class.json": "./Data.class.jxn",
+    "./TableQuery.class.json": "./TableQuery.class.jxn",
+    "./TableEntry.class.json": "./TableEntry.class.jxn",
+    "./TableInsert.class.json": "./TableInsert.class.jxn",
+    "./TableUpdate.class.json": "./TableUpdate.class.jxn",
+    "./TableDelete.class.json": "./TableDelete.class.jxn"
+  },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json",
     "document": "./schemas/document.fragment.schema.json"

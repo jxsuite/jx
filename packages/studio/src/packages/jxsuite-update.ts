@@ -33,6 +33,7 @@ import { layerHost } from "../ui/layers";
 import { openJxsuiteUpdateSurface } from "../surfaces/jxsuite-update";
 import { showProgressModal } from "../ui/progress-modal";
 import { notify } from "../services/notify";
+import { noteMigration } from "./migration-note";
 import { isUpgrade } from "./semver";
 import type { DialogLayerHandle } from "../ui/surface";
 
@@ -134,6 +135,7 @@ export async function applyJxsuiteUpdate(outdated: JxsuiteUpdate[]): Promise<voi
       }
       progress.done();
       notify.success(`Updated ${outdated.length} @jxsuite package(s) to their latest versions.`);
+      noteMigration(result);
     } else {
       progress.fail(result.log ?? "Update failed", packageFailureKey(JXSUITE_UPDATE));
     }

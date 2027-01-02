@@ -18,6 +18,15 @@ export const extensionManifestSchema = {
       type: "object",
     },
     description: { description: "One-line description.", type: "string" },
+    moved: {
+      additionalProperties: { pattern: String.raw`^\./.+`, type: "string" },
+      description:
+        "Package path a former release exported → the path that replaced it, both written as " +
+        "`exports` keys (./Old.class.json → ./New.class.jxn). `jx migrate` and Studio rewrite a " +
+        "project's references with it (specs/extensions.md §4.1).",
+      propertyNames: { pattern: String.raw`^\./.+` },
+      type: "object",
+    },
     name: { description: "Package name; must match package.json.", type: "string" },
     schemas: {
       additionalProperties: false,

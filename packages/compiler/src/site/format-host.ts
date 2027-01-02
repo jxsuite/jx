@@ -20,6 +20,7 @@ import type {
   StudioHints,
 } from "@jxsuite/schema/format-registry";
 import { parseScriptSpecifier } from "@jxsuite/schema/document-scripts";
+import { extensionMoves, movedTarget } from "@jxsuite/schema/extension-moves";
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { parseClassFile } from "@jxsuite/schema/jxn";
 import { parseJson } from "@jxsuite/schema/parse";
@@ -226,6 +227,35 @@ function isInstalledFor(projectRoot: string, specifier: string): boolean {
 }
 
 /**
+ * What to do about a path the installed extension says it has moved (specs/extensions.md §4.1), as
+ * the end of the error for not finding it; empty when the package says nothing about it.
+ */
+function movedNote(projectRoot: string, specifier: string): string {
+  const [first = "", second = ""] = specifier.split("/");
+  const name = first.startsWith("@") ? `${first}/${second}` : first;
+  const { manifestPath } =
+    specifier === `${name}/${EXTENSION_MANIFEST}` ? {} : probeExtension(projectRoot, name);
+  if (manifestPath === undefined) {
+    return "";
+  }
+  try {
+    const manifest = parseJson(readFileSync(manifestPath, "utf8"), manifestPath);
+    if (!isJsonObject(manifest) || !isJsonObject(manifest.moved)) {
+      return "";
+    }
+    /* SAFETY: `moved` was just checked to be an object, and `extensionMoves` ignores a member that
+       is not a path; the package's name is the one its manifest was resolved by. */
+    const moved = manifest.moved as Record<string, string>;
+    const to = movedTarget(specifier, extensionMoves([{ moved, name }]));
+    return to === null
+      ? ""
+      : `. ${name} moved it to "${to}". Run "jx migrate" to update the project`;
+  } catch {
+    return ""; // An unreadable manifest is its own error, where it is loaded.
+  }
+}
+
+/**
  * Resolve a bare specifier from the PROJECT's own node_modules, and nowhere else.
  *
  * There is deliberately no host fallback (specs/extensions.md §3). Extensions, first-party ones
@@ -245,7 +275,9 @@ function isInstalledFor(projectRoot: string, specifier: string): boolean {
  */
 export function resolveFromProject(projectRoot: string, specifier: string): string {
   if (!isInstalledFor(projectRoot, specifier)) {
-    throw new Error(`Cannot find module "${specifier}" from "${projectRoot}"`);
+    throw new Error(
+      `Cannot find module "${specifier}" from "${projectRoot}"${movedNote(projectRoot, specifier)}`,
+    );
   }
   return createRequire(resolve(projectRoot, "package.json")).resolve(specifier);
 }

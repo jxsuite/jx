@@ -30,6 +30,7 @@ Commands:
   schema [root]    Generate project.schema.json + document.schema.json from project.json#/extensions
   validate [root]  Validate the whole project: project.json, documents, classes, and fragments
   convert <paths…> Move documents and the project file between .json and .jxn, repairing references
+  migrate [root]   Repair references to extension paths an installed version has moved
   format [paths…]  Format .jxn files and the code they hold (requires @jxsuite/server and Bun)
   db push [root]   Sync data tables, then section owners' steps, to their connections (additive-only)
   storage optimize [root]  Make the missing optimized sizes of the images in external stores
@@ -42,7 +43,7 @@ Options:
   --no-optimize-images  Publish images as they are, whatever images.optimize says (also
                  JX_IMAGES_OPTIMIZE=false in the environment)
   --port <n>     dev/preview: port to listen on (default 3000 / 4173)
-  --dry-run      db push: print the statements without executing them
+  --dry-run      db push, convert, migrate: say what would happen and change nothing
   --connection   db push: restrict to one connection name
   --store <name> storage: only this store (default: every store the project declares)
   --yes          storage prune: remove what is listed
@@ -53,12 +54,15 @@ Options:
     process.exit(0);
   }
 
-  // Their positionals are paths and not a project root, so they do not join the split below.
-  if (command === "convert" || command === "format") {
+  // The server's own commands, which read their arguments themselves.
+  if (command === "convert" || command === "format" || command === "migrate") {
     try {
       if (command === "convert") {
         const { runConvert } = await import("./site/convert-command.ts");
         runConvert(process.cwd(), args.slice(1));
+      } else if (command === "migrate") {
+        const { runMigrate } = await import("./site/migrate-command.ts");
+        runMigrate(process.cwd(), args.slice(1));
       } else {
         const { runFormat } = await import("./site/format-command.ts");
         runFormat(process.cwd(), args.slice(1));

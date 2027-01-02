@@ -121,8 +121,27 @@ Located at the package root, referenced by a `"jx"` field in `package.json` (`"j
 | `description` | `string`                 | One-line description.                                                                                                                                                                            |
 | `classes`     | `Record<string, string>` | `$prototype`-visible name → class descriptor path (`.class.json` or `.class.jxn`), relative to the manifest.                                                                                     |
 | `schemas`     | `object`                 | Schema fragments this package contributes: `project` (project.json sections), `document` (document positions), `fields` (a fragment whose `$defs` members join the project's field union, §5.3). |
+| `moved`       | `Record<string, string>` | Package path a former release exported → the path that replaced it, both as `exports` keys (§4.1).                                                                                               |
 
 The manifest is pure data, validated by the generated `extension-manifest.schema.json` (`@jxsuite/schema`). It enumerates; it does not define behavior — behavior lives in the class descriptors it points to.
+
+### 4.1 Moved paths
+
+> **Status: Implemented.**
+
+A project names an extension's classes by package path (`"$src": "@acme/maps/Map.class.json"`), so renaming an export breaks every project that wrote it, and only the extension knows the new name. Its manifest says so with `moved`, a map from each path a former release exported to the path that replaced it, both written as `exports` keys:
+
+```json
+"moved": { "./Map.class.json": "./Map.class.jxn" }
+```
+
+- **The moves that apply are the installed ones.** A host reads `moved` from the manifests of the extensions the project enables and has installed (§3), so a project is brought to the version it builds with and never ahead of it. First-party and third-party extensions are read alike, and no host holds a table of its own.
+- **A reference is rewritten where it is a reference:** a `$src`, a `$ref` (keeping its `#fragment`), or a member of `imports`, in the project file, a document, a class file or a content file. The same text in prose is left alone. Code is not rewritten: a module that imports a moved path fails to resolve, with the message below.
+- **The rest of the file keeps its bytes.** Only the path changes, unless the file also names the old path in prose, when the format's serializer writes it. A file no write-back path covers, or that does not read, is reported and left as it was.
+- **Chains collapse.** A path that moved twice is rewritten to its last name, so an extension keeps old entries for as long as it wants a project that skipped releases to be repaired. A chain that returns to itself is ignored.
+- **Three places run it.** `jx migrate [root] [--dry-run]` (compiler.md §2.3); a host's package install and version update, which report what they rewrote in `PackageOpResult.migrated` and never fail the package operation over it; and the error for a bare specifier that does not resolve, which names the new path and the command.
+
+A host that installs nothing (a cloud session, which edits the lockfile only) has no manifest to read, and rewrites nothing.
 
 ---
 

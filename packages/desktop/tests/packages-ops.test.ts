@@ -30,6 +30,12 @@ void mock.module("@jxsuite/server/packages", () => ({
   setPackageVersions: record("setPackageVersions", () => Promise.resolve(opResult)),
 }));
 
+/* The pass itself is the server's and tested there; here, that both operations end in it. */
+void mock.module("@jxsuite/server/migrate", () => ({
+  withMigration: (root: string, result: PackageOpResult) =>
+    Promise.resolve({ ...result, log: `migrated ${root}` }),
+}));
+
 const { createPackageOps } = await import("../src/backend/packages");
 
 const ROOT = "/tmp/jx-proj";
@@ -74,7 +80,7 @@ describe("createPackageOps wrapper", () => {
   });
 
   test("installDependencies delegates / rejects without root", async () => {
-    expect(await withRoot.installDependencies()).toEqual({ ok: true });
+    expect(await withRoot.installDependencies()).toEqual({ log: `migrated ${ROOT}`, ok: true });
     expect(calls).toContainEqual({ args: [ROOT], fn: "installDependencies" });
     await expect(noRoot.installDependencies()).rejects.toThrow("No project open");
   });
@@ -93,7 +99,10 @@ describe("createPackageOps wrapper", () => {
 
   test("setPackageVersions delegates with root + updates / rejects without root", async () => {
     const updates = [{ name: "x", version: "^2" }];
-    expect(await withRoot.setPackageVersions({ updates })).toEqual({ ok: true });
+    expect(await withRoot.setPackageVersions({ updates })).toEqual({
+      log: `migrated ${ROOT}`,
+      ok: true,
+    });
     expect(calls).toContainEqual({ args: [ROOT, updates], fn: "setPackageVersions" });
     await expect(noRoot.setPackageVersions({ updates })).rejects.toThrow("No project open");
   });

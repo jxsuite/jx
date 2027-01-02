@@ -36,6 +36,11 @@ export interface ExtensionManifest {
   description?: string;
   classes?: Record<string, string>;
   /**
+   * Package path a former release exported → the path that replaced it, both as `exports` keys
+   * (specs/extensions.md §4.1, `extension-moves.ts`).
+   */
+  moved?: Record<string, string>;
+  /**
    * Schema fragments the package contributes: `project` (project.json sections), `document` ($paths
    * shapes), and `fields` — a fragment whose `$defs` members are unioned into the per-project
    * field-schema resource (extension field extras, specs/extensions.md §5.3).

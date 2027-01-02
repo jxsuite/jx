@@ -18,6 +18,7 @@
     "./component-meta": "./src/component-meta.ts",
     "./npm-components": "./src/npm-components.ts",
     "./content-query": "./src/content-query.ts",
+    "./extension-moves": "./src/extension-moves.ts",
     "./extension-registry": "./src/extension-registry.ts",
     "./format-registry": "./src/format-registry.ts",
     "./project-schemas": "./src/project-schemas.ts",

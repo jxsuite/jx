@@ -40,6 +40,7 @@ import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
 import { removeExtensionPackage } from "./extension-commands";
 import { showProgressModal } from "../ui/progress-modal";
+import { noteMigration } from "../packages/migration-note";
 import { isUpgrade, stripRange } from "../packages/semver";
 import { renderPackagesSurface } from "../surfaces/settings-packages";
 import type {
@@ -190,6 +191,7 @@ async function onUpdate(name: string) {
       }
       clearPackageFailure(p.name);
       notify.success(`Updated ${p.name} to ${target}.`);
+      noteMigration(res);
     },
     p.name,
   );
@@ -227,6 +229,7 @@ async function onUpdateAll() {
         clearPackageFailure(name);
       }
       notify.success(`Updated ${updates.length} package(s).`);
+      noteMigration(res);
     },
     ALL_PACKAGES,
   );
@@ -251,6 +254,7 @@ async function onReinstall() {
       }
       clearPackageFailure(REINSTALL);
       notify.success("Dependencies reinstalled.");
+      noteMigration(res);
     },
     REINSTALL,
   );

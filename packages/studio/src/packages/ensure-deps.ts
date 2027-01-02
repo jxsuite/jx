@@ -14,6 +14,7 @@
 import { getPlatform } from "../platform";
 import { showProgressModal } from "../ui/progress-modal";
 import { shouldInstallAutomation } from "../services/automation";
+import { noteMigration } from "./migration-note";
 
 export async function ensureDependenciesInstalled(): Promise<boolean> {
   // Automation/screenshot runs open projects read-only to drive the canvas — they must never mutate
@@ -42,6 +43,7 @@ export async function ensureDependenciesInstalled(): Promise<boolean> {
     const result = await platform.installDependencies();
     if (result.ok) {
       progress.done();
+      noteMigration(result);
       return true;
     }
     progress.fail(result.log ?? "Install failed");

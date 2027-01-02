@@ -10,6 +10,14 @@
     "ContentEntry": "./src/ContentEntry.class.jxn",
     "Content": "./src/Content.class.jxn"
   },
+  "moved": {
+    "./Content.class.json": "./Content.class.jxn",
+    "./ContentCollection.class.json": "./ContentCollection.class.jxn",
+    "./ContentEntry.class.json": "./ContentEntry.class.jxn",
+    "./MarkdownCollection.class.json": "./MarkdownCollection.class.jxn",
+    "./Markdown.class.json": "./Markdown.class.jxn",
+    "./Csv.class.json": "./Csv.class.jxn"
+  },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json",
     "document": "./schemas/document.fragment.schema.json"

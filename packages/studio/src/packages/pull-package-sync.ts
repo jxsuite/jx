@@ -19,6 +19,7 @@ import { notify } from "../services/notify";
 import { clearSyncProblemIfLevel, syncProblemKey } from "../publish/sync-problem";
 import { projectState } from "../store";
 import { JXSUITE_PREFIX, applyJxsuiteUpdate, checkJxsuiteUpdate } from "./jxsuite-update";
+import { noteMigration } from "./migration-note";
 import type { GitStatusResult } from "../types";
 
 /* `package-lock.json` too: a project installed with npm commits that lockfile, and the cloud host
@@ -221,6 +222,7 @@ async function syncPackagesAfterPull(): Promise<void> {
     const result = await platform.installDependencies();
     if (result.ok) {
       progress.done();
+      noteMigration(result);
     } else {
       progress.fail(result.log ?? "Install failed");
     }

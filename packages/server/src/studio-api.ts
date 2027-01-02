@@ -40,6 +40,7 @@ import {
   setLivePreviewOverlay,
   startLivePreview,
 } from "./live-preview.ts";
+import { withMigration } from "./migrate.ts";
 import { applyRename } from "./refactor/apply.ts";
 import { findReferences } from "./refactor/find-refs.ts";
 import { isConditionalFileRequest } from "./project-events.ts";
@@ -1147,7 +1148,7 @@ export async function handleStudioApi(
       } catch (error) {
         return problem("invalidRequest", errorMessage(error));
       }
-      return Response.json(await installDependencies(scanRoot));
+      return Response.json(await withMigration(scanRoot, await installDependencies(scanRoot)));
     } catch (error) {
       return problem("internalError", errorMessage(error));
     }
@@ -1197,7 +1198,9 @@ export async function handleStudioApi(
       } catch (error) {
         return problem("invalidRequest", errorMessage(error));
       }
-      return Response.json(await setPackageVersions(scanRoot, body.updates));
+      return Response.json(
+        await withMigration(scanRoot, await setPackageVersions(scanRoot, body.updates)),
+      );
     } catch (error) {
       return problem("internalError", errorMessage(error));
     }

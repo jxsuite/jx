@@ -4,5 +4,8 @@
   "description": "S3 as a storage provider: Amazon S3, Cloudflare R2, MinIO, Backblaze B2 and others, for @jxsuite/storage",
   "classes": {
     "S3": "./src/S3.class.jxn"
+  },
+  "moved": {
+    "./S3.class.json": "./S3.class.jxn"
   }
 }

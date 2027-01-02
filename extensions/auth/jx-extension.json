@@ -7,6 +7,11 @@
     "Session": "./src/Session.class.jxn",
     "AuthActions": "./src/AuthActions.class.jxn"
   },
+  "moved": {
+    "./Auth.class.json": "./Auth.class.jxn",
+    "./Session.class.json": "./Session.class.jxn",
+    "./AuthActions.class.json": "./AuthActions.class.jxn"
+  },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json"
   }

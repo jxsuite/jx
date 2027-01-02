@@ -6,11 +6,13 @@ spec:
   - extensions.md#3
   - extensions.md#3.1
   - extensions.md#4
+  - extensions.md#4.1
 code:
   - extensions/parser/jx-extension.json
   - extensions/parser/package.json
   - packages/compiler/src/site/prototype-resolver.ts
   - packages/schema/src/extension-registry.ts
+  - packages/schema/src/extension-moves.ts
   - scripts/check-dep-rules.ts
 ---
 
@@ -119,12 +121,27 @@ The manifest lives at the package root, referenced by `"jx": "./jx-extension.jso
 | `description` | `string`                 | One-line description.                                                                                                                                                              |
 | `classes`     | `Record<string, string>` | `$prototype`-visible name → class descriptor path, relative to the manifest.                                                                                                       |
 | `schemas`     | `object`                 | Schema fragments this package contributes: `project` (project.json sections), `document` (document positions), `fields` (a fragment whose `$defs` join the project's field union). |
+| `moved`       | `Record<string, string>` | Path an older release exported → the path that replaces it. See [Renaming a path](#renaming-a-path).                                                                               |
 
 The manifest is pure data, validated by the generated `extension-manifest.schema.json` from `@jxsuite/schema`. It enumerates; it does not define behavior. That lives in the class descriptors it points to.
 
 :::doc-note
 The registry implementing manifest discovery is `buildExtensionRegistry()` in `@jxsuite/schema/extension-registry`, with injected I/O so the identical logic serves node and browser hosts. It also enforces the conflict rules: duplicate class names, duplicate section keys, and overlapping server mounts all fail the registry build with a named error.
 :::
+
+## Renaming a path
+
+Projects name your classes by package path, as in `"$src": "@acme/maps/Map.class.json"`. If a release renames that path, list the old one in the manifest's `moved`, with the path that replaces it. Write both as they appear in `exports`:
+
+```json
+"moved": {
+  "./Map.class.json": "./Map.class.jxn"
+}
+```
+
+When a project updates to that release, Studio rewrites its references, and so does [`jx migrate`](/docs/framework/build/cli#jx-migrate). Until then, the error for the missing path names the new one. Keep old entries in place: a project that skipped a few releases is then repaired in one step.
+
+References are rewritten in `$src`, `$ref` and `imports`. Code that imports a path is not, so avoid renaming a module that people import.
 
 ## Related
 

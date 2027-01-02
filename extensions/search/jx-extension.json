@@ -6,6 +6,10 @@
     "SearchIndex": "./src/SearchIndex.class.jxn",
     "Search": "./src/Search.class.jxn"
   },
+  "moved": {
+    "./SearchIndex.class.json": "./SearchIndex.class.jxn",
+    "./Search.class.json": "./Search.class.jxn"
+  },
   "schemas": {
     "project": "./schemas/project.fragment.schema.json"
   }
