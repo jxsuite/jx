@@ -167,6 +167,12 @@ function pageRange(controller: GridController): string {
   return `${from}–${Math.min(offset + limit, state.total)}`;
 }
 
+/** "4 rows", or "1 of 4 rows" while a filter box is holding some back. */
+function countLabel({ shown, total }: GridController["state"]): string {
+  const rows = `row${total === 1 ? "" : "s"}`;
+  return shown !== null && shown < total ? `${shown} of ${total} ${rows}` : `${total} ${rows}`;
+}
+
 /** Everything the frame draws right now, read from the controller, the buffer and the layout. */
 function projectPanel(controller: GridController): GridPanelView {
   const { state } = controller;
@@ -179,7 +185,7 @@ function projectPanel(controller: GridController): GridPanelView {
   return {
     canDelete: controller.source.capabilities.delete === true,
     canInsert: controller.source.capabilities.insert === true,
-    countLabel: `${state.total} row${state.total === 1 ? "" : "s"}`,
+    countLabel: countLabel(state),
     countState: state.loading ? "loading" : state.error ? "error" : "total",
     editDisabled: state.saving,
     error: state.error ?? "",

@@ -44,6 +44,8 @@ export interface GridControllerState {
   /** Committed rows as last loaded/saved — baselines live here. */
   rows: GridRow[];
   total: number;
+  /** Rows left on screen by the filter boxes, or null before the engine has filtered any. */
+  shown: number | null;
   loading: boolean;
   saving: boolean;
   error: string | null;
@@ -186,6 +188,7 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
     query: {},
     rows: [],
     saving: false,
+    shown: null,
     total: 0,
   };
   const state: GridControllerState = reactive(initial);

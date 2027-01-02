@@ -47,6 +47,7 @@ import {
   withVisibleOrder,
 } from "./grid-layout";
 import type {
+  ActiveFilter,
   CellComponent,
   ColumnComponent,
   ColumnDefinition,
@@ -374,6 +375,13 @@ export function createGridView(host: HTMLElement, controller: GridController): G
     return null;
   };
   const unregisterProbe = registerGridProbe(probe);
+
+  // A server-paged grid filters one page, which says nothing about how many rows the table holds.
+  if (!controller.source.capabilities.remotePaging) {
+    table.on("dataFiltered", (_filters: ActiveFilter[], rows: RowComponent<GridCellValue>[]) => {
+      controller.state.shown = rows.length;
+    });
+  }
 
   table.on("cellEdited", (cell: CellComponent<GridCellValue>) => {
     if (suppress) {

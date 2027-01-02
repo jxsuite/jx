@@ -740,6 +740,12 @@ describe("event guards and deferred refresh", () => {
     expect(table.replaceDataCalls).toHaveLength(1);
   });
 
+  test("the rows a filter leaves on screen are counted", async () => {
+    const { controller, table } = await setupView();
+    table.emit("dataFiltered", [], [{}]);
+    expect(controller.state.shown).toBe(1);
+  });
+
   test("cellEdited for an unknown field is ignored", async () => {
     const { controller, table } = await setupView();
     const row = fakeRow({ [ROW_KEY_FIELD]: "a", ghost: "x" });
