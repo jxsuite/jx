@@ -396,3 +396,17 @@ export function computeRelativePath(
   const remaining = toParts.slice(common);
   return (ups > 0 ? "../".repeat(ups) : "./") + remaining.join("/");
 }
+
+/**
+ * Why renaming the component at `path` to `fileName` would give it another component's tag, or
+ * `""`. A rename takes the tag from the file name, and one tag cannot name two components.
+ */
+export function componentTagClash(path: string, fileName: string): string {
+  const own = componentRegistry.find((entry) => entry.path === path);
+  const tag = fileName.trim().replace(/(\.class)?\.[^.]+$/u, "");
+  if (!own || tag === own.tagName) {
+    return "";
+  }
+  const taken = componentRegistry.some((entry) => entry !== own && entry.tagName === tag);
+  return taken ? `<${tag}> is already another component.` : "";
+}

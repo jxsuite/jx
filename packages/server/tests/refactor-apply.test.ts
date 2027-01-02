@@ -247,6 +247,19 @@ describe("applyRename", () => {
   });
 });
 
+describe("applyRename: a name the browser would not register", () => {
+  test.each(["Hero-Card", "hero card-x", "hero-card!"])("%s keeps the old tag", async (name) => {
+    write("components/site-card.json", JSON.stringify({ tagName: "site-card" }));
+    write("pages/index.json", JSON.stringify({ children: [{ tagName: "site-card" }] }));
+
+    const report = await move("components/site-card.json", `components/${name}.json`);
+
+    expect(report.tag).toBeUndefined();
+    expect(report.tagSkipped).toContain("not a valid custom-element name");
+    expect(JSON.parse(read("pages/index.json")).children[0].tagName).toBe("site-card");
+  });
+});
+
 describe("applyRename: a tag the filename never spelled", () => {
   test("a conversion or a move that keeps the name leaves the tag", async () => {
     write("pages/index.json", JSON.stringify({ children: [{ tagName: "x-card" }] }));

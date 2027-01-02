@@ -74,7 +74,7 @@ A new page, template or component opens in a tab, ready to edit, and a new compo
 ![The Content workspace showing the Pages collection as cards with live previews, with the Collections panel on the left](https://jxsuite.com/content/docs/images/mode-manage.png)
 
 :::doc-note
-Studio writes each new file into `pages/`, `layouts/`, or `components/` in your project folder. They are plain files you can rename or delete from the right-click menu of the Files panel. For a page, the right-click menu of the Content workspace can also duplicate it.
+Studio writes each new file into `pages/`, `layouts/`, or `components/` in your project folder. They are plain files you can rename or delete from the right-click menu of the Files panel. A component can also be opened, renamed or deleted from the right-click menu of its card under **Components** in the Site panel. Renaming updates every page that uses it, and deleting first tells you how many do. A component's tag follows its file name, so keep it lower case with a hyphen, such as `hero-card`; Studio warns you when it had to keep the old tag. For a page, the right-click menu of the Content workspace can also duplicate it.
 :::
 
 ## Where is it used?
