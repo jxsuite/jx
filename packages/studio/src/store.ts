@@ -9,6 +9,8 @@
 
 // ─── Re-exports from state.ts ────────────────────────────────────────────────
 
+import { deferEdit } from "./ui/pending-edits";
+import type { DeferredEdit } from "./ui/pending-edits";
 import { INPUT_DEBOUNCE } from "./ui/timing";
 import type { JxPath } from "./state";
 import type { Tab, TabUi } from "./tabs/tab";
@@ -111,7 +113,7 @@ export function isNestedSelector(k: string) {
 
 // ─── Shared utilities ────────────────────────────────────────────────────────
 
-const _styleDebounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const _styleDebounceTimers = new Map<string, DeferredEdit>();
 
 /**
  * @param {string} prop
@@ -125,10 +127,10 @@ export function debouncedStyleCommit<A extends unknown[]>(
 ) {
   const delay = ms ?? INPUT_DEBOUNCE;
   return (...args: A) => {
-    clearTimeout(_styleDebounceTimers.get(prop));
+    _styleDebounceTimers.get(prop)?.cancel();
     _styleDebounceTimers.set(
       prop,
-      setTimeout(() => {
+      deferEdit(() => {
         _styleDebounceTimers.delete(prop);
         fn(...args);
       }, delay),
@@ -138,7 +140,7 @@ export function debouncedStyleCommit<A extends unknown[]>(
 
 /** Cancel a pending debounced commit for the given prop key. */
 export function cancelStyleDebounce(prop: string) {
-  clearTimeout(_styleDebounceTimers.get(prop));
+  _styleDebounceTimers.get(prop)?.cancel();
   _styleDebounceTimers.delete(prop);
 }
 

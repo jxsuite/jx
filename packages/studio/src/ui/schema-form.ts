@@ -54,6 +54,8 @@ import type { ReadonlyJsonObject } from "@jxsuite/schema/project-schemas";
 import type { JsonObject, JsonValue, JxDocumentValue } from "@jxsuite/schema/types";
 import { createSchemaFormSurface } from "../surfaces/schema-form";
 import { CODE_DEBOUNCE, INPUT_DEBOUNCE } from "./timing";
+import { deferEdit } from "./pending-edits";
+import type { DeferredEdit } from "./pending-edits";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle } from "../surfaces/menu";
 import { cloneValue } from "../tabs/doc-op-apply";
@@ -554,7 +556,7 @@ function createController(): FormController {
   let opts: RenderFormOptions = { onChange: () => {} };
   let ctx: SchemaFormContext = NULL_FORM_CONTEXT;
   const plans = new Map<string, FieldPlan>();
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const timers = new Map<string, DeferredEdit>();
   const controlHosts = new Map<string, HTMLElement>();
   /** Standing mounted controls, by host id, with the element each was mounted into. */
   const mountedControls = new Map<string, { host: HTMLElement; handle: SchemaFormControlHandle }>();
@@ -562,15 +564,15 @@ function createController(): FormController {
   let sourceMenu: MenuHandle | null = null;
 
   const later = (key: string, ms: number, run: () => void): void => {
-    clearTimeout(timers.get(key));
+    timers.get(key)?.cancel();
     if (ms <= 0) {
       run();
       return;
     }
-    timers.set(key, setTimeout(run, ms));
+    timers.set(key, deferEdit(run, ms));
   };
   const now = (key: string, run: () => void): void => {
-    clearTimeout(timers.get(key));
+    timers.get(key)?.cancel();
     timers.delete(key);
     run();
   };
@@ -579,7 +581,7 @@ function createController(): FormController {
   const dropCellTimers = (field: string): void => {
     for (const [key, timer] of timers) {
       if (key.startsWith(`${field}/`)) {
-        clearTimeout(timer);
+        timer.cancel();
         timers.delete(key);
       }
     }
@@ -959,7 +961,7 @@ function createController(): FormController {
   return {
     dispose() {
       for (const timer of timers.values()) {
-        clearTimeout(timer);
+        timer.cancel();
       }
       timers.clear();
       sourceMenu?.close();

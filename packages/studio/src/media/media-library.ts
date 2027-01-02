@@ -60,7 +60,8 @@ import { invalidateUsages, onUsagesInvalidated, usagesSupported } from "../servi
 import { overlayRegion, paneRegion } from "../ui/regions";
 import { layerHost, showPromptDialog } from "../ui/layers";
 import { rectOf } from "../utils/geometry";
-import { activeTab, closeTab, workspace } from "../workspace/workspace";
+import { activeTab } from "../workspace/workspace";
+import { closeDeletedTabs } from "../files/deleted-tabs";
 import { createPreviewObserver } from "../browse/library-preview";
 import {
   DEFAULT_MEDIA_DIR,
@@ -1397,10 +1398,8 @@ export async function deleteMediaFile(path: string): Promise<boolean> {
   forgetVersions([path]);
   forgetMediaRecord(path);
   invalidateUsages();
-  // A viewer tab over a file that is gone would show a broken image; it holds no edits to lose.
-  if (workspace.tabs.has(path)) {
-    closeTab(path);
-  }
+  // A viewer tab over a file that is gone would show a broken image.
+  closeDeletedTabs(path);
   for (const mount of _mounts) {
     if (mount.choice.selected === path) {
       mount.choice.selected = null;

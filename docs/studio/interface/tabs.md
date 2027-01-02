@@ -75,6 +75,8 @@ Jx Studio does **not** auto-save. Edits live in the open document until you save
 
 Closing a document with unsaved changes asks first, and the question has three answers: **Save** writes the file and then closes, **Close Without Saving** throws the edits away, and **Cancel** leaves the tab where it was. A save that fails leaves the tab open and still unsaved, with the reason in [Problems](/docs/studio/interface/problems-and-progress). The close never outruns the write. :kbd[⌘W] and the tab's **×** ask the same question. Studio skips it only when a collaborator still has the document open, because the shared session keeps the edits. A collaborator who has left the document, or is only looking at another file, does not count.
 
+**So does a field you are still typing in.** Saving, undoing, closing and any other keyboard shortcut first write what a field is holding, so you do not have to leave it before you press :kbd[⌘S].
+
 **Text still in a code editor counts.** Closing settles whatever you have typed in a [Code view or a function body](/docs/studio/logic/code) before it decides whether to ask, so a document whose only unsaved change is the word you were halfway through still gets the question.
 
 Undo and redo are per document as well: each keeps its own history, so :kbd[⌘Z] in one never unwinds work in another. A document you have not changed that changes on disk (edited by another program, rewritten by the assistant, or updated by a rename that moved its links) reloads in its tab, and its history starts again from what the file now says.

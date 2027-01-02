@@ -4,6 +4,7 @@ description: "How Studio tells you what happened: toasts that retire themselves,
 spec: studio.md#16
 code:
   - packages/studio/src/services/notify.ts
+  - packages/studio/src/tabs/unread.ts
   - packages/studio/src/ui/schema-form.ts
   - packages/studio/src/ui/layers.ts
   - packages/studio/src/surfaces/toasts.json
@@ -91,6 +92,10 @@ You can run the same check on demand: press :kbd[⌘K] and type `>Check Popovers
 ### A component that does not read
 
 A file under `components/` with a mistake Studio cannot parse would otherwise just be missing from the Components list. A Problem names the file and gives the parser's reason, and it goes once the file reads again.
+
+### A page that does not read
+
+A page or data file with a mistake Studio cannot parse opens as its text in [Code view](/docs/studio/interface/tabs), with a Problem giving the parser's reason. Fix the text there. Canvas view comes back as soon as it reads, and the Problem goes. While it still has a mistake, saving writes nothing and says so.
 
 ### Losing the backend
 

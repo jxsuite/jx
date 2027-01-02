@@ -44,6 +44,7 @@ import { getPlatform } from "../platform";
 import { projectState } from "../store";
 import { invalidateUsages } from "../services/references";
 import { confirmFileDelete, renamePromptMessage } from "../files/file-ops";
+import { closeDeletedTabs, unsavedLostLine } from "../files/deleted-tabs";
 import { duplicateAsset } from "../files/media-upload";
 import { deletePath } from "../files/based-writes";
 import { renameRefusal } from "../files/new-file-name";
@@ -1196,7 +1197,12 @@ async function deleteSelectedEntries(): Promise<void> {
   const noun = paths.length === 1 ? collection.item : collection.title.toLowerCase();
   const confirmed = await showConfirmDialog(
     `Delete ${paths.length} ${noun}?`,
-    `This deletes ${paths.length === 1 ? "its file" : "their files"} and cannot be undone.`,
+    [
+      `This deletes ${paths.length === 1 ? "its file" : "their files"} and cannot be undone.`,
+      unsavedLostLine(paths),
+    ]
+      .filter(Boolean)
+      .join(" "),
     { confirmLabel: "Delete", destructive: true },
   );
   if (!confirmed) {
@@ -1206,6 +1212,7 @@ async function deleteSelectedEntries(): Promise<void> {
   for (const path of paths) {
     try {
       await deletePath(path);
+      closeDeletedTabs(path);
     } catch {
       failed.push(path);
     }
@@ -1234,6 +1241,7 @@ async function deleteLibraryFile(file: LibraryFile) {
   }
   try {
     await deletePath(file.path);
+    closeDeletedTabs(file.path);
     invalidateUsages();
     invalidateLibrary();
     await loadLibrary();

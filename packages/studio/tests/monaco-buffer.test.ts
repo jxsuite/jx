@@ -70,11 +70,17 @@ function asMonacoSurface(buffer: MonacoBuffer): MonacoSurface {
 }
 
 /** A tab as monaco-buffer.ts sees one: an `id` and a `documentPath`, otherwise only an identity. */
-function tabStub(id: string, documentPath: string | null = null): Tab {
-  const stub: Pick<Tab, "documentPath" | "id"> = { documentPath, id };
-  /* SAFETY: monaco-buffer.ts reads a tab's `id` (toast and Problem keys) and `documentPath` (their
-     sentences and paths) and otherwise compares it by identity against `_editingTab`; no other Tab
-     member is reached on any path these tests drive. */
+function tabStub(
+  id: string,
+  documentPath: string | null = null,
+  unread: string | null = null,
+): Tab {
+  /* SAFETY: see below; `doc` carries the one member read. */
+  const doc = { unread } as Tab["doc"];
+  const stub: Pick<Tab, "doc" | "documentPath" | "id"> = { doc, documentPath, id };
+  /* SAFETY: monaco-buffer.ts reads a tab's `id` (toast and Problem keys), `documentPath` (their
+     sentences and paths) and `doc.unread`, and otherwise compares it by identity against
+     `_editingTab`; no other Tab member is reached on any path these tests drive. */
   return stub as Tab;
 }
 
@@ -408,6 +414,21 @@ describe("commitBufferWrites", () => {
     expect(toast?.message).toBe(
       'The source you were typing was discarded — it was never parsed into "pages/about.md".',
     );
+  });
+
+  /* A file that did not parse keeps its typed text on the tab, so leaving its Code view loses
+     nothing and nothing is said. */
+  test("an unread tab's unparsed text is not reported as discarded", async () => {
+    resetNotifications();
+    const buffer = fakeBuffer("broken: [half");
+    buffer._editingTab = tabStub("u", "pages/menu.md", "Unexpected end of flow");
+    const writes = bufferWrites(buffer);
+    writes.markTyped();
+
+    expect(commitBufferWrites(buffer, "source")).toBe(true);
+    await sleep(10);
+
+    expect(toasts.filter((t) => t.key?.startsWith("buffer-discarded:"))).toEqual([]);
   });
 
   /*

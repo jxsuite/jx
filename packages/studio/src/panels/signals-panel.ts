@@ -21,6 +21,8 @@
  * @docs studio/logic/data
  */
 
+import { deferEdit } from "../ui/pending-edits";
+import type { DeferredEdit } from "../ui/pending-edits";
 import { parseStateRef, stateRef, stateRefLabel } from "../ui/state-pointer";
 import { keyToLabel } from "../utils/labels";
 import {
@@ -560,7 +562,7 @@ const plans = new Map<string, FieldPlan>();
 const islands = new Map<string, (host: HTMLElement) => void>();
 
 /** Debounced writes in flight, by the same key as {@link plans}. */
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const timers = new Map<string, DeferredEdit>();
 
 /** Plugin schemas asked for and not yet answered, by cache key. See {@link externalFields}. */
 const schemaRequests = new Set<string>();
@@ -2330,7 +2332,7 @@ function planFor(signal: string, fieldKey: string): FieldPlan | undefined {
 /** Write a value now, cancelling any debounce that was waiting to write the same field. */
 function commitNow(signal: string, fieldKey: string, value: string): void {
   const key = planKey(signal, fieldKey);
-  clearTimeout(timers.get(key));
+  timers.get(key)?.cancel();
   timers.delete(key);
   const plan = plans.get(key);
   if (!plan?.write || value === plan.value) {
@@ -2367,10 +2369,10 @@ const ACTIONS: SignalsActions = {
     if (!plan?.write || plan.live === "none") {
       return;
     }
-    clearTimeout(timers.get(key));
+    timers.get(key)?.cancel();
     timers.set(
       key,
-      setTimeout(() => {
+      deferEdit(() => {
         timers.delete(key);
         plans.get(key)?.write?.(value);
       }, CODE_DEBOUNCE),

@@ -948,6 +948,20 @@ describe("the old dispatch — twelve modifier chords", () => {
     expect(e.defaultPrevented).toBe(true);
   });
 
+  test("⌘S saves the field still being typed in, which would otherwise wait until it is left", () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    const written: string[] = [];
+    field.addEventListener("change", () => written.push(field.value));
+    field.focus();
+    field.value = "half typed";
+    pressDoc("p", { ctrlKey: true });
+    expect(written).toEqual([]);
+    pressDoc("s", { ctrlKey: true });
+    expect(written).toEqual(["half typed"]);
+    field.remove();
+  });
+
   test('⌘O opens a project (`case "o"`)', () => {
     pressDoc("o", { ctrlKey: true });
     expect(openProject).toHaveBeenCalledTimes(1);

@@ -471,6 +471,11 @@ describe("renderGridMode", () => {
     await flush(2);
     expect(controller.buffer.state.inserts.size).toBe(1);
     expect(text(part(wrap, "save")!)).toBe("Save (1)");
+    // A new row is on screen, so the count has it. The stub source holds one.
+    expect(text(wrap)).toContain("2 rows");
+    controller.state.shown = 1;
+    await flush(2);
+    expect(text(wrap)).toContain("1 of 2 rows");
   });
 
   test("collection grids show the frontmatter-rewrite note; CSV grids do not", async () => {

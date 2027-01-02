@@ -27,6 +27,7 @@ import { IMAGE_MODE, imageEditorDirty, saveImage } from "../media/image-editor";
 import { canvasModeOfTab } from "../canvas/canvas-surface";
 import { loadMediaUsages } from "./media-usage";
 import { liveSiteWarning } from "./store-files";
+import { unsavedLostLine } from "./deleted-tabs";
 import { showConfirmDialog } from "../ui/layers";
 import { locateDocument } from "../services/code-services";
 import { errorMessage } from "@jxsuite/schema/parse";
@@ -402,6 +403,15 @@ export async function saveFile(tab: Tab | null = activeTab.value): Promise<boole
     );
     return false;
   }
+  /* Text that still does not parse is only in the Code view's buffer. Writing the tab would put the
+     old bytes back and call that a save. */
+  if (tab.doc.unread !== null) {
+    notify.warn(
+      `${tab.documentPath ?? tab.id} still has an error, so it was not saved. Fix it in Code view.`,
+      atTabPath(tab, { key: saveProblemKey(tab), source: "Save", tier: "problem" }),
+    );
+    return false;
+  }
   // Grid tabs batch-save through their controller (per-source commit semantics, not a doc write).
   const grid = getGridController(tab);
   if (grid) {
@@ -633,6 +643,7 @@ export async function confirmFileDelete(file: { name: string; path: string }): P
   const question = sentences(
     `Delete ${file.name}? This cannot be undone.`,
     liveSiteWarning(file.path, "delete"),
+    unsavedLostLine([file.path]),
   );
   // `showDialog`'s generic widens to unknown through the confirm wrapper; the dialog only ever
   // Resolves true/false, and Boolean() is the narrowing that says so without a cast.

@@ -297,19 +297,17 @@ async function rederive(path: string): Promise<boolean> {
 }
 
 /**
- * Build a fresh instance definition for a component: $props from prop defaults, plus the
- * component's slot fallback children cloned in as starting content so editors can edit from the
- * defaults. Children destined for a named slot carry a `slot` attribute (required for runtime
- * distribution); fallback for the default slot is inserted as-is. When the component has no slot
- * fallback, no `children` key is emitted so slotless instances stay atomic in the layers tree.
+ * Build a fresh instance definition for a component: no `$props`, so every prop follows the
+ * component's default, plus the component's slot fallback children cloned in as starting content so
+ * editors can edit from the defaults. Children destined for a named slot carry a `slot` attribute
+ * (required for runtime distribution); fallback for the default slot is inserted as-is. When the
+ * component has no slot fallback, no `children` key is emitted so slotless instances stay atomic in
+ * the layers tree.
  *
  * @param {ComponentEntry} comp
  * @returns {JxMutableNode}
  */
 export function buildComponentInstance(comp: ComponentEntry): JxMutableNode {
-  const $props = Object.fromEntries(
-    (comp.props ?? []).map((p) => [p.name, p.default !== undefined ? p.default : ""]),
-  );
   const children: (JxMutableNode | string)[] = [];
   for (const slot of comp.slots ?? []) {
     for (const child of structuredClone(slot.fallback ?? [])) {
@@ -325,7 +323,9 @@ export function buildComponentInstance(comp: ComponentEntry): JxMutableNode {
       }
     }
   }
-  const instance: JxMutableNode = { $props, tagName: comp.tagName };
+  /* No `$props`: a prop the author has not set reads the component's own default, so editing that
+     default later reaches every page. A copy here would pin today's value. */
+  const instance: JxMutableNode = { tagName: comp.tagName };
   if (children.length > 0) {
     instance.children = children;
   }

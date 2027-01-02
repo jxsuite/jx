@@ -9,6 +9,7 @@
  * component was ever registered or fetched, and every instance rendered as an unregistered custom
  * element — an empty inline box where the component should be.
  */
+import type { JsonValue } from "../types";
 import { describe, expect, test } from "bun:test";
 import { collectSlotDefs, collectUsedTags, componentMetaFrom } from "../src/component-meta";
 
@@ -220,5 +221,23 @@ describe("collectUsedTags", () => {
 
   test("a non-object is not walked", () => {
     expect(collectUsedTags(null).size).toBe(0);
+  });
+});
+
+describe("componentMetaFrom and a default slot in a branch", () => {
+  const meta = (children: JsonValue) =>
+    componentMetaFrom({ children, tagName: "my-card" }, "c.json");
+
+  test("a slot in a $switch case or a repeater template is reported", () => {
+    const inCase = [{ $switch: "#/state/mode", cases: { open: { tagName: "slot" } } }];
+    const inMap = { $prototype: "Array", map: { children: [{ tagName: "slot" }], tagName: "li" } };
+    expect(meta(inCase)?.branchSlot).toBe(true);
+    expect(meta(inMap)?.branchSlot).toBe(true);
+  });
+
+  test("a named slot in a case, or no slot, reports nothing", () => {
+    const named = { attributes: { name: "head" }, tagName: "slot" };
+    expect(meta([{ cases: { open: named } }])?.branchSlot).toBeUndefined();
+    expect(meta([{ tagName: "p" }])?.branchSlot).toBeUndefined();
   });
 });
