@@ -3,10 +3,16 @@
  * writes from becoming an image's used height (site-architecture.md §9.2.2).
  */
 
-import { afterAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { buildSite } from "../src/site/site-build";
+import { installFakeBinding } from "./_fake-binding";
+
+// The suite runs without a built native addon, and the variant pass is what is under test.
+installFakeBinding();
+
+const { buildSite } = await import("../src/site/site-build");
+const { _testResetNpmCacheBase, _testSetNpmCacheBase } = await import("../src/site/image-cache");
 
 const RULE = "@layer jx-sized { :where(img[data-jx-sized]) { height: auto } }";
 
@@ -19,7 +25,11 @@ const PNG = Buffer.from(
 describe("buildSite — images the build sized", () => {
   const roots: string[] = [];
 
+  // Keep the variant cache inside each throwaway project, so no run reads another's variants.
+  beforeAll(() => _testSetNpmCacheBase(null));
+
   afterAll(() => {
+    _testResetNpmCacheBase();
     for (const root of roots) {
       rmSync(root, { force: true, recursive: true });
     }
@@ -56,7 +66,7 @@ describe("buildSite — images the build sized", () => {
 
   it("marks them, and declares its rule before any layer the page's own CSS names", async () => {
     const html = await build("__test-site-sized-images__", true);
-    expect(html).toMatch(/<img[^>]*height="1"[^>]*data-jx-sized/);
+    expect(html).toMatch(/<img[^>]*height="600"[^>]*data-jx-sized/);
     expect(html).toContain(RULE);
     expect(html.indexOf(RULE)).toBeLessThan(html.indexOf("@layer base"));
   });
