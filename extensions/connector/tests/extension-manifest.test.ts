@@ -171,9 +171,9 @@ describe("connector blocks", () => {
 
   test("each provider's connector block names only keys a host reads, and its module is a package export", () => {
     const expectedKeys = {
-      D1: ["kind", "local", "module", "provider"],
-      Sqlite: ["kind", "module", "provider"],
-      Supabase: ["kind", "module", "provider"],
+      D1: ["entrySchema", "kind", "local", "module", "provider", "section"],
+      Sqlite: ["entrySchema", "kind", "module", "provider", "section"],
+      Supabase: ["entrySchema", "kind", "module", "provider", "section"],
     } satisfies Record<string, string[]>;
     for (const [name, keys] of Object.entries(expectedKeys)) {
       const def = loadJson(

@@ -1729,6 +1729,74 @@
     },
     {
       "$ref": "#/$defs/ext-connector-project-v1"
+    },
+    {
+      "properties": {
+        "connections": {
+          "additionalProperties": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/ext-connector-project-v1/properties/connections/additionalProperties"
+              },
+              {
+                "if": {
+                  "properties": {
+                    "provider": {
+                      "const": "d1"
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ]
+                },
+                "then": {
+                  "type": "object"
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "provider": {
+                      "const": "supabase"
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ]
+                },
+                "then": {
+                  "type": "object"
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "provider": {
+                      "const": "sqlite"
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ]
+                },
+                "then": {
+                  "type": "object"
+                }
+              }
+            ],
+            "properties": {
+              "provider": {
+                "enum": [
+                  "d1",
+                  "supabase",
+                  "sqlite"
+                ]
+              }
+            },
+            "unevaluatedProperties": false
+          }
+        }
+      }
     }
   ],
   "type": "object",

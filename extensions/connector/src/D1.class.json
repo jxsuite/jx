@@ -11,7 +11,9 @@
     "provider": "d1",
     "kind": "sqlite",
     "local": "sqlite",
-    "module": "@jxsuite/connector/d1"
+    "module": "@jxsuite/connector/d1",
+    "section": "connections",
+    "entrySchema": { "type": "object" }
   },
 
   "$defs": {

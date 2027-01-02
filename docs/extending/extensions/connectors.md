@@ -28,7 +28,9 @@ The D1 provider class, `extensions/connector/src/D1.class.json`, declares:
   "provider": "d1",
   "kind": "sqlite",
   "local": "sqlite",
-  "module": "@jxsuite/connector/d1"
+  "module": "@jxsuite/connector/d1",
+  "section": "connections",
+  "entrySchema": { "type": "object" }
 }
 ```
 
@@ -60,7 +62,7 @@ All four are `scope: "static"` with `timing: ["compiler", "server"]`, so hosts i
 
 ### Providers
 
-Three provider classes each carry a `connector` block plus the four capabilities: **D1** (Cloudflare, binding-backed inside Workers, HTTP-API-backed for deploys and tests), **Supabase** (postgres over postgres-js/Hyperdrive), and **Sqlite** (file-backed via `bun:sqlite`). Kysely is the shared bridge: one JSON-drivable query and schema builder across all three dialects, on Workers, Bun, and node. A new provider mostly means implementing `dialect`.
+Three provider classes each carry a `connector` block plus the four capabilities. Each names the `connections` section, so another extension's provider joins them there instead of replacing them. They are **D1** (Cloudflare, binding-backed inside Workers, HTTP-API-backed for deploys and tests), **Supabase** (postgres over postgres-js/Hyperdrive), and **Sqlite** (file-backed via `bun:sqlite`). Kysely is the shared bridge: one JSON-drivable query and schema builder across all three dialects, on Workers, Bun, and node. A new provider mostly means implementing `dialect`.
 
 ### Project sections
 
