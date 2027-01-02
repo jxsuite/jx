@@ -386,6 +386,8 @@ Without a `format`, a date is just a string. `MarkdownCollection`'s default sort
 
 Every entry loaded from a file also carries `_meta.mtime`, the file's last modification time (`2025-03-04T16:00:00Z`). Each row of a CSV file, or item of a JSON array, shares its file's time. Feeds use it when an entry has no date, and the sitemap dates a page generated from the entry by it. An entry from a remote `https://` source has no file, so it has no `_meta.mtime`.
 
+A date made from a field an entry does not have, such as `${new Date(state.entry.data.date).toLocaleDateString()}`, writes nothing rather than `Invalid Date`.
+
 ## When a file is broken
 
 A message about a content file names the file, and the line when there is one to name. Your file is never changed by it.

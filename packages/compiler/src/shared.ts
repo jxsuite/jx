@@ -2147,6 +2147,14 @@ export function blankUnreadableDate<T>(value: T): T | "" {
 }
 
 /**
+ * The same for an element's text, which only a template or a `$ref` can have made from a missing
+ * field: words an author typed are written as typed.
+ */
+export function writtenText<T>(source: JxDocumentValue | undefined, value: T): T | "" {
+  return isTemplateString(source) || isRef(source) ? blankUnreadableDate(value) : value;
+}
+
+/**
  * The JavaScript expression a Shape 3 template string compiles to (spec.md §5.3): the expression
  * itself, parenthesized, when the template is ONE expression, so it keeps its own type, and a
  * template literal otherwise, which is a string by construction. The same line
@@ -4916,7 +4924,7 @@ function renderInner(
         ? node.textContent
         : resolveStaticValue(node.textContent, scope);
     const tag = resolveStaticTagName(node.tagName, scope);
-    return val != null ? escapeTextContent(tag, String(blankUnreadableDate(val))) : "";
+    return val != null ? escapeTextContent(tag, String(writtenText(node.textContent, val))) : "";
   }
   if (node.innerHTML) {
     const val = literal ? node.innerHTML : resolveStaticValue(node.innerHTML, scope);
