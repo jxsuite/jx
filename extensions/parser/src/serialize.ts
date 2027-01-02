@@ -2697,7 +2697,9 @@ function serializeRoundtrip<ScopeValue>(
           ? null
           : spliceFrontmatter(frontmatter, sourceYaml, (values) => stringifyFrontmatter(values));
       const written = spliced ?? stringifyFrontmatter(frontmatter);
-      lines.push("---", ...commentedOut(unread?.block), written, "---", "");
+      // The keys replace a broken mapping: as comments above them, its lines would say them twice.
+      const kept = unread?.brokenMapping ? [] : commentedOut(unread?.block);
+      lines.push("---", ...kept, written, "---", "");
     } else if (unread?.block) {
       lines.push(unread.block, "");
     } else if (unread && unread.comments.length > 0) {
