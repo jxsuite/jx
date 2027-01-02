@@ -396,7 +396,7 @@ describe("Components", () => {
     const card = part("component-card")[1]!;
     expect(card.getAttribute("draggable")).toBe("true");
     expect(componentDragData("acme-button")).toEqual({
-      fragment: { $props: {}, tagName: "acme-button" },
+      fragment: { tagName: "acme-button" },
       type: "block",
     });
     card.click();
@@ -492,7 +492,7 @@ describe("Components", () => {
     await flush(4);
     expect(openFileInTab).toHaveBeenCalledWith("components/site-card.json");
     expect(componentDragData("site-card")).toEqual({
-      fragment: { $props: { heading: "Hi" }, tagName: "site-card" },
+      fragment: { tagName: "site-card" },
       type: "block",
     });
     expect(componentDragData("gone-away")).toBeNull();
@@ -615,7 +615,7 @@ describe("the drag sources", () => {
     await paint();
     const card = sources.find((source) => source.element.matches('[part="component-card"]'))!;
     expect(card.getInitialData()).toEqual({
-      fragment: { $props: { heading: "Hi" }, tagName: "site-card" },
+      fragment: { tagName: "site-card" },
       type: "block",
     });
     const hero = sources.find((source) => source.element.dataset.path === "public/hero.png")!;

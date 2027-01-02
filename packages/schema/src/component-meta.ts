@@ -51,6 +51,11 @@ export interface ComponentMetaOut {
   path: string;
   props: ComponentPropDef[];
   slots?: ComponentSlotDef[];
+  /**
+   * Present when the default slot is only produced by a `$switch` case or a repeater template, so
+   * it is not in {@link slots} and yet content handed to an instance can still show.
+   */
+  branchSlot?: true;
   hasElements: boolean;
   /**
    * The custom-element tags its own tree renders, sorted; absent when there are none. A component
@@ -93,6 +98,28 @@ export function collectSlotDefs(
     }
   }
   return out;
+}
+
+/** Whether a default `<slot>` sits under a `$switch` case or a repeater's `map`. */
+function hasBranchSlot(node: JsonValue | undefined, inBranch = false): boolean {
+  if (!isJsonObject(node)) {
+    return false;
+  }
+  const { attributes, cases, children, map } = node;
+  if (inBranch && node.tagName === "slot") {
+    const name = isJsonObject(attributes) ? attributes.name : undefined;
+    if (!isString(name) || !name.trim()) {
+      return true;
+    }
+  }
+  const within = (list: JsonValue[], branch: boolean) =>
+    list.some((child) => hasBranchSlot(child, branch));
+  return (
+    (Array.isArray(children) && within(children, inBranch)) ||
+    (isJsonObject(children) && hasBranchSlot(children, inBranch)) ||
+    (isJsonObject(cases) && Object.values(cases).some((entry) => hasBranchSlot(entry, true))) ||
+    hasBranchSlot(map, true)
+  );
 }
 
 /**
@@ -219,6 +246,9 @@ export function componentMetaFrom(
   };
   if (slots.length > 0) {
     meta.slots = slots;
+  }
+  if (hasBranchSlot(doc)) {
+    meta.branchSlot = true;
   }
   const uses = [...collectUsedTags(doc)].filter((tag) => tag !== tagName).toSorted();
   if (uses.length > 0) {

@@ -33,19 +33,16 @@ function elementChildren(instance: JxMutableNode): JxMutableNode[] {
 describe("buildComponentInstance", () => {
   test("no props, no slots — bare instance without children key", () => {
     const instance = buildComponentInstance({ tagName: "my-card" });
-    expect(instance).toEqual({ $props: {}, tagName: "my-card" });
+    expect(instance).toEqual({ tagName: "my-card" });
     expect("children" in instance).toBe(false);
   });
 
-  test("prop defaults fill $props", () => {
+  test("a new instance sets no prop, so it follows the component's defaults", () => {
     const instance = buildComponentInstance({
-      props: [
-        { default: "Hello", name: "title" },
-        { name: "subtitle" }, // No default → empty string
-      ],
+      props: [{ default: "Hello", name: "title" }, { name: "subtitle" }],
       tagName: "my-card",
     });
-    expect(instance.$props).toEqual({ subtitle: "", title: "Hello" });
+    expect(instance).toEqual({ tagName: "my-card" });
   });
 
   test("slots without fallback inject no children", () => {
