@@ -42,7 +42,7 @@ describe("a comment in a block whose words were edited", () => {
     ["at the start", "<!-- c --> Hello big world.", "world", "moon"],
     ["in a heading", "## A longer title <!-- c -->", "longer", "better"],
     ["in a list item", "- one <!-- c -->\n- two", "two", "three"],
-    ["on its own line in a list", "- one\n  <!-- c -->\n- two", "one", "first"],
+    ["on its own line in a list", "- the only one\n  <!-- c -->\n- two", "only", "first"],
     ["in a quote", "> quoted <!-- c --> words here", "words", "text"],
     ["in a directive", ":::note\nInside <!-- c --> the note.\n:::", "note.", "box."],
     ["in link text", "A [link <!-- c -->](/u) here", "here", "there"],
@@ -167,5 +167,58 @@ describe("a comment whose place is in doubt", () => {
       }
     });
     expect(performance.now() - started).toBeLessThan(15_000);
+  });
+});
+
+/** The children of a list or quote that is the document's one block. */
+function inside(blocks: (Node | string)[]) {
+  // SAFETY: each source below is a single list or quote, which has a child list.
+  const [block] = blocks as Required<Pick<Node, "children">>[];
+  return block?.children ?? [];
+}
+
+describe("a comment on one line of several that read alike", () => {
+  const list =
+    "- Install the package on Linux <!-- c -->\n- Install the package on macOS\n- Run it\n";
+
+  test("is dropped with its item", () => {
+    const saved = changed(list, (blocks) => {
+      inside(blocks).shift();
+    });
+    expect(saved).toBe("- Install the package on macOS\n- Run it\n");
+  });
+
+  test("follows its line when the items are reversed", () => {
+    const saved = changed(list, (blocks) => {
+      inside(blocks).reverse();
+    });
+    expect(saved).toBe(
+      "- Run it\n- Install the package on macOS\n- Install the package on Linux <!-- c -->\n",
+    );
+  });
+
+  test("is dropped with its item when it stands on its own line", () => {
+    const source = "- Run it\n- Install it on Linux\n  <!-- c -->\n- Install it on macOS\n";
+    const saved = changed(source, (blocks) => {
+      inside(blocks).splice(1, 1);
+    });
+    expect(saved).not.toContain("<!-- c -->");
+  });
+
+  test("is dropped with its paragraph of a quote", () => {
+    const source =
+      "> Refunds take five days for cards. <!-- c -->\n>\n> Refunds take five days for checks.\n";
+    const saved = changed(source, (blocks) => {
+      inside(blocks).shift();
+    });
+    expect(saved).not.toContain("<!-- c -->");
+  });
+
+  test("is put back without writing a long list once for each", () => {
+    const source = `${Array.from({ length: 200 }, (_, i) => `- item ${i} of the list <!-- c${i} -->`).join("\n")}\n`;
+    const started = performance.now();
+    const saved = typed(source, "item 7 of", "entry 7 of");
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(saved).toBe(source.replace("item 7 of", "entry 7 of"));
   });
 });

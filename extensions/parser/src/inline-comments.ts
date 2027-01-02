@@ -188,6 +188,75 @@ function pairBlocks(
 
 const lineOf = (source: string, at: number) => source.lastIndexOf("\n", at - 1) + 1;
 
+/** The lines of a block that hold words. A comment's own text is not among them. */
+function wordLines(text: string, { from, to }: Chunk): Chunk[] {
+  const byLine = new Map<number, Chunk>();
+  for (const token of tokens(text, from, to)) {
+    if (WORD.test(token.text)) {
+      const start = lineOf(text, token.start);
+      const end = text.indexOf("\n", token.start);
+      const stop = end === -1 ? text.length : end;
+      byLine.set(start, { from: start, text: text.slice(start, stop), to: stop });
+    }
+  }
+  return [...byLine.values()];
+}
+
+/**
+ * For each line of a source block, the body line it now is: each the other's one closest. A tie is
+ * settled by position only when no line was added or removed.
+ */
+function pairLines(sources: Chunk[], lines: Chunk[]): (Chunk | undefined)[] {
+  if (sources.length * lines.length > LIMIT / 16) {
+    return [];
+  }
+  const words = lines.map(({ text }) => wordsOf(text));
+  const scores = sources.map(({ text }) => {
+    const own = wordsOf(text);
+    return words.map((line) => likeness(own, line));
+  });
+  const column = (j: number) => scores.map((row) => row[j] ?? 0);
+  return scores.map((row, i) => {
+    if (sources.length === lines.length && leads(row, i) && leads(column(i), i)) {
+      return lines[i];
+    }
+    const at = best(row);
+    return at !== undefined && best(column(at)) === i ? lines[at] : undefined;
+  });
+}
+
+/** Whether the score at `at` is good enough and none is higher. */
+const leads = (scores: number[], at: number) =>
+  (scores[at] ?? 0) >= SAME_BLOCK && scores.every((score) => score <= (scores[at] ?? 0));
+
+/**
+ * Where a comment is looked for. In a block of several lines, a list or a quote among them, that is
+ * the one body line its own line became: likeness of the whole block cannot tell its lines apart.
+ */
+function narrowed(
+  source: string,
+  comment: Chunk,
+  chunk: Chunk,
+  block: Chunk,
+  lines: { sources: Chunk[]; paired: (Chunk | undefined)[] },
+): [Chunk, Chunk] | undefined {
+  if (lines.sources.length < 2) {
+    return [chunk, block];
+  }
+  const own = ownLine(source, comment) === null ? lineOf(source, comment.from) : null;
+  // A comment alone on its line speaks for the line above, and for the one below only when first.
+  const at =
+    own === null
+      ? Math.max(
+          lines.sources.findLastIndex(({ to }) => to <= comment.from),
+          0,
+        )
+      : lines.sources.findIndex(({ from }) => from === own);
+  const line = lines.sources[at];
+  const now = lines.paired[at];
+  return line && now ? [line, now] : undefined;
+}
+
 /** Whether only indentation and quote marks stand before a comment on its line, and nothing after. */
 function ownLine(source: string, { from, to }: Chunk): string | null {
   const prefix = source.slice(lineOf(source, from), from);
@@ -301,16 +370,11 @@ function inDoubt({ sources, unedited, blocks }: Save, index: number): boolean {
   return texts.size > 1 && standing > 0 && standing !== alike.length;
 }
 
-/** The insertions that put lost comments back, each reading right in its own block. */
-function goingBack(save: Save): Swap[] {
-  const { body, source, rewrite, comments, spare, held, sources, pairs } = save;
-  const read = new Map<Chunk, string>();
-  const found: Swap[] = [];
-  const fitting = (block: Chunk, reading: string, swaps: Swap[]) =>
-    swaps.find(
-      (swap) =>
-        rewrite(applySwaps(block.text, [{ ...swap, at: swap.at - block.from }])) === reading,
-    );
+/** The places each lost comment may go, under the block that is to take it. */
+function wanted(save: Save): Map<Chunk, Swap[][]> {
+  const { body, source, comments, spare, held, sources, pairs } = save;
+  const out = new Map<Chunk, Swap[][]>();
+  const lines = new Map<Chunk, { sources: Chunk[]; paired: (Chunk | undefined)[] }>();
   let index = 0;
   for (const comment of comments) {
     while (index < sources.length - 1 && comment.from >= (sources[index]?.to ?? 0)) {
@@ -331,12 +395,41 @@ function goingBack(save: Save): Swap[] {
     if (inDoubt(save, index)) {
       continue;
     }
-    const reading = read.get(block) ?? rewrite(block.text);
-    read.set(block, reading);
-    const fits = fitting(block, reading, places(source, body, comment, chunk, block));
-    if (fits) {
-      found.push(fits);
+    let known = lines.get(chunk);
+    if (!known) {
+      const own = wordLines(source, chunk);
+      known = {
+        paired: own.length < 2 ? [] : pairLines(own, wordLines(body, block)),
+        sources: own,
+      };
+      lines.set(chunk, known);
+    }
+    const region = narrowed(source, comment, chunk, block, known);
+    const swaps = region ? places(source, body, comment, ...region) : [];
+    if (swaps.length > 0) {
+      out.set(block, [...(out.get(block) ?? []), swaps]);
       spare.set(comment.text, left - 1);
+    }
+  }
+  return out;
+}
+
+/**
+ * The insertions that read right in their block. A block is checked with all of its own at once, so
+ * a long list with many comments is not written once for each.
+ */
+function goingBack(save: Save): Swap[] {
+  const found: Swap[] = [];
+  for (const [block, choices] of wanted(save)) {
+    const inBlock = (swap: Swap) => ({ ...swap, at: swap.at - block.from });
+    const firsts = choices.flatMap(([first]) => (first ? [inBlock(first)] : []));
+    const safe = readingSame(block.text, firsts, save.rewrite);
+    const others = choices.flatMap(([, second], i) => {
+      const first = firsts[i];
+      return second && first && !safe.includes(first) ? [inBlock(second)] : [];
+    });
+    for (const swap of [...safe, ...readingSame(block.text, others, save.rewrite, safe)]) {
+      found.push({ ...swap, at: swap.at + block.from });
     }
   }
   return found;
