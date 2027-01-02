@@ -1,6 +1,7 @@
 import { installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { answerSubscribe, createMemoryEventLog } from "@jxsuite/protocol/project-state";
+import type { JxMutableNode } from "@jxsuite/schema/types";
 import type {
   IndexedFile,
   ProjectEvent,
@@ -457,6 +458,29 @@ describe("a rename as one operation", () => {
       "../media/brand.png",
       "keep.txt",
     ]);
+  });
+
+  test("a renamed page's address is replaced only where a link is held", () => {
+    const tab = resetWorkspaceWithTab(
+      {
+        children: [{ attributes: { href: "/about" }, tagName: "a" }],
+        state: { ctaHref: { default: "/about" }, slug: { default: "/about" } },
+        tagName: "main",
+        title: "/about",
+      },
+      { documentPath: "pages/menu.json", id: "pages/menu.json" },
+    );
+    applyBufferRewrite(tab, {
+      bufferRev: tab.doc.buffer.bufferRev,
+      changes: [{ from: "/about", link: true, to: "/story" }],
+      path: "pages/menu.json",
+    });
+    const { children, state, title } = tab.doc.document;
+    // SAFETY: the document above sets `children` to one element.
+    expect((children as JxMutableNode[])[0]?.attributes?.href).toBe("/story");
+    expect(state?.ctaHref).toEqual({ default: "/story" });
+    expect(state?.slug).toEqual({ default: "/about" });
+    expect(title).toBe("/about");
   });
 });
 
