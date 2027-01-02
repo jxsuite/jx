@@ -187,7 +187,7 @@ import { SLOT_ATTR, isDeclarationAtRule, isKeyframesAtRule } from "@jxsuite/runt
 import { lowerSiteState, resolvePrototypes } from "./prototype-resolver.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
-import { literalReplacement, transformImageNodes } from "./image-transform.ts";
+import { literalReplacement, SIZED_IMAGE_CSS, transformImageNodes } from "./image-transform.ts";
 import { withSocialImage } from "./social-image.ts";
 import { collectCspSources, emptyCspSources } from "./csp.ts";
 import { resolveShadowMode } from "../shadow.ts";
@@ -2592,6 +2592,11 @@ async function compilePage(
   // Charset/viewport defaults and ahead of every preserved <style> block.
   if (Object.values(layoutDoc.$media ?? {}).some((q) => pureSchemeOf(String(q)) !== null)) {
     mergedHead.splice(2, 0, { tagName: "script", textContent: colorSchemePrePaintScript() });
+  }
+
+  // The variant pass writes `width` and `height`; this keeps them from becoming a used height.
+  if (imageConfig.optimize) {
+    mergedHead.push({ tagName: "style", textContent: SIZED_IMAGE_CSS });
   }
 
   /*

@@ -875,6 +875,7 @@ async function transformImgNode(
     if (variants.dims && attrs.width === undefined && attrs.height === undefined) {
       attrs.width = String(variants.dims.width);
       attrs.height = String(variants.dims.height);
+      attrs[SIZED_ATTR] = "";
     }
   }
 
@@ -951,6 +952,16 @@ function wrapInPicture(
  */
 const PICTURE_STYLE = "display: contents";
 
+/** Marks an `<img>` whose `width` and `height` the build wrote, not its author. */
+const SIZED_ATTR = "data-jx-sized";
+
+/**
+ * Keeps those written dimensions a ratio and never a used height: the `height` attribute would
+ * otherwise override `aspect-ratio`, and stretch an image narrowed by `max-width`. `:where` so any
+ * author rule wins (site-architecture.md §9.2.2).
+ */
+export const SIZED_IMAGE_CSS = `:where(img[${SIZED_ATTR}]) { height: auto }`;
+
 const IMG_TAG_RE = /<img\b([^>]*)>/gi;
 const DATA_NO_OPT_RE = /\bdata-no-optimize\b/;
 const SRC_ATTR_RE = /(^|\s)src="[^"]*"/i;
@@ -1013,7 +1024,7 @@ async function transformInnerHtmlImages(
       }
     }
     if (variants?.dims && !hasAttr(attrs, "width") && !hasAttr(attrs, "height")) {
-      extra += ` width="${variants.dims.width}" height="${variants.dims.height}"`;
+      extra += ` width="${variants.dims.width}" height="${variants.dims.height}" ${SIZED_ATTR}`;
     }
     const loading = imgLoadingAttrs(
       {
