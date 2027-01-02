@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.51](https://github.com/jxsuite/jx/compare/formulas-v0.0.50...formulas-v0.0.51) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.1.0
+  * devDependencies
+    * @jxsuite/runtime bumped to 11.0.1
+
 ## [0.0.50](https://github.com/jxsuite/jx/compare/formulas-v0.0.49...formulas-v0.0.50) (2027-01-02)
 
 

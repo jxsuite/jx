@@ -1,5 +1,42 @@
 # Changelog
 
+## [10.4.2](https://github.com/jxsuite/jx/compare/server-v10.4.1...server-v10.4.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **cli:** say what went wrong and what to do when a jx command cannot run ([#1295](https://github.com/jxsuite/jx/issues/1295)) ([922017e](https://github.com/jxsuite/jx/commit/922017e79eb71983b86fd6af5cc6237ba28aecb5))
+* **studio:** keep installed packages out of quick open, and ignore accents ([#1269](https://github.com/jxsuite/jx/issues/1269)) ([10da3f3](https://github.com/jxsuite/jx/commit/10da3f3b9b8ee5cab2ff575299c770b7472a9055))
+* **studio:** rename and delete a component safely from its card ([#1261](https://github.com/jxsuite/jx/issues/1261)) ([aaff9fd](https://github.com/jxsuite/jx/commit/aaff9fd22b67fb5e739c42327f684a1f22790e8d))
+* **studio:** rewrite links to a page when it is renamed or moved ([#1264](https://github.com/jxsuite/jx/issues/1264)) ([6526fe6](https://github.com/jxsuite/jx/commit/6526fe691beba40a88e3406b9aeb77cfb56bd4ec))
+
+
+### Performance Improvements
+
+* **studio:** keep saving, Go to File and grid pasting quick on a large site ([#1293](https://github.com/jxsuite/jx/issues/1293)) ([2e43ba2](https://github.com/jxsuite/jx/commit/2e43ba26c3d2022789f0047b2eff941112377f9e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.6
+    * @jxsuite/catalog bumped to 0.3.3
+    * @jxsuite/collab bumped to 1.0.6
+    * @jxsuite/compiler bumped to 14.0.0
+    * @jxsuite/create bumped to 2.2.2
+    * @jxsuite/erase bumped to 0.4.6
+    * @jxsuite/import bumped to 1.0.6
+    * @jxsuite/protocol bumped to 8.3.3
+    * @jxsuite/runtime bumped to 11.0.1
+    * @jxsuite/schema bumped to 10.1.0
+    * @jxsuite/site bumped to 5.2.0
+    * @jxsuite/starters bumped to 7.0.1
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.5
+    * @jxsuite/connector bumped to 1.1.4
+    * @jxsuite/parser bumped to 7.0.2
+
 ## [10.4.1](https://github.com/jxsuite/jx/compare/server-v10.4.0...server-v10.4.1) (2027-01-02)
 
 

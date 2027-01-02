@@ -1,5 +1,44 @@
 # Changelog
 
+## [14.0.0](https://github.com/jxsuite/jx/compare/compiler-v13.0.0...compiler-v14.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **compiler:** keep breakpoints and state blocks winning over data-driven styles ([#1263](https://github.com/jxsuite/jx/issues/1263))
+
+### Features
+
+* **compiler:** say how far a large build has got ([#1294](https://github.com/jxsuite/jx/issues/1294)) ([8796779](https://github.com/jxsuite/jx/commit/879677981f7f8492b7f39ae28380e88cd9185438))
+* **studio:** fix layout and page settings problems a site builder hits ([#1282](https://github.com/jxsuite/jx/issues/1282)) ([04beb19](https://github.com/jxsuite/jx/commit/04beb199433cfb736fc2cb71664cb36ef08699e6))
+
+
+### Bug Fixes
+
+* accessibility and loading problems in Jx starter sites ([#1287](https://github.com/jxsuite/jx/issues/1287)) ([ee0b40a](https://github.com/jxsuite/jx/commit/ee0b40a1deb405e4bc3ab8918d8b6bee4f78d922))
+* **cli:** say what went wrong and what to do when a jx command cannot run ([#1295](https://github.com/jxsuite/jx/issues/1295)) ([922017e](https://github.com/jxsuite/jx/commit/922017e79eb71983b86fd6af5cc6237ba28aecb5))
+* **compiler:** keep a static instance's prerender when its module loads ([#1279](https://github.com/jxsuite/jx/issues/1279)) ([1834452](https://github.com/jxsuite/jx/commit/1834452416680fb47acac2587a925b2a6c66a184))
+* **compiler:** keep an optimized image's layout on the built page ([#1256](https://github.com/jxsuite/jx/issues/1256)) ([fb49c32](https://github.com/jxsuite/jx/commit/fb49c32ec647f13477cebff4d410c457c6860a07))
+* **compiler:** keep breakpoints and state blocks winning over data-driven styles ([#1263](https://github.com/jxsuite/jx/issues/1263)) ([fa49d15](https://github.com/jxsuite/jx/commit/fa49d15f26c293e73d9c40a599c9ae8e258b075d))
+* **compiler:** stop the written image height overriding aspect-ratio ([#1268](https://github.com/jxsuite/jx/issues/1268)) ([1390a65](https://github.com/jxsuite/jx/commit/1390a65deac2f0a50ea28a0b5ba33a44dd9a9177))
+* handle missing and broken content on built pages and on the canvas ([#1288](https://github.com/jxsuite/jx/issues/1288)) ([2356ee5](https://github.com/jxsuite/jx/commit/2356ee51af14b1c166f2bda249398a3bc6ee89d1))
+* name broken front matter's line, title the preview tab, drop Invalid Date ([#1292](https://github.com/jxsuite/jx/issues/1292)) ([f27b19e](https://github.com/jxsuite/jx/commit/f27b19ead1d2d489887c38db572d579b13773081))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/create bumped to 2.2.2
+    * @jxsuite/erase bumped to 0.4.6
+    * @jxsuite/runtime bumped to 11.0.1
+    * @jxsuite/schema bumped to 10.1.0
+    * @jxsuite/site bumped to 5.2.0
+  * devDependencies
+    * @jxsuite/auth bumped to 1.1.5
+    * @jxsuite/connector bumped to 1.1.4
+    * @jxsuite/parser bumped to 7.0.2
+
 ## [13.0.0](https://github.com/jxsuite/jx/compare/compiler-v12.4.0...compiler-v13.0.0) (2027-01-02)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.26.1](https://github.com/jxsuite/jx/compare/ui-v0.26.0...ui-v0.26.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **studio:** say what is wrong while editing collections and entries ([#1262](https://github.com/jxsuite/jx/issues/1262)) ([d47ad92](https://github.com/jxsuite/jx/commit/d47ad926bb0048b9ccbd0ac6b987cf5838dc5566))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/runtime bumped to 11.0.1
+    * @jxsuite/schema bumped to 10.1.0
+
 ## [0.26.0](https://github.com/jxsuite/jx/compare/ui-v0.25.0...ui-v0.26.0) (2027-01-02)
 
 

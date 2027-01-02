@@ -1,6 +1,6 @@
 {
   "name": "@jxsuite/storage-drive",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Google Drive for @jxsuite/storage: a folder shared with a service account, with fetch and WebCrypto only",
   "license": "MIT",
   "repository": {

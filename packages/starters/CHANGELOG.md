@@ -1,5 +1,26 @@
 # Changelog
 
+## [7.0.1](https://github.com/jxsuite/jx/compare/starters-v7.0.0...starters-v7.0.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* accessibility and loading problems in Jx starter sites ([#1287](https://github.com/jxsuite/jx/issues/1287)) ([ee0b40a](https://github.com/jxsuite/jx/commit/ee0b40a1deb405e4bc3ab8918d8b6bee4f78d922))
+* **starters:** give the navigation a phone menu for the links it hides ([#1285](https://github.com/jxsuite/jx/issues/1285)) ([271e20d](https://github.com/jxsuite/jx/commit/271e20d1b167413a2e23cd9dcb5c3b4fd0104221))
+* **starters:** wrap long words on phones and stop delaying hero images ([#1290](https://github.com/jxsuite/jx/issues/1290)) ([0fab228](https://github.com/jxsuite/jx/commit/0fab228175b66b19252bae32f46655ec699e71c7))
+* **studio:** show an unstyled link on the canvas as the built page does ([#1265](https://github.com/jxsuite/jx/issues/1265)) ([f69b8fd](https://github.com/jxsuite/jx/commit/f69b8fd9b215e9161af45537d0a46a646bae979e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/protocol bumped to 8.3.3
+  * devDependencies
+    * @jxsuite/parser bumped to 7.0.2
+    * @jxsuite/runtime bumped to 11.0.1
+    * @jxsuite/schema bumped to 10.1.0
+
 ## [7.0.0](https://github.com/jxsuite/jx/compare/starters-v6.3.1...starters-v7.0.0) (2027-01-02)
 
 

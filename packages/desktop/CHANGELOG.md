@@ -1,5 +1,29 @@
 # Changelog
 
+## [11.4.2](https://github.com/jxsuite/jx/compare/desktop-v11.4.1...desktop-v11.4.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **studio:** keep installed packages out of quick open, and ignore accents ([#1269](https://github.com/jxsuite/jx/issues/1269)) ([10da3f3](https://github.com/jxsuite/jx/commit/10da3f3b9b8ee5cab2ff575299c770b7472a9055))
+* **studio:** say what failed, and offer a way back ([#1244](https://github.com/jxsuite/jx/issues/1244)) ([e95010f](https://github.com/jxsuite/jx/commit/e95010ffc3694d2165c3b3067fda065c05cdc9c4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/compiler bumped to 14.0.0
+    * @jxsuite/create bumped to 2.2.2
+    * @jxsuite/protocol bumped to 8.3.3
+    * @jxsuite/schema bumped to 10.1.0
+    * @jxsuite/server bumped to 10.4.2
+    * @jxsuite/starters bumped to 7.0.1
+    * @jxsuite/studio bumped to 16.1.0
+  * devDependencies
+    * @jxsuite/server bumped to 10.4.2
+    * @jxsuite/ui bumped to 0.26.1
+
 ## [11.4.1](https://github.com/jxsuite/jx/compare/desktop-v11.4.0...desktop-v11.4.1) (2027-01-02)
 
 

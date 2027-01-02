@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.4](https://github.com/jxsuite/jx/compare/commerce-v1.1.3...commerce-v1.1.4) (2027-01-02)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.1.0
+  * devDependencies
+    * @jxsuite/compiler bumped to 14.0.0
+
 ## [1.1.3](https://github.com/jxsuite/jx/compare/commerce-v1.1.2...commerce-v1.1.3) (2027-01-02)
 
 
