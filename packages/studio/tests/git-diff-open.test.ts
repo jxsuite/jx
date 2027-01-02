@@ -13,6 +13,12 @@ const { canRenderComparison, comparisonRefusal, comparisonSideLabels, DISK_COMPA
   await import("../src/panels/git-diff-open");
 
 describe("canRenderComparison", () => {
+  test("a record of fields is compared as text, a document is drawn", () => {
+    expect(canRenderComparison("content/authors/a.json", '{ "name": "A", "age": 4 }')).toBe(false);
+    expect(canRenderComparison("pages/index.json", '{ "tagName": "div" }')).toBe(true);
+    expect(canRenderComparison("pages/index.json", "not json yet")).toBe(true);
+  });
+
   test("a .json document and a format-backed one have a visual half", () => {
     expect(canRenderComparison("pages/index.json")).toBe(true);
   });

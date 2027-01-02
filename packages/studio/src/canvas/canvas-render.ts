@@ -45,7 +45,13 @@ import {
 } from "../collab/collab-session";
 import { buildChangeMap } from "./diff-marks";
 import type { ChangeMap, ChangeMark } from "./diff-marks";
-import { clearDiffView, diffShowsCode, setDiffChangeMap, setDiffRenderable } from "./diff-view";
+import {
+  clearDiffView,
+  diffRenderableOf,
+  diffShowsCode,
+  setDiffChangeMap,
+  setDiffRenderable,
+} from "./diff-view";
 import { canRenderComparison, comparisonSideLabels } from "../panels/git-diff-open";
 import { renderDiffToolbar, setDiffRepaint, setDiffToolbarHost } from "./diff-toolbar";
 import { attachCursorStyles } from "../collab/monaco-cursors";
@@ -697,7 +703,7 @@ async function mountDiffEditor(
       container,
       surface.monacoDiffEditor,
       () =>
-        canvasModeOfPane(paneId) === "git-diff" && diffShowsCode(paneId, canRenderComparison(key)),
+        canvasModeOfPane(paneId) === "git-diff" && diffShowsCode(paneId, diffRenderableOf(paneId)),
     )
   ) {
     return;
@@ -1613,7 +1619,10 @@ function renderCanvasImpl(surface: CanvasSurface) {
        decided rather than the opener: a comparison reaches this branch from three doors (the panel,
        a Diff lens, the Editor axis) and only this one sees every arrival. Forcing it here also
        leaves `diffView` alone, so a document opened after a `.css` still comes up Visual. */
-    const renderable = canRenderComparison(gitDiffState.filePath);
+    const renderable = canRenderComparison(
+      gitDiffState.filePath,
+      gitDiffState.currentContent || gitDiffState.originalContent,
+    );
     // Stored before either half draws, so the Compare bar offers a switch exactly when there is one.
     setDiffRenderable(surface.paneId, renderable);
     if (diffShowsCode(surface.paneId, renderable)) {

@@ -1653,6 +1653,8 @@ const REFUSAL_MESSAGES: Readonly<Record<RefusalReason, string>> = {
   lost: "That edit would have replaced a binding with its current value, so the text was left as it is. To remove a binding, delete its tag.",
   markup:
     "That text is written as HTML markup the canvas cannot edit in place, so it was left as it is. Edit its innerHTML in the inspector or the Code view.",
+  source:
+    "The Code view holds this document's text, so what you typed on the page was not kept. Type it in the code, or close the Code view.",
 };
 
 /**

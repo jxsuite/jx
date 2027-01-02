@@ -17,7 +17,7 @@ import {
   isEmptyContent,
 } from "../src/editor/inline-edit-apply";
 import { getNodeAtPath } from "../src/state";
-import { undo } from "../src/tabs/transact";
+import { setTransactGate, undo } from "../src/tabs/transact";
 import type { SlashCommand } from "../src/editor/inline-edit";
 import type { CommitRefused } from "../src/editor/inline-edit-apply";
 import type { Tab } from "../src/tabs/tab";
@@ -76,6 +76,17 @@ describe("applyInlineCommit", () => {
     applyInlineCommit(tab, ["children", 0], rich, null);
     expect(kids()[0]!.children).toEqual(rich);
     expect(kids()[0]!.textContent).toBeUndefined();
+  });
+
+  test("says so when the Code view holds the document and the write is refused", () => {
+    setTransactGate(() => "source-canonical");
+    const refused: string[] = [];
+    applyInlineCommit(tab, ["children", 0], null, "Typed", {
+      onRefused: (_path, reason) => refused.push(reason),
+    });
+    setTransactGate(null);
+    expect(kids()[0]!.textContent).toBe("Hello");
+    expect(refused).toEqual(["source"]);
   });
 
   test("is a no-op when the text is unchanged", () => {

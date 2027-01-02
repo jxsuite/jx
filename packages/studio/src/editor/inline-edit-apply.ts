@@ -104,8 +104,10 @@ export type CommitRefused = (path: JxPath, reason: RefusalReason) => void;
  * - `markup`: a block it writes to, or removes, spells its content as a literal `innerHTML` or
  *   `innerText` the canvas cannot be read back for (`utils/plain-markup.ts`), so there is no stored
  *   content to join or cut and the write would have replaced markup nobody edited.
+ * - `source`: the Code view holds the document's text, so the tree takes no writes
+ *   (`collab/collab-session.ts`).
  */
-export type RefusalReason = "lost" | "alone" | "markup";
+export type RefusalReason = "lost" | "alone" | "markup" | "source";
 
 /** Told the path of a block whose commit wrote nothing because it only re-spelled the block. */
 export type CommitRespelled = (path: JxPath) => void;
@@ -486,11 +488,12 @@ export function applyInlineCommit(
   // Only clear the counterpart key when it actually exists: deleting an absent key is a semantic
   // No-op, but the recorded op isn't — a spurious `set-prop children` turns a cheap in-place text
   // Patch into a subtree re-render (and, pre-relaxation, forced a full render inside components).
+  let wrote = true;
   if (children) {
     if (node && JSON.stringify(node.children) === JSON.stringify(children)) {
       return;
     }
-    transactDoc(
+    wrote = transactDoc(
       tab,
       (t) => {
         if (node?.textContent != null) {
@@ -505,7 +508,7 @@ export function applyInlineCommit(
     if (node && node.textContent === textContent && !node.children) {
       return;
     }
-    transactDoc(
+    wrote = transactDoc(
       tab,
       (t) => {
         if (node?.children) {
@@ -516,6 +519,9 @@ export function applyInlineCommit(
       },
       { coalesceKey: opts.coalesceKey ?? null },
     );
+  }
+  if (!wrote) {
+    opts.onRefused?.(path, "source");
   }
 }
 

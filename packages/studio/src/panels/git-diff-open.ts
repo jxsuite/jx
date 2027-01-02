@@ -7,6 +7,7 @@
  * The Diff lens (`workspace/pane-derive.ts`) asks the same two questions.
  */
 
+import { isJsonObject } from "@jxsuite/schema/guards";
 import { formatForPath } from "../format/format-host";
 import { isViewableMedia } from "../media/media-open";
 
@@ -41,7 +42,7 @@ const NON_DOCUMENT_JSON = new Set([
  * in. A file with no format class and no `.json` extension is not undiffable; it is un-renderable,
  * and its comparison belongs in the Code view.
  */
-export function canRenderComparison(path: string): boolean {
+export function canRenderComparison(path: string, text = ""): boolean {
   /* NOT EVERY `.json` IS A DOCUMENT, and the visual half is meaningless for the ones that are not.
      `package.json`, `tsconfig.json` and the generated schema files are all `.json` and none of them
      has a `tagName`; offered a Visual view they draw whatever the runtime makes of an object with
@@ -51,7 +52,28 @@ export function canRenderComparison(path: string): boolean {
   if (NON_DOCUMENT_JSON.has(name) || name.endsWith(".schema.json")) {
     return false;
   }
-  return path.endsWith(".json") || Boolean(formatForPath(path));
+  if (path.endsWith(".json")) {
+    return !holdsDataOnly(text);
+  }
+  return Boolean(formatForPath(path));
+}
+
+/**
+ * Whether this JSON is a record of fields, as a content collection's entry is, rather than an
+ * element tree. The canvas draws nothing for one on either side, so its comparison is its text.
+ * Unreadable or empty text answers no, and the path alone decides.
+ */
+function holdsDataOnly(text: string): boolean {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return (
+    isJsonObject(value) &&
+    !["tagName", "children", "$elements", "$defs"].some((key) => key in value)
+  );
 }
 
 /**

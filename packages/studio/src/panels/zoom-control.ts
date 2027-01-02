@@ -38,7 +38,7 @@ import {
   surfaceForPane,
   tabOfPane,
 } from "../canvas/canvas-surface";
-import { diffShowsCode } from "../canvas/diff-view";
+import { diffRenderableOf, diffShowsCode } from "../canvas/diff-view";
 import { PAN_MODES } from "../canvas/iframe-protocol";
 import { homeWorkspaceOfTabId } from "../workspace/workspace-ids";
 import { canRenderComparison } from "./git-diff-open";
@@ -188,7 +188,10 @@ export function zoomProjectionFor(
     }
     if (
       mode === "git-diff" &&
-      (diffShowsCode(paneId, canRenderComparison(comparisonPathOf(paneId))) ||
+      (diffShowsCode(
+        paneId,
+        canRenderComparison(comparisonPathOf(paneId)) && diffRenderableOf(paneId),
+      ) ||
         homeWorkspaceOfTabId(tab.id) === "publish")
     ) {
       return hiddenZoomProjection();
