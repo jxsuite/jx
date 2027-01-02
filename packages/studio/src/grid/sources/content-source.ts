@@ -2,7 +2,8 @@
  * Frontmatter-file grid sources — content collections and the pages tree.
  *
  * One row per entry file: rows load by enumerating a directory and parsing each file through the
- * format registry (same path the editor tabs use); cells are the entry frontmatter. Commit is
+ * format registry (same path the editor tabs use); cells are the entry frontmatter, wherever the
+ * format host's split left its keys (a component entry keeps them all on the document). Commit is
  * per-row with the same guards a tab save gets: a stale-on-disk check against the load-time text,
  * and a skip when the file is open in a dirty tab (a clean open tab reloads after the write).
  * Frontmatter re-serializes through the format's roundtrip capability — the same lossy-YAML
@@ -66,7 +67,9 @@ import { localeOfPath, resolveI18n } from "@jxsuite/schema/locale";
 export const PATH_FIELD = "__path";
 
 interface EntryRecord {
+  /** Every field of the entry, and the one record cells are read from and patches are made to. */
   frontmatter: EntryFields;
+  /** The parsed document. For a format-parsed entry only its `children` are read after the load. */
   document: JxMutableNode;
   rawText: string;
   formatName: string;
@@ -94,6 +97,29 @@ function jsonFields(document: EntryFields): EntryFields {
 }
 
 /**
+ * A format-parsed entry's own keys: the split's frontmatter, then every document key but the body.
+ *
+ * `splitFormatDocument` leaves `state` and `imports` on a content entry's document, and every key
+ * on a component entry's (a frontmatter `tagName` with a hyphen), so the frontmatter alone is not
+ * the whole block.
+ */
+function formatFields(frontmatter: EntryFields, document: JxMutableNode): EntryFields {
+  const fields: EntryFields = { ...frontmatter };
+  for (const [key, value] of Object.entries(document)) {
+    if (key !== "children") {
+      fields[key] = value;
+    }
+  }
+  return fields;
+}
+
+/**
+ * The document's own machinery in a format-parsed entry. It gets a column when the collection's
+ * schema declares it as a field, and is never inferred into one. A JSON entry's keys are all data.
+ */
+const DOCUMENT_KEYS = new Set(["imports", "state"]);
+
+/**
  * Read one entry file. A `.json` entry IS its document, parsed with its layout so a save can keep
  * it; anything else goes through the format registry, the path the editor tabs use.
  */
@@ -112,7 +138,7 @@ async function readEntryRecord(path: string, text: string): Promise<EntryRecord>
   return {
     document: parsed.document,
     formatName: parsed.format.name,
-    frontmatter: parsed.frontmatter,
+    frontmatter: formatFields(parsed.frontmatter, parsed.document),
     rawText: text,
   };
 }
@@ -516,8 +542,9 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
     // Keys present in entry data but absent from the schema still get (inferred) columns.
     const extraRows = [...entries.values()].map((entry) => {
       const cells: Record<string, GridCellValue> = {};
+      const isJson = entry.formatName === JSON_FORMAT;
       for (const [key, value] of Object.entries(entry.frontmatter)) {
-        if (!known.has(key) && !key.startsWith("$")) {
+        if (!known.has(key) && !key.startsWith("$") && (isJson || !DOCUMENT_KEYS.has(key))) {
           cells[key] = toCellValue(value);
         }
       }
@@ -606,8 +633,8 @@ function buildEntryFileSource(opts: EntryFileSourceOptions): CollectionSource {
       });
       return;
     }
-    const doc = entry.document;
-    const fullDoc = { ...frontmatter, ...doc, children: doc.children ?? [] };
+    // Only the body comes from the document: its other keys are the values before the patch.
+    const fullDoc = { ...frontmatter, children: entry.document.children ?? [] };
     // The entry's own text, so only the patched keys are re-spelled.
     const text = await formatSerialize(entry.formatName, fullDoc, {
       mode: "roundtrip",

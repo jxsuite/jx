@@ -666,6 +666,15 @@ describe("JSON collections", () => {
     expect(source.unreadable()).toEqual([]);
   });
 
+  test("an undeclared `state` key is data here, so it still gets its inferred column", async () => {
+    jsonSetup({ "content/authors/sam.json": '{ "name": "Sam", "state": "Ohio" }' });
+    const source = createCollectionSource("authors");
+    const columns = await source.columns();
+    expect(columns.map((column) => column.field)).toContain("state");
+    const { rows } = await source.rows();
+    expect(rows.find((row) => row.key === "content/authors/sam.json")!.cells["state"]).toBe("Ohio");
+  });
+
   test("a cell edit rewrites the file in the layout it was read in", async () => {
     const state = jsonSetup();
     const source = createCollectionSource("authors");
