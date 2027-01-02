@@ -439,6 +439,21 @@ describe("the document draws the four kinds", () => {
     expect(host?.querySelector('[part="expression"]')).toBeTruthy();
   });
 
+  test("every card's operand is filled, not only the last one mounted", async () => {
+    const m = await mount([
+      { operator: "=", target: { $ref: "#/state/count" }, value: 1 },
+      { if: { $ref: "#/state/count" }, then: [{ operator: "=", target: { $ref: "" }, value: 2 }] },
+      { dispatchEvent: "done", detail: { $ref: "#/state/count" } },
+    ]);
+    const slots = [...m.host.querySelectorAll<HTMLElement>('[part="control-host"]')];
+    expect(slots.map((slot) => slot.querySelector('[part="expression"]') !== null)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
   test("if card renders the test operand, a Then lane, and an Add else action", async () => {
     const m = await mount([{ if: { $ref: "#/state/count" }, then: [] }]);
     expect(m.host.querySelector('[data-prop="if"] [part="control-host"]')).toBeTruthy();

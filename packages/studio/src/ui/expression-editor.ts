@@ -1198,15 +1198,23 @@ function actionsFor(host: HTMLElement): ExpressionActions {
  */
 function paint(host: HTMLElement, projection: ExpressionProjection, opts: ExpressionEditorOpts) {
   typing.get(host)?.drop();
-  for (const other of held.keys()) {
-    if (!other.isConnected) {
-      typing.get(other)?.drop();
-      held.delete(other);
+  held.set(host, { opts, projection });
+  renderExpressionEditorSurface(host, projection.rows, actionsFor(host));
+  /* Swept AFTER the caller's render, not during it. A document announces a host before it is in the
+     page (the statement editor paints from `onNodeCreated`), so a sweep run here and now takes the
+     hosts painted a moment ago for departed ones, and only the last operand of a body survives. */
+  queueMicrotask(sweepDetached);
+}
+
+/** Give up every host that has left the page, and what its keys were holding. */
+function sweepDetached(): void {
+  for (const host of held.keys()) {
+    if (!host.isConnected) {
+      typing.get(host)?.drop();
+      held.delete(host);
     }
   }
   disposeDetachedExpressionEditors();
-  held.set(host, { opts, projection });
-  renderExpressionEditorSurface(host, projection.rows, actionsFor(host));
 }
 
 /**
