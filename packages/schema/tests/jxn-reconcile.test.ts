@@ -443,6 +443,7 @@ describe("the corpus", () => {
         if (op.op === "insert-child" && isJsonObject(children)) {
           // SAFETY: a document this suite read, and the operation names a path found in it.
           expect(() => applyDocOpToDoc(changed as JxMutableNode, op)).toThrow("mapped-array");
+          expect(changed).toEqual(base);
           continue;
         }
         // SAFETY: a document this suite read, and each operation names a path found in it.
