@@ -13,7 +13,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { basename, resolve } from "node:path";
 import { listStarters } from "@jxsuite/starters";
-import { parseCliArgs } from "./cli-args";
+import { parseCliArgs, shellPath, siteUrl } from "./cli-args";
 import { generateProject } from "./generate";
 import { isTemplateId, listTemplates } from "./templates";
 import type { ProjectOptions } from "./generate";
@@ -61,31 +61,6 @@ if (
   process.exit(1);
 }
 
-/** The production URL as typed, with `https://` added to a bare domain; blank when it is no URL. */
-function siteUrl(typed: string): string {
-  const text = typed.trim();
-  if (!text) {
-    return "";
-  }
-  const url = /^https?:\/\//iu.test(text) ? text : `https://${text}`;
-  if (URL.canParse(url)) {
-    return url;
-  }
-  console.log(
-    `"${text}" is not a web address, so the default is used. Edit \`url\` in project.jxn.`,
-  );
-  return "";
-}
-
-/** A path as a shell takes it in `cd`. */
-const shellPath = (path: string) => {
-  // A backslash and a drive's colon are part of a Windows path, which takes double quotes.
-  if (/^[\w./\\:~@-]+$/u.test(path)) {
-    return path;
-  }
-  return process.platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", String.raw`'\''`)}'`;
-};
-
 // The interactive flow runs inside an async function rather than via top-level await: when a test
 // Pulls this entry in with a dynamic import(), Bun's test runtime drops the continuation after a
 // Top-level await (it never resumes on Windows), leaving the prompts and generate step unexecuted.
@@ -98,7 +73,13 @@ async function main() {
 
   const name = (await ask(`Project name (${dirName}): `)) || dirName;
   const description = await ask("Description: ");
-  const url = siteUrl(await ask("Production URL (https://example.com): "));
+  const typedUrl = await ask("Production URL (https://example.com): ");
+  const url = siteUrl(typedUrl);
+  if (typedUrl.trim() && !url) {
+    console.log(
+      `"${typedUrl}" is not a web address, so the default is used. Edit \`url\` in project.jxn.`,
+    );
+  }
 
   const starters = listStarters();
   const templates = listTemplates();

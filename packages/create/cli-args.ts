@@ -72,3 +72,27 @@ export function parseCliArgs(argv: string[]): CliArgs {
   }
   return args;
 }
+
+/** The production URL as typed, with `https://` added to a bare domain; blank when it is no URL. */
+export function siteUrl(typed: string): string {
+  const text = typed.trim();
+  if (!text) {
+    return "";
+  }
+  const url = /^https?:\/\//iu.test(text) ? text : `https://${text}`;
+  return URL.canParse(url) ? url : "";
+}
+
+/**
+ * A path as a shell takes it in `cd`.
+ *
+ * @param path - The folder as it was typed
+ * @param platform - `process.platform`: Windows shells take double quotes
+ */
+export function shellPath(path: string, platform: string = process.platform): string {
+  // A backslash and a drive's colon are part of a Windows path.
+  if (/^[\w./\\:~@-]+$/u.test(path)) {
+    return path;
+  }
+  return platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", String.raw`'\''`)}'`;
+}
