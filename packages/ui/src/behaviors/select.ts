@@ -154,6 +154,23 @@ export function syncSelect(state: SelectState, sel: HTMLSelectElement): void {
   } else if (sel.selectedIndex >= 0) {
     sel.selectedIndex = -1;
   }
+  remirror(sel, want);
+}
+
+/**
+ * Have the engine copy the picked row into the closed control again when the copy is out of date.
+ * It copies on a change of selectedness only, so rows replaced under the same value (a "Loading…"
+ * row giving way to the entry it stood for) leave the old label standing. An engine that draws a
+ * plain select has an empty mirror and nothing to redo.
+ */
+function remirror(sel: HTMLSelectElement, want: string): void {
+  const mirror = sel.querySelector("selectedcontent");
+  const picked = sel.options[sel.selectedIndex];
+  if (!mirror?.textContent || !picked || mirror.textContent === picked.textContent) {
+    return;
+  }
+  sel.selectedIndex = -1;
+  sel.value = want;
 }
 
 /**

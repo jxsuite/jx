@@ -73,10 +73,10 @@ import type { SurfaceOption } from "./surface";
  *   document's binding only writes when the scope value CHANGES, and after a refusal the scope
  *   still holds what the schema says — so every rename says what the control now holds first
  *   ({@link say}), and the snap-back is then a real move.
- * - **A vanished field is a no-op, not an empty commit.** Every handler used to clone the value, run
- *   a mutation that returned early, and commit the clone anyway — so an edit to a card whose field
- *   had gone underneath it wrote the schema back minus nothing, and the host recorded an edit that
- *   was not one. A refusal now commits nothing at all.
+ * - **A vanished field is a no-op, not an empty commit.** Every handler used to clone the value,
+ *   run a mutation that returned early, and commit the clone anyway — so an edit to a card whose
+ *   field had gone underneath it wrote the schema back minus nothing, and the host recorded an edit
+ *   that was not one. A refusal now commits nothing at all.
  */
 
 /** The JSON-Schema object shape the schema-builder edits. */
@@ -348,6 +348,9 @@ function mountSchemaBuilder(
 
   const redraw = (): void => surface.update(project());
 
+  /** What a new reference points at until the author picks: the first type the picker offers. */
+  const firstTarget = (): string | undefined => targetsFor(latest.ctx)[0]?.value;
+
   /**
    * Say what a control now holds, before anything is decided about it.
    *
@@ -413,7 +416,7 @@ function mountSchemaBuilder(
           return false;
         }
         holder.properties ??= {};
-        holder.properties[name] = schemaForType(draft.type || "string");
+        holder.properties[name] = schemaForType(draft.type || "string", undefined, firstTarget());
         /* The name clears and the type does not: adding three strings in a row is the ordinary
            case, and re-choosing the type each time would be the editor asking what it just heard. */
         draft.name = "";
@@ -434,7 +437,7 @@ function mountSchemaBuilder(
       ui.addOpen = false;
       ui.add = { ...BLANK_FIELD };
       write((next) => {
-        next.properties[name] = schemaForType(type, format || undefined);
+        next.properties[name] = schemaForType(type, format || undefined, firstTarget());
         if (required) {
           markRequired(next, name, true);
         }
@@ -562,7 +565,7 @@ function mountSchemaBuilder(
         /* A format survives a move between the two types that carry one, and is dropped by any type
            that does not: `schemaForType` is handed the old format only when the new type takes it. */
         const format = takesFormat(value) ? detectFieldFormat(property) : undefined;
-        holder.properties[key] = schemaForType(value, format || undefined);
+        holder.properties[key] = schemaForType(value, format || undefined, firstTarget());
         return true;
       });
     },
@@ -594,7 +597,7 @@ function mountSchemaBuilder(
           return false;
         }
         const format = takesFormat(value) ? detectFieldFormat(property) : undefined;
-        next.properties[key] = schemaForType(value, format || undefined);
+        next.properties[key] = schemaForType(value, format || undefined, firstTarget());
         return true;
       });
     },
@@ -811,14 +814,16 @@ const entryIdWaiting = new Map<string, Set<() => void>>();
  * after a create; exported so the test harness can start from a known state.
  */
 export function invalidateReferenceEntries(collection?: string): void {
-  if (collection === undefined) {
-    entryIdCache.clear();
-    entryIdResult.clear();
-    entryIdWaiting.clear();
-  } else {
-    entryIdCache.delete(collection);
-    entryIdResult.delete(collection);
-    entryIdWaiting.delete(collection);
+  const names = collection === undefined ? [...entryIdCache.keys()] : [collection];
+  const waiting = names.flatMap((name) => [...(entryIdWaiting.get(name) ?? [])]);
+  for (const name of names) {
+    entryIdCache.delete(name);
+    entryIdResult.delete(name);
+    entryIdWaiting.delete(name);
+  }
+  // A picker still on "Loading…" has to ask again: the read it was waiting on settles into nothing.
+  for (const again of waiting) {
+    again();
   }
 }
 

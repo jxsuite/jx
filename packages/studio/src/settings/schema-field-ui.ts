@@ -68,9 +68,11 @@ export function detectFieldFormat(schema: SchemaProperty) {
  *
  * @param {string} type
  * @param {string} [format]
+ * @param {string} [target] - The content type a reference points at. A reference that names none is
+ *   not a valid schema, so a host passes the first one it offers.
  * @returns {object}
  */
-export function schemaForType(type: string, format?: string) {
+export function schemaForType(type: string, format?: string, target = "") {
   switch (type) {
     case "number": {
       return { type: "number" };
@@ -87,7 +89,7 @@ export function schemaForType(type: string, format?: string) {
       return { properties: {}, required: [], type: "object" };
     }
     case "reference": {
-      return { $ref: "#/content/" };
+      return { $ref: `#/content/${target}` };
     }
     default: {
       return format ? { format, type: "string" } : { type: "string" };

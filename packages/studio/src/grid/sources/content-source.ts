@@ -243,6 +243,41 @@ async function listCollectionFiles(info: CollectionInfo): Promise<string[]> {
 }
 
 /**
+ * Every entry of a collection with the fields it holds: one per file, or one per record of a
+ * file-backed collection, which is then named by `label`. An unreadable file is left out.
+ */
+export async function readCollectionEntries(
+  typeName: string,
+): Promise<{ path: string; fields: EntryFields; label?: string }[]> {
+  await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
+  const info = collectionInfo(typeName);
+  if (!info) {
+    return [];
+  }
+  const platform = getPlatform();
+  const file = collectionSourceFile(typeName);
+  if (file !== null) {
+    // Dynamic: the record reader imports the entry model, which imports this module.
+    const { fileRecords, recordKey } = await import("../../content/file-records");
+    const text = await platform.readFile(file).catch(() => "");
+    return (fileRecords(file, text, info.def.schema) ?? []).map((record) => ({
+      fields: record.fields,
+      label: record.title,
+      path: recordKey(file, record.index),
+    }));
+  }
+  const entries = await mapLimit(await listCollectionFiles(info), 32, async (path) => {
+    try {
+      const record = await readEntryRecord(path, await platform.readFile(path));
+      return { fields: record.frontmatter, path };
+    } catch {
+      return null;
+    }
+  });
+  return entries.filter((entry) => entry !== null);
+}
+
+/**
  * The ids of a file-backed collection's records (`content/file-records.ts`), or `null` when the
  * source is a directory. A source that names a file is read, never listed: listing a CSV as a
  * directory is a 500 from the dev server and a collection of no entries on screen.

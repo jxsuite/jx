@@ -6,6 +6,7 @@ code:
   - packages/studio/src/settings/contributed-section.ts
   - packages/studio/src/settings/schema-field-ui.ts
   - packages/studio/src/content/entry-model.ts
+  - packages/studio/src/content/referrers.ts
   - packages/studio/src/content/entry-editor.ts
   - packages/studio/src/surfaces/entry-editor.ts
   - packages/studio/src/content/entry-open.ts
@@ -61,7 +62,7 @@ The fields you add here become the form every entry fills in. Each field row has
 - A **format** for string and array fields (**image**, **date**, or **color**), which upgrades the field's editor: image fields get the [media picker](/docs/studio/projects/media), date fields a date, and so on.
 - A **Req** toggle marking the field as required.
 
-An **object** field opens a nested area where you add sub-fields the same way. A **reference** field gets a **Target** picker naming another content type, which is how a post points at its author. The trash icon deletes a field.
+An **object** field opens a nested area where you add sub-fields the same way. A **reference** field gets a **Target** picker naming another content type, which is how a post points at its author. A new reference field points at the first content type until you choose another. The trash icon deletes a field.
 
 :::doc-tip
 No field name is special. To give a collection a draft workflow, name a field and write a [hold rule](#holding-entries-back) for it.
@@ -107,6 +108,8 @@ Both are the same form: your schema, drawn as one control per field, the title f
 - **A list is one row per item.** A list of text, numbers or choices (`categories`, `tags`) is a row for each item, with **Add** below and a remove button beside each; a list of pictures (a gallery) gives every row the media picker. Clearing an item's text keeps its row until you remove it. A CSV collection's list column works the same way, and its cell in the grid shows the change.
 - **A reference field is a picker**, listing the entries of the collection it targets, so pointing a post at its author is a choice from a list, not an id you have to remember.
 - **A required field the file does not have** is marked "Required — this entry does not have one." A required field that is present but empty is not an error: you have not done anything wrong by not having typed it yet.
+- **A value that is not right says why** under its field: a link needs a full web address, an email field an email address, and an object typed as JSON has to be valid JSON. Text that is not valid JSON stays in the field, marked as not saved, until you fix it.
+- **Deleting or renaming an entry that others point at warns you first**, naming the entries whose reference fields hold its id. A rename does not rewrite those fields, so change them afterwards.
 - **Edits are ordinary document edits.** :kbd[⌘S] saves, :kbd[⌘Z] takes one back, and a collaborator sees the change as they would any other.
 - **Saving changes only what you edited.** Every frontmatter field you did not touch is written back exactly as it was in the file: its quotes (`"717-669-8739"`), a value wrapped over several lines, a `|` block, comments. The body keeps its own emphasis and list markers (`_emphasis_` stays `_emphasis_`), so a one-word edit is a one-line change in your version history.
 

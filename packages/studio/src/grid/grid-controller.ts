@@ -230,21 +230,15 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
     const cells = batch.cells
       .filter((cell) => cell.value === null && required.some((c) => c.field === cell.field))
       .map((cell) => ({ error: "Required", field: cell.field, ok: false, rowKey: cell.rowKey }));
-    const inserts = batch.inserts
-      .filter((insert) =>
-        required.some((c) => insert.cells[c.field] === null || insert.cells[c.field] === undefined),
-      )
-      .map((insert) => {
-        const missing = required
-          .filter((c) => insert.cells[c.field] === null || insert.cells[c.field] === undefined)
-          .map((c) => c.field)
-          .join(", ");
-        return { error: `Missing required: ${missing}`, ok: false, tempKey: insert.tempKey };
-      });
-    if (cells.length === 0 && inserts.length === 0) {
-      return null;
+    // A new row is marked cell by cell too, so the reader sees which values it is missing.
+    for (const insert of batch.inserts) {
+      for (const { field } of required) {
+        if (insert.cells[field] === null || insert.cells[field] === undefined) {
+          cells.push({ error: "Required", field, ok: false, rowKey: insert.tempKey });
+        }
+      }
     }
-    return { cells, deletes: [], inserts };
+    return cells.length === 0 ? null : { cells, deletes: [], inserts: [] };
   };
 
   // ─── Row order: grouping first, then sort ───────────────────────────────────
@@ -410,12 +404,18 @@ export function createGridController(tab: Tab, source: GridSource): GridControll
       const violations = requiredViolations(batch);
       if (violations) {
         buffer.applyCommitResult(violations);
+        syncView();
         failedSaveTabId = tab.id;
-        notify.warn("Required cells are empty — fix the marked rows, then save again.", {
-          key: "grid.save",
-          source: "Data",
-          tier: "problem",
-        });
+        const missing = new Set(violations.cells.map((cell) => cell.field));
+        const names = state.columns.filter((c) => missing.has(c.field)).map((c) => c.title);
+        notify.warn(
+          `Required cells are empty (${names.join(", ")}). Fill them in, then save again.`,
+          {
+            key: "grid.save",
+            source: "Data",
+            tier: "problem",
+          },
+        );
         return;
       }
       if (batch.deletes.length > 0) {

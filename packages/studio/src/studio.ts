@@ -224,7 +224,7 @@ import { registerKit } from "./ui/kit";
 import "./ui/panel-resize.js";
 import { focusOpenedDocumentTab } from "./ui/keyboard-home";
 // Built-in schema-form controls (schema-builder, secret) register on import
-import "./ui/form-controls.js";
+import { invalidateReferenceEntries } from "./ui/form-controls.js";
 import { initLayers, isModalOpen, showAlertDialog } from "./ui/layers";
 import {
   focusActivePane,
@@ -1135,6 +1135,7 @@ function ensureFsSync() {
       }
       if (drops.entries) {
         invalidateEntrySummaries();
+        invalidateReferenceEntries();
         invalidateRepeaterSources();
       }
       /* The media listing is a walk of `public/` and every collection's `images/`, so only a batch
@@ -1530,6 +1531,7 @@ async function openProject(target: ProjectOpenTarget = "thisWindow"): Promise<Pr
  * screen), so neither can show the previous project's pages or media.
  */
 function resetProjectCaches(): void {
+  invalidateReferenceEntries();
   resetSitePanel();
   resetContentView();
   resetCollectionPages();

@@ -952,8 +952,8 @@ Markdown files (`.md`) open in the **Edit** view (`studio.md` §4.2), a centred-
 | **Create**      | **Implemented** | Collection-scoped **New Entry**, seeded from the content type's schema defaults so the entry is valid the moment it exists. One creation flow, shared with the file tree. |
 | **Read**        | **Implemented** | The Content home lists a collection; opening an entry gives the WYSIWYG canvas inside its layout (Markdown) or the entry editor (JSON).                                   |
 | **Update**      | **Implemented** | The Entry tab and the entry editor edit an entry's fields for both storage shapes — Markdown frontmatter and the JSON document itself.                                    |
-| **Delete**      | **Implemented** | Context menu → Delete, behind a confirmation that states the reference count (§9.4).                                                                                      |
-| **Rename/Move** | **Implemented** | Context menu → Rename. Updates the filename, and therefore the entry id and slug.                                                                                         |
+| **Delete**      | **Implemented** | Context menu → Delete, behind a confirmation that states the reference count (§9.4) and names the entries whose reference fields hold the entry's id.                     |
+| **Rename/Move** | **Implemented** | Context menu → Rename. Updates the filename, and therefore the entry id and slug. Reference fields holding the old id are named in the prompt and are not rewritten.      |
 
 ### 7.6 Holding Entries Back
 

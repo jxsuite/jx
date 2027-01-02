@@ -623,8 +623,30 @@ export async function uploadFile(tab: Tab): Promise<void> {
  * @param verb - Which way the references go. A rename repairs them; a delete breaks them.
  */
 async function usageLine(path: string, verb: UsageVerb): Promise<string> {
-  const state = isMediaFile(path) ? await loadMediaUsages(path) : await loadUsages({ path });
-  return usageWarning(state, verb) ?? "";
+  if (isMediaFile(path)) {
+    return usageWarning(await loadMediaUsages(path), verb) ?? "";
+  }
+  const state = await loadUsages({ path });
+  // A reference field holds an entry's id, which the file query above cannot see.
+  // Lazily, for the same reason `files.ts` is: the collection reader imports this module.
+  const { entryReferrers } = await import("../content/referrers");
+  const referrers = await entryReferrers(path);
+  if (referrers.length === 0) {
+    return usageWarning(state, verb) ?? "";
+  }
+  const noFiles = state.status === "ready" && state.result.files.length === 0;
+  return sentences(noFiles ? "" : (usageWarning(state, verb) ?? ""), referrerLine(referrers, verb));
+}
+
+/** What happens to the entries that name this one by id. */
+function referrerLine(ids: string[], verb: UsageVerb): string {
+  const shown = ids.slice(0, 5).join(", ") + (ids.length > 5 ? ", …" : "");
+  const who = ids.length === 1 ? "1 entry names" : `${ids.length} entries name`;
+  const then =
+    verb === "delete"
+      ? "The reference will point at nothing."
+      : "The reference is not updated, so change it there afterwards.";
+  return `${who} it in a reference field (${shown}). ${then}`;
 }
 
 /** The sentences there are, as one paragraph. */

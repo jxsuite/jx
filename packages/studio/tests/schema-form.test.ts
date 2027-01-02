@@ -381,7 +381,7 @@ describe("form dispatch", () => {
     expect([typeOf("publishedAt"), typeOf("stamp"), typeOf("link"), typeOf("title")]).toEqual([
       "date",
       "date",
-      "url",
+      "text",
       "text",
     ]);
     expect(control(m, "stamp", "text").value).toBe("2026-10-01");
@@ -399,6 +399,16 @@ describe("form dispatch", () => {
     await settle(460);
     expect(m.patches).toContainEqual({ source: "posts" });
     expect(m.patches).toContainEqual({ empty: undefined });
+  });
+
+  test("emptying a JSON box removes the property only once the field is left", async () => {
+    const m = await mountForm({ properties: { data: { type: "object" } } }, { data: { a: 1 } });
+    type(control(m, "data", "json-text"), "");
+    await settle(700);
+    expect(m.patches).toEqual([]);
+    commit(control(m, "data", "json-text"), "");
+    await flush(4);
+    expect(m.patches).toEqual([{ data: undefined }]);
   });
 
   test("string placeholder prefers default, falls back to examples", async () => {
@@ -1268,5 +1278,66 @@ describe("the standing mount", () => {
     // The swept form's host was emptied by its dispose; the standing one is untouched.
     expect(gone.querySelector('[part="form"]')).toBeNull();
     expect(kept.querySelector('[part="form"]')).not.toBeNull();
+  });
+});
+
+describe("what is wrong with a value", () => {
+  test("a link and an email address say what a good one looks like", () => {
+    const link = { format: "uri", type: "string" };
+    expect(validateFieldValue(link, "not a url", false)).toContain("full web address");
+    expect(validateFieldValue(link, "https://example.com", false)).toBe("");
+    expect(validateFieldValue(link, "${state.site}", false)).toBe("");
+    for (const within of ["/about", "#contact", "?page=2", "../team"]) {
+      expect(validateFieldValue(link, within, false)).toBe("");
+    }
+    expect(validateFieldValue(link, "example.com", false)).not.toBe("");
+    const email = { format: "email", type: "string" };
+    expect(validateFieldValue(email, "ada", false)).toContain("email address");
+    expect(validateFieldValue(email, "ada@example.com", false)).toBe("");
+  });
+
+  test("text that is not JSON stays in the field with a reason until it parses", async () => {
+    const schema = { properties: { data: { type: "object" } }, type: "object" };
+    const m = await mountForm(schema, { data: { a: 1 } });
+    commit(control(m, "data", "json-text"), "{ a: 2");
+    await flush(4);
+    expect(m.patches).toEqual([]);
+    expect(control(m, "data", "json-text").value).toBe("{ a: 2");
+    expect(row(m, "data").textContent).toContain("Not saved: this is not valid JSON.");
+
+    commit(control(m, "data", "json-text"), '{ "a": 2 }');
+    await flush(4);
+    expect(m.patches).toEqual([{ data: { a: 2 } }]);
+    expect(row(m, "data").textContent).not.toContain("Not saved");
+
+    commit(control(m, "data", "json-text"), "");
+    await flush(4);
+    expect(m.patches.at(-1)).toEqual({ data: undefined });
+  });
+
+  test("Add puts the keyboard in the new row", async () => {
+    const schema = { properties: { tags: { items: { type: "string" }, type: "array" } } };
+    const container = document.createElement("div");
+    document.body.append(container);
+    containers.push(container);
+    let value: JsonObject = {};
+    const build = (): HTMLElement =>
+      mountSchemaForm("test:add-row", schema, value, {
+        onChange: (patch) => {
+          /* SAFETY: a form patch holds the JSON values just typed, which is a JsonObject here. */
+          value = { ...value, ...(patch as JsonObject) };
+        },
+        rerender: () => {
+          build();
+        },
+      });
+    container.append(build());
+    await flush(6);
+    pointer(container.querySelector('[part="row-add"]')!, "click");
+    await flush(6);
+    await settle(5);
+    const input = container.querySelector('[part="row"] input');
+    expect(input).not.toBeNull();
+    expect(document.activeElement).toBe(input!);
   });
 });
