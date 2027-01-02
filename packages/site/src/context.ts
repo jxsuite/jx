@@ -155,8 +155,10 @@ export function injectSiteContext(
       Object.entries(projectConfig.state ?? {}).filter(([key]) => !SITE_CONTEXT_KEYS.has(key)),
     ),
     name: projectConfig.name ?? "Jx Site",
-    // A template appends a root-relative path to it (site-architecture.md §3.1).
-    url: (projectConfig.url ?? "").replace(/\/+$/u, ""),
+    /* A template appends a root-relative path to it (site-architecture.md §3.1). The live preview
+       and Studio pass a parsed project file nobody validated, so a `url` that is not a string
+       reads as none. */
+    url: isString(projectConfig.url) ? projectConfig.url.replace(/\/+$/u, "") : "",
     ...localeFields,
   };
 

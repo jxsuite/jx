@@ -9,7 +9,7 @@ import { localeLabel, resolveI18n } from "@jxsuite/schema/locale";
 import { injectContext, injectSiteContext, pageDescription } from "../src/context.ts";
 import { pagination } from "../src/pagination.ts";
 import type { SiteRoute } from "../src/context.ts";
-import type { JxDocument, JxHeadEntry } from "@jxsuite/schema/types";
+import type { JxDocument, JxHeadEntry, ProjectConfig } from "@jxsuite/schema/types";
 
 /** A `<meta name=… content=…>` head entry. */
 function meta(name: string, content: string): JxHeadEntry {
@@ -533,4 +533,25 @@ describe("injectSiteContext (the page-less variant)", () => {
     expect(doc.state?.theme).toBe("dark");
     expect(doc.state?.$page).toEqual({ params: {}, title: "Site", url: "/about" });
   });
+});
+
+describe("$site.url from a project url that is not a string", () => {
+  /** The configuration as the live preview and Studio get it: parsed JSON, typed but not checked. */
+  function projectWithUrl(url: string): ProjectConfig {
+    /* SAFETY: wrong about `url` on purpose. The hosts type a parsed project file this way without
+       checking its shape, and a `url` that breaks the type is the case under test. */
+    return JSON.parse(`{ "name": "Site", "url": ${url} }`) as ProjectConfig;
+  }
+
+  for (const url of ["5", "true", "{}", '["https://example.com/"]', "null"]) {
+    test(`${url} reads as no url on a page and on a page-less document`, () => {
+      const page: JxDocument = {};
+      injectContext(page, projectWithUrl(url), { urlPattern: "/about" });
+      expect(page.state?.$site).toEqual({ name: "Site", url: "" });
+
+      const component: JxDocument = {};
+      injectSiteContext(component, projectWithUrl(url));
+      expect(component.state?.$site).toEqual({ name: "Site", url: "" });
+    });
+  }
 });

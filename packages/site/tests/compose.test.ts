@@ -161,6 +161,17 @@ describe("composeRoute", () => {
     const routes = routeTable(io.paths());
     expect(await composeRoute(io, routes, {}, "/about/")).not.toBeNull();
   });
+
+  test("a project url that is not a string still composes the page, with no site url", async () => {
+    const io = treeIO({
+      "pages/index.json": PAGE,
+      "project.json": '{ "name": "Site", "url": 5 }',
+    });
+    const config = await readProjectConfig(io);
+    const page = await composeRoute(io, routeTable(io.paths()), config, "/");
+    expect(page?.doc.tagName).toBe("main");
+    expect(page?.doc.state?.$site).toEqual({ name: "Site", url: "" });
+  });
 });
 
 describe("composePage", () => {
