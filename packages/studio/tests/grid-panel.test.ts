@@ -495,6 +495,13 @@ describe("renderGridMode", () => {
     expect(text(wrap2)).not.toContain("rewrites frontmatter");
   });
 
+  test("the frontmatter-rewrite note's tooltip says braces are rewritten whole", async () => {
+    const { wrap } = await mountGrid(stubSource());
+    const title = wrap.querySelector('[data-note="lossy"]')?.getAttribute("title");
+    expect(title).toContain("Frontmatter written in braces is rewritten whole");
+    expect(title).toContain("comments inside it are lost");
+  });
+
   test("a JSON collection's toolbar does not warn that frontmatter is rewritten", async () => {
     resetStudioState({
       projectConfig: {

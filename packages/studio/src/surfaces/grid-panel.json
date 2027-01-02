@@ -604,7 +604,7 @@
                       "attributes": {
                         "part": "note",
                         "data-note": "lossy",
-                        "title": "Saving keeps key order and unchanged fields. Changing or clearing a field can drop comments beside it."
+                        "title": "Saving keeps key order and unchanged fields. Changing or clearing a field can drop comments beside it. Frontmatter written in braces is rewritten whole, and comments inside it are lost."
                       },
                       "textContent": "rewrites frontmatter"
                     }
