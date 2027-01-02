@@ -723,19 +723,6 @@ function fallbackVariant(variants: ImageVariant[], formats: readonly string[]): 
   return best && variantUrl(best.outputPath);
 }
 
-/**
- * Whether an image's own style sizes it by height alone. A written `width` would then stand as the
- * used width and distort it, and no rule can undo that without changing what `srcset` lays out.
- */
-function sizedByHeight(style: JxMutableNode["style"]): boolean {
-  // Authored JSON: a `style` that is not an object (a CSS string, say) declares nothing here.
-  if (!isNonNullObject(style)) {
-    return false;
-  }
-  const { height, maxHeight, width } = style;
-  return width === undefined && [height, maxHeight].some((v) => v !== undefined && v !== "auto");
-}
-
 const CSS_LENGTH = /^(\d+(?:\.\d+)?)(px|rem)$/;
 
 /** A CSS length in px, but only when it is a plain `px`/`rem` literal. `null` for anything else. */
@@ -885,8 +872,7 @@ async function transformImgNode(
       }
     }
     // Intrinsic dimensions prevent layout shift; author-supplied values win.
-    const unsized = attrs.width === undefined && attrs.height === undefined;
-    if (variants.dims && unsized && !sizedByHeight(node.style)) {
+    if (variants.dims && attrs.width === undefined && attrs.height === undefined) {
       attrs.width = String(variants.dims.width);
       attrs.height = String(variants.dims.height);
       attrs[SIZED_ATTR] = "";

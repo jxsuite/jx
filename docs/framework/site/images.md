@@ -106,7 +106,7 @@ Its `src` is the largest variant in a universally decodable format (`jpeg` or `p
 
 The build also writes the image's own `width` and `height`, which keeps the page from shifting as it loads, unless you set either one yourself. They come from the same pass as the variants, so you write them yourself for an image the pass skips, and for every image when `optimize` is off.
 
-So that the written height only gives the image its shape, every page also carries a rule that sets `height: auto` on the images the build sized. Any `height` you set yourself wins. An image you size by `height` alone in its own `style` gets no written size. If a stylesheet rule sets only an image's height, set its `width` to `auto` too. The page rule does not reach into a component with `$shadow`, so give an image there `height: auto` yourself.
+So that the written height only gives the image its shape, every page also carries a rule that sets `height: auto` on the images the build sized. Any `height` you set yourself wins. The written width counts too, so when you set only an image's height, set its `width` to `auto` as well. The page rule does not reach into a component with `$shadow`, so give an image there `height: auto` yourself.
 
 ### Formats
 
