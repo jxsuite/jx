@@ -99,7 +99,14 @@ export async function openCellValuePopover(args: CellPopoverArgs): Promise<void>
 
   openGridCellSurface({
     island: (host) => {
-      mountMediaPicker(host, column.field, current, pick);
+      // A pick redraws the field: the panel stays open, and would go on showing the old path.
+      const draw = (shown: string) => {
+        mountMediaPicker(host, column.field, shown, (picked) => {
+          pick(picked);
+          draw(picked.trim());
+        });
+      };
+      draw(current);
     },
     pick,
     view: {
