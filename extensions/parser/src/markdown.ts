@@ -15,7 +15,6 @@
  * @license MIT
  */
 
-import { errorMessage } from "@jxsuite/schema/parse";
 import { compileExclude } from "./content-rules.ts";
 import { frontmatterErrorLine, unclosedFrontmatter } from "./source-lines.ts";
 import { transpileJxMarkdown } from "./transpile.ts";
@@ -86,7 +85,9 @@ export class Markdown {
       if (line === null) {
         throw error;
       }
-      throw new Error(`line ${line}: ${errorMessage(error)}`, { cause: error });
+      // Not `errorMessage`: Node loads this module, and cannot follow the schema package there.
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`line ${line}: ${reason}`, { cause: error });
     }
   }
 
