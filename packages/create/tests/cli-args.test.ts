@@ -75,4 +75,9 @@ describe("shellPath", () => {
     expect(shellPath("it's", "linux")).toBe(String.raw`'it'\''s'`);
     expect(shellPath("my site", "win32")).toBe('"my site"');
   });
+
+  test("quotes a backslash only where it is not a folder separator", () => {
+    expect(shellPath(String.raw`a\b`, "linux")).toBe(String.raw`'a\b'`);
+    expect(shellPath(String.raw`a\b`, "win32")).toBe(String.raw`a\b`);
+  });
 });

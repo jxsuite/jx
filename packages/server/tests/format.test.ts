@@ -325,6 +325,10 @@ describe("an option neither command has", () => {
     }
   });
 
+  test("is not a bare --, which is skipped", () => {
+    expect(parseFormatArgs(["--", "pages"])?.paths).toEqual(["pages"]);
+  });
+
   test("stops convert, so a misspelled --dry-run converts nothing", async () => {
     const { runConvert } = await import("../src/convert.ts");
     const lines: string[] = [];

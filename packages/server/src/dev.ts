@@ -243,11 +243,23 @@ export function describeStartError(error: NodeJS.ErrnoException, port: number): 
   return `The dev server could not start: ${errorMessage(error)}`;
 }
 
-if (import.meta.main) {
-  const { port, root } = parseDevArgs(process.argv.slice(2));
+/**
+ * Start the dev server from its command-line arguments, and say where it is or why it is not.
+ *
+ * @param {string[]} argv - Raw arguments (process.argv.slice(2))
+ * @param {boolean} asCommand - Whether this file is what was run, not something importing it
+ * @returns {Promise<DevServerHandle | null>} The listening server, or null when imported. A failed
+ *   start ends the process.
+ */
+export async function runDev(argv: string[], asCommand: boolean): Promise<DevServerHandle | null> {
+  if (!asCommand) {
+    return null;
+  }
+  const { port, root } = parseDevArgs(argv);
   try {
     const server = await startDev({ port, root });
     console.log(`Jx dev server running at http://localhost:${server.port} (root: ${root})`);
+    return server;
   } catch (error) {
     const failure = error instanceof Error ? error : new Error(String(error));
     console.error(describeStartError(failure, port));
@@ -256,3 +268,6 @@ if (import.meta.main) {
     process.exit(1);
   }
 }
+
+// Called on import too, so that a test runs this line.
+await runDev(process.argv.slice(2), import.meta.main);

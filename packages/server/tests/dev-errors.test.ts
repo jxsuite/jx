@@ -51,6 +51,35 @@ test("a project that does not read stops the start with its message and no stack
   expect(err).not.toContain("    at ");
 });
 
+test("says where the server is, or why it did not start", async () => {
+  const project = join(root, "in-process");
+  mkdirSync(project);
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  const error = spyOn(console, "error").mockImplementation(() => {});
+  const exit = spyOn(process, "exit").mockImplementation(() => {
+    throw new Error("exit");
+  });
+  const { runDev } = await import("../src/dev.ts");
+  try {
+    expect(await runDev([], false)).toBeNull();
+    const server = await runDev(["--root", project, "--port", "0"], true);
+    if (!server) {
+      throw new Error("no server");
+    }
+    server.stop();
+    expect(log.mock.calls.join("\n")).toContain(`running at http://localhost:${server.port}`);
+
+    writeFileSync(join(project, "project.json"), "{", "utf8");
+    await expect(runDev(["--root", project, "--port", "0"], true)).rejects.toThrow("exit");
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(error.mock.calls.join("\n")).toContain("The dev server could not start");
+  } finally {
+    exit.mockRestore();
+    error.mockRestore();
+    log.mockRestore();
+  }
+});
+
 test("keeps rebuilding after a save that does not read", async () => {
   const project = join(root, "live");
   mkdirSync(join(project, "pages"), { recursive: true });

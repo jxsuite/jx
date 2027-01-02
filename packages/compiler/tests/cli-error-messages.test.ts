@@ -96,6 +96,22 @@ describe("jx preview", () => {
     }
   });
 
+  test("says why when it cannot start for another reason", async () => {
+    const server = startPreviewServer(folder("dist-other", { "index.html": "" }), 0);
+    await listening(server);
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    const before = process.exitCode;
+    try {
+      server.emit("error", new Error("no network"));
+      expect(error.mock.calls.join("\n")).toContain("could not start: no network");
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = before ?? 0;
+      error.mockRestore();
+      server.close();
+    }
+  });
+
   test("refuses a number that is no port", () => {
     const error = spyOn(console, "error").mockImplementation(() => {});
     const exit = spyOn(process, "exit").mockImplementation(() => {

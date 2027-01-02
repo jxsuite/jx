@@ -90,8 +90,9 @@ export function siteUrl(typed: string): string {
  * @param platform - `process.platform`: Windows shells take double quotes
  */
 export function shellPath(path: string, platform: string = process.platform): string {
-  // A backslash and a drive's colon are part of a Windows path.
-  if (/^[\w./\\:~@-]+$/u.test(path)) {
+  // A backslash separates folders on Windows. To a POSIX shell it escapes, so there it is quoted.
+  const plain = platform === "win32" ? /^[\w./\\:~@-]+$/u : /^[\w./:~@-]+$/u;
+  if (plain.test(path)) {
     return path;
   }
   return platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", String.raw`'\''`)}'`;
