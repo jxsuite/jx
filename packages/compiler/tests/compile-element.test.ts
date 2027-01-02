@@ -3176,3 +3176,21 @@ describe("a date in a component's text", () => {
     expect(source).toContain('?? "").replace(/^Invalid Date$/, "")');
   });
 });
+
+describe("a date guarded with && in a component's text", () => {
+  test.each(["state.date && new Date(state.date)", "new Date(state.date) || state.fallback"])(
+    "%s still emits a module that parses",
+    (expression) => {
+      const source = emitElementModule(
+        {
+          children: [{ tagName: "time", textContent: `\${${expression}}` }],
+          state: { date: { default: "" }, fallback: { default: "" } },
+          tagName: "x-when",
+        },
+        "XWhen",
+        [],
+      );
+      expect(() => new Bun.Transpiler({ loader: "js" }).transformSync(source)).not.toThrow();
+    },
+  );
+});

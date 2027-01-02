@@ -613,7 +613,7 @@ function buildClientNode(
  */
 function textValueSource(template: string): string {
   return isSingleExpression(template)
-    ? `String(${templateValueSource(template)} ?? "").replace(/^Invalid Date$/, "")`
+    ? `String((${templateValueSource(template)}) ?? "").replace(/^Invalid Date$/, "")`
     : templateValueSource(template);
 }
 
