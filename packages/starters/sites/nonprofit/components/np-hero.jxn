@@ -213,7 +213,7 @@ np-hero {
                     boxShadow "var(--shadow-float)"
                     border "6px solid var(--color-bg-white)"
                 }
-                img src="${state.bg}" alt="Rivertown Foundation volunteers helping neighbors" {
+                img src="${state.bg}" alt="Rivertown Foundation volunteers helping neighbors" loading=eager fetchpriority=high {
                     style {
                         position absolute
                         inset "0"

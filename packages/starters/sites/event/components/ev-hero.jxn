@@ -203,7 +203,7 @@ ev-hero {
                         aspectRatio "4 / 5"
                         backgroundColor "var(--color-bg-elev)"
                     }
-                    img src="${state.bg}" alt="Horizon Conf main stage" width="1600" height="1067" loading=eager {
+                    img src="${state.bg}" alt="Horizon Conf main stage" width="1600" height="1067" loading=eager fetchpriority=high {
                         style {
                             position absolute
                             inset "0"

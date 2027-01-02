@@ -25,7 +25,7 @@ fs-hero {
     }
     div {
         style position=absolute inset="0" zIndex="0"
-        img src="${state.bg}" alt="A movement class in session at Ember studio" width="1920" height="1280" loading=eager {
+        img src="${state.bg}" alt="A movement class in session at Ember studio" width="1920" height="1280" loading=eager fetchpriority=high {
             style {
                 position absolute
                 inset "0"

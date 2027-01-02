@@ -231,7 +231,7 @@ shp-hero {
                 }
                 div {
                     style position=relative aspectRatio="4 / 3" backgroundColor="var(--color-panel)"
-                    img src="${state.image}" alt="${state.imageAlt}" loading=eager {
+                    img src="${state.image}" alt="${state.imageAlt}" loading=eager fetchpriority=high {
                         style {
                             position absolute
                             inset "0"

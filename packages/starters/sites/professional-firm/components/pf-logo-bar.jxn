@@ -28,7 +28,7 @@ pf-logo-bar {
         p "${state.label}" {
             style {
                 margin "0"
-                maxWidth "12ch"
+                maxWidth "16ch"
                 fontFamily "var(--font-sans)"
                 fontSize "0.7rem"
                 fontWeight "600"
