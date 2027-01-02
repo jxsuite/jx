@@ -11,6 +11,7 @@ import {
   getRecentFiles,
   getRecentProjects,
   hydrateRecentProjects,
+  moveRecentFiles,
   removeRecentProject,
   trackRecentFile,
 } from "../src/recent-projects";
@@ -302,5 +303,38 @@ describe("a surface follows the list", () => {
     await hydrateRecentProjects();
     runner.effect.stop();
     expect(seen).toEqual([0, 1]);
+  });
+});
+
+describe("recent files after a rename or a delete", () => {
+  const paths = () => getRecentFiles("/p").map((f) => f.path);
+  const track = (path: string, root = "/p") =>
+    trackRecentFile({ name: path.split("/").pop()!, path, root });
+
+  beforeEach(() => localStorage.removeItem(FILES_KEY));
+
+  test("follow a renamed folder, and leave other projects and look-alike names alone", () => {
+    track("pages/team/a.md");
+    track("pages/teams.md");
+    track("pages/team/a.md", "/other");
+    moveRecentFiles("/p", "pages/team", "pages/about us");
+    expect(paths().toSorted()).toEqual(["pages/about us/a.md", "pages/teams.md"]);
+    expect(getRecentFiles("/other").map((f) => f.path)).toEqual(["pages/team/a.md"]);
+  });
+
+  test("take the new name, and list the destination once", () => {
+    track("pages/new.md");
+    track("pages/old.md");
+    moveRecentFiles("/p", "pages/old.md", "pages/new.md");
+    expect(getRecentFiles("/p").map((f) => [f.path, f.name])).toEqual([["pages/new.md", "new.md"]]);
+  });
+
+  test("forget a deleted file, and everything in a deleted folder", () => {
+    track("pages/a.md");
+    track("pages/team/b.md");
+    track("pages/c.md");
+    moveRecentFiles("/p", "pages/team", null);
+    moveRecentFiles("/p", "pages/a.md", null);
+    expect(paths()).toEqual(["pages/c.md"]);
   });
 });
