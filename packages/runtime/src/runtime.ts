@@ -2632,9 +2632,13 @@ function renderTemplatedChild(
  * A single expression's value as the text its template interpolates to: a template literal's own
  * conversion, so a Symbol still throws where `String()` would print it.
  */
-/** What one whole expression shows as text: nothing when there is no value (compiler.md §8.1). */
+/**
+ * What one whole expression shows as text: nothing when there is no value, and a date that could
+ * not be read is no value (compiler.md §8.1).
+ */
 function shownText(value: JxScopeValue): string {
-  return value === null || value === undefined ? "" : templateText(value);
+  const text = value === null || value === undefined ? "" : templateText(value);
+  return text === "Invalid Date" ? "" : text;
 }
 
 function templateText(value: JxScopeValue): string {
@@ -2907,6 +2911,10 @@ function bindProperty(
       // No value takes the attribute off, as for a `$ref`: `src` would otherwise read "undefined".
       if (value == null && clearProperty(el, key)) {
         written = false;
+        return;
+      }
+      if (TEXT_PROPERTIES.has(key)) {
+        write(shownText(value));
         return;
       }
       /* A number bound to a text property is written as its text: a DOM converts it anyway, and

@@ -15,8 +15,9 @@
  * @license MIT
  */
 
+import { errorMessage } from "@jxsuite/schema/parse";
 import { compileExclude } from "./content-rules.ts";
-import { unclosedFrontmatter } from "./source-lines.ts";
+import { frontmatterErrorLine, unclosedFrontmatter } from "./source-lines.ts";
 import { transpileJxMarkdown } from "./transpile.ts";
 import { serializeJxMarkdown } from "./serialize.ts";
 import type { SerializeOptions } from "./serialize.ts";
@@ -77,7 +78,16 @@ export class Markdown {
 
   /** Transpile Jx Markdown source into a complete Jx JSON document (browser-safe). */
   static parse(source: string): JxDocument {
-    return transpileJxMarkdown(source);
+    try {
+      return transpileJxMarkdown(source);
+    } catch (error) {
+      // The YAML parser names a reason and no line of the file.
+      const line = frontmatterErrorLine(source);
+      if (line === null) {
+        throw error;
+      }
+      throw new Error(`line ${line}: ${errorMessage(error)}`, { cause: error });
+    }
   }
 
   /** Serialize a Jx document to markdown source (browser-safe). See SerializeOptions. */

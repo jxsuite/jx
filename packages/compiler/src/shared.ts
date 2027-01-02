@@ -2139,6 +2139,13 @@ function readsMarkedState(source: string, runtimeOnly: ReadonlySet<string>): boo
   return false;
 }
 
+/** A bound text's value as it is written: a date that could not be read is no value (§8.1). */
+export function textValue<T>(value: T): T | "" {
+  const unreadable =
+    value instanceof Date ? Number.isNaN(value.getTime()) : value === "Invalid Date";
+  return unreadable ? "" : value;
+}
+
 /**
  * The JavaScript expression a Shape 3 template string compiles to (spec.md §5.3): the expression
  * itself, parenthesized, when the template is ONE expression, so it keeps its own type, and a

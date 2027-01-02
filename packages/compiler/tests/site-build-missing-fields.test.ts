@@ -88,6 +88,12 @@ function scaffold() {
         { id: "bio", innerHTML: "${state.entry.data.author}", tagName: "div" },
         { $props: { note: "${state.entry.data.author}" }, tagName: "work-note" },
         { id: "who", tagName: "span", textContent: "${state.entry.data.who.name}" },
+        {
+          id: "posted",
+          tagName: "span",
+          textContent: "${new Date(state.entry.data.date).toLocaleDateString('en-US')}",
+        },
+        { children: ["${new Date(state.entry.data.date)}"], id: "posted-child", tagName: "span" },
         { tagName: "h1", textContent: "${state.entry.data.title}" },
         { id: "author", tagName: "span", textContent: "${state.entry.data.author}" },
         { children: ["${state.entry.data.date}"], id: "date", tagName: "time" },
@@ -209,6 +215,13 @@ describe("a built entry page with fields missing", () => {
     const note = /<work-note[^>]*>[\s\S]*?<\/work-note>/.exec(html)?.[0] ?? "";
     expect(note).toContain("<p");
     expect(note.replaceAll(/<[^>]*>/g, "").trim()).toBe("");
+  });
+
+  it("writes nothing for a date made from a field the entry lacks", async () => {
+    const { document, html } = await open("work/bare");
+    expect(document.querySelector("#posted")!.textContent).toBe("");
+    expect(document.querySelector("#posted-child")!.textContent).toBe("");
+    expect(html).not.toContain("Invalid Date");
   });
 
   it("writes the fields an entry does have", async () => {

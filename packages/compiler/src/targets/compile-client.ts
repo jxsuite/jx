@@ -84,6 +84,7 @@ import {
   collectFunctionImports,
   emitSrcImports,
   templateValueSource,
+  textValue,
   bindRow,
   bindingGuardSource,
   guardRowHoles,
@@ -564,7 +565,7 @@ function buildClientNode(
     // One whole expression keeps its type, so a value that is not there writes nothing.
     bindings.set(key, `() => ${textValueSource(def)}`);
     const value = resolveStaticValue(def, context.scope);
-    const text = value == null ? "" : escapeHtml(String(value));
+    const text = value == null ? "" : escapeHtml(String(textValue(value)));
     return `<!--jx-text:${key}-->${text}<!--/jx-text-->`;
   }
   if (isNumber(def) || isBoolean(def)) {
@@ -612,7 +613,7 @@ function buildClientNode(
  */
 function textValueSource(template: string): string {
   return isSingleExpression(template)
-    ? `String(${templateValueSource(template)} ?? "")`
+    ? `String(${templateValueSource(template)} ?? "").replace(/^Invalid Date$/, "")`
     : templateValueSource(template);
 }
 

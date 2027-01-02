@@ -107,6 +107,13 @@ export function pageShell(page: ComposedPage, options: ShellOptions): string {
     names.push("setShadowDefault");
     setup += `\nsetShadowDefault(${JSON.stringify(page.shadow)});`;
   }
+  /* A templated title reads the page's state, which only exists once the page is mounted. */
+  let mount = `await Jx(JSON.parse(source), document.body, { base: ${JSON.stringify(options.base)} });`;
+  if (page.titleTemplate !== undefined) {
+    names.push("evaluateTemplateValue");
+    const template = JSON.stringify(page.titleTemplate).replaceAll("<", String.raw`\u003c`);
+    mount = `const scope = ${mount}\ntry {\n  const title = evaluateTemplateValue(${template}, scope);\n  if (title) document.title = title;\n} catch {}`;
+  }
   const imports = names.join(", ");
   const style = options.styleUrl
     ? `\n  <link rel="stylesheet" href="${attr(options.styleUrl)}">`
@@ -129,7 +136,7 @@ export function pageShell(page: ComposedPage, options: ShellOptions): string {
 <script type="module">
 import { ${imports} } from "${attr(options.runtimeUrl)}";${setup}
 const source = document.getElementById("jx-page-document").textContent;
-await Jx(JSON.parse(source), document.body, { base: ${JSON.stringify(options.base)} });
+${mount}
 </script>${client}
 </body>
 </html>
