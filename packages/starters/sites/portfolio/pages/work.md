@@ -31,7 +31,7 @@ state:
 ::::::section{style.padding="0 0 clamp(4rem, 8vw, 6rem)"}
 ::::pv-project-grid
 :::Array{items.ref="#/state/projects"}
-::pv-project-card{props.number="0${item.data.order}" props.title="${item.data.title}" props.category="${item.data.category}" props.year="${item.data.year}" props.cover="${item.data.cover}" props.href="/${item.data.slug}/" props.alt="${item.data.title}"}
+::pv-project-card{props.number="${item.data.order ? '0' + item.data.order : ''}" props.title="${item.data.title}" props.category="${item.data.category}" props.year="${item.data.year}" props.cover="${item.data.cover}" props.href="/${item.data.slug}/" props.alt="${item.data.title}"}
 :::
 ::::
 ::::::

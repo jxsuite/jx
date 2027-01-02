@@ -20,6 +20,7 @@ sa-contact-form {
         input type=text name=name placeholder="Your name" required="true" aria-label="Your name" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.75rem 0.9rem"
                 border "1px solid var(--color-border)"
                 borderRadius "var(--radius)"
@@ -30,6 +31,7 @@ sa-contact-form {
         input type=email name=email placeholder="Work email" required="true" aria-label="Work email" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.75rem 0.9rem"
                 border "1px solid var(--color-border)"
                 borderRadius "var(--radius)"
@@ -44,6 +46,7 @@ sa-contact-form {
             input type=text name=company placeholder=Company aria-label=Company {
                 style {
                     width "100%"
+                    boxSizing border-box
                     padding "0.75rem 0.9rem"
                     border "1px solid var(--color-border)"
                     borderRadius "var(--radius)"
@@ -54,6 +57,7 @@ sa-contact-form {
             input type=number name=team min="1" max="10000" placeholder="Team size" aria-label="Team size" {
                 style {
                     width "100%"
+                    boxSizing border-box
                     padding "0.75rem 0.9rem"
                     border "1px solid var(--color-border)"
                     borderRadius "var(--radius)"
@@ -65,6 +69,7 @@ sa-contact-form {
         textarea name=message rows="4" placeholder="How can we help?" aria-label=Message {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.75rem 0.9rem"
                 border "1px solid var(--color-border)"
                 borderRadius "var(--radius)"

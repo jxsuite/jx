@@ -44,6 +44,7 @@ np-nav {
                 display flex
                 alignItems center
                 justifyContent space-between
+                flexWrap wrap
                 gap "1.5rem"
             }
             a href="/" {

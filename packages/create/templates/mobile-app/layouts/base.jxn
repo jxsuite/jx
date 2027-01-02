@@ -25,7 +25,7 @@ div {
         }
     }
     main {
-        style flex="1" overflowY=auto padding="1rem" width="100%"
+        style flex="1" overflowY=auto padding="1rem" width="100%" boxSizing=border-box
         slot
     }
     nav {

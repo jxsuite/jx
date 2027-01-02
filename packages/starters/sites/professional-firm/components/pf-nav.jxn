@@ -19,6 +19,7 @@ pf-nav {
             display flex
             alignItems baseline
             justifyContent space-between
+            flexWrap wrap
             gap "1.5rem"
         }
         a href="/" {

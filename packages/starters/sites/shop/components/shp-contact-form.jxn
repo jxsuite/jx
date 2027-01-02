@@ -11,6 +11,7 @@ shp-contact-form {
         input type=text name=name placeholder="Your name" required="true" aria-label="Your name" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.75rem 0.9rem"
                 border "1px solid var(--color-border)"
                 borderRadius "var(--radius)"
@@ -20,6 +21,7 @@ shp-contact-form {
         input type=email name=email placeholder="Email address" required="true" aria-label="Email address" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.75rem 0.9rem"
                 border "1px solid var(--color-border)"
                 borderRadius "var(--radius)"
@@ -31,6 +33,7 @@ shp-contact-form {
             select name=topic aria-label="What can we help with?" {
                 style {
                     width "100%"
+                    boxSizing border-box
                     padding "0.75rem 0.9rem"
                     border "1px solid var(--color-border)"
                     borderRadius "var(--radius)"
@@ -45,6 +48,7 @@ shp-contact-form {
             input type=date name=date aria-label="Preferred service date" {
                 style {
                     width "100%"
+                    boxSizing border-box
                     padding "0.75rem 0.9rem"
                     border "1px solid var(--color-border)"
                     borderRadius "var(--radius)"
@@ -55,6 +59,7 @@ shp-contact-form {
         textarea name=notes rows="3" placeholder="Tell us about your bike or what you're after…" aria-label=Notes {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.75rem 0.9rem"
                 border "1px solid var(--color-border)"
                 borderRadius "var(--radius)"

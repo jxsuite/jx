@@ -47,7 +47,7 @@ The result is fewer surprises, a lower tax bill, and decisions made with real nu
 
 ::::div{style.maxWidth="var(--max-width)" style.margin="0 auto" style.borderBottom="1px solid var(--color-hairline)"}
 :::Array{items.ref="#/state/latest"}
-::pf-insight-row{props.number="0${item.data.order}" props.title="${item.data.title}" props.excerpt="${item.data.excerpt}" props.date="${item.data.date}" props.category="${item.data.category}" props.readingTime="${item.\_meta.readingTime}" props.href="/insights/${item.id}/"}
+::pf-insight-row{props.number="${item.data.order ? '0' + item.data.order : ''}" props.title="${item.data.title}" props.excerpt="${item.data.excerpt}" props.date="${item.data.date}" props.category="${item.data.category}" props.readingTime="${item._meta.readingTime}" props.href="/insights/${item.id}/"}
 :::
 ::::
 

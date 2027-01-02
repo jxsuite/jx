@@ -5,6 +5,7 @@ pv-contact-form {
     style display=block {
         "& input" {
             width "100%"
+            boxSizing border-box
             padding "0.85rem 1rem"
             border "1px solid var(--color-line)"
             backgroundColor "var(--color-bg-elev)"
@@ -38,6 +39,7 @@ pv-contact-form {
         textarea name=notes rows="4" placeholder="Tell us about the shoot…" aria-label="Project details" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.85rem 1rem"
                 border "1px solid var(--color-line)"
                 backgroundColor "var(--color-bg-elev)"

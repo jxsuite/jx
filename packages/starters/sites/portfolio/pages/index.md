@@ -19,7 +19,7 @@ state:
 :::::div{style.marginTop="clamp(2rem, 4vw, 3rem)"}
 ::::pv-project-grid
 :::Array{items.ref="#/state/featured"}
-::pv-project-card{props.number="0${item.data.order}" props.title="${item.data.title}" props.category="${item.data.category}" props.year="${item.data.year}" props.cover="${item.data.cover}" props.href="/${item.data.slug}/" props.alt="${item.data.title}"}
+::pv-project-card{props.number="${item.data.order ? '0' + item.data.order : ''}" props.title="${item.data.title}" props.category="${item.data.category}" props.year="${item.data.year}" props.cover="${item.data.cover}" props.href="/${item.data.slug}/" props.alt="${item.data.title}"}
 :::
 ::::
 :::::
