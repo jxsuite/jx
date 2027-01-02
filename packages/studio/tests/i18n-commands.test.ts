@@ -112,12 +112,13 @@ beforeEach(() => {
 });
 
 describe("the records", () => {
-  test("declares five, each with a requires sentence", () => {
+  test("declares six, each with a requires sentence", () => {
     expect(i18nCommands().map((c) => c.id)).toEqual([
       "i18n.openTranslation",
       "i18n.createTranslation",
       "i18n.showParity",
       "i18n.addLocale",
+      "i18n.promptAddLocale",
       "i18n.setWorkingLanguage",
     ]);
     for (const record of i18nCommands()) {
@@ -125,13 +126,13 @@ describe("the records", () => {
     }
   });
 
-  test("only i18n.addLocale is reachable in a project with one language", () => {
+  test("only the two Add Language records are reachable in a project with one language", () => {
     const registry = liveRegistry(false);
     const visible = i18nCommands()
       .filter((c) => registry.isVisible(c.id))
       .map((c) => c.id);
     // The whole point of Add Language is to be there BEFORE the project is multilingual.
-    expect(visible).toEqual(["i18n.addLocale"]);
+    expect(visible).toEqual(["i18n.addLocale", "i18n.promptAddLocale"]);
   });
 
   test("the locale enum is a getter, so it is not frozen at boot", () => {
@@ -269,6 +270,24 @@ describe("i18n.createTranslation", () => {
     expect(opened).toEqual(["pages/fr/about.json"]);
   });
 
+  /* Both remember that the file was missing, and neither hears about a file the command wrote. */
+  test("tells the Languages grid and the side-by-side companion about the new file", async () => {
+    const told: string[] = [];
+    const panel = await import("../src/panels/i18n-panel");
+    const derive = await import("../src/workspace/pane-derive");
+    await mock.module("../src/panels/i18n-panel", () => ({
+      ...panel,
+      rescanParity: () => told.push("grid"),
+    }));
+    await mock.module("../src/workspace/pane-derive", () => ({
+      ...derive,
+      forgetTranslationProbes: () => told.push("companion"),
+    }));
+    installMockPlatform({}, { "pages/about.json": '{"tagName":"main"}' });
+    await liveRegistry().run("i18n.createTranslation", { locale: "fr" });
+    expect(told).toEqual(["grid", "companion"]);
+  });
+
   test("refuses an entry of a collection that has no {locale} folder", async () => {
     resetStudioState({
       projectConfig: { content: { menu: { source: "./content/menu" } }, i18n: EN_FR },
@@ -351,6 +370,24 @@ describe("i18n.addLocale", () => {
     await liveRegistry().run("i18n.addLocale", { locale: "ja" });
     await flush(2);
     expect(writtenConfig(state).i18n).toEqual({ defaultLocale: "en", locales: ["en", "ja"] });
+  });
+
+  test("the palette's row opens Settings › Locales and writes nothing", async () => {
+    const sections: (string | undefined)[] = [];
+    const real = await import("../src/settings/settings-document");
+    await mock.module("../src/settings/settings-document", () => ({
+      ...real,
+      openProjectSettings: (section?: string) => {
+        sections.push(section);
+        return Promise.resolve();
+      },
+    }));
+    const { state } = installMockPlatform();
+    resetStudioState({ projectConfig: {} });
+    await liveRegistry().run("i18n.promptAddLocale");
+    await flush(2);
+    expect(sections).toEqual(["locales"]);
+    expect(state.files.has("project.json")).toBe(false);
   });
 
   test("a malformed tag is refused by THROWING, names the tag, and writes nothing", async () => {

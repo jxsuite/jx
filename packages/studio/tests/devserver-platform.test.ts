@@ -19,16 +19,22 @@ class FakeEventSource {
   static last: FakeEventSource | null = null;
   closed = false;
   url: string;
-  private listeners = new Map<string, (ev: MessageEvent) => void>();
+  private listeners = new Map<string, Set<(ev: MessageEvent) => void>>();
   constructor(url: string) {
     this.url = url;
     FakeEventSource.last = this;
   }
   addEventListener(type: string, fn: (ev: MessageEvent) => void): void {
-    this.listeners.set(type, fn);
+    const set = this.listeners.get(type) ?? new Set();
+    this.listeners.set(type, set.add(fn));
+  }
+  removeEventListener(type: string, fn: (ev: MessageEvent) => void): void {
+    this.listeners.get(type)?.delete(fn);
   }
   emit(type: string, data: string): void {
-    this.listeners.get(type)?.(new MessageEvent(type, { data }));
+    for (const fn of this.listeners.get(type) ?? []) {
+      fn(new MessageEvent(type, { data }));
+    }
   }
   close(): void {
     this.closed = true;
@@ -680,6 +686,72 @@ describe("file operations", () => {
       es?.emit("open", "");
       expect(callsTo("/__studio/activate").length).toBe(2);
       stop();
+      p.projectRoot = "";
+    } finally {
+      eventSourceSlot.EventSource = original;
+    }
+  });
+
+  test("subscribeConnection reports each change of the server's presence once", () => {
+    const original = eventSourceSlot.EventSource;
+    eventSourceSlot.EventSource = FakeEventSource;
+    try {
+      const p = createDevServerPlatform();
+      const seen: { online: boolean; reason?: string }[] = [];
+      const stop = p.subscribeConnection((state) => seen.push(state));
+      const es = FakeEventSource.last;
+      es?.emit("open", "");
+      es?.emit("error", "");
+      // A retry that fails again is the same state.
+      es?.emit("error", "");
+      es?.emit("open", "");
+      expect(seen).toEqual([
+        { online: false, reason: "Lost connection to the Jx dev server." },
+        { online: true },
+      ]);
+      stop();
+      expect(es?.closed).toBe(true);
+    } finally {
+      eventSourceSlot.EventSource = original;
+    }
+  });
+
+  test("file events and connection state share one stream, closed by the last to let go", () => {
+    const original = eventSourceSlot.EventSource;
+    eventSourceSlot.EventSource = FakeEventSource;
+    try {
+      const p = createDevServerPlatform();
+      const stopConnection = p.subscribeConnection(() => {});
+      const es = FakeEventSource.last;
+      const stopFiles = p.subscribeFileEvents(() => {});
+      expect(FakeEventSource.last).toBe(es);
+      stopConnection();
+      stopConnection();
+      expect(es?.closed).toBe(false);
+      stopFiles();
+      expect(es?.closed).toBe(true);
+    } finally {
+      eventSourceSlot.EventSource = original;
+    }
+  });
+
+  test("a file subscriber that joins an open stream still re-binds after the next restart", () => {
+    const original = eventSourceSlot.EventSource;
+    eventSourceSlot.EventSource = FakeEventSource;
+    try {
+      route("/__studio/activate", () => json({ ok: true }));
+      const p = createDevServerPlatform();
+      const stopConnection = p.subscribeConnection!(() => {});
+      const es = FakeEventSource.last;
+      es?.emit("open", "");
+      p.projectRoot = "site";
+      const stop = p.subscribeFileEvents(() => {});
+      const before = callsTo("/__studio/activate").length;
+      es?.emit("error", "");
+      es?.emit("open", "");
+      expect(callsTo("/__studio/activate").length).toBe(before + 1);
+      stop();
+      stopConnection();
       p.projectRoot = "";
     } finally {
       eventSourceSlot.EventSource = original;

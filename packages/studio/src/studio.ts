@@ -43,7 +43,12 @@ import {
   registerTabCommands,
   workspace,
 } from "./workspace/workspace";
-import { derivationCommands, installDerivationEffects } from "./workspace/pane-derive";
+import {
+  derivationCommands,
+  forgetTranslationProbes,
+  installDerivationEffects,
+} from "./workspace/pane-derive";
+import { refreshParityScan } from "./panels/i18n-panel";
 import type { DerivationDeps } from "./workspace/pane-derive";
 import { computed, effect, effectScope } from "./reactivity";
 import type { EffectScope } from "@vue/reactivity";
@@ -1127,6 +1132,12 @@ function ensureFsSync() {
          git, the OS or a Files-panel delete. */
       if (paths === undefined || paths.some((path) => isMediaScanPath(path))) {
         invalidateMediaCache();
+      }
+      /* A translation made outside Studio's own command (New File, the assistant, git): the
+         Languages grid walks again, and a side-by-side companion asks again. */
+      if (structural) {
+        refreshParityScan();
+        forgetTranslationProbes();
       }
       invalidateParamValues();
       paneContext.resetParamValues();

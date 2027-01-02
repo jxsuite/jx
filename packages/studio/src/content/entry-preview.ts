@@ -24,6 +24,8 @@ import { projectState } from "../store";
 import { paneRegion } from "../ui/regions";
 import { workspace } from "../workspace/workspace";
 import { contentCollection } from "./content-collections";
+import { contentReadersOff } from "../settings/extension-rows";
+import { loadExtensionCatalog } from "../format/format-host";
 import { workingLanguage } from "../i18n/working-language";
 import { mountEntryPreviewSurface } from "../surfaces/entry-preview";
 import type { JxPathsDef } from "@jxsuite/schema/types";
@@ -92,6 +94,8 @@ function optionsFor(tab: Tab, target: EntryPreviewTarget): SurfaceOption[] | und
   void Promise.all([
     loadParamValues(documentPath, target.pathsDef),
     loadParamLabels(documentPath, target.pathsDef),
+    // So an empty list can say which extension is off.
+    loadExtensionCatalog(),
   ]).then(([values, labels]) => {
     _reading.delete(key);
     const titles = labels[target.param] ?? {};
@@ -131,7 +135,12 @@ export function entryPreviewView(paneId: string, tab: Tab): EntryPreviewView {
   }
   if (!target || options.length === 0) {
     const item = (target && contentCollection(target.contentType)?.item) ?? "entry";
-    return { ...quiet, note: `No ${item} to preview yet`, region, status: "note" };
+    // A collection nothing reads has entries on disk and none here: say what to turn on.
+    const off = target ? contentReadersOff()[0] : undefined;
+    const note = off
+      ? `Turn on ${off.title} under Site settings › Extensions to preview a ${item}`
+      : `No ${item} to preview yet`;
+    return { ...quiet, note, region, status: "note" };
   }
   const index = options.findIndex((option) => option.value === value);
   const nextDisabled = index === -1 || index >= options.length - 1;

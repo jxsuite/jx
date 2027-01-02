@@ -11,8 +11,10 @@
  * enables the markdown extension. The caller re-fetches on a true.
  */
 
+import { errorMessage } from "@jxsuite/schema/parse";
 import { getPlatform } from "../platform";
 import { showProgressModal } from "../ui/progress-modal";
+import { REINSTALL, clearPackageFailure, packageFailureKey } from "../services/package-problems";
 import { shouldInstallAutomation } from "../services/automation";
 
 export async function ensureDependenciesInstalled(): Promise<boolean> {
@@ -34,19 +36,53 @@ export async function ensureDependenciesInstalled(): Promise<boolean> {
   if (!needs) {
     return false;
   }
-  const progress = showProgressModal({
-    status: "Installing dependencies…",
-    title: "Installing dependencies",
+  return installDependencies("Installing dependencies");
+}
+
+/**
+ * Install everything the project names, behind the progress modal. A failure is filed as a Problem
+ * whose button runs it again (`packages.install`), and a later success takes that Problem off.
+ *
+ * @returns {Promise<boolean>} Whether the install succeeded.
+ */
+export async function installDependencies(title: string): Promise<boolean> {
+  _installing ??= runInstall(title).finally(() => {
+    _installing = null;
   });
+  return _installing;
+}
+
+/** The install under way, which a second request waits for instead of starting another. */
+let _installing: Promise<boolean> | null = null;
+
+async function runInstall(title: string): Promise<boolean> {
+  const platform = getPlatform();
+  if (!platform.installDependencies) {
+    return false;
+  }
+  const progress = showProgressModal({ status: "Installing dependencies…", title });
+  let reason: string;
   try {
     const result = await platform.installDependencies();
     if (result.ok) {
+      clearPackageFailure(REINSTALL);
       progress.done();
       return true;
     }
-    progress.fail(result.log ?? "Install failed");
+    reason = result.log ?? "";
   } catch (error) {
-    progress.fail(error instanceof Error ? error.message : String(error));
+    reason = errorMessage(error);
   }
+  const [first = "", ...rest] = reason.trim().split("\n");
+  if (rest.length > 0) {
+    progress.log(reason);
+  }
+  progress.fail(
+    first === ""
+      ? "Could not install the dependencies."
+      : `Could not install the dependencies: ${first}`,
+    packageFailureKey(REINSTALL),
+    "packages.install",
+  );
   return false;
 }

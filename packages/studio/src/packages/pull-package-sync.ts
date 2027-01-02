@@ -14,7 +14,7 @@ import { isJsonObject } from "@jxsuite/schema/guards";
 import type { JsonObject, JsonValue } from "@jxsuite/schema/types";
 import { getPlatform } from "../platform";
 import { showConfirmDialog } from "../ui/layers";
-import { showProgressModal } from "../ui/progress-modal";
+import { installDependencies } from "./ensure-deps";
 import { notify } from "../services/notify";
 import { clearSyncProblemIfLevel, syncProblemKey } from "../publish/sync-problem";
 import { projectState } from "../store";
@@ -210,23 +210,7 @@ async function syncPackagesAfterPull(): Promise<void> {
     await applyJxsuiteUpdate(outdated);
     return;
   }
-  if (!platform.installDependencies) {
-    return;
-  }
-  const progress = showProgressModal({
-    status: "Installing dependencies…",
-    title: "Syncing dependencies",
-  });
-  try {
-    const result = await platform.installDependencies();
-    if (result.ok) {
-      progress.done();
-    } else {
-      progress.fail(result.log ?? "Install failed");
-    }
-  } catch (error) {
-    progress.fail(errorMessage(error));
-  }
+  await installDependencies("Syncing dependencies");
 }
 
 /**

@@ -62,7 +62,7 @@
 import { errorMessage } from "@jxsuite/schema/parse";
 import { effect, toRaw } from "../reactivity";
 import { getPlatform } from "../platform";
-import { notify } from "../services/notify";
+import { clearProblems, notify } from "../services/notify";
 import { noteBufferRead } from "../project-state/buffer";
 import { projectState, requireProjectState, setProjectState } from "../state";
 import { setWorkspaceProject, workspace } from "../workspace/workspace";
@@ -549,6 +549,7 @@ export async function commitProjectConfig(
     });
     return { error, ok: false };
   }
+  clearProblems((record) => record.key === `save:${projectConfigPath()}`);
   _committed = output;
   if (isJxnPath(projectConfigPath())) {
     _source = output;

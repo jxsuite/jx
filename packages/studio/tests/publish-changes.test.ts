@@ -311,6 +311,20 @@ describe("checks", () => {
     expect(pc.publishChecks()[1]).toMatchObject({ state: "unknown" });
   });
 
+  test("a failed check shows one line, and files every error as a Problem", async () => {
+    status([{ path: "a.json", staged: false, status: "M" }]);
+    const errors = ["Error compiling /: no addon\n- tried gnu", "pages/b.json: bad ref"];
+    install({ buildSite: async () => ({ errors, files: 0, routes: 0 }) });
+    await pc.runBuildCheck();
+    expect(pc.publishChecks()[1]).toMatchObject({
+      text: "Built with 2 error(s): Error compiling /: no addon",
+    });
+    expect(notes.at(-1)).toMatchObject({
+      options: { detail: errors.join("\n\n"), key: "project.buildSite" },
+      severity: "error",
+    });
+  });
+
   test("a passed check is forgotten once a file is written again", async () => {
     status([{ path: "a.json", staged: false, status: "M" }]);
     install({ buildSite: async () => ({ errors: [], files: 1, routes: 1 }) });
