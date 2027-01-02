@@ -278,6 +278,8 @@ Every tab renders under a header naming the tab and what it is pointed at: the s
 Studio remembers your docks: their widths and which ones are collapsed carry over to your next session, whichever project you open. Each workspace still chooses which docks it shows.
 :::
 
+In a narrow window, or when you zoom a long way in, there may not be room for both side docks and the canvas. Studio then shows one of them: the one you last opened or resized, starting with the Navigator. Press the other dock's toggle to swap them. Nothing is forgotten, so both come back when the window is wide enough.
+
 ## Bottom dock
 
 Press :kbd[⌘J] for the dock under the pane grid. It sits in the panes' column only, so opening it never narrows the Navigator or the Inspector, and it opens **collapsed**, because an empty list shouldn't spend canvas to say nothing.

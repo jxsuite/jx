@@ -188,8 +188,7 @@
       "lineHeight": "1.5"
     },
     "& [part=\"empty-detail\"]": {
-      "fontSize": "var(--jx-text-sm)",
-      "opacity": "0.8"
+      "fontSize": "var(--jx-text-sm)"
     },
     "@(forced-colors: active)": {
       "& [part=\"row\"]": {

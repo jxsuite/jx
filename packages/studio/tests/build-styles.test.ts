@@ -324,11 +324,14 @@ describe("the shell frame", () => {
        inside the `grid-template-rows` shorthand invalidates the whole declaration, so the shell
        would paint one frame with no grid at all. */
     expect(frame).toContain("[rail] 56px");
-    expect(frame).toContain("[nav] var(--panel-w-left)");
-    expect(frame).toContain("[pane] 1fr");
-    expect(frame).toContain("[insp] var(--panel-w-right)");
+    // A dock's track can shrink below its set width, so a small window keeps its columns on screen.
+    expect(frame).toContain("[nav] minmax(0, var(--panel-w-left))");
+    expect(frame).toContain("[pane] minmax(min(240px, 45%), 1fr)");
+    expect(frame).toContain("[insp] minmax(0, var(--panel-w-right))");
     expect(frame).toContain("--dock-h-bottom: 220px;");
-    expect(frame).toContain("grid-template-rows: 36px minmax(0, 1fr) var(--dock-h-bottom) 24px;");
+    expect(frame).toContain(
+      "grid-template-rows: 36px minmax(min(160px, 40%), 1fr) minmax(0, var(--dock-h-bottom)) 24px;",
+    );
   });
 
   test("each collapse variant zeroes its track and hides its handle", () => {

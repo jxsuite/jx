@@ -4,8 +4,8 @@
  * These cases are the old `tab-bar` suite re-aimed at what replaced it, and then re-aimed again at
  * the DOCUMENT that replaced the lit template. The claims that changed:
  *
- * - **Three labelled axes, not five unlabelled controls.** Every axis renders under its own name, and
- *   the tests assert the names, because the label is the whole point of the restructure.
+ * - **Three labelled axes, not five unlabelled controls.** Every axis renders under its own name,
+ *   and the tests assert the names, because the label is the whole point of the restructure.
  * - **The view is a two-value radio.** Edit and Design; there is no Preview to toggle beside it.
  * - **The rendering context only selects.** Its popover ends in "Manage contexts…", which runs
  *   `settings.open` — the definition site — rather than defining anything itself.
@@ -1518,6 +1518,16 @@ describe("download and upload", () => {
     expect(hasBtn("Download")).toBe(true);
     expect(hasBtn("Upload")).toBe(true);
     expect(hasBtn("Show code, diff or layout beside")).toBe(false);
+  });
+
+  test("keep their names where a narrow pane drops their words", async () => {
+    const tab = openTestTab();
+    tab.capabilities.modes = ["grid", "source"];
+    await mountBar(ctxInMode("source"));
+    for (const name of ["download", "upload"]) {
+      const inner = part(name)!.querySelector('[part="control"]')!;
+      expect(inner.getAttribute("aria-label")!.toLowerCase()).toBe(name);
+    }
   });
 
   test("are absent when the tab is not a file", async () => {
