@@ -1,6 +1,6 @@
 import "./with-dom.js";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
-import { setTransactGate,mutateUpdateProp,transactDoc } from "../src/tabs/transact";
+import { setTransactGate, mutateUpdateProp, transactDoc } from "../src/tabs/transact";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxMutableNode } from "@jxsuite/schema/types";
 import {
@@ -2676,14 +2676,16 @@ describe("iframe canvas inline-edit bridge", () => {
         value: "Typed",
       });
       expect(told()).toHaveLength(1);
+      resetNotifications();
       channels[0]!.deliver({ field: "title", kind: "editCommitField", value: "Typed" });
+      expect(told()).toHaveLength(1);
+      resetNotifications();
     } finally {
       setTransactGate(null);
     }
     const doc = activeTab.value!.doc.document;
     expect(elementChildren(doc)[0]!.$props?.title).toBe("Local");
     expect(doc.title).toBe("Draft");
-    expect(told().length).toBeGreaterThan(0);
   });
 
   test("editPickEntryImage asks the registered picker for the field, in the host's tab", async () => {
