@@ -439,8 +439,8 @@ describe("the corpus", () => {
       }
       for (const op of ops) {
         const changed = structuredClone(base);
-        // A mapped array is an object, with no list to insert into: the applier refuses it.
-        if (op.op === "insert-child" && isJsonObject(children)) {
+        // A mapped array or a whole-children template has no list to insert into, so it is refused.
+        if (op.op === "insert-child" && Boolean(children) && !Array.isArray(children)) {
           // SAFETY: a document this suite read, and the operation names a path found in it.
           expect(() => applyDocOpToDoc(changed as JxMutableNode, op)).toThrow("mapped-array");
           expect(changed).toEqual(base);
