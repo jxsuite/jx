@@ -50,12 +50,27 @@ const WRITES_ON_LEAVE = "[part=settings], [part=media-library] [part=detail]";
  * it.
  */
 export function watchTypedFields(root: Document): () => boolean {
-  const typed = new WeakSet<EventTarget>();
-  root.addEventListener("input", (e) => e.target && typed.add(e.target), true);
-  root.addEventListener("change", (e) => e.target && typed.delete(e.target), true);
+  // The one being typed in. A kit control commits from its own element, which holds the input.
+  let typed: EventTarget | null = null;
+  root.addEventListener(
+    "input",
+    (e) => {
+      typed = e.target;
+    },
+    true,
+  );
+  root.addEventListener(
+    "change",
+    (e) => {
+      if (e.target instanceof Node && typed instanceof Node && e.target.contains(typed)) {
+        typed = null;
+      }
+    },
+    true,
+  );
   return () => {
     const field = root.activeElement;
-    if (!field || !typed.has(field) || !field.closest(WRITES_ON_LEAVE)) {
+    if (!field || field !== typed || !field.closest(WRITES_ON_LEAVE)) {
       return false;
     }
     field.dispatchEvent(new Event("change", { bubbles: true }));

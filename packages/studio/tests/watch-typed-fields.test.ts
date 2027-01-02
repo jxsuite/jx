@@ -27,6 +27,14 @@ describe("watchTypedFields", () => {
     expect(commit()).toBe(false);
   });
 
+  test("asks nothing once the control around the field has committed it", () => {
+    const commit = watchTypedFields(document);
+    const { input } = field('<div part="settings"><span><input></span></div>');
+    type(input, "picked");
+    input.parentElement?.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(commit()).toBe(false);
+  });
+
   test("leaves alone a field nobody typed in, and a field that is not one that writes", () => {
     const commit = watchTypedFields(document);
     const untouched = field('<div part="settings"><input></div>');
