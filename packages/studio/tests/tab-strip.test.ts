@@ -6,6 +6,7 @@ import { flush, installMockPlatform, resetStudioState, topDialog } from "./harne
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { confirmCloseAll, mount, unmount } from "../src/panels/tab-strip";
 import doc from "../src/surfaces/tab-strip.json";
+import * as collabSession from "../src/collab/collab-session";
 import { collabState } from "../src/collab/collab-state";
 import {
   closeAllTabs,
@@ -263,6 +264,36 @@ describe("tab strip interactions", () => {
     dialog.dispatchEvent(new Event("secondary"));
     await flush();
     expect(workspace.tabs.has("a")).toBe(false);
+  });
+
+  test("Close Without Saving drops the shared copy too, so reopening cannot bring it back", async () => {
+    const revert = spyOn(collabSession, "revertRoom").mockResolvedValue(true);
+    const a = open("a");
+    a.doc.dirty = true;
+    await flush();
+    tabs()[0]!.querySelector<HTMLElement>('[part="close"]')!.click();
+    await flush();
+    topDialog()!.dispatchEvent(new Event("secondary"));
+    await flush();
+    expect(revert).toHaveBeenCalledTimes(1);
+    expect(workspace.tabs.has("a")).toBe(false);
+    revert.mockRestore();
+  });
+
+  test("a shared copy that will not revert does not block the close", async () => {
+    const revert = spyOn(collabSession, "revertRoom").mockRejectedValue(new Error("offline"));
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    const a = open("a");
+    a.doc.dirty = true;
+    await flush();
+    tabs()[0]!.querySelector<HTMLElement>('[part="close"]')!.click();
+    await flush();
+    topDialog()!.dispatchEvent(new Event("secondary"));
+    await flush();
+    expect(workspace.tabs.has("a")).toBe(false);
+    expect(warn).toHaveBeenCalled();
+    revert.mockRestore();
+    warn.mockRestore();
   });
 
   test("dirty tab prompts; Save writes the document, then closes it", async () => {
@@ -674,6 +705,29 @@ describe("tab strip interactions", () => {
       expect(dialog.textContent).toContain('"a.json" has unsaved changes');
       dialog.dispatchEvent(new Event("secondary"));
       expect(await answering).toBe(true);
+    });
+
+    test("discarding the set drops every shared copy, and saving it drops none", async () => {
+      installMockPlatform();
+      const revert = spyOn(collabSession, "revertRoom").mockResolvedValue(true);
+      open("a").doc.dirty = true;
+      open("b").doc.dirty = true;
+      await flush();
+      let answering = confirmCloseAll("Opening another project");
+      await flush();
+      topDialog()!.dispatchEvent(new Event("confirm"));
+      expect(await answering).toBe(true);
+      expect(revert).not.toHaveBeenCalled();
+
+      open("c").doc.dirty = true;
+      open("d").doc.dirty = true;
+      await flush();
+      answering = confirmCloseAll("Opening another project");
+      await flush();
+      topDialog()!.dispatchEvent(new Event("secondary"));
+      expect(await answering).toBe(true);
+      expect(revert).toHaveBeenCalledTimes(2);
+      revert.mockRestore();
     });
 
     test("Save All writes every one of them, and a failed write cancels the switch", async () => {

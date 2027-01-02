@@ -82,7 +82,7 @@ import { showConfirmDialog, showSaveDiscardDialog } from "../ui/layers";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import { saveFile } from "../files/file-ops";
-import { collabReadOnly } from "../collab/collab-session";
+import { collabReadOnly, revertRoom } from "../collab/collab-session";
 import { imageEditorDirty } from "../media/image-editor";
 import { collabState } from "../collab/collab-state";
 import { elementAtPoint, rectOf } from "../utils/geometry";
@@ -1446,11 +1446,15 @@ function saveUnavailableReason(tab: Tab): string | null {
 async function confirmClose(tab: Tab): Promise<boolean> {
   const cannotSave = saveUnavailableReason(tab);
   if (cannotSave) {
-    return showConfirmDialog("Changes Cannot Be Saved", cannotSave, {
+    const discard = await showConfirmDialog("Changes Cannot Be Saved", cannotSave, {
       cancelLabel: "Keep Editing",
       confirmLabel: "Close Without Saving",
       destructive: true,
     });
+    if (discard) {
+      await discardEdits(tab);
+    }
+    return discard;
   }
   const answer = await showSaveDiscardDialog(
     "Unsaved Changes",
@@ -1462,7 +1466,11 @@ async function confirmClose(tab: Tab): Promise<boolean> {
   }
   // A failed save must not close the tab: treating "Save" as "save and then close regardless" turns
   // A write error the user just watched into the loss the prompt existed to prevent.
-  return answer === "discard" || (await saveFile(tab));
+  if (answer === "discard") {
+    await discardEdits(tab);
+    return true;
+  }
+  return saveFile(tab);
 }
 
 /**
@@ -1521,6 +1529,21 @@ export async function requestClose(id: string) {
 }
 
 /**
+ * Make "Close Without Saving" true for a co-edited document. Its unsaved edits live in the room,
+ * not in the tab: the room outlives the tab by a grace period, so reopening the file brought them
+ * back, and a project switch writes every room with unsaved edits (collab.md §4). Both prompts are
+ * only asked when nobody else holds the document, so reverting takes nothing from anyone. A revert
+ * that fails leaves the edits in the room, which is recoverable, so it does not block the close.
+ */
+async function discardEdits(tab: Tab): Promise<void> {
+  try {
+    await revertRoom(tab);
+  } catch (error) {
+    console.warn(`Could not discard the shared copy of ${tabLabel(tab)}`, error);
+  }
+}
+
+/**
  * Ask about EVERY open tab at once, before something destroys them all. True means go ahead.
  *
  * `workspace.closeAllTabs()` disposes the lot with no gate of any kind, and one caller reaches it
@@ -1575,12 +1598,16 @@ export async function confirmCloseAll(action: string): Promise<boolean> {
   if (saveable.length === 0) {
     // Nothing to offer: every dirty document in the set would be written without the text the
     // Author is looking at, so there is no honourable Save and the pair is the whole truth.
-    return showConfirmDialog(
+    const discard = await showConfirmDialog(
       "Changes Cannot Be Saved",
       `${action} closes every open document, and ${count}. ${blockedNames} cannot be ` +
         `saved at all, so saving would leave work behind. Closing discards it.`,
       { cancelLabel: "Keep Editing", confirmLabel: "Close Without Saving", destructive: true },
     );
+    if (discard) {
+      await Promise.all(unsaved.map((tab) => discardEdits(tab)));
+    }
+    return discard;
   }
   const answer = await showSaveDiscardDialog(
     "Unsaved Changes",
@@ -1598,6 +1625,7 @@ export async function confirmCloseAll(action: string): Promise<boolean> {
     return false;
   }
   if (answer === "discard") {
+    await Promise.all(unsaved.map((tab) => discardEdits(tab)));
     return true;
   }
   // The blocked ones are deliberately not attempted: `saveFile` would report success for a write
@@ -1607,5 +1635,6 @@ export async function confirmCloseAll(action: string): Promise<boolean> {
       return false;
     }
   }
+  await Promise.all(blocked.map((tab) => discardEdits(tab)));
   return true;
 }
