@@ -2302,12 +2302,12 @@ function inlineHandlerBody(def: JxFunctionDef) {
 
 /**
  * The `style` attribute of a template element: the custom properties its rules read, each set from
- * its live value (spec.md §9.1). Every declaration is a rule in the component's sheet.
+ * its live value (spec.md §9.1). Every declaration is a rule in the component's sheet. An author's
+ * `attributes.style` joins them, after them, as `buildAttrs` writes it: a second `style` attribute
+ * on one tag is one the parser discards.
  *
  * @param {JxStyle | null | undefined} styleDef
- * @param {string | undefined} key - The element's style handle An author's `attributes.style` joins
- *   them, after them, as `buildAttrs` writes it: a second `style` attribute on one tag is one the
- *   parser discards.
+ * @param {string | undefined} key - The element's style handle
  * @param {JxElement["attributes"]} attributes
  * @returns {string} "" when the style holds nothing reactive, which leaves `attributes` to write it
  */

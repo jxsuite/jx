@@ -341,6 +341,15 @@ describe("compiled element: one style attribute", () => {
 });
 
 describe("compiled element: an instance's own custom property", () => {
+  test("falls back to the inherited value when the definition's resolves to nothing", async () => {
+    const files = await mountDefinition(
+      "inherits",
+      { state: { accent: null }, style: { "--accent": "${state.accent}" }, tagName: "ls-inherits" },
+      "",
+    );
+    expect(files[0]!.sheet()).toMatch(/--accent: var\(--jx-s[0-9a-z]+, inherit\)/);
+  });
+
   test("outranks the definition's reactive one after the module runs", async () => {
     const files = await mountDefinition(
       "sized",

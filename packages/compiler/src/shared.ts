@@ -2814,7 +2814,12 @@ function styleVariableResolver(
     // A name is set once. The last value written under it wins, as the runtime's later effect does.
     const at = sink.findIndex((source) => source.name === name);
     sink.splice(at === -1 ? sink.length : at, 1, { name, value });
-    return own ? null : `var(${name})`;
+    if (own) {
+      return null;
+    }
+    // A host's custom property with no value still inherits, as it does where nothing declares it.
+    const fallback = host && target === "self" && property.startsWith("--") ? ", inherit" : "";
+    return `var(${name}${fallback})`;
   };
 }
 
