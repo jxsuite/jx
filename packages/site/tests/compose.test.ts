@@ -809,6 +809,25 @@ describe("component auto-discovery", () => {
     ]);
   });
 
+  test("a component a $ref opened first is still registered, and a broken one fails nothing", async () => {
+    const page = await compose({
+      "components/x-card.json": JSON.stringify({ tagName: "x-card" }),
+      "pages/index.json": JSON.stringify({
+        children: [
+          {
+            $switch: "a",
+            cases: { a: { $ref: "../components/x-card.json" }, b: { $ref: "../views/bad.json" } },
+            tagName: "div",
+          },
+        ],
+        tagName: "main",
+      }),
+      "views/bad.json": "{ not json",
+    });
+
+    expect(refsOf(page)).toEqual(["./components/x-card.json"]);
+  });
+
   /*
    * The build gets this free by scanning HTML it has already rendered, and the canvas does not do it
    * at all. Here the definition has to be opened, so a component bringing a component is the case

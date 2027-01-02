@@ -339,6 +339,7 @@ async function discoverElements(io: SiteIO, doc: JxDocument): Promise<{ $ref: st
 
   const discovered: { $ref: string }[] = [];
   const opened = new Set<string>();
+  const registered = new Set<string>();
   let frontier: JxDocument[] = [doc];
   while (frontier.length > 0) {
     const tags = new Set<string>();
@@ -357,21 +358,26 @@ async function discoverElements(io: SiteIO, doc: JxDocument): Promise<{ $ref: st
         next.push(definition);
       }
     };
+    /* Registered apart from opened: a `$ref` may have opened a component's file before any
+       document was read that names its tag. */
     for (const tag of tags) {
       const path = available.get(tag);
-      if (path === undefined || opened.has(path)) {
+      if (path === undefined || registered.has(path)) {
         continue;
       }
+      registered.add(path);
       const ref = `./${path}`;
       if (!declared.has(refPath(ref))) {
         discovered.push({ $ref: ref });
       }
       await open(path);
     }
-    /* A switch case kept in a file of its own is opened for the components it names. */
+    /* A switch case kept in a file of its own is opened for the components it names. One that
+       cannot be parsed is left to the element that fetches it, which fails alone: the page still
+       composes. */
     for (const ref of refs) {
       for (const path of filesForRef(io, ref)) {
-        await open(path);
+        await open(path).catch(() => {});
       }
     }
     frontier = next;
