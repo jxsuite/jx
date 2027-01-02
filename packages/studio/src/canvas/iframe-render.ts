@@ -530,7 +530,8 @@ export function syncEditModeCss(doc: Document, mode: CanvasMode): void {
 export const CANVAS_OVERLAY_STYLE_ID = "jx-canvas-overlay-css";
 
 /**
- * The rules that stand in for the UA behaviour a de-linked overlay has just lost.
+ * The UA rules the canvas corrects so it matches the built page: mostly stand-ins for what a
+ * de-linked overlay or anchor has just lost, plus the wrapping an editing host would add.
  *
  * **This sheet's predicate IS the predicate of `setCanvasDelinkPopovers` /
  * `setCanvasDelinkCommands` — every mode — and that is the invariant to keep.** An attribute
