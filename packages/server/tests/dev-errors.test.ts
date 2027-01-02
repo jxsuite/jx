@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describeStartError } from "../src/dev.ts";
+import { describeStartError, runDev, startDev } from "../src/dev.ts";
 
 const DEV = resolve(import.meta.dir, "../src/dev.ts");
 let root = "";
@@ -59,7 +59,6 @@ test("says where the server is, or why it did not start", async () => {
   const exit = spyOn(process, "exit").mockImplementation(() => {
     throw new Error("exit");
   });
-  const { runDev } = await import("../src/dev.ts");
   try {
     expect(await runDev([], false)).toBeNull();
     const server = await runDev(["--root", project, "--port", "0"], true);
@@ -95,7 +94,6 @@ test("keeps rebuilding after a save that does not read", async () => {
 
   const log = spyOn(console, "log").mockImplementation(() => {});
   const error = spyOn(console, "error").mockImplementation(() => {});
-  const { startDev } = await import("../src/dev.ts");
   const server = await startDev({ port: 0, root: project });
   const shows = async (text: string) => {
     for (let tries = 0; tries < 100; tries += 1) {

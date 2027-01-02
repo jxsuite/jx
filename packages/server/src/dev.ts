@@ -5,8 +5,8 @@
  *
  * For a site project (a project.json at the root), the entry builds the site up front, serves the
  * built pages from dist/ ahead of the static-source fallback, and rebuilds before each live-reload
- * broadcast so the browser always reloads into fresh output. Argument parsing and the middleware
- * factory are exported for tests; the server boot runs only when executed directly
+ * broadcast so the browser always reloads into fresh output. Argument parsing, the middleware
+ * factory and the startup are exported for tests; the server boots only when executed directly
  * (import.meta.main).
  *
  * @module @jxsuite/server/dev
