@@ -126,6 +126,10 @@ export function registerLayersDnD() {
       return;
     }
 
+    /* The tree itself takes the drag, so a row can stay the target across the space that opens
+       beside it (`getIsSticky` below) and no further than the tree. */
+    view.dndCleanups.push(dropTargetForElements({ element: container }));
+
     for (const row of container.querySelectorAll<HTMLElement>("[data-dnd-row]")) {
       /* SAFETY: every `[data-dnd-row]` row is a `jx-tree-item` from panel-outline.json, and the
          element reflects its `value` (the row's path key) onto the host as `data-value`. */
@@ -171,6 +175,13 @@ export function registerLayersDnD() {
         }),
         dropTargetForElements({
           element: row,
+          /* The gap this row opens moves the row out from under the cursor. Without this the
+             release lands in the gap, on nothing, and the move is silently lost. Only there: over
+             another row or the toolbar, this row's move is no longer what the user is pointing at. */
+          getIsSticky: ({ input }) => {
+            const under = elementAtPoint(input.clientX, input.clientY);
+            return Boolean(under?.closest("jx-tree")) && !under?.closest("[data-dnd-row]");
+          },
           canDrop({ source }) {
             // Only a tree-node drag carries a path array; a file-tree drag's `path` is a string.
             const srcPath = source.data.path;

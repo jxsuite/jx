@@ -229,14 +229,13 @@ const {
   releaseCanvasHosts,
   requestCanvasEval,
   requestTemplateEval,
-  sawIframeDragOver,
   setCanvasContextMenuHandler,
   setCanvasPointerDownHandler,
   setCanvasTagClickHandler,
   setCanvasSlashHandler,
   setIframePatchEscalation,
   setFileDropHandler,
-  setNativeDragEnterHandler,
+  shieldCanvasesForDrag,
   setInsertZoneClickHandler,
   setStylebookHitHandler,
   setToolbarRefresh,
@@ -4090,33 +4089,13 @@ describe("cross-frame drag session (Phase 4c)", () => {
     endDragSession(seq);
   });
 
-  test("sawIframeDragOver: only a cursor-carrying dragOver marks the session iframe-driven", async () => {
-    const { host } = await readyHostAt(4);
-    const seq = beginDragSession(host, { type: "block" }, { fragment: {}, type: "block" });
-    // A cursor-less dragOver is a reply to a parent-forwarded dragMove — not iframe-driven.
-    channels[0]!.deliver({ dragSeq: seq, gen: 4, kind: "dragOver", preview: null });
-    expect(sawIframeDragOver(seq)).toBe(false);
-    // A cursor-carrying one means the iframe drives the stream from its own native events.
-    channels[0]!.deliver({
-      cursor: { x: 5, y: 5 },
-      dragSeq: seq,
-      gen: 4,
-      kind: "dragOver",
-      preview: null,
-    });
-    expect(sawIframeDragOver(seq)).toBe(true);
-    expect(sawIframeDragOver(seq + 1)).toBe(false);
-    endDragSession(seq);
-  });
-
-  test("nativeDragEnter routes to the installed coordinator handler with the host", async () => {
-    const { host } = await readyHostAt(4);
-    const seen: HostState[] = [];
-    setNativeDragEnterHandler((h) => seen.push(h));
-    channels[0]!.deliver({ kind: "nativeDragEnter" });
-    expect(seen).toHaveLength(1);
-    expect(seen[0]).toBe(host);
-    setNativeDragEnterHandler(() => {});
+  test("shieldCanvasesForDrag lets the pointer through each canvas until restored", async () => {
+    const { canvasEl, host } = await readyHostAt(4);
+    const { restore, surfaces } = shieldCanvasesForDrag();
+    expect(surfaces).toContain(canvasEl);
+    expect(host.iframe.style.pointerEvents).toBe("none");
+    restore();
+    expect(host.iframe.style.pointerEvents).toBe("");
   });
 
   test("clearDropIndicator hides the host's indicator", async () => {

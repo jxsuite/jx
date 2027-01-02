@@ -24,7 +24,10 @@
  * rect) so the cursor conversion is unit-tested without a live iframe or transform.
  */
 
-import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
+import {
+  dropTargetForElements,
+  monitorForElements,
+} from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { displayTagName, isString } from "@jxsuite/schema/guards";
 import {
   beginDragSession,
@@ -35,13 +38,13 @@ import {
   hostDragGeometry,
   liveDragHostAt,
   postDragMessage,
-  sawIframeDragOver,
-  setNativeDragEnterHandler,
+  shieldCanvasesForDrag,
 } from "../canvas/iframe-host";
 import { parentCursorToIframe } from "../canvas/iframe-overlay";
 import { clearDragGhost, moveDragGhost, setDragGhost } from "./drag-ghost";
 import { getNodeAtPath } from "../store";
 import { activeTab } from "../workspace/workspace";
+import { view } from "../view";
 import type { HostState } from "../canvas/iframe-host";
 import type { ElementDragPayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { Tab } from "../tabs/tab";
@@ -52,11 +55,7 @@ import type { ViewportPoint } from "../surfaces/menu";
 interface MonitorDragArgs {
   source: { data: ElementDragPayload["data"] };
   location: {
-    current: { input: { clientX: number; clientY: number } };
-    // Pragmatic resets `current` back to `initial` when a drag is CANCELLED (Escape / dropped on no
-    // Valid target). The canvas isn't a parent pragmatic drop target, so we detect cancel by that
-    // Snap-back rather than an explicit flag (single-sourced through pragmatic, per the spec).
-    initial?: { input: { clientX: number; clientY: number } };
+    current: { dropTargets: { element: unknown }[]; input: { clientX: number; clientY: number } };
   };
 }
 
@@ -185,11 +184,11 @@ function startSession(
  * then resolves the host under the cursor and reconciles:
  *
  * - Same host → post dragMove.
- * - Different host (cross-panel) → MIGRATE: dragEnd the old, dragStart the new (a fresh seq), so the
- *   new panel's iframe drives the rest.
+ * - Different host (cross-panel) → MIGRATE: dragEnd the old, dragStart the new (a fresh seq), so
+ *   the new panel's iframe drives the rest.
  * - No host (inside→outside) → dragEnd the old + unbind; the ghost keeps following off-canvas.
  */
-function sessionDrag(session: CoordSession, cursor: ViewportPoint): void {
+function sessionDrag(session: CoordSession, cursor: ViewportPoint, reshield: () => void): void {
   moveDragGhost(cursor.x, cursor.y);
   const target = liveDragHostAt(cursor);
   if (target === session.host) {
@@ -201,17 +200,26 @@ function sessionDrag(session: CoordSession, cursor: ViewportPoint): void {
   }
   // The bound host changed (migrate) or the pointer left every canvas (unbind).
   if (session.host) {
-    postDragMessage(session.host, { dragSeq: session.seq, kind: "dragEnd" });
+    leaveHost(session.host, session.seq);
   }
   if (!target) {
     session.host = null;
     return;
   }
+  // A panel drawn since the drag began has a frame that is not shielded yet.
+  reshield();
   // Migrate the session to the new panel: a fresh dragStart (new seq) the new iframe replies with.
   session.host = target;
   session.seq = beginDragSession(target, session.src, session.srcData);
   const { rect, scale } = hostDragGeometry(target);
   postDragMessage(target, buildDragMessages(cursor, session.seq, scale, rect).move);
+}
+
+/** Take the drag off `host`: its indicator goes, and no late reply of this session redraws it. */
+function leaveHost(host: HostState, seq: number): void {
+  postDragMessage(host, { dragSeq: seq, kind: "dragEnd" });
+  clearDropIndicator(host);
+  endDragSession(seq);
 }
 
 /**
@@ -266,19 +274,17 @@ function sessionCancel(session: CoordSession): void {
 }
 
 /**
- * Whether a pragmatic `onDrop` represents a CANCEL: pragmatic snaps `current` back to `initial` on
- * Escape/abort, so equal input coords (with an `initial` present) signal a cancel rather than a
- * real release. PURE.
+ * Whether a pragmatic `onDrop` ended somewhere other than a canvas: Escape, a release over nothing,
+ * or one over another panel's own target, which may lie on top of part of a panned canvas.
+ * Pragmatic leaves the cursor where it last was, so the innermost drop target is the only sign of
+ * it. PURE.
  */
-export function isCancelDrop(location: MonitorDragArgs["location"]): boolean {
-  const { initial } = location;
-  if (!initial) {
-    return false;
-  }
-  return (
-    initial.input.clientX === location.current.input.clientX &&
-    initial.input.clientY === location.current.input.clientY
-  );
+export function isCancelDrop(
+  location: MonitorDragArgs["location"],
+  surfaces: readonly unknown[],
+): boolean {
+  const [inner] = location.current.dropTargets;
+  return !inner || !surfaces.includes(inner.element);
 }
 
 /**
@@ -288,31 +294,27 @@ export function isCancelDrop(location: MonitorDragArgs["location"]): boolean {
 export function registerCanvasDndBridge(): () => void {
   // The active parent-source (pragmatic) session, or null between drags / before it binds a host.
   let session: CoordSession | null = null;
-  // The in-flight pragmatic source (set in onDragStart, cleared in onDrop) so a nativeDragEnter can
-  // Bind a session for a drag whose cursor entered an iframe before the parent ever bound a host.
-  let pending: Pick<CoordSession, "src" | "srcData"> | null = null;
+  // Undoes the current drag's canvas shield.
+  let unshield: (() => void) | null = null;
+  // Where a release counts as a drop on a canvas.
+  let targets: Element[] = [];
 
-  // Bind/migrate the live pragmatic session when its NATIVE stream enters an unclaimed iframe:
-  // Chromium delivers dragover to the frame under the cursor, so a drag from the palette/layers
-  // Crosses onto the canvas without this monitor ever seeing a cursor inside the iframe rect — the
-  // Iframe announces the crossing instead (the `nativeDragEnter` message).
-  setNativeDragEnterHandler((host) => {
-    if (!pending || session?.host === host) {
-      // No parent drag in flight (e.g. an OS file drag), or already bound here — nothing to do.
-      return;
-    }
-    if (session) {
-      // Migrate: the session was bound elsewhere (or unbound after leaving a canvas).
-      if (session.host) {
-        postDragMessage(session.host, { dragSeq: session.seq, kind: "dragEnd" });
+  /* Transparent canvases, and a drop target beneath each: without one the browser refuses the
+     release and reports the drag as cancelled. */
+  function shield(): void {
+    unshield?.();
+    const { restore, surfaces } = shieldCanvasesForDrag();
+    // The block action bar floats over the canvas, so a release on it is a release on the page.
+    const bar = view.blockActionBarEl;
+    targets = bar ? [...surfaces, bar] : surfaces;
+    const cleanups = targets.map((element) => dropTargetForElements({ element }));
+    unshield = () => {
+      restore();
+      for (const cleanup of cleanups) {
+        cleanup();
       }
-      session.host = host;
-      session.seq = beginDragSession(host, session.src, session.srcData);
-      return;
-    }
-    // First canvas contact for this drag — the ghost is already up (set in onDragStart).
-    session = startSession(host, pending.src, pending.srcData);
-  });
+    };
+  }
 
   return monitorForElements({
     onDrag({ source, location }: MonitorDragArgs) {
@@ -322,7 +324,7 @@ export function registerCanvasDndBridge(): () => void {
       }
       const cursor = cursorOf(location);
       if (session) {
-        sessionDrag(session, cursor);
+        sessionDrag(session, cursor, shield);
         return;
       }
       // The drag started off-canvas (no host bound yet); bind lazily when the pointer enters one.
@@ -330,7 +332,7 @@ export function registerCanvasDndBridge(): () => void {
       if (host) {
         session = startSession(host, src, source.data);
         setDragGhost(session.label, cursor.x, cursor.y);
-        sessionDrag(session, cursor);
+        sessionDrag(session, cursor, shield);
       }
     },
     onDragStart({ source, location }: MonitorDragArgs) {
@@ -338,8 +340,7 @@ export function registerCanvasDndBridge(): () => void {
       if (!src) {
         return;
       }
-      // Retain the source for the drag's lifetime so a nativeDragEnter can bind late (see above).
-      pending = { src, srcData: source.data };
+      shield();
       const cursor = cursorOf(location);
       const host = liveDragHostAt(cursor);
       // Bind the session to the host under the cursor (if any). The ghost shows immediately and
@@ -361,7 +362,8 @@ export function registerCanvasDndBridge(): () => void {
       if (!src) {
         return;
       }
-      pending = null;
+      unshield?.();
+      unshield = null;
       // Pragmatic's DragLocation always carries an `input`, cancelled drags included.
       const cursor = cursorOf(location);
       if (!session) {
@@ -369,30 +371,8 @@ export function registerCanvasDndBridge(): () => void {
         clearDragGhost();
         return;
       }
-      // While the cursor is over the canvas, the native over/drop stream goes to the IFRAME — this
-      // Monitor sees nothing, so pragmatic's location is stale: its cancel heuristic false-positives
-      // (current never advanced past initial) and its coords are frame-local. When the iframe
-      // Recently drove the session, its native-drop dropResult is the authoritative outcome and is
-      // In flight: keep the retained srcData for it and only schedule the no-reply fallback teardown
-      // (which also covers an Escape-cancel over the iframe — no dropResult ever arrives).
-      if (sawIframeDragOver(session.seq)) {
-        const { host, seq } = session;
-        session = null;
-        setTimeout(() => {
-          if (currentDragSession() !== seq) {
-            return;
-          }
-          if (host) {
-            postDragMessage(host, { dragSeq: seq, kind: "dragEnd" });
-            clearDropIndicator(host);
-          }
-          endDragSession(seq);
-          clearDragGhost();
-        }, DROP_RESULT_TIMEOUT);
-        return;
-      }
-      // A cancel (Escape/abort) snaps back to the initial cursor — tear down without applying.
-      if (isCancelDrop(location)) {
+      // Escape, or a release that is not on a canvas: tear down without applying.
+      if (isCancelDrop(location, targets)) {
         sessionCancel(session);
       } else {
         sessionDrop(session, cursor);

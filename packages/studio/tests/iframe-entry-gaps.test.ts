@@ -1,7 +1,7 @@
 /**
  * Iframe entry gaps — a resolvable drop target (stubbed elementFromPoint) through previewAt, the
  * auto-scroll tick's stop conditions (session gone / out of band / scroll extent reached), and the
- * native dragover/drop session guards (dataTransfer dropEffect, unclaimed drop).
+ * guard that leaves a non-file native drop to the browser.
  */
 import "./with-dom.js";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -303,27 +303,7 @@ describe("entry-wired accessor seams", () => {
 });
 
 describe("native drag session guards", () => {
-  test("a claimed native dragover sets the move dropEffect on its dataTransfer", async () => {
-    const { acks, pair } = await bootRendered(7);
-    pair.parent.post({ dragSeq: 8, gen: 7, kind: "dragStart", src: { type: "block" } });
-    pair.flush();
-    acks.length = 0;
-    const ev = new MouseEvent("dragover", {
-      bubbles: true,
-      cancelable: true,
-      clientX: 5,
-      clientY: 5,
-    });
-    const dt = { dropEffect: "none" };
-    Object.defineProperty(ev, "dataTransfer", { value: dt });
-    document.dispatchEvent(ev);
-    pair.flush();
-    expect(ev.defaultPrevented).toBe(true);
-    expect(dt.dropEffect).toBe("move");
-    expect(acks.some((m) => m.kind === "dragOver")).toBe(true);
-  });
-
-  test("a native drop with no live session is ignored", async () => {
+  test("a native drop of something that is not a file is left to the browser", async () => {
     const { acks, pair } = await bootRendered(7);
     acks.length = 0;
     const drop = new MouseEvent("drop", {
@@ -384,8 +364,6 @@ describe("external file drag", () => {
       expect(over?.hit?.path).toEqual(["children", 0]);
       // The tag comes from the SHADOW DOC — that is the node the parent will mutate.
       expect(over?.hit?.tagName).toBe("p");
-      // A file drag never claims the parent's pragmatic session.
-      expect(acks.some((m) => m.kind === "nativeDragEnter")).toBe(false);
     } finally {
       Reflect.deleteProperty(document, "elementFromPoint");
     }
@@ -473,22 +451,5 @@ describe("external file drag", () => {
     fileDrag("dragleave", [new File(["x"], "a.png")], { relatedTarget: null });
     pair.flush();
     expect(acks.some((m) => m.kind === "fileDragLeave")).toBe(true);
-  });
-
-  test("a live parent session still wins — a file drag never hijacks it", async () => {
-    const { acks, pair } = await bootRendered(15);
-    pair.parent.post({ dragSeq: 3, gen: 15, kind: "dragStart", src: { type: "block" } });
-    pair.flush();
-    acks.length = 0;
-
-    const { dataTransfer } = fileDrag("dragover", [new File(["x"], "a.png")], {
-      clientX: 5,
-      clientY: 5,
-    });
-    pair.flush();
-
-    expect(dataTransfer.dropEffect).toBe("move");
-    expect(acks.some((m) => m.kind === "fileDragOver")).toBe(false);
-    expect(acks.some((m) => m.kind === "dragOver")).toBe(true);
   });
 });

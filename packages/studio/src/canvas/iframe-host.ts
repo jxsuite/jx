@@ -367,32 +367,6 @@ let currentDragSeq = 0;
 /** Parent-retained source data keyed by `dragSeq` (the block fragment never crosses the boundary). */
 const retainedSrcData = new Map<number, RetainedDragData>();
 
-/**
- * The last session whose cursor-carrying `dragOver` arrived FROM an iframe, and when. While a
- * parent-originated drag is over the canvas, the native dragover/drop stream is delivered to the
- * IFRAME (not the parent), so the iframe drives the session's dragOvers and its native drop posts
- * the dropResult. The coordinator checks {@link sawIframeDragOver} in its `onDrop` to know the
- * parent's own drop location is frame-local garbage and the in-flight dropResult is authoritative.
- */
-let lastIframeDragOverSeq = -1;
-let lastIframeDragOverAt = 0;
-
-/**
- * How recently (ms) an iframe-driven dragOver still marks the iframe as owning the stream. Native
- * dragover re-fires ~350ms even with a stationary cursor, so an iframe the cursor is still over
- * stays fresh; once the cursor moves back to parent chrome (e.g. drops on the block-action-bar,
- * which overlays the iframe) the iframe stream stops and the parent's drop coords are trusted
- * again.
- */
-const IFRAME_DRAGOVER_FRESH_MS = 600;
-
-/** Whether the iframe recently drove a `dragOver` for session `seq` (see above). */
-export function sawIframeDragOver(seq: number): boolean {
-  return (
-    lastIframeDragOverSeq === seq && Date.now() - lastIframeDragOverAt <= IFRAME_DRAGOVER_FRESH_MS
-  );
-}
-
 // ─── Live expression preview (M6) ───────────────────────────────────────────────
 // The parent asks a live iframe to evaluate expression nodes against its LIVE resolved scope and
 // Correlates the `evalResult` reply by reqId (the measure/geometry precedent), gen-gating it so a
@@ -550,7 +524,7 @@ export function hostForCanvas(canvasEl: HTMLElement): HostState | null {
  */
 export function liveDragHostAt(cursor: { x: number; y: number }): HostState | null {
   for (const host of liveHosts) {
-    if (!host.iframe.isConnected) {
+    if (!isDragTarget(host)) {
       continue;
     }
     const r = rectOf(host.iframe);
@@ -559,6 +533,43 @@ export function liveDragHostAt(cursor: { x: number; y: number }): HostState | nu
     }
   }
   return null;
+}
+
+/** Whether a drag can land on `host`: it is on screen, and it is not a specimen catalog. */
+function isDragTarget(host: HostState): boolean {
+  return host.iframe.isConnected && !host.stylebook;
+}
+
+/**
+ * Make every canvas transparent to the pointer for the length of an in-app drag, and return the
+ * surfaces beneath them along with the undo.
+ *
+ * Chromium does not deliver a drag that started in one origin to a frame of another, and the canvas
+ * is on its own origin wherever Studio is served with a per-project one. Without this the drag goes
+ * dead at the canvas's edge: no preview, and the drop is refused. With it the parent keeps the drag
+ * and forwards the cursor to the iframe as messages.
+ */
+export function shieldCanvasesForDrag() {
+  const shielded: HTMLIFrameElement[] = [];
+  const surfaces: HTMLElement[] = [];
+  for (const host of liveHosts) {
+    const { iframe } = host;
+    const surface = iframe.parentElement;
+    if (!isDragTarget(host) || !surface) {
+      continue;
+    }
+    iframe.style.pointerEvents = "none";
+    shielded.push(iframe);
+    surfaces.push(surface);
+  }
+  return {
+    restore: () => {
+      for (const iframe of shielded) {
+        iframe.style.pointerEvents = "";
+      }
+    },
+    surfaces,
+  };
 }
 
 /**
@@ -965,18 +976,6 @@ export function endDragSession(dragSeq: number): void {
 /** Hide `host`'s drop indicator (the coordinator's timeout fallback when no dropResult arrives). */
 export function clearDropIndicator(host: HostState): void {
   host.overlay.setDropIndicator(null);
-}
-
-/**
- * The coordinator's handler for a NATIVE drag stream entering an iframe with no session bound there
- * (the `nativeDragEnter` message) — the bridge binds/migrates its live pragmatic session to that
- * host. Installed by the bridge to avoid a host→bridge import cycle.
- */
-let nativeDragEnterHandler: ((host: HostState) => void) | null = null;
-
-/** Register the coordinator's native-drag-enter handler (see {@link nativeDragEnterHandler}). */
-export function setNativeDragEnterHandler(fn: (host: HostState) => void): void {
-  nativeDragEnterHandler = fn;
 }
 
 /** Delay (ms) before hiding the insertion "+" so the cursor can reach it (SALVAGED HIDE_DELAY). */
@@ -2952,15 +2951,8 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // Display-only drop indicator (Phase 4c). Drop stale replies: a different drag session
       // (dragSeq) or a superseded render (gen). The indicator draw side uses scale=1 (D-2) — the
       // Overlay is inside the scaled panzoom-wrap, so the browser already applies the zoom.
-      if (msg.dragSeq !== currentDragSeq) {
+      if (msg.dragSeq !== currentDragSeq || !retainedSrcData.has(msg.dragSeq)) {
         return;
-      }
-      // A cursor-carrying dragOver means the IFRAME is driving the over-stream from its own events
-      // (native routing or flow 3) — not merely replying to a parent-forwarded dragMove. Record it
-      // BEFORE the gen gate: it's a fact about event routing, not render freshness.
-      if (msg.cursor) {
-        lastIframeDragOverSeq = msg.dragSeq;
-        lastIframeDragOverAt = Date.now();
       }
       if (msg.gen !== state.lastRenderedGen) {
         return;
@@ -2981,15 +2973,6 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
         const g = hostDragGeometry(state);
         moveDragGhost(msg.cursor.x * g.scale + g.rect.left, msg.cursor.y * g.scale + g.rect.top);
       }
-      return;
-    }
-    case "nativeDragEnter": {
-      if (state.stylebook) {
-        return; // A specimen catalog is never a drop target.
-      }
-      // A parent-originated NATIVE drag crossed onto this iframe before any session bound it (the
-      // Parent never sees a cursor inside the iframe rect) — let the bridge bind/migrate here.
-      nativeDragEnterHandler?.(state);
       return;
     }
     case "dragEnd": {

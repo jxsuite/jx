@@ -1,12 +1,12 @@
 /**
  * Iframe host gaps — disconnected-host pruning (eval/drag/stylebook posts), the edit-zoom viewport
  * guard, remote-presence measurement + geometry replies, not-ready selection gates, the
- * canvasUrl-changed host rebuild, stylebook message gates (nativeDragEnter, pan, ready re-post),
- * the site-style no-config guard, unknown message kinds, and the toolbar anchor's null fallback.
+ * canvasUrl-changed host rebuild, stylebook gates (drag target, pan, ready re-post), the site-style
+ * no-config guard, unknown message kinds, and the toolbar anchor's null fallback.
  */
 import "./with-dom.js";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { flush, resetStudioState, resetWorkspaceWithTab } from "./harness";
+import { flush, resetStudioState, resetWorkspaceWithTab, stubRect } from "./harness";
 import { activeCanvasSurface } from "../src/canvas/canvas-surface";
 import { collabState } from "../src/collab/collab-state";
 import { shell } from "../src/shell";
@@ -91,7 +91,8 @@ const {
   postSiteStyleToLiveHosts,
   postStyleUpdateToStylebookHosts,
   requestCanvasEval,
-  setNativeDragEnterHandler,
+  liveDragHostAt,
+  shieldCanvasesForDrag,
 } = await import("../src/canvas/iframe-host");
 
 const STYLEBOOK_GENERATED = () => ({
@@ -388,16 +389,17 @@ describe("canvasUrl-change rebuild", () => {
 // ─── Stylebook message gates ─────────────────────────────────────────────────
 
 describe("stylebook message gates", () => {
-  test("nativeDragEnter from a stylebook host never reaches the bridge", async () => {
-    const enters: unknown[] = [];
-    setNativeDragEnterHandler((host) => enters.push(host));
+  test("a stylebook canvas is never a drag target", () => {
     const canvasEl = document.createElement("div");
     document.body.append(canvasEl);
     mountStylebookCanvas(1, STYLEBOOK_GENERATED(), canvasEl, 800);
-    const ch = channels.at(-1)!;
-    ch.deliver({ kind: "ready" });
-    ch.deliver({ kind: "nativeDragEnter" });
-    expect(enters).toHaveLength(0);
+    channels.at(-1)!.deliver({ kind: "ready" });
+    const { restore, surfaces } = shieldCanvasesForDrag();
+    expect(surfaces).not.toContain(canvasEl);
+    restore();
+    const frame = canvasEl.querySelector("iframe")!;
+    stubRect(frame, { height: 100, left: 0, top: 0, width: 100 });
+    expect(liveDragHostAt({ x: 10, y: 10 })).toBeNull();
   });
 
   test("an unknown message kind is ignored", async () => {
