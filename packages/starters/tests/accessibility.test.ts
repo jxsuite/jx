@@ -71,7 +71,12 @@ describe.each(listStarters().map((s) => s.id))("%s", (id) => {
     );
     expect(footers).not.toHaveLength(0);
     for (const footer of footers) {
-      expect(elements(parse(footer.path)).some((n) => n["tagName"] === "footer")).toBe(true);
+      const nodes = elements(parse(footer.path));
+      const landmark = elements(nodes.find((n) => n["tagName"] === "footer"));
+      // The landmark holds everything with text, not a decorative strip beside it.
+      for (const node of nodes.filter((n) => isString(n["textContent"]))) {
+        expect(landmark).toContain(node);
+      }
     }
   });
 
