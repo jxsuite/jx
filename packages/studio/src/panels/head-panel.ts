@@ -1758,7 +1758,7 @@ function layoutSection(
   row.kind = "select";
   row.isSet = current !== undefined;
   /* Marked whether or not this page uses it: picking a default that is gone breaks the build. */
-  const defaultMissing = Boolean(defaultPath) && isMissingLayout(defaultPath!, entries);
+  const defaultMissing = defaultPath ? isMissingLayout(defaultPath, entries) : false;
   const fallback = defaultLabel ? `Default (${defaultLabel})` : "Default";
   row.options = [
     { label: defaultMissing ? `${fallback} (missing)` : fallback, value: "__default__" },
