@@ -1,6 +1,7 @@
 /** Tests for src/editor/component-inputs.ts — what a selection reads from its page. */
 import { describe, expect, test } from "bun:test";
 import { componentInputs } from "../src/editor/component-inputs";
+import type { JsonValue } from "@jxsuite/schema/types";
 
 const STATE = {
   "#secret": "x",
@@ -12,6 +13,10 @@ const STATE = {
   typed: { default: 2, type: "integer" },
 };
 
+function inputs(node: JsonValue, inRepeater = false) {
+  return componentInputs(node, { inherited: new Set(["money"]), inRepeater, state: STATE });
+}
+
 describe("componentInputs", () => {
   test("carries plain values read by pointer, by template and by a nested instance", () => {
     const node = {
@@ -22,18 +27,68 @@ describe("componentInputs", () => {
       ],
       tagName: "section",
     };
-    expect(componentInputs(node, STATE, false)).toEqual({
+    expect(inputs(node)).toEqual({
       blocked: [],
       carried: ["heading", "count", "typed", "items"],
     });
   });
 
-  test("ignores a name the page does not declare, and prose that mentions state", () => {
+  test("needs nothing for prose, a project formula or the selection's own names", () => {
     const node = {
-      tagName: "p",
-      textContent: "state.heading is ${state.other}",
+      children: [
+        { tagName: "p", textContent: "state.heading costs ${state.money(2)}" },
+        { state: { open: false }, tagName: "p", textContent: "${state.open}" },
+        { $label: "a", tagName: "p", textContent: { $ref: "$label" } },
+        { tagName: "p", textContent: { $ref: "window#/location/href" } },
+      ],
+      tagName: "div",
     };
-    expect(componentInputs(node, STATE, false)).toEqual({ blocked: [], carried: [] });
+    expect(inputs(node)).toEqual({ blocked: [], carried: [] });
+  });
+
+  test("reads every spelling of a state read", () => {
+    const node = {
+      children: [
+        { tagName: "p", textContent: { $ref: "heading" } },
+        { tagName: "p", textContent: { $ref: "parent#/count" } },
+        { tagName: "p", textContent: "${state?.typed}" },
+        { tagName: "p", textContent: "${[{ a: 1 }].length + state['items'].length}" },
+      ],
+      tagName: "div",
+    };
+    expect(inputs(node)).toEqual({ blocked: [], carried: ["heading", "count", "typed", "items"] });
+  });
+
+  test("refuses project, site and page values, and an ancestor's local", () => {
+    const node = {
+      children: [
+        { tagName: "p", textContent: { $ref: "#/state/siteName" } },
+        { tagName: "p", textContent: "${$page.title}" },
+        { tagName: "p", textContent: { $ref: "$label" } },
+      ],
+      tagName: "div",
+    };
+    expect(inputs(node).blocked).toEqual(["siteName", "$page", "$label"]);
+  });
+
+  test("refuses a handler that reads the page in code or from a file", () => {
+    const node = {
+      children: [
+        { onclick: { $prototype: "Function", body: "state.count++" }, tagName: "button" },
+        { onclick: { $prototype: "Function", $src: "./go.js" }, tagName: "button" },
+      ],
+      tagName: "div",
+    };
+    expect(inputs(node).blocked).toEqual(["count", "a handler kept in another file"]);
+  });
+
+  test("treats a setting named like a handler as a setting, and quoted words as words", () => {
+    const node = {
+      $props: { online: { $ref: "#/state/count" } },
+      tagName: "x-flag",
+      textContent: "${state.count === 1 ? 'item' : 'items'}",
+    };
+    expect(inputs(node, true)).toEqual({ blocked: [], carried: ["count"] });
   });
 
   test("refuses functions, computed and private values, and reads inside a handler", () => {
@@ -49,19 +104,12 @@ describe("componentInputs", () => {
       ],
       tagName: "div",
     };
-    expect(componentInputs(node, STATE, false).blocked).toEqual([
-      "add",
-      "derived",
-      "#secret",
-      "heading",
-    ]);
+    expect(inputs(node).blocked).toEqual(["add", "derived", "#secret", "heading"]);
   });
 
   test("refuses a read of the repeating list's item, by pointer or by template", () => {
     for (const textContent of [{ $ref: "$map/item/name" }, "${item.name}", "#${index}"]) {
-      expect(componentInputs({ tagName: "p", textContent }, STATE, true).blocked).toEqual([
-        "the list item",
-      ]);
+      expect(inputs({ tagName: "p", textContent }, true).blocked).toEqual(["the list item"]);
     }
   });
 
@@ -74,6 +122,6 @@ describe("componentInputs", () => {
       },
       tagName: "ul",
     };
-    expect(componentInputs(node, STATE, true)).toEqual({ blocked: [], carried: ["items"] });
+    expect(inputs(node, true)).toEqual({ blocked: [], carried: ["items"] });
   });
 });

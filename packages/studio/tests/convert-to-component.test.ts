@@ -443,7 +443,9 @@ describe("what the selection reads from the page", () => {
     resetNotifications();
     await convertToComponent();
     expect(dialog()).toBeNull();
-    expect(toasts.map((toast) => toast.message).join(" ")).toContain("it uses add from the page");
+    expect(toasts.map((toast) => toast.message).join(" ")).toContain(
+      "it uses add from outside itself",
+    );
     expect(children()[0]).toMatchObject({ tagName: "button" });
   });
 });

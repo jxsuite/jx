@@ -20,10 +20,10 @@
  *
  * @docs studio/design/components
  */
-import { displayTagName } from "@jxsuite/schema/guards";
+import { displayTagName, isJsonObject } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
-import { childIndex, parentElementPath } from "../store";
+import { childIndex, parentElementPath, projectState } from "../store";
 import { primarySelection } from "../tabs/selection";
 import { activeTab } from "../workspace/workspace";
 import { transact } from "../tabs/transact";
@@ -68,21 +68,24 @@ export function convertibleSelection(): { path: JxPath; node: JxMutableNode } | 
 /** What the selection reads from the page, or `null` with the reason said when it cannot leave it. */
 function inputsOf(subject: { path: JxPath; node: JxMutableNode }): ComponentInputs | null {
   /* SAFETY: a document is parsed JSON, and this round trip hands the walk exactly that. */
-  const written = serializeJson(
-    { node: subject.node, state: activeTab.value?.doc.document.state ?? {} },
-    null,
-  );
-  /* SAFETY: the serializer wrote this from a document node and its state, so both are JSON. */
-  const { node, state } = JSON.parse(written) as {
-    node: JsonValue;
-    state: Record<string, JsonValue>;
-  };
-  const inputs = componentInputs(node, state, subject.path.includes("map"));
+  const projectEntries = projectState?.projectConfig?.state ?? {};
+  /* SAFETY: a document node and the state beside it are parsed JSON, which is all the walk reads. */
+  const inputs = componentInputs(jsonClone(subject.node) as JsonValue, {
+    inherited: new Set(
+      Object.entries(projectEntries)
+        .filter(
+          ([, entry]) => isJsonObject(entry) && "$expression" in entry && "parameters" in entry,
+        )
+        .map(([name]) => name),
+    ),
+    inRepeater: subject.path.includes("map"),
+    state: jsonClone(activeTab.value?.doc.document.state ?? {}) as Record<string, JsonValue>,
+  });
   if (inputs.blocked.length === 0) {
     return inputs;
   }
   notify.warn(
-    `This element cannot become a component: it uses ${inputs.blocked.join(", ")} from the page, which a component cannot see.`,
+    `This element cannot become a component: it uses ${inputs.blocked.join(", ")} from outside itself, which a component cannot see.`,
   );
   return null;
 }
