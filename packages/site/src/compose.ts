@@ -372,9 +372,8 @@ async function discoverElements(io: SiteIO, doc: JxDocument): Promise<{ $ref: st
       }
       await open(path);
     }
-    /* A switch case kept in a file of its own is opened for the components it names. One that
-       cannot be parsed is left to the element that fetches it, which fails alone: the page still
-       composes. */
+    /* A `$ref`'d file, a switch case above all, is opened for the components it names. One that
+       cannot be read adds none: composing the page is not where it fails, whatever fetches it is. */
     for (const ref of refs) {
       for (const path of filesForRef(io, ref)) {
         await open(path).catch(() => {});
