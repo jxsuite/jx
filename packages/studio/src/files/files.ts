@@ -1257,7 +1257,13 @@ function registerFileDropTarget(
     }
     setActive(true);
   };
-  const onDragLeave = () => setActive(false);
+  /* Only for OS files. An in-app drag fires `dragleave` too, on every step between two children,
+     and clearing here put out the highlight the pragmatic target had just lit. */
+  const onDragLeave = (e: DragEvent) => {
+    if (isFileDrag(e)) {
+      setActive(false);
+    }
+  };
   const onDrop = (e: DragEvent) => {
     setActive(false);
     const files = e.dataTransfer?.files;
@@ -1470,6 +1476,11 @@ function adoptFileTreeElement(element: HTMLElement): void {
     element,
     getData() {
       return { targetDir: ".", type: "file-tree-target" };
+    },
+    /* A drag that starts on a row begins inside this target, and pragmatic-dnd reports that as a
+       start and never as an enter. Without this the empty space below the tree never lit. */
+    onDragStart() {
+      setRootUnderDrag(true);
     },
     onDragEnter() {
       setRootUnderDrag(true);

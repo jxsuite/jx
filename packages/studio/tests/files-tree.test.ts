@@ -11,9 +11,10 @@
  * 1. **The panel seam.** The record's `render` returns `nothing` and its `afterRender` mounts the
  *    document into the box the Navigator painted, so every case here mounts through
  *    {@link mountFilesPanel} and repaints through the same `rerender` the Navigator hands it.
- * 2. **Drag and drop is an ISLAND adopted per node.** Registration follows `onNodeCreated` rather than
- *    a `requestAnimationFrame` pass that re-found the rows by class, so a node the document did not
- *    create is never registered and a row that leaves the window gives its registration back.
+ * 2. **Drag and drop is an ISLAND adopted per node.** Registration follows `onNodeCreated` rather
+ *    than a `requestAnimationFrame` pass that re-found the rows by class, so a node the document
+ *    did not create is never registered and a row that leaves the window gives its registration
+ *    back.
  * 3. **The menu is the kit's.** Rows are read out of `#layer-popover` and addressed by the id they
  *    run, never by their label — which is also what makes the declared `context/file` rows and the
  *    tree's own verbs distinguishable in the same list.
@@ -2231,6 +2232,21 @@ describe("the drag island", () => {
     expect(rowFor("assets").dataset.drop).toBeUndefined();
 
     refusing.onDragLeave();
+    await flush();
+    expect(treeEl().dataset.drop).toBe("true");
+  });
+
+  test("a drag that starts on a row lights the background, and keeps it across rows", async () => {
+    await seededTree();
+
+    // Such a drag begins inside the tree, which pragmatic-dnd reports as a start, not an enter.
+    rootTarget().onDragStart();
+    await flush();
+    expect(treeEl().dataset.drop).toBe("true");
+
+    // The browser fires `dragleave` on every step between two rows of an in-app drag as well.
+    dragEvent(rowFor("assets"), "dragleave", []);
+    dragEvent(treeEl(), "dragleave", []);
     await flush();
     expect(treeEl().dataset.drop).toBe("true");
   });
