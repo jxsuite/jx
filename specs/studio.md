@@ -1286,6 +1286,8 @@ Reordering on the canvas is initiated **only** from the block action bar's drag 
 
 A drag that starts in Studio (an Insert card, an Outline row, the ⠿ handle) MUST stay with the parent while it is over a canvas: each canvas is transparent to the pointer for the drag's length and the parent forwards the cursor to the iframe as messages. Chromium does not deliver a drag from one origin to a frame of another, so a canvas on its own origin would otherwise refuse every drop. A release over nothing that takes it, and Esc, apply nothing.
 
+In the Outline the space a row opens to show where a move would land moves that row from under the cursor. The row MUST stay the target while the cursor is in the tree and on no row, so that a release there makes the move shown.
+
 #### 8.2.6 Prop-bound text
 
 Text inside a component instance that is an invertible prop binding opens a nested, plaintext-only editing host on press. It commits to the place the instance delivers that prop from (`$props` when nothing else does), and takes no rich formatting, split or slash menu.

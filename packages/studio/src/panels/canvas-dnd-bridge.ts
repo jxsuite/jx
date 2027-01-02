@@ -44,6 +44,7 @@ import { parentCursorToIframe } from "../canvas/iframe-overlay";
 import { clearDragGhost, moveDragGhost, setDragGhost } from "./drag-ghost";
 import { getNodeAtPath } from "../store";
 import { activeTab } from "../workspace/workspace";
+import { view } from "../view";
 import type { HostState } from "../canvas/iframe-host";
 import type { ElementDragPayload } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import type { Tab } from "../tabs/tab";
@@ -54,7 +55,7 @@ import type { ViewportPoint } from "../surfaces/menu";
 interface MonitorDragArgs {
   source: { data: ElementDragPayload["data"] };
   location: {
-    current: { dropTargets: unknown[]; input: { clientX: number; clientY: number } };
+    current: { dropTargets: { element: unknown }[]; input: { clientX: number; clientY: number } };
   };
 }
 
@@ -187,7 +188,7 @@ function startSession(
  *   the new panel's iframe drives the rest.
  * - No host (inside→outside) → dragEnd the old + unbind; the ghost keeps following off-canvas.
  */
-function sessionDrag(session: CoordSession, cursor: ViewportPoint): void {
+function sessionDrag(session: CoordSession, cursor: ViewportPoint, reshield: () => void): void {
   moveDragGhost(cursor.x, cursor.y);
   const target = liveDragHostAt(cursor);
   if (target === session.host) {
@@ -199,17 +200,26 @@ function sessionDrag(session: CoordSession, cursor: ViewportPoint): void {
   }
   // The bound host changed (migrate) or the pointer left every canvas (unbind).
   if (session.host) {
-    postDragMessage(session.host, { dragSeq: session.seq, kind: "dragEnd" });
+    leaveHost(session.host, session.seq);
   }
   if (!target) {
     session.host = null;
     return;
   }
+  // A panel drawn since the drag began has a frame that is not shielded yet.
+  reshield();
   // Migrate the session to the new panel: a fresh dragStart (new seq) the new iframe replies with.
   session.host = target;
   session.seq = beginDragSession(target, session.src, session.srcData);
   const { rect, scale } = hostDragGeometry(target);
   postDragMessage(target, buildDragMessages(cursor, session.seq, scale, rect).move);
+}
+
+/** Take the drag off `host`: its indicator goes, and no late reply of this session redraws it. */
+function leaveHost(host: HostState, seq: number): void {
+  postDragMessage(host, { dragSeq: seq, kind: "dragEnd" });
+  clearDropIndicator(host);
+  endDragSession(seq);
 }
 
 /**
@@ -264,12 +274,17 @@ function sessionCancel(session: CoordSession): void {
 }
 
 /**
- * Whether a pragmatic `onDrop` ended over no drop target: Escape, or a release somewhere that takes
- * nothing. Pragmatic empties the drop targets for both and leaves the cursor where it last was, so
- * the targets are the only sign of it. PURE.
+ * Whether a pragmatic `onDrop` ended somewhere other than a canvas: Escape, a release over nothing,
+ * or one over another panel's own target, which may lie on top of part of a panned canvas.
+ * Pragmatic leaves the cursor where it last was, so the innermost drop target is the only sign of
+ * it. PURE.
  */
-export function isCancelDrop(location: MonitorDragArgs["location"]): boolean {
-  return location.current.dropTargets.length === 0;
+export function isCancelDrop(
+  location: MonitorDragArgs["location"],
+  surfaces: readonly unknown[],
+): boolean {
+  const [inner] = location.current.dropTargets;
+  return !inner || !surfaces.includes(inner.element);
 }
 
 /**
@@ -281,12 +296,18 @@ export function registerCanvasDndBridge(): () => void {
   let session: CoordSession | null = null;
   // Undoes the current drag's canvas shield.
   let unshield: (() => void) | null = null;
+  // Where a release counts as a drop on a canvas.
+  let targets: Element[] = [];
 
   /* Transparent canvases, and a drop target beneath each: without one the browser refuses the
      release and reports the drag as cancelled. */
   function shield(): void {
+    unshield?.();
     const { restore, surfaces } = shieldCanvasesForDrag();
-    const cleanups = surfaces.map((element) => dropTargetForElements({ element }));
+    // The block action bar floats over the canvas, so a release on it is a release on the page.
+    const bar = view.blockActionBarEl;
+    targets = bar ? [...surfaces, bar] : surfaces;
+    const cleanups = targets.map((element) => dropTargetForElements({ element }));
     unshield = () => {
       restore();
       for (const cleanup of cleanups) {
@@ -303,7 +324,7 @@ export function registerCanvasDndBridge(): () => void {
       }
       const cursor = cursorOf(location);
       if (session) {
-        sessionDrag(session, cursor);
+        sessionDrag(session, cursor, shield);
         return;
       }
       // The drag started off-canvas (no host bound yet); bind lazily when the pointer enters one.
@@ -311,7 +332,7 @@ export function registerCanvasDndBridge(): () => void {
       if (host) {
         session = startSession(host, src, source.data);
         setDragGhost(session.label, cursor.x, cursor.y);
-        sessionDrag(session, cursor);
+        sessionDrag(session, cursor, shield);
       }
     },
     onDragStart({ source, location }: MonitorDragArgs) {
@@ -350,8 +371,8 @@ export function registerCanvasDndBridge(): () => void {
         clearDragGhost();
         return;
       }
-      // Escape, or a release over nothing that takes it: tear down without applying.
-      if (isCancelDrop(location)) {
+      // Escape, or a release that is not on a canvas: tear down without applying.
+      if (isCancelDrop(location, targets)) {
         sessionCancel(session);
       } else {
         sessionDrop(session, cursor);

@@ -176,8 +176,12 @@ export function registerLayersDnD() {
         dropTargetForElements({
           element: row,
           /* The gap this row opens moves the row out from under the cursor. Without this the
-             release lands in the gap, on nothing, and the move is silently lost. */
-          getIsSticky: () => true,
+             release lands in the gap, on nothing, and the move is silently lost. Only there: over
+             another row or the toolbar, this row's move is no longer what the user is pointing at. */
+          getIsSticky: ({ input }) => {
+            const under = elementAtPoint(input.clientX, input.clientY);
+            return Boolean(under?.closest("jx-tree")) && !under?.closest("[data-dnd-row]");
+          },
           canDrop({ source }) {
             // Only a tree-node drag carries a path array; a file-tree drag's `path` is a string.
             const srcPath = source.data.path;

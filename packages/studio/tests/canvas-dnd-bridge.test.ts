@@ -153,8 +153,11 @@ const { buildDragMessages, isCancelDrop, registerCanvasDndBridge } =
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
 
 /** A pragmatic monitor location with the cursor at (clientX, clientY). */
-const loc = (x: number, y: number, targets: unknown[] = ["surface"]) => ({
-  current: { dropTargets: targets, input: { clientX: x, clientY: y } },
+const loc = (x: number, y: number, targets: unknown[] = [surface]) => ({
+  current: {
+    dropTargets: targets.map((element) => ({ element })),
+    input: { clientX: x, clientY: y },
+  },
 });
 
 beforeEach(() => {
@@ -256,15 +259,13 @@ describe("registerCanvasDndBridge — coordinator", () => {
     expect(callOf("post", (c) => c.msg.kind === "dragMove")).toBeUndefined();
   });
 
-  test("onDrag lazily binds a session when the cursor reaches a host by hit-test (no native frame-enter)", () => {
+  test("onDrag lazily binds a session when the cursor reaches a host by hit-test", () => {
     // The drag starts off every canvas: no host under the start cursor, so `onDragStart` leaves
-    // `session` unbound and only retains `pending`.
+    // `session` unbound.
     hostAt = null;
     m().onDragStart({ location: loc(5, 5), source: { data: { type: "block" } } });
     expect(callOf("begin")).toBeUndefined();
-    // The cursor now resolves to a live host purely through the parent's own hit-test — the path
-    // `nativeDragEnter` exists for the common case, but the parent's `onDrag` still has to bind
-    // Lazily for whatever crossing it DOES see.
+    // The cursor reaching a live host binds the session then.
     hostAt = fakeHost;
     calls.length = 0;
     m().onDrag({ location: loc(300, 250), source: { data: { type: "block" } } });
@@ -477,10 +478,14 @@ describe("canvas shield", () => {
 });
 
 describe("isCancelDrop (pure)", () => {
+  const canvas = { id: "canvas" };
   test("no drop target → cancel", () => {
-    expect(isCancelDrop(loc(5, 6, []))).toBe(true);
+    expect(isCancelDrop(loc(5, 6, []), [canvas])).toBe(true);
   });
-  test("over a drop target → real drop", () => {
-    expect(isCancelDrop(loc(5, 6))).toBe(false);
+  test("another panel's target → cancel", () => {
+    expect(isCancelDrop(loc(5, 6, [{ id: "outline row" }]), [canvas])).toBe(true);
+  });
+  test("over a canvas → real drop", () => {
+    expect(isCancelDrop(loc(5, 6, [canvas]), [canvas])).toBe(false);
   });
 });

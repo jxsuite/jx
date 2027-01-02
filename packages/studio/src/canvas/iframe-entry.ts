@@ -1023,12 +1023,12 @@ export function startCanvasIframe(opts: {
     channel.post({ files: [...(e.dataTransfer?.files ?? [])], hit, kind: "fileDrop", preview });
   };
 
-  const onNativeDragOver = (e: DragEvent) => {
+  const onFileDragOver = (e: DragEvent) => {
     if (isExternalFileDrag(e)) {
       postFileDragGeometry(e, "fileDragOver");
     }
   };
-  const onNativeDrop = (e: DragEvent) => {
+  const onFileDrop = (e: DragEvent) => {
     if (isExternalFileDrag(e)) {
       postFileDragGeometry(e, "fileDrop");
     }
@@ -1036,15 +1036,15 @@ export function startCanvasIframe(opts: {
   // A file drag that leaves the frame entirely (relatedTarget escapes the document) clears the
   // Parent's overlay. Inner dragleaves fire constantly as the cursor crosses elements, so they are
   // Filtered out — otherwise the affordance would flicker on every element boundary.
-  const onNativeDragLeave = (e: DragEvent) => {
+  const onFileDragLeave = (e: DragEvent) => {
     if (isExternalFileDrag(e) && !e.relatedTarget) {
       channel.post({ kind: "fileDragLeave" });
     }
   };
-  container.ownerDocument.addEventListener("dragenter", onNativeDragOver, true);
-  container.ownerDocument.addEventListener("dragover", onNativeDragOver, true);
-  container.ownerDocument.addEventListener("dragleave", onNativeDragLeave, true);
-  container.ownerDocument.addEventListener("drop", onNativeDrop, true);
+  container.ownerDocument.addEventListener("dragenter", onFileDragOver, true);
+  container.ownerDocument.addEventListener("dragover", onFileDragOver, true);
+  container.ownerDocument.addEventListener("dragleave", onFileDragLeave, true);
+  container.ownerDocument.addEventListener("drop", onFileDrop, true);
 
   const off = channel.onMessage((msg) => {
     if (msg.kind === "measure") {
@@ -1532,10 +1532,10 @@ export function startCanvasIframe(opts: {
     container.removeEventListener("change", onStateInput, true);
     container.ownerDocument.removeEventListener("click", onLayoutClick, true);
     container.ownerDocument.removeEventListener("wheel", onWheel);
-    container.ownerDocument.removeEventListener("dragenter", onNativeDragOver, true);
-    container.ownerDocument.removeEventListener("dragleave", onNativeDragLeave, true);
-    container.ownerDocument.removeEventListener("dragover", onNativeDragOver, true);
-    container.ownerDocument.removeEventListener("drop", onNativeDrop, true);
+    container.ownerDocument.removeEventListener("dragenter", onFileDragOver, true);
+    container.ownerDocument.removeEventListener("dragleave", onFileDragLeave, true);
+    container.ownerDocument.removeEventListener("dragover", onFileDragOver, true);
+    container.ownerDocument.removeEventListener("drop", onFileDrop, true);
     stopDataScopeWatch?.();
     if (statusTimer !== null) {
       clearTimeout(statusTimer);

@@ -524,8 +524,7 @@ export function hostForCanvas(canvasEl: HTMLElement): HostState | null {
  */
 export function liveDragHostAt(cursor: { x: number; y: number }): HostState | null {
   for (const host of liveHosts) {
-    // A specimen catalog is never a drop target.
-    if (!host.iframe.isConnected || host.stylebook) {
+    if (!isDragTarget(host)) {
       continue;
     }
     const r = rectOf(host.iframe);
@@ -534,6 +533,11 @@ export function liveDragHostAt(cursor: { x: number; y: number }): HostState | nu
     }
   }
   return null;
+}
+
+/** Whether a drag can land on `host`: it is on screen, and it is not a specimen catalog. */
+function isDragTarget(host: HostState): boolean {
+  return host.iframe.isConnected && !host.stylebook;
 }
 
 /**
@@ -548,9 +552,10 @@ export function liveDragHostAt(cursor: { x: number; y: number }): HostState | nu
 export function shieldCanvasesForDrag() {
   const shielded: HTMLIFrameElement[] = [];
   const surfaces: HTMLElement[] = [];
-  for (const { iframe, stylebook } of liveHosts) {
+  for (const host of liveHosts) {
+    const { iframe } = host;
     const surface = iframe.parentElement;
-    if (!iframe.isConnected || stylebook || !surface) {
+    if (!isDragTarget(host) || !surface) {
       continue;
     }
     iframe.style.pointerEvents = "none";
@@ -2946,7 +2951,7 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // Display-only drop indicator (Phase 4c). Drop stale replies: a different drag session
       // (dragSeq) or a superseded render (gen). The indicator draw side uses scale=1 (D-2) — the
       // Overlay is inside the scaled panzoom-wrap, so the browser already applies the zoom.
-      if (msg.dragSeq !== currentDragSeq) {
+      if (msg.dragSeq !== currentDragSeq || !retainedSrcData.has(msg.dragSeq)) {
         return;
       }
       if (msg.gen !== state.lastRenderedGen) {

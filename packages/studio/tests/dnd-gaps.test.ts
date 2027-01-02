@@ -58,7 +58,7 @@ interface DropTargetRegistration extends Releasable {
   element: Element;
   canDrop: (args: DragArgs) => boolean;
   getData: (args: DragArgs) => DragData;
-  getIsSticky?: () => boolean;
+  getIsSticky?: (args: DragArgs) => boolean;
   onDragEnter: (args: DragArgs) => void;
   onDrag: (args: DragArgs) => void;
   onDrop: () => void;
@@ -273,10 +273,24 @@ describe("registerLayersDnD — registration", () => {
     });
   });
 
-  test("a row stays the target while the drag is inside the tree", async () => {
+  test("a row stays the target in the gap it opens, and nowhere else", async () => {
     const { rows } = await setupLayers();
-    // The gap a row opens moves it out from under the cursor; the release must still count.
-    expect(dropFor(rows[0]!).getIsSticky?.()).toBe(true);
+    const tree = document.createElement("jx-tree");
+    const toolbar = document.createElement("div");
+    const orig = document.elementFromPoint;
+    const stickyOver = (under: Element) => {
+      document.elementFromPoint = () => under;
+      return dropFor(rows[0]!).getIsSticky!({ input: { clientX: 1, clientY: 1 } });
+    };
+    try {
+      // The gap has no element of its own: what is under the cursor there is the tree.
+      expect(stickyOver(tree)).toBe(true);
+      // Another row (the dragged one included) or anything outside the tree is not this row's.
+      expect(stickyOver(rows[1]!)).toBe(false);
+      expect(stickyOver(toolbar)).toBe(false);
+    } finally {
+      document.elementFromPoint = orig;
+    }
   });
 
   /*

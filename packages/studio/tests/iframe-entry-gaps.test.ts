@@ -1,7 +1,7 @@
 /**
  * Iframe entry gaps — a resolvable drop target (stubbed elementFromPoint) through previewAt, the
  * auto-scroll tick's stop conditions (session gone / out of band / scroll extent reached), and the
- * native dragover/drop session guards (dataTransfer dropEffect, unclaimed drop).
+ * guard that leaves a non-file native drop to the browser.
  */
 import "./with-dom.js";
 import { afterEach, describe, expect, test } from "bun:test";

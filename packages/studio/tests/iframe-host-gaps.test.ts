@@ -1,12 +1,12 @@
 /**
  * Iframe host gaps — disconnected-host pruning (eval/drag/stylebook posts), the edit-zoom viewport
  * guard, remote-presence measurement + geometry replies, not-ready selection gates, the
- * canvasUrl-changed host rebuild, stylebook message gates (nativeDragEnter, pan, ready re-post),
- * the site-style no-config guard, unknown message kinds, and the toolbar anchor's null fallback.
+ * canvasUrl-changed host rebuild, stylebook gates (drag target, pan, ready re-post), the site-style
+ * no-config guard, unknown message kinds, and the toolbar anchor's null fallback.
  */
 import "./with-dom.js";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { flush, resetStudioState, resetWorkspaceWithTab } from "./harness";
+import { flush, resetStudioState, resetWorkspaceWithTab, stubRect } from "./harness";
 import { activeCanvasSurface } from "../src/canvas/canvas-surface";
 import { collabState } from "../src/collab/collab-state";
 import { shell } from "../src/shell";
@@ -91,6 +91,7 @@ const {
   postSiteStyleToLiveHosts,
   postStyleUpdateToStylebookHosts,
   requestCanvasEval,
+  liveDragHostAt,
   shieldCanvasesForDrag,
 } = await import("../src/canvas/iframe-host");
 
@@ -396,6 +397,9 @@ describe("stylebook message gates", () => {
     const { restore, surfaces } = shieldCanvasesForDrag();
     expect(surfaces).not.toContain(canvasEl);
     restore();
+    const frame = canvasEl.querySelector("iframe")!;
+    stubRect(frame, { height: 100, left: 0, top: 0, width: 100 });
+    expect(liveDragHostAt({ x: 10, y: 10 })).toBeNull();
   });
 
   test("an unknown message kind is ignored", async () => {
