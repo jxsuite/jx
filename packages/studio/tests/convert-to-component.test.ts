@@ -17,8 +17,12 @@ import {
 } from "./harness";
 import type { MockPlatformState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { convertToComponent } from "../src/editor/convert-to-component";
+import {
+  convertSelectionToComponent,
+  convertToComponent,
+} from "../src/editor/convert-to-component";
 import { componentRegistry } from "../src/files/components";
+import { setProjectState } from "../src/store";
 import { problems, resetNotifications, toasts } from "../src/services/notify";
 import { initLayers } from "../src/ui/layers";
 import { activeTab } from "../src/workspace/workspace";
@@ -404,5 +408,87 @@ describe("a refused conversion", () => {
     // The gate raises its own keyed toast; this path adds no claim of its own beside it.
     expect(toasts.some((t) => t.message.startsWith("Converted to"))).toBe(false);
     expect(problems).toHaveLength(0);
+  });
+});
+
+describe("what the selection reads from the page", () => {
+  test("a plain value becomes a prop, passed into the instance", async () => {
+    tab = resetWorkspaceWithTab({
+      children: [
+        {
+          children: [{ tagName: "h2", textContent: { $ref: "#/state/heading" } }],
+          tagName: "section",
+        },
+      ],
+      state: { heading: "Brunch" },
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    const done = convertToComponent();
+    await flush();
+    nameInput()!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+    await done;
+    await flush();
+    expect(children()[0]).toMatchObject({
+      $props: { heading: { $ref: "#/state/heading" } },
+      tagName: "site-section",
+    });
+    const written = platformState.files.get("components/site-section.jxn") ?? "";
+    expect(parseJxn(written)).toMatchObject({ state: { heading: "Brunch" } });
+  });
+
+  test("Add new's current selection is refused the same way, writing nothing", async () => {
+    tab = resetWorkspaceWithTab({
+      children: [{ tagName: "p", textContent: "${$page.title}" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    expect(await convertSelectionToComponent("page-title")).toBeNull();
+    expect(platformState.files.has("components/page-title.jxn")).toBe(false);
+    expect(children()[0]).toMatchObject({ tagName: "p" });
+  });
+
+  test("a project formula needs nothing passed in", async () => {
+    setProjectState({
+      dirs: new Map(),
+      expanded: new Set(),
+      isSiteProject: true,
+      name: "Blog",
+      projectConfig: {
+        state: { money: { $expression: { operator: "??" }, parameters: ["n"] }, site: "x" },
+      },
+      projectDirs: [],
+      projectRoot: ".",
+      searchQuery: "",
+      selectedPath: null,
+    });
+    tab = resetWorkspaceWithTab({
+      children: [{ tagName: "p", textContent: "${state.money(2)}" }],
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    const done = convertToComponent();
+    await flush();
+    confirmDialog();
+    await done;
+    await flush();
+    expect(children()[0]).toEqual({ tagName: "site-p" });
+    setProjectState(null);
+  });
+
+  test("a function read refuses the conversion and says why", async () => {
+    tab = resetWorkspaceWithTab({
+      children: [{ onclick: { $ref: "#/state/add" }, tagName: "button" }],
+      state: { add: { $prototype: "Function", body: "" } },
+      tagName: "div",
+    });
+    tab.session.selection = [["children", 0]];
+    resetNotifications();
+    await convertToComponent();
+    expect(dialog()).toBeNull();
+    expect(toasts.map((toast) => toast.message).join(" ")).toContain(
+      "it uses add from outside itself",
+    );
+    expect(children()[0]).toMatchObject({ tagName: "button" });
   });
 });

@@ -20,10 +20,10 @@
  *
  * @docs studio/design/components
  */
-import { displayTagName } from "@jxsuite/schema/guards";
+import { displayTagName, isJsonObject } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { getNodeAtPath } from "@jxsuite/schema/doc-ops";
-import { childIndex, parentElementPath } from "../store";
+import { childIndex, parentElementPath, projectState } from "../store";
 import { primarySelection } from "../tabs/selection";
 import { activeTab } from "../workspace/workspace";
 import { transact } from "../tabs/transact";
@@ -39,8 +39,11 @@ import { notify } from "../services/notify";
 import { showPromptDialog } from "../ui/layers";
 import { validateComponentSlots } from "../services/component-slots";
 import { customElementNameProblem, deriveTagName } from "../create/element-name";
+import { componentInputs } from "./component-inputs";
+import { stateRef } from "../ui/state-pointer";
+import type { ComponentInputs } from "./component-inputs";
 
-import type { JxElement, JxMutableNode, JxPath } from "@jxsuite/schema/types";
+import type { JsonValue, JxElement, JxMutableNode, JxPath } from "@jxsuite/schema/types";
 
 /**
  * The selected element a conversion would lift out, or `null` when there is none to convert.
@@ -62,10 +65,34 @@ export function convertibleSelection(): { path: JxPath; node: JxMutableNode } | 
   return { node, path: selected };
 }
 
+/** What the selection reads from the page, or `null` with the reason said when it cannot leave it. */
+function inputsOf(subject: { path: JxPath; node: JxMutableNode }): ComponentInputs | null {
+  const projectEntries = projectState?.projectConfig?.state ?? {};
+  /* SAFETY: a document node and the state beside it are parsed JSON, which is all the walk reads. */
+  const inputs = componentInputs(jsonClone(subject.node) as JsonValue, {
+    inherited: new Set(
+      Object.entries(projectEntries)
+        .filter(
+          ([, entry]) => isJsonObject(entry) && "$expression" in entry && "parameters" in entry,
+        )
+        .map(([name]) => name),
+    ),
+    inRepeater: subject.path.includes("map"),
+    state: jsonClone(activeTab.value?.doc.document.state ?? {}) as Record<string, JsonValue>,
+  });
+  if (inputs.blocked.length === 0) {
+    return inputs;
+  }
+  notify.warn(
+    `This element cannot become a component: it uses ${inputs.blocked.join(", ")} from outside itself, which a component cannot see.`,
+  );
+  return null;
+}
+
 /** Convert the currently selected element into a reusable component. */
 export async function convertToComponent() {
   const subject = convertibleSelection();
-  if (!subject) {
+  if (!subject || !inputsOf(subject)) {
     return;
   }
   const chosen = await promptComponentName(deriveDefaultName(subject.node));
@@ -95,9 +122,23 @@ export async function convertSelectionToComponent(name: string): Promise<string 
     return null;
   }
   const { node, path: selected } = subject;
+  const inputs = inputsOf(subject);
+  if (!inputs) {
+    return null;
+  }
 
   // The component is the new element, wrapped around the selected tree exactly as it stands.
   const componentDef = wrapInComponent(node, name);
+  const instance: JxMutableNode = { tagName: name };
+  if (inputs.carried.length > 0) {
+    const state = tab.doc.document.state ?? {};
+    componentDef.state = Object.fromEntries(
+      inputs.carried.map((input) => [input, jsonClone(state[input] ?? null)]),
+    );
+    instance.$props = Object.fromEntries(
+      inputs.carried.map((input) => [input, { $ref: stateRef(input) }]),
+    );
+  }
 
   // Compute paths
   const componentFile = `components/${name}${defaultNativeExt()}`;
@@ -123,7 +164,7 @@ export async function convertSelectionToComponent(name: string): Promise<string 
     if (!Array.isArray(parent.children)) {
       parent.children = [];
     }
-    parent.children[idx] = { tagName: name };
+    parent.children[idx] = instance;
 
     /* SAFETY: a document's `$elements` holds npm specifiers and `$ref` / element objects, and the
        service returns the same members it was given, so the casts only widen between the two

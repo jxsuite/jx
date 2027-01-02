@@ -211,7 +211,7 @@ export function refAccessor(ref: string): string | null {
 export const SAMPLE_ROW_KEY = "$__sample";
 
 /** A template that reads the repeater row (`item`, `index`, `$map`). */
-const ROW_BINDING_RE = /(?<![\w$.])(?:item|index|\$map)\b/u;
+export const ROW_BINDING_RE = /(?<![\w$.])(?:item|index|\$map)\b/u;
 
 /**
  * The comment an attribute binding carries once {@link templateRowAttribute} has guarded it. A page
