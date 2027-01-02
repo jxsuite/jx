@@ -82,15 +82,18 @@ describe("jx preview", () => {
     const port = await listening(first);
     const error = spyOn(console, "error").mockImplementation(() => {});
     const before = process.exitCode;
-    const second = startPreviewServer(dist, port);
-    await new Promise((done) => {
-      second.once("error", done);
-    });
-    expect(error.mock.calls.join("\n")).toContain(`Port ${port} is already in use`);
-    expect(process.exitCode).toBe(1);
-    process.exitCode = before ?? 0;
-    error.mockRestore();
-    first.close();
+    try {
+      const second = startPreviewServer(dist, port);
+      await new Promise((done) => {
+        second.once("error", done);
+      });
+      expect(error.mock.calls.join("\n")).toContain(`Port ${port} is already in use`);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = before ?? 0;
+      error.mockRestore();
+      first.close();
+    }
   });
 
   test("refuses a number that is no port", () => {
@@ -98,10 +101,13 @@ describe("jx preview", () => {
     const exit = spyOn(process, "exit").mockImplementation(() => {
       throw new Error("exit");
     });
-    expect(() => startPreviewServer(root, 99_999)).toThrow("exit");
-    expect(exit).toHaveBeenCalledWith(1);
-    expect(error.mock.calls.join("\n")).toContain("not a port number");
-    exit.mockRestore();
-    error.mockRestore();
+    try {
+      expect(() => startPreviewServer(root, 99_999)).toThrow("exit");
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(error.mock.calls.join("\n")).toContain("not a port number");
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
   });
 });

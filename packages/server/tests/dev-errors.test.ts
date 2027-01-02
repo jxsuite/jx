@@ -24,6 +24,22 @@ test("names a port that is in use", () => {
   );
 });
 
+test("a busy port stops the start and says so", async () => {
+  const project = join(root, "busy");
+  mkdirSync(project);
+  const holder = Bun.serve({ fetch: () => new Response(""), hostname: "127.0.0.1", port: 0 });
+  try {
+    const run = Bun.spawn(["bun", DEV, "--root", project, "--port", String(holder.port)], {
+      stderr: "pipe",
+    });
+    const err = await new Response(run.stderr).text();
+    expect(await run.exited).toBe(1);
+    expect(err).toContain(`Port ${holder.port} is already in use`);
+  } finally {
+    await holder.stop(true);
+  }
+});
+
 test("a project that does not read stops the start with its message and no stack", async () => {
   const project = join(root, "broken");
   mkdirSync(project);
@@ -63,11 +79,20 @@ test("keeps rebuilding after a save that does not read", async () => {
     }
     return false;
   };
+  // The watcher reports a rebuild that failed, which is how the test knows the broken save was read.
+  const reported = async () => {
+    for (let tries = 0; tries < 100; tries += 1) {
+      if (error.mock.calls.join(" ").includes("preReload failed")) {
+        return true;
+      }
+      await Bun.sleep(100);
+    }
+    return false;
+  };
   try {
     writeFileSync(join(project, "project.json"), "{", "utf8");
-    await Bun.sleep(800);
+    expect(await reported()).toBe(true);
     writeFileSync(join(project, "project.json"), good, "utf8");
-    await Bun.sleep(800);
     page("second");
     expect(await shows("second")).toBe(true);
   } finally {

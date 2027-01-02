@@ -78,8 +78,13 @@ function siteUrl(typed: string): string {
 }
 
 /** A path as a shell takes it in `cd`. */
-const shellPath = (path: string) =>
-  /^[\w./~@-]+$/u.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`;
+const shellPath = (path: string) => {
+  // A backslash and a drive's colon are part of a Windows path, which takes double quotes.
+  if (/^[\w./\\:~@-]+$/u.test(path)) {
+    return path;
+  }
+  return process.platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", String.raw`'\''`)}'`;
+};
 
 // The interactive flow runs inside an async function rather than via top-level await: when a test
 // Pulls this entry in with a dynamic import(), Bun's test runtime drops the continuation after a

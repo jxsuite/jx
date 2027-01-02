@@ -252,7 +252,8 @@ const OPTIONS = new Set(["--to", "--root", "--dry-run", "--drop-comments"]);
 
 /** The first option `jx convert` does not have, when the arguments name one. */
 function unknownOption(argv: readonly string[]): string | undefined {
-  return argv.find((arg) => arg.startsWith("-") && !OPTIONS.has(arg));
+  // A bare `--` only ends the options.
+  return argv.find((arg) => arg.startsWith("-") && arg !== "--" && !OPTIONS.has(arg));
 }
 
 /**
@@ -279,7 +280,9 @@ export function parseConvertArgs(argv: readonly string[]): ConvertArgs | null {
       index += 1;
       root = resolve(argv[index] ?? root);
     } else if (arg.startsWith("--")) {
-      flags.add(arg);
+      if (arg !== "--") {
+        flags.add(arg);
+      }
     } else {
       paths.push(arg);
     }
@@ -307,6 +310,10 @@ export async function runConvert(
   argv: readonly string[],
   print: (line: string) => void = console.log,
 ): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    print(USAGE);
+    return 0;
+  }
   const args = parseConvertArgs(argv);
   if (!args) {
     const unknown = unknownOption(argv);

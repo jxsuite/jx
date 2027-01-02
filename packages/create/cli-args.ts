@@ -51,7 +51,9 @@ export function parseCliArgs(argv: string[]): CliArgs {
   const args: CliArgs = {};
   const [dest, extra] = positional;
   if (extra !== undefined) {
-    error ??= `Unexpected argument: ${extra} (quote a folder name that has spaces)`;
+    error ??=
+      `Unexpected argument: ${extra}. With \`npm create\`, put \`--\` before the options. ` +
+      `Quote a folder name that has spaces.`;
   }
   if (dest !== undefined) {
     args.dest = dest;

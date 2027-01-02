@@ -12,7 +12,28 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { hasProjectFile } from "@jxsuite/schema/project-file/node";
 import { readFileSync } from "node:fs";
+import { isJsonObject } from "@jxsuite/schema/guards";
+import { parseJson } from "@jxsuite/schema/parse";
 import type { ProcessLike } from "./dev-command.ts";
+
+/** Whether the project's package.json names the server among its dependencies. */
+function listsServer(projectRoot: string): boolean {
+  try {
+    const manifest = parseJson(
+      readFileSync(join(projectRoot, "package.json"), "utf8"),
+      "package.json",
+    );
+    return (
+      isJsonObject(manifest) &&
+      [manifest.dependencies, manifest.devDependencies].some(
+        (listed) => isJsonObject(listed) && "@jxsuite/server" in listed,
+      )
+    );
+  } catch {
+    // No package.json, or one that does not read: the dependency has to be added.
+    return false;
+  }
+}
 
 /**
  * Why the project's server could not be found, and what to do about it.
@@ -24,13 +45,7 @@ export function missingServerMessage(projectRoot: string): string {
   if (!hasProjectFile(projectRoot)) {
     return `${missing}, and there is no project.jxn or project.json there. Run this in your project folder, or make a project with \`bun create @jxsuite <folder>\`.`;
   }
-  let manifest = "";
-  try {
-    manifest = readFileSync(join(projectRoot, "package.json"), "utf8");
-  } catch {
-    // No package.json: the dependency has to be added.
-  }
-  return manifest.includes('"@jxsuite/server"')
+  return listsServer(projectRoot)
     ? `${missing}. Run \`bun install\` there and retry.`
     : `${missing}. Add it to devDependencies (e.g. \`bun add -d @jxsuite/server\`) and retry.`;
 }

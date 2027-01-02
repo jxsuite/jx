@@ -76,7 +76,10 @@ export async function validateProjectFile(projectRoot: string): Promise<ProjectV
   const schemaPath = resolve(root, "project.schema.json");
 
   if (!existsSync(projectPath)) {
-    throw new Error(`No project.jxn or project.json in ${root}`);
+    throw new Error(
+      `No project.jxn or project.json in ${root}. Run the command in your project folder or give ` +
+        `it that folder's path.`,
+    );
   }
   if (!existsSync(schemaPath)) {
     throw new Error(

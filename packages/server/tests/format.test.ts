@@ -315,6 +315,16 @@ describe("an option neither command has", () => {
     expect(lines[0]).toBe("Unknown option: --chek");
   });
 
+  test("is not --help, which prints the usage and succeeds", async () => {
+    const { runConvert } = await import("../src/convert.ts");
+    for (const run of [runFormat, runConvert]) {
+      const lines: string[] = [];
+      expect(await run(["--help"], (line) => lines.push(line))).toBe(0);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toStartWith("Usage: jx ");
+    }
+  });
+
   test("stops convert, so a misspelled --dry-run converts nothing", async () => {
     const { runConvert } = await import("../src/convert.ts");
     const lines: string[] = [];

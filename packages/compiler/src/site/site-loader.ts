@@ -93,7 +93,10 @@ export function loadProjectConfig(projectRoot: string) {
   try {
     raw = parseProjectSource(readFileSync(configPath, "utf8"), configPath);
   } catch (error) {
-    throw new Error(`Invalid ${basename(configPath)}: ${errorMessage(error)}`, { cause: error });
+    throw new Error(
+      `Invalid ${basename(configPath)}: ${errorMessage(error)}\nFix that file and run the command again.`,
+      { cause: error },
+    );
   }
 
   // Deep merge with defaults. The `...raw` spread carries every author-declared key through
