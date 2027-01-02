@@ -846,7 +846,7 @@
                               },
                               "$props": {
                                 "label": "Download",
-                                "hint": "Download",
+                                "hint": "Save this file to your computer",
                                 "size": "sm",
                                 "icon": "download-simple"
                               },
@@ -876,7 +876,7 @@
                               },
                               "$props": {
                                 "label": "Upload",
-                                "hint": "Upload",
+                                "hint": "Replace this file with one from your computer",
                                 "size": "sm",
                                 "icon": "upload-simple"
                               },

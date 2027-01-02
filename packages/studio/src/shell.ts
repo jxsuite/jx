@@ -1172,7 +1172,7 @@ const FRAME_DOCK_IDS: readonly FrameDockId[] = ["left", "right"];
 export const PANE_ROOM = 320;
 
 /** The rail's column (`styles/shell-frame.json`). */
-const RAIL_WIDTH = 56;
+export const RAIL_WIDTH = 56;
 
 /** The window's width, or no limit where there is no window to measure. */
 function windowWidth(): number {

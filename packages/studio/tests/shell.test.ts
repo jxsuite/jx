@@ -3,6 +3,7 @@
  * and the project-level state hoisted out of `TabUi`.
  */
 import "./with-dom.js";
+import frameDoc from "../styles/shell-frame.json" with { type: "json" };
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { effect, effectScope } from "../src/reactivity";
 import {
@@ -21,6 +22,7 @@ import {
   setActivityTab,
   setBottomTab,
   setDockCollapsed,
+  RAIL_WIDTH,
   setDockSize,
   setLayoutSelection,
   shell,
@@ -393,6 +395,10 @@ describe("retired storage keys", () => {
 });
 
 describe("a window too narrow for both side docks", () => {
+  test("counts the rail at the width the frame gives it", () => {
+    expect(frameDoc.style["#app"]["grid-template-columns"]).toContain(`[rail] ${RAIL_WIDTH}px`);
+  });
+
   // The rail (56), the Navigator (240), the Inspector (280) and a 320px canvas need 896px.
   const resize = (width: number) => {
     shell.windowWidth = width;
