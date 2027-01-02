@@ -7,6 +7,7 @@ import { installMockPlatform, mountOverlayLayers, pressDialog, resetStudioState 
 import { beforeEach, describe, expect, test } from "bun:test";
 import { confirmFieldChange, renameFieldKey, respellKey } from "../src/content/field-data";
 import { planRepoint } from "../src/content/referrers";
+import { registerCollabPath, unregisterCollabPath } from "../src/collab/collab-state";
 import { commitRename } from "../src/files/files";
 import { initLayers } from "../src/ui/layers";
 import type { ProjectConfig } from "@jxsuite/schema/types";
@@ -228,6 +229,25 @@ describe("renaming an entry others point at", () => {
     await tick();
     expect(dialogText()).toBe("");
     expect(await read("content/posts/first.json")).toEqual({ author: "ada", title: "One" });
+  });
+
+  test("names a referrer it could not rewrite, and leaves a value that is no list", async () => {
+    platform = installMockPlatform(
+      {},
+      {
+        "content/authors/ada.json": "{}",
+        "content/posts/odd.json": JSON.stringify({ author: "ada", editors: 5 }),
+        "content/posts/shared.json": JSON.stringify({ author: "ada" }),
+      },
+    );
+    registerCollabPath("content/posts/shared.json");
+    await commitRename("content/authors/ada.json", "content/authors/lovelace.json");
+    await tick();
+    pressDialog("confirm");
+    await tick();
+    expect(await read("content/posts/odd.json")).toEqual({ author: "lovelace", editors: 5 });
+    expect(await read("content/posts/shared.json")).toEqual({ author: "ada" });
+    unregisterCollabPath("content/posts/shared.json");
   });
 
   test("offers nothing for an entry nobody names, or a move that keeps the name", async () => {

@@ -524,6 +524,37 @@ describe("the order of fields", () => {
     type: "object",
   });
 
+  test("a move past an end, and a rename of a field gone meanwhile, write nothing", async () => {
+    const answers: ((go: boolean) => void)[] = [];
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    };
+    const m = await mountBuilder(three(), { ctx });
+    // The button is disabled, so this is the event reaching the action all the same.
+    pointer(fieldPart(m, "a", "field-up"), "click");
+    await m.settle();
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    setAndFire(nestedPart(m, "b", "x", "field-name"), "ex");
+    await m.settle();
+    m.handle.update({
+      ctx,
+      key: "schema",
+      onChange: () => {},
+      schema: { format: "json-schema", type: "object" },
+      value: { properties: { b: { properties: {}, type: "object" } }, type: "object" },
+    });
+    for (const answer of answers) {
+      answer(true);
+    }
+    await m.settle();
+    expect(answers).toHaveLength(2);
+    expect(m.patches).toEqual([]);
+  });
+
   test("the arrows move a field and a sub-field, and stop at the ends", async () => {
     const m = await mountBuilder(three());
     pointer(part(fieldPart(m, "c", "field-up"), "control"), "click");
