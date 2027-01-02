@@ -12,7 +12,15 @@
     "& [part=\"band\"]": {
       "$description": "The pane's top band: the bar plus the standing statements that must be readable before the first keystroke. One element so the adapter can MEASURE what the stage has to clear — a banner's height is its wrapped text, which only layout knows.",
       "minWidth": "0",
-      "pointerEvents": "auto"
+      "pointerEvents": "auto",
+      "containerType": "inline-size",
+      "containerName": "pane-band"
+    },
+    "@container pane-band (max-width: 620px)": {
+      "$description": "A narrow pane: Download and Upload give up their words first, and keep their names.",
+      "& [part=\"download\"] > [part=\"control\"] [part=\"label\"], & [part=\"upload\"] > [part=\"control\"] [part=\"label\"]": {
+        "display": "none"
+      }
     },
     "& [part=\"bar\"]": {
       "display": "flex",
@@ -39,7 +47,9 @@
       "display": "flex",
       "alignItems": "center",
       "gap": "var(--jx-space-2)",
-      "minWidth": "0"
+      "minWidth": "0",
+      "overflow": "clip",
+      "overflowClipMargin": "3px"
     },
     "& [part=\"axis-label\"]": {
       "$description": "The label is the point: five unlabelled controls on a 28px band is what this replaces, and the name is what stops the band re-accreting into an anonymous strip of chips.",
@@ -835,6 +845,8 @@
                                 "part": "download"
                               },
                               "$props": {
+                                "label": "Download",
+                                "hint": "Download",
                                 "size": "sm",
                                 "icon": "download-simple"
                               },
@@ -863,6 +875,8 @@
                                 "part": "upload"
                               },
                               "$props": {
+                                "label": "Upload",
+                                "hint": "Upload",
                                 "size": "sm",
                                 "icon": "upload-simple"
                               },
