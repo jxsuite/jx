@@ -42,7 +42,7 @@ Double-click a cell to edit it. Columns are typed, so each kind gets the right c
 - List cells hold chips: :kbd[Enter] or a comma adds one, :kbd[Backspace] removes the last, and each chip has its own remove button. To put a comma inside one item, type it in double quotes. Copied as text, a list is one line with commas, and an item that has a comma of its own is in double quotes; paste it back the same way.
 - Image cells open the media picker, and relationship cells (a field that points at another collection) open a picker of that collection's entries, with a box beneath it for an id that isn't in the list.
 
-Edited cells are highlighted, and nothing touches your files yet. Everything waits for **Save**. Undo and redo (:kbd[⌘Z] / :kbd[Ctrl+Z]) work on grid edits like anywhere else.
+Edited cells are highlighted, and nothing touches your files yet. Everything waits for **Save**. Undo and redo (:kbd[⌘Z] / :kbd[Ctrl+Z]) work on grid edits like anywhere else. Undo takes back cell edits first, then changes made to the document outside the table, such as an entry added in the **Data** panel.
 
 ## Work in ranges
 

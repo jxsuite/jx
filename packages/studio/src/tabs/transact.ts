@@ -866,12 +866,17 @@ const _historyDelegates = new WeakMap<Tab, HistoryDelegate>();
 
 /* A grid's pending cells are their own history, apart from the document's, which a collaboration
    session claims for the same tab (a CSV file). It answers only while the grid says its rows are
-   what is on screen. Keyed by the raw tab, because the grid registers what `openTab` returned and
-   the toolbar and keyboard ask with the reactive `activeTab`. */
+   what is on screen, and it answers first: undo and redo step the cells, then the document's own
+   history once the cells have no step to take. A grid locked for a save keeps the turn although it
+   has no step, or undo would skip the cells being written and take back an older document step.
+   Keyed by the raw tab, because the grid registers what `openTab` returned and the toolbar and
+   keyboard ask with the reactive `activeTab`. */
 const _gridDelegates = new WeakMap<Tab, GridHistoryDelegate>();
 
 export interface GridHistoryDelegate extends HistoryDelegate {
   shown: () => boolean;
+  /** True while a save holds the cells: neither history moves until it ends. */
+  locked: () => boolean;
 }
 
 export function setGridHistoryDelegate(tab: Tab, delegate: GridHistoryDelegate | null) {
@@ -882,9 +887,15 @@ export function setGridHistoryDelegate(tab: Tab, delegate: GridHistoryDelegate |
   }
 }
 
-function delegateOf(tab: Tab): HistoryDelegate | undefined {
+function shownGrid(tab: Tab): GridHistoryDelegate | undefined {
   const grid = _gridDelegates.get(toRaw(tab));
-  return grid?.shown() ? grid : _historyDelegates.get(tab);
+  return grid?.shown() ? grid : undefined;
+}
+
+/** Whose turn the next step is; undefined means the tab's own snapshot history. */
+function steppingDelegate(tab: Tab, can: "canUndo" | "canRedo"): HistoryDelegate | undefined {
+  const grid = shownGrid(tab);
+  return grid && (grid.locked() || grid[can](tab)) ? grid : _historyDelegates.get(tab);
 }
 
 export function setHistoryDelegate(tab: Tab, delegate: HistoryDelegate | null) {
@@ -895,18 +906,19 @@ export function setHistoryDelegate(tab: Tab, delegate: HistoryDelegate | null) {
   }
 }
 
+/** The delegate asked first: a shown grid's, even when the next step would be the document's. */
 export function getHistoryDelegate(tab: Tab): HistoryDelegate | null {
-  return delegateOf(tab) ?? null;
+  return shownGrid(tab) ?? _historyDelegates.get(tab) ?? null;
 }
 
 export function canUndo(tab: Tab): boolean {
-  const delegate = delegateOf(tab);
+  const delegate = steppingDelegate(tab, "canUndo");
   // An open segment is a step that has not been pushed yet; undo closes it and then takes it back.
   return delegate ? delegate.canUndo(tab) : tab.history.index > 0 || _segments.has(tab);
 }
 
 export function canRedo(tab: Tab): boolean {
-  const delegate = delegateOf(tab);
+  const delegate = steppingDelegate(tab, "canRedo");
   /* An open segment has already changed the document past the redo stack, and closing it truncates
      that stack, so there is nothing to redo while one is open. */
   return delegate
@@ -942,7 +954,7 @@ function assertHistoryConsistency(tab: Tab, index: number) {
 
 /** @param {Tab} tab */
 export function undo(tab: Tab) {
-  undoWith(tab, delegateOf(tab));
+  undoWith(tab, steppingDelegate(tab, "canUndo"));
 }
 
 /** Undo in the document's history even while a grid is shown: what Restore takes back. */
@@ -1007,7 +1019,7 @@ function undoWith(tab: Tab, delegate: HistoryDelegate | undefined) {
 export function redo(tab: Tab) {
   // Same as {@link undo}: an open segment is history the redo stack is about to be measured against.
   closeForeignSegment(tab, null);
-  const delegate = delegateOf(tab);
+  const delegate = steppingDelegate(tab, "canRedo");
   if (delegate) {
     delegate.redo(tab);
     return;
