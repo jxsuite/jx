@@ -10,6 +10,7 @@
     "$description": "What the twenty `.file-tree*`, `.files-toolbar`, `.project-header` and `.project-name` rules in `styles/panels.css` said, keyed on `part` and re-pointed at the studio token layer. Three names could not come with the declarations. The five `var(--spectrum-font-size-50 | -75, …)` reads are the kit's `--jx-text-sm` and `--jx-text-md`, which are the same 11px and 12px — a `--spectrum-*` name is declared by `<sp-theme>` and by nothing else in this package, so a document that reads one is a document whose type size changes when a component it does not use is removed. The `.selected`, `.dragging`, `.drag-over` and `.drag-over-root` classes are `data-` attributes on a part, because a part is the handle now and because a state a handler adds and forgets to take off is exactly the defect a cancelled drag used to leave on screen. MOST OF THE ROW'S OWN RULES ARE GONE, and that is the point of the element rather than an omission: `jx-tree-item` declares the flex line, the one-control-height box the window reserves scroll by, the indent (`--jx-tree-indent` times one less than `level` — exactly the `8 + depth * 16` this file composed per row), the hover and focus states, the selected wash and the faded dragged row. What is left here is what is TRUE OF THIS TREE and not of trees in general: it owns its own scrollbar, a click on a row opens it, and the row a drag is over wears the drop mark this file draws.",
     "display": "flex",
     "flexDirection": "column",
+    "flex": "1 0 auto",
     "height": "100%",
     "minHeight": "0",
     "overflow": "hidden",
@@ -70,6 +71,12 @@
       "minHeight": "0",
       "overflowY": "auto",
       "color": "var(--fg)"
+    },
+    "& [part=\"tree\"]::after": {
+      "$description": "A row of room under the last one, so a tree long enough to fill the dock still has empty space that names the project root.",
+      "content": "\"\"",
+      "display": "block",
+      "height": "24px"
     },
     "& [part=\"tree\"][data-drop=\"true\"]": {
       "background": "var(--hover-bg)"

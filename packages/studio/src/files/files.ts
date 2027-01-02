@@ -1419,6 +1419,11 @@ function adoptFileRow(element: HTMLElement, path: string, type: string): void {
           ? { targetDir: path, type: "file-tree-target" }
           : { type: "file-tree-refused" };
       },
+      /* The source row is under the pointer before anything moves, and it says so at once, or the
+         background lights for a frame behind it. */
+      onDragStart({ source }) {
+        setRowUnderDrag(path, acceptsDrop(source, path, type));
+      },
       onDrag({ source }) {
         setRowUnderDrag(path, acceptsDrop(source, path, type));
       },

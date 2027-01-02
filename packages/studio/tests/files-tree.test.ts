@@ -2244,6 +2244,12 @@ describe("the drag island", () => {
     await flush();
     expect(treeEl().dataset.drop).toBe("true");
 
+    // The source row is under the pointer first, and keeps the background dark while it is.
+    rowTarget("assets").onDragStart(from("assets"));
+    await flush();
+    expect(treeEl().dataset.drop).toBeUndefined();
+    rowTarget("assets").onDragLeave();
+
     // The browser fires `dragleave` on every step between two rows of an in-app drag as well.
     dragEvent(rowFor("assets"), "dragleave", []);
     dragEvent(treeEl(), "dragleave", []);

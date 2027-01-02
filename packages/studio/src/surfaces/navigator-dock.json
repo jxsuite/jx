@@ -47,7 +47,7 @@
       "$description": "The Files tree is a drop target, and \"the empty space below the tree\" is the project root. The panel fills the dock so that space belongs to the tree, however few rows it has.",
       "minHeight": "100%"
     },
-    "& [data-panel=\"files\"] > [part=\"content\"], & [data-panel=\"files\"] > [part=\"content\"] > [part=\"files\"]": {
+    "& [data-panel=\"files\"] > [part=\"content\"]": {
       "display": "flex",
       "flexDirection": "column",
       "flex": "1 0 auto"
