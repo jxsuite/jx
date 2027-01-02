@@ -27,6 +27,7 @@ import { applyHoldFilter, holdSwitch, includingHeld } from "../../content/hold-s
 import type { HoldBearer } from "../../content/hold-state";
 import { getGridController } from "../grid-controller";
 import { markLocalMutation, markLocalWrite } from "../../files/fs-events";
+import { isCollabPath } from "../../collab/collab-state";
 import {
   defaultContentFormat,
   documentExtensions,
@@ -180,7 +181,7 @@ async function saveRespelled(
 /**
  * Change the fields of one entry file from outside a grid: a field renamed across a collection, a
  * reference that follows a renamed entry. Refuses an entry open with unsaved changes, and reloads a
- * clean open tab.
+ * clean open tab. Refuses one that is being co-edited.
  */
 export async function rewriteEntryFields(
   path: string,
@@ -190,6 +191,10 @@ export async function rewriteEntryFields(
   const openTab = openTabFor(path);
   if (openTab?.doc.dirty) {
     throw new Error("Open in a tab with unsaved changes");
+  }
+  // The shared document would write its own copy back over the file.
+  if (isCollabPath(path)) {
+    throw new Error("Open with collaborators");
   }
   await loadFormats().catch(() => {});
   const entry = await readEntryRecord(path, await getPlatform().readFile(path));

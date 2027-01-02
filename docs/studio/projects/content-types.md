@@ -71,7 +71,7 @@ The **up** and **down** arrows on a field's row move it, by mouse or keyboard. T
 
 An entry keeps each value under the field's name, so Studio checks your entries before a rename or a delete:
 
-- **Renaming** a field that entries hold a value for asks first, and says how many. **Rename and move values** rewrites those files to the new name. **Rename only** leaves them, and their values stop showing. An entry open with unsaved changes, or one that already has a value under the new name, is left alone and named in the message.
+- **Renaming** a field that entries hold a value for asks first, and says how many. **Rename and move values** rewrites those files to the new name. **Rename only** leaves them, and their values stop showing. An entry open with unsaved changes or being edited with others, or one that already has a value under the new name, is left alone and named in the message.
 - **Deleting** such a field asks first. The values stay in the files.
 - An entry file that cannot be read is not counted, and Studio says which.
 - A collection kept in one file, such as a CSV, is not rewritten: rename its column there too.
