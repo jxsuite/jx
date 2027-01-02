@@ -38,6 +38,7 @@ import {
   KEYED_LIST_HELPER,
   KEYED_LIST_IMPORTS,
   keyedListDirectiveSource,
+  isComponentFullyStatic,
   keyPath,
   LIST_LITERAL_HELPER,
   LIST_ITEMS_HELPER,
@@ -716,6 +717,12 @@ function emitElementModuleText(
      bridged keys are those that can also be a property of the element. */
   const propKeys = Object.keys(defs).filter((key) => !isPrivateStateKey(key));
   const bridgedKeys = propKeys.filter((key) => !ELEMENT_MEMBERS.has(key));
+  /* A fully static definition is also loaded where another instance of it is drawn client-side, and
+     the instances the build finished carry no props to draw them again from. */
+  const mayBeFinished = isComponentFullyStatic(doc);
+  /* A later property write draws such an instance from scratch, except under a `<slot>`: the
+     finished markup has no brackets to recover the given children from, so it stays. */
+  const mayRedraw = mayBeFinished && bridgedKeys.length > 0 && !definitionHasSlot(doc.children);
   /* An inherited project formula is in the scope and not in the element's interface (spec.md
      §13.4): it is bridged only on an instance that was given a prop of that name. */
   const inheritedKeys = bridgedKeys.filter((key) => inherited.includes(key));
@@ -776,6 +783,7 @@ function emitElementModuleText(
     // Held a handle to.
     "  #effects = [];",
     "  #rendered = false;",
+    ...(mayBeFinished ? ["  #finished = false;"] : []),
     /* The part lit's `render()` returns, kept by a module with a keyed list so the element can
        tell lit when its host leaves and returns: standalone `render()` never disconnects an
        `AsyncDirective` on its own, and the list's effect would keep a removed element subscribed
@@ -1142,6 +1150,13 @@ function emitElementModuleText(
     "    }",
   );
 
+  /* Read before the property bridge installs its accessors, which would count as supplied. */
+  if (mayBeFinished) {
+    const supplied =
+      bridgedKeys.length > 0 ? ` && !__jxBridged.some((k) => ${PROP_SUPPLY_HELPER}(this, k))` : "";
+    lines.push(`    if (_first) this.#finished = this.hasAttribute('data-jx-static')${supplied};`);
+  }
+
   if (bridgedKeys.length > 0) {
     lines.push(
       /*
@@ -1179,11 +1194,19 @@ function emitElementModuleText(
       "        Object.defineProperty(this, _k, {",
       "          configurable: true,",
       "          get: () => this.state[_k],",
-      "          set: (v) => { if (_set) _set.call(this, v); this.state[_k] = v; },",
+      mayRedraw
+        ? "          set: (v) => { if (_set) _set.call(this, v); this.state[_k] = v; if (this.#finished) this.#redraw(); },"
+        : "          set: (v) => { if (_set) _set.call(this, v); this.state[_k] = v; },",
       "        });",
       "      }",
       "    }",
     );
+  }
+
+  /* Before anything writes from state: a finished instance keeps what the build resolved against
+     its own props, its host attributes and custom properties included. */
+  if (mayBeFinished) {
+    lines.push("    if (this.#finished) return;");
   }
 
   if (waitsForClasses) {
@@ -1362,6 +1385,19 @@ function emitElementModuleText(
     "    }",
     "  }",
     "",
+    /* A write reaches an instance whose markup was kept: from here it draws like any other. What
+       the build knew about its other props is not in the element to recover. */
+    ...(mayRedraw
+      ? [
+          "  #redraw() {",
+          "    this.#finished = false;",
+          "    this.removeAttribute('data-jx-static');",
+          "    this.#rendered = false;",
+          "    if (this.isConnected) this.connectedCallback();",
+          "  }",
+          "",
+        ]
+      : []),
     // DisconnectedCallback
     "  disconnectedCallback() {",
     ...(lists.keyed ? ["    this.#part?.setConnected(false);"] : []),

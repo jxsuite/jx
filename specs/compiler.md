@@ -298,6 +298,8 @@ The `props.*` attribute form is how a JSON-authored instance and an island-rende
 
 **Reconnection.** `connectedCallback` runs again each time an instance is put back in a document: moved to another parent, or removed and inserted. The effects are started again, so the instance draws the state it left with and fetches again; what happens once per instance is not repeated: the read of its observed attributes, the property merge and its accessors, and `onMount` (§4.1). The container (the element, or its shadow root) is cleared of its prerender on the first connection only, and slotted children are captured and distributed on the first connection only (`spec.md` §8.5). Clearing a second time removed the tree lit had drawn while the part lit keeps for it on the container stayed, so the next render updated detached nodes and the element was left empty; a second capture would have taken the component's own render for slot content.
 
+**An instance the build finished stays as written.** A fully static definition's module is still loaded on a page where another instance of it is drawn client-side (a `$switch` case, §8.1), and it upgrades the static instances too. Those carry no `data-jx-props`, so there is nothing to draw them again from: an instance that connects with `data-jx-static`, and was handed no property, keeps its prerendered children, attributes and custom properties. A later property write draws it from state as any other instance, dropping the stamp, and the other props it was built with fall back to their defaults. A definition with a `<slot>` keeps its markup through a write as well, since the finished markup holds no record of which children were given.
+
 ### 4.5 Nested CSS
 
 ```json
