@@ -75,9 +75,19 @@ The encoder is part of the compiler, so there is no image library to install and
 3. **Rewrites the markup.** With one configured format, the `<img>` gets a `srcset` of those variants plus a `sizes` (below). With two or more, it is wrapped in a `<picture>`:
 
 ```html
-<picture>
-  <source type="image/avif" srcset="/images/_optimized/hero-640-a1b2.avif 640w, …" sizes="…" />
-  <source type="image/jpeg" srcset="/images/_optimized/hero-640-a1b2.jpeg 640w, …" sizes="…" />
+<picture style="display: contents">
+  <source
+    type="image/avif"
+    srcset="/images/_optimized/hero-640-a1b2.avif 640w, …"
+    sizes="…"
+    hidden
+  />
+  <source
+    type="image/jpeg"
+    srcset="/images/_optimized/hero-640-a1b2.jpeg 640w, …"
+    sizes="…"
+    hidden
+  />
   <img
     src="/images/_optimized/hero-1200-a1b2.jpeg"
     alt="Hero"
@@ -90,7 +100,7 @@ The encoder is part of the compiler, so there is no image library to install and
 
 The `<img>` carries no `srcset`, which is what makes it a real fallback. A bare `srcset` says nothing about format, so a browser that can't decode AVIF picks an AVIF candidate anyway and shows nothing; `<source type>` is the only markup that lets it decline. Set `"picture": false` if you'd rather have the flat `<img>` and accept that.
 
-The image's own `style`, `className` and `id` stay on the `<img>`; the `<picture>` around it has none. That holds inside a component's slot too. The `<img>` is no longer a direct child of the element you wrote it in, so style it from an ancestor with `& img` rather than `& > img`.
+The image's own `style`, `className` and `id` stay on the `<img>`. The `<picture>` around it is written with `style="display: contents"`, so it draws no box: a grid or flex layout places the image itself, as it does in Studio's canvas. Each `<source>` carries `hidden` so it takes no grid cell either. That holds inside a component's slot too. The `<img>` is no longer a direct child of the element you wrote it in, so style it from an ancestor with `& img` rather than `& > img`.
 
 Its `src` is the largest variant in a universally decodable format (`jpeg` or `png`) when your `formats` include one, and the original file otherwise. `src` is only ever reached by a client that understood neither `srcset` nor any `<source type>`, so it has to stay decodable; but the original is the _unresized_ source, and a resized variant of the same format is strictly better. With `formats: ["avif"]` alone there is nothing safe to point at, so the original stays: a smaller image nobody can decode is not an improvement.
 

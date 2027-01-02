@@ -119,7 +119,7 @@ describe("a store that serves its own files", () => {
 
     const html = read("index.html");
     const recipe = variantRecipe("avif", 65);
-    expect(html).toContain("<picture>");
+    expect(html).toContain('<picture style="display: contents">');
     expect(html).toMatch(
       new RegExp(
         `https://media\\.example/site/_jx/variants/[0-9a-f]+-800x600/deck%20%281%29-320-${recipe}\\.avif 320w`,

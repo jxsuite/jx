@@ -542,7 +542,7 @@ describe("image-transform", () => {
 
       await transformImageNodes(doc, defaultConfig, TMP, cache);
 
-      expect(doc.innerHTML).toContain("<picture>");
+      expect(doc.innerHTML).toContain('<picture style="display: contents">');
       expect(doc.innerHTML).toContain('<source type="image/avif"');
       expect(doc.innerHTML).toContain('<source type="image/webp"');
       expect(doc.innerHTML).toContain('loading="lazy"');
@@ -1488,7 +1488,7 @@ describe("image-transform — images a module renders later", () => {
     const doc: any = { innerHTML: html, tagName: "div" };
     await transformImageNodes(doc, defaultConfig, TMP, { entries: {}, version: 1 });
     // The first keeps its own sources and gains only the loading attributes; the second is wrapped.
-    expect(doc.innerHTML.split("<picture>").length - 1).toBe(2);
+    expect(doc.innerHTML.split("<picture").length - 1).toBe(2);
     expect(doc.innerHTML).toContain(
       '<source type="image/avif" srcset="/a.avif 640w"><img src="/images/hero.png" decoding="async" loading="lazy"></picture>',
     );
