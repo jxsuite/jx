@@ -2502,7 +2502,7 @@ describe("compileClient: a lit template writes one style attribute", () => {
     expect(content.match(/ style="--jx-s[^"]*; margin-(top|left): /g)).toHaveLength(2);
   });
 
-  test("a bound author style keeps the variables when it resolves to nothing", () => {
+  test("a bound author style shares the attribute with the variables", () => {
     const row = (style: string | { $ref: string }) => ({
       attributes: { style },
       style: { color: "${$map.item}" },
@@ -2521,8 +2521,11 @@ describe("compileClient: a lit template writes one style attribute", () => {
         },
         { title: "T" },
       );
-      // Lit drops a whole attribute for `nothing`, so the author's part falls back to "".
-      expect(files[0]!.content).toMatch(/ style="--jx-s[^\n]*\?\? ""/);
+      // One attribute, and the author's part is not routed through the helper that can remove it.
+      const { content } = files[0]!;
+      expect(content.match(/ style="/g)).toHaveLength(1);
+      expect(content).toMatch(/ style="--jx-s[^\n]*\}; \$\{__jxRow\(/);
+      expect(content).not.toContain("__jxAttrText('style'");
     }
   });
 });

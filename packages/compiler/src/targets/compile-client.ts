@@ -1066,11 +1066,10 @@ function emitLitElement(def: JxMutableNode, tag: string, preformatted: boolean):
         continue;
       }
       if (variables.length > 0 && k.toLowerCase() === "style") {
+        /* Never through the attribute helper: its `nothing` would take the variables off with the
+           author's part. Lit renders `null` and `undefined` as "" inside a shared attribute. */
         if (isRefObject(v)) {
-          // `?? ""`: lit drops the whole attribute for `nothing`, and the variables with it.
-          authorStyle = `\${${mapRefToClientExpr(v.$ref)} ?? ""}`;
-        } else if (isString(v) && isSingleExpression(v)) {
-          authorStyle = `\${(${mapRefsToLit(v).slice(2, -1)}) ?? ""}`;
+          authorStyle = `\${${mapRefToClientExpr(v.$ref)}}`;
         } else if (isString(v)) {
           authorStyle = isTemplateString(v) ? mapRefsToLit(v) : escapeHtml(v);
         }
