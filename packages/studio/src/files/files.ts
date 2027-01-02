@@ -2771,7 +2771,8 @@ export function reloadCleanTab(path: string): void {
  * left. Unlike {@link reloadCleanTab} this hears about edited tabs too.
  */
 export async function noteFileRemoved(path: string): Promise<void> {
-  if (isCollabPath(path)) {
+  // A rename or a delete of this window's own takes the file away: its tab is re-keyed or closed.
+  if (isCollabPath(path) || isLeaving(path)) {
     return;
   }
   imageFileChanged(path);

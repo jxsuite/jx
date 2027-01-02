@@ -12,6 +12,7 @@ void mock.module("../src/services/notify.js", () =>
 const { noteFileRemoved, reloadCleanTab, reloadFileInTab } = await import("../src/files/files");
 const { closeTabOfRemovedFile, fileIsGone } = await import("../src/files/deleted-tabs");
 const { noteBufferRead, noteDiskHash } = await import("../src/project-state/buffer");
+const { whileLeaving } = await import("../src/files/based-writes");
 
 function open(documentPath: string) {
   return openTab({ document: { children: [], tagName: "div" }, documentPath, id: documentPath });
@@ -88,6 +89,14 @@ describe("a tab whose file another writer took away", () => {
       unregisterCollabPath("pages/shared.json");
     }
     expect(workspace.tabs.has("pages/shared.json")).toBe(true);
+    expect(statusMessages).toEqual([]);
+  });
+
+  test("leaves the tab of a file this window is renaming or deleting", async () => {
+    installMockPlatform({}, {});
+    open("pages/leaving.json");
+    await whileLeaving("pages", () => noteFileRemoved("pages/leaving.json"));
+    expect(workspace.tabs.has("pages/leaving.json")).toBe(true);
     expect(statusMessages).toEqual([]);
   });
 
