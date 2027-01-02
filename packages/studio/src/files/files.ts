@@ -2346,14 +2346,15 @@ export async function settleRename(from: string, to: string, report: RenameResul
  * @returns What the refactor pass rewrote.
  */
 export async function commitRename(from: string, to: string): Promise<RenameResult> {
+  // Read before the move: afterwards nothing answers to the old name.
+  const repoint = await planEntryRepoint(from);
   if (storeFileRef(from) !== null) {
     const moved = await moveStoreFile(from, to);
     rekeyTabs(from, to);
     await settleRename(from, to, moved);
+    void repoint?.(to);
     return moved;
   }
-  // Read before the move: afterwards nothing answers to the old name.
-  const repoint = await planEntryRepoint(from);
   markLocalMutation(from, to);
   let report: RenameResult;
   try {
@@ -2387,8 +2388,14 @@ async function planEntryRepoint(from: string): Promise<((to: string) => Promise<
     // Dynamic: the reference reader imports the grid modules, which import this one.
     const { planRepoint } = await import("../content/referrers");
     return await planRepoint(from);
-  } catch {
-    return null; // Unreadable collections must not stop a rename.
+  } catch (error) {
+    // Unreadable collections must not stop a rename, but the person should know nothing was offered.
+    notify.warn("Could not check which entries name this one.", {
+      detail: errorMessage(error),
+      path: from,
+      source: "Files",
+    });
+    return null;
   }
 }
 

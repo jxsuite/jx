@@ -5,7 +5,7 @@
 
 import { installMockPlatform, mountOverlayLayers, pressDialog, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
-import { confirmFieldChange, renameFieldKey } from "../src/content/field-data";
+import { confirmFieldChange, renameFieldKey, respellKey } from "../src/content/field-data";
 import { planRepoint } from "../src/content/referrers";
 import { commitRename } from "../src/files/files";
 import { initLayers } from "../src/ui/layers";
@@ -140,6 +140,21 @@ describe("renaming a field", () => {
     expect(await read("content/posts/b.json")).toEqual({ meta: [{ by: "ada", writer: "bo" }] });
   });
 
+  test("renames a Markdown key where it stands, comments and all", () => {
+    const text =
+      '---\ntitle: "One" # shown first\n# about the date\ndate: 2027-01-02\n---\n\ntitle: body\n';
+    expect(respellKey(text, "title", "heading")).toBe(
+      '---\nheading: "One" # shown first\n# about the date\ndate: 2027-01-02\n---\n\ntitle: body\n',
+    );
+    expect(respellKey("no frontmatter", "title", "heading")).toBe("no frontmatter");
+  });
+
+  test("says which files it could not read", async () => {
+    platform = installMockPlatform({}, { "content/posts/bad.json": "{" });
+    expect(await confirmFieldChange("posts", ["title"], "heading")).toBe(true);
+    expect(dialogText()).toBe("");
+  });
+
   test("never writes over a value the new name already holds", () => {
     expect(() => renameFieldKey({ a: "1", b: "2" }, ["a"], "b")).toThrow("already has a value");
     expect(renameFieldKey({ a: "1", b: "" }, ["a"], "b")).toEqual({ b: "1" });
@@ -189,6 +204,30 @@ describe("renaming an entry others point at", () => {
     const fourth = await read("content/posts/fourth.json");
     expect(fourth).toEqual({ editors: ["lovelace", "bo"], meta: "none" });
     expect(await platform.platform.readFile("content/prices.csv")).toContain('Loaf,"ada"');
+  });
+
+  test("does not offer to rewrite a reference that holds the idField value", async () => {
+    const authors = { ...CONFIG.content.authors, idField: "slug" };
+    /* SAFETY: a partial project, as above. */
+    resetStudioState({
+      projectConfig: { content: { ...CONFIG.content, authors } } as ProjectConfig,
+    });
+    platform = installMockPlatform(
+      {},
+      {
+        "content/authors/ada.json": JSON.stringify({ slug: "countess" }),
+        "content/posts/a.json": JSON.stringify({ author: "countess" }),
+      },
+    );
+    expect(await planRepoint("content/authors/ada.json")).toBeNull();
+  });
+
+  test("leaves the references when another entry still has the old name", async () => {
+    platform = installMockPlatform({}, { ...FILES, "content/authors/fr/ada.json": "{}" });
+    await commitRename("content/authors/ada.json", "content/authors/lovelace.json");
+    await tick();
+    expect(dialogText()).toBe("");
+    expect(await read("content/posts/first.json")).toEqual({ author: "ada", title: "One" });
   });
 
   test("offers nothing for an entry nobody names, or a move that keeps the name", async () => {

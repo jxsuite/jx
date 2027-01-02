@@ -73,6 +73,7 @@ An entry keeps each value under the field's name, so Studio checks your entries 
 
 - **Renaming** a field that entries hold a value for asks first, and says how many. **Rename and move values** rewrites those files to the new name. **Rename only** leaves them, and their values stop showing. An entry open with unsaved changes, or one that already has a value under the new name, is left alone and named in the message.
 - **Deleting** such a field asks first. The values stay in the files.
+- An entry file that cannot be read is not counted, and Studio says which.
 - A collection kept in one file, such as a CSV, is not rewritten: rename its column there too.
 
 Pages and templates that show a field by its old name are not changed.
@@ -122,7 +123,7 @@ Both are the same form: your schema, drawn as one control per field, the title f
 - **A reference field is a picker**, listing the entries of the collection it targets, so pointing a post at its author is a choice from a list, not an id you have to remember.
 - **A required field the file does not have** is marked "Required — this entry does not have one." A required field that is present but empty is not an error: you have not done anything wrong by not having typed it yet.
 - **A value that is not right says why** under its field: a link needs a full web address, an email field an email address, and an object typed as JSON has to be valid JSON. Text that is not valid JSON stays in the field, marked as not saved, until you fix it.
-- **Deleting or renaming an entry that others point at warns you first**, naming the entries whose reference fields hold its id. After a rename, Studio offers to **Update references**, which rewrites those fields. A record in a one-file collection, or an entry open with unsaved changes, is left for you and named.
+- **Deleting or renaming an entry that others point at warns you first**, naming the entries whose reference fields hold its id. After a rename, Studio offers to **Update references**, which rewrites those fields. A record in a one-file collection, or an entry open with unsaved changes, is left for you and named. Nothing is offered while another entry in that collection, such as a translation, still has the old name.
 - **Edits are ordinary document edits.** :kbd[⌘S] saves, :kbd[⌘Z] takes one back, and a collaborator sees the change as they would any other.
 - **Saving changes only what you edited.** Every frontmatter field you did not touch is written back exactly as it was in the file: its quotes (`"717-669-8739"`), a value wrapped over several lines, a `|` block, comments. The body keeps its own emphasis and list markers (`_emphasis_` stays `_emphasis_`), so a one-word edit is a one-line change in your version history.
 

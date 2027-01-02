@@ -500,6 +500,20 @@ describe("editing a field", () => {
 // ─── Order, and fields that entries hold values for ──────────────────────────
 
 describe("the order of fields", () => {
+  test("a field is left as it was when the entries cannot be checked", async () => {
+    const ctx: SchemaFormContext = {
+      ...inertCtx,
+      confirmFieldChange: async () => {
+        throw new Error("no disk");
+      },
+    };
+    const m = await mountBuilder({ properties: { a: { type: "string" } } }, { ctx });
+    setAndFire(fieldPart(m, "a", "field-name"), "title");
+    await m.settle();
+    expect(m.patches).toEqual([]);
+    expect(shows(fieldPart(m, "a", "field-name"))).toBe("a");
+  });
+
   const three = () => ({
     properties: {
       a: { type: "string" },

@@ -73,6 +73,16 @@ export function renameFieldKey(fields: EntryFields, path: string[], to: string):
   return next;
 }
 
+/** A frontmatter block's top-level key `from` spelled `to`, the rest of the text as it was. */
+export function respellKey(text: string, from: string, to: string): string {
+  const block = /^---\r?\n[\s\S]*?\r?\n---/.exec(text)?.[0];
+  if (!block) {
+    return text;
+  }
+  const key = new RegExp(`^(["']?)${RegExp.escape(from)}\\1(?=[ \\t]*:)`, "m");
+  return block.replace(key, `$1${to}$1`) + text.slice(block.length);
+}
+
 /** "1 entry holds" / "3 entries hold". */
 function held(count: number): string {
   return count === 1 ? "1 entry holds" : `${count} entries hold`;
@@ -83,7 +93,12 @@ async function moveValues(paths: string[], path: string[], to: string): Promise<
   const failed: string[] = [];
   for (const entry of paths) {
     try {
-      await rewriteEntryFields(entry, (fields) => renameFieldKey(fields, path, to));
+      const [from = "", ...rest] = path;
+      await rewriteEntryFields(
+        entry,
+        (fields) => renameFieldKey(fields, path, to),
+        rest.length === 0 ? (text) => respellKey(text, from, to) : undefined,
+      );
     } catch (error) {
       failed.push(`${entry}: ${errorMessage(error)}`);
     }
@@ -110,8 +125,15 @@ export async function confirmFieldChange(
   path: string[],
   to: string | null,
 ): Promise<boolean> {
-  const entries = await readCollectionEntries(collection);
+  const unread: string[] = [];
+  const entries = await readCollectionEntries(collection, (file) => unread.push(file));
   const holders = entries.filter((entry) => holdsField(entry.fields, path));
+  if (unread.length > 0) {
+    notify.warn(`${unread.length} entry files could not be read, so they are not counted.`, {
+      detail: unread.join("\n"),
+      source: "Content",
+    });
+  }
   if (holders.length === 0) {
     return true;
   }

@@ -22,6 +22,7 @@
 
 import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { errorMessage } from "@jxsuite/schema/parse";
+import { notify } from "../services/notify";
 import { referenceTarget, registerFormControl } from "./schema-form";
 import {
   BLANK_FIELD,
@@ -405,13 +406,22 @@ function mountSchemaBuilder(
       change();
       return;
     }
-    void ask(path, to).then((go) => {
-      if (go) {
-        change();
-      } else {
+    void ask(path, to).then(
+      (go) => {
+        if (go) {
+          change();
+        } else {
+          refuse();
+        }
+      },
+      (error) => {
         refuse();
-      }
-    });
+        notify.error("Could not check the entries, so the field was left as it was.", {
+          detail: errorMessage(error),
+          source: "Content",
+        });
+      },
+    );
   };
 
   /** Swap a property with its neighbour, keeping the rest of the order. */

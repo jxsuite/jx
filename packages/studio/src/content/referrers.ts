@@ -89,6 +89,7 @@ export interface Referrer {
 /** The other entries whose reference fields name the entry at `path`, and the collection it is in. */
 export async function findReferrers(
   path: string,
+  { fileNameOnly = false } = {},
 ): Promise<{ target: string; referrers: Referrer[] }> {
   const none = { referrers: [], target: "" };
   const target = collectionKeyOfPath(path);
@@ -102,10 +103,9 @@ export async function findReferrers(
     return none;
   }
   // The build's id is the `idField` value when there is one; the picker writes the file's name.
-  const ids = new Set([
-    entryStem(path),
-    await heldId(target, path, collectionInfo(target)?.def.idField),
-  ]);
+  // A rename changes the file's name and not an `idField` value, so it asks for the name alone.
+  const idField = fileNameOnly ? undefined : collectionInfo(target)?.def.idField;
+  const ids = new Set([entryStem(path), await heldId(target, path, idField)]);
   ids.delete("");
   const referrers: Referrer[] = [];
   for (const { fields, name } of sources) {
@@ -151,7 +151,10 @@ function repoint(
       return value;
     }
     // SAFETY: each item is the old one or a copy holding a string where a string was.
-    return items.map((item) => repoint(each, item, target, from, to)) as EntryFields[string];
+    const next = items.map((item) => repoint(each, item, target, from, to));
+    // A list that names nothing renamed keeps its own spelling.
+    // SAFETY: each item is the old one or a copy holding a string where a string was.
+    return next.every((item, at) => item === items[at]) ? value : (next as EntryFields[string]);
   }
   if (!field.properties || !isJsonObject(value)) {
     return value;
@@ -204,7 +207,7 @@ export async function repointReferrers(
  * whether they should follow, and rewrite them when the person says so. `null` when nobody does.
  */
 export async function planRepoint(from: string): Promise<((to: string) => Promise<void>) | null> {
-  const found = await findReferrers(from);
+  const found = await findReferrers(from, { fileNameOnly: true });
   const oldId = entryStem(from);
   if (found.referrers.length === 0) {
     return null;
@@ -213,6 +216,15 @@ export async function planRepoint(from: string): Promise<((to: string) => Promis
     const newId = entryStem(to);
     // A move that keeps the name, or out of the collection, is not a new id to point at.
     if (newId === oldId || collectionKeyOfPath(to) !== found.target) {
+      return;
+    }
+    // Another language, or a subfolder, may hold an entry of the same name that keeps the id.
+    const left = await readCollectionEntries(found.target);
+    if (left.some((entry) => entryStem(entry.path) === oldId)) {
+      notify.warn(
+        `References to “${oldId}” were left: another entry in the collection still has that name.`,
+        { source: "Content" },
+      );
       return;
     }
     const names = [...new Set(found.referrers.map((entry) => entry.name))].toSorted();

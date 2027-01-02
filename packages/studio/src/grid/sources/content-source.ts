@@ -155,6 +155,29 @@ async function saveEntry(
 }
 
 /**
+ * Write a text edit in place of a re-serialization, when the edited text reads back as exactly the
+ * changed fields. It keeps what a serializer cannot: a renamed key's place and its comments.
+ */
+async function saveRespelled(
+  path: string,
+  entry: EntryRecord,
+  change: (fields: EntryFields) => EntryFields,
+  respell?: (text: string) => string,
+): Promise<boolean> {
+  if (!respell || entry.formatName === JSON_FORMAT) {
+    return false;
+  }
+  const text = respell(entry.rawText);
+  const read = await readEntryRecord(path, text);
+  if (JSON.stringify(read.frontmatter) !== JSON.stringify(change(entry.frontmatter))) {
+    return false;
+  }
+  markLocalWrite(path, text);
+  await getPlatform().writeFile(path, text);
+  return true;
+}
+
+/**
  * Change the fields of one entry file from outside a grid: a field renamed across a collection, a
  * reference that follows a renamed entry. Refuses an entry open with unsaved changes, and reloads a
  * clean open tab.
@@ -162,6 +185,7 @@ async function saveEntry(
 export async function rewriteEntryFields(
   path: string,
   change: (fields: EntryFields) => EntryFields,
+  respell?: (text: string) => string,
 ): Promise<void> {
   const openTab = openTabFor(path);
   if (openTab?.doc.dirty) {
@@ -169,7 +193,9 @@ export async function rewriteEntryFields(
   }
   await loadFormats().catch(() => {});
   const entry = await readEntryRecord(path, await getPlatform().readFile(path));
-  await saveEntry(path, entry, change);
+  if (!(await saveRespelled(path, entry, change, respell))) {
+    await saveEntry(path, entry, change);
+  }
   if (openTab) {
     // Dynamic import: files.ts imports the grid modules, so a static one would be a cycle.
     const { reloadFileInTab } = await import("../../files/files");
@@ -302,6 +328,7 @@ async function listCollectionFiles(info: CollectionInfo): Promise<string[]> {
  */
 export async function readCollectionEntries(
   typeName: string,
+  onUnreadable?: (path: string) => void,
 ): Promise<{ path: string; fields: EntryFields; label?: string }[]> {
   await loadFormats().catch(() => {}); // Extension resolution needs the format registry.
   const info = collectionInfo(typeName);
@@ -325,6 +352,7 @@ export async function readCollectionEntries(
       const record = await readEntryRecord(path, await platform.readFile(path));
       return { fields: record.frontmatter, path };
     } catch {
+      onUnreadable?.(path);
       return null;
     }
   });
