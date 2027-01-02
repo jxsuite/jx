@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { isNpmSpecifier, NPM_SPECIFIER_PREFIX } from "@jxsuite/schema/asset-paths";
 import * as backend from "#bundler-backend";
+import type { TransformFailure } from "esbuild";
 import type {
   BackendBuild,
   BundlePlugin,
@@ -61,6 +62,27 @@ export function resolveSidecarEntry(
     return backend.resolveBare(specifier.slice(NPM_SPECIFIER_PREFIX.length), projectRoot);
   }
   return resolve(docDir, specifier);
+}
+
+/**
+ * Why a script the build wrote does not parse, as `line N: message`; null when it does. Never runs
+ * it. esbuild under both backends: Bun's parser also refuses code a browser parses, such as an
+ * assignment to a `const`, and one verdict must not depend on the runtime that built the site.
+ */
+export async function scriptSyntaxError(code: string): Promise<string | null> {
+  // Dynamic, so esbuild (a native binary) stays off the load path until something needs it.
+  const esbuild = await import("esbuild");
+  try {
+    await esbuild.transform(code, { loader: "js", logLevel: "silent" });
+    return null;
+  } catch (error) {
+    // SAFETY: a TransformFailure carries `errors`; anything else has none and is rethrown.
+    const first = (error as Partial<TransformFailure>).errors?.[0];
+    if (!first) {
+      throw error;
+    }
+    return first.location ? `line ${first.location.line}: ${first.text}` : first.text;
+  }
 }
 
 /**
