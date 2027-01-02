@@ -302,6 +302,11 @@ function typedEntryKey(typed: string): string {
   return key;
 }
 
+/** A name another entry already has is refused in words: a silent refusal reads as a dead button. */
+function sayTaken(key: string): void {
+  notify.warn(`“${key}” already exists. Choose another name.`);
+}
+
 /** Instantiate a newEntry template, substituting `${key}` in every string value. */
 function instantiateNewEntry(template: JsonObject | undefined, key: string): JsonObject {
   if (!template) {
@@ -666,7 +671,11 @@ function actionsFor(record: SectionMount): ContributedActions {
       const sectionKey = keyOf();
       const slug = typedEntryKey(newEntryNames.get(sectionKey) ?? "");
       const target = sectionValue(sectionKey);
-      if (!slug || !target || target[slug]) {
+      if (!slug || !target) {
+        return;
+      }
+      if (target[slug]) {
+        sayTaken(slug);
         return;
       }
       const { providers, settings } = record.contribution;
@@ -707,7 +716,12 @@ function actionsFor(record: SectionMount): ContributedActions {
       const selected = selectedEntries.get(sectionKey) ?? null;
       const target = sectionValue(sectionKey);
       const slug = typedEntryKey(value);
-      if (!selected || !target || !slug || slug === selected || target[slug]) {
+      if (!selected || !target || !slug || slug === selected) {
+        refuse();
+        return;
+      }
+      if (target[slug]) {
+        sayTaken(slug);
         refuse();
         return;
       }
