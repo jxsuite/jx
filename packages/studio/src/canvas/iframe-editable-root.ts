@@ -9,17 +9,18 @@
  *
  * This module owns four things and nothing else:
  *
- * 1. **Which block the caret is in**, derived from `selectionchange` rather than stored. Entering and
- *    leaving a block are reported to the bridge, which is where commits and the parent's
+ * 1. **Which block the caret is in**, derived from `selectionchange` rather than stored. Entering
+ *    and leaving a block are reported to the bridge, which is where commits and the parent's
  *    selection/toolbar state live.
  * 2. **The `beforeinput` chokepoint.** Structural intents are prevented and handed to the document
  *    model; single-block text edits run natively. The decision itself is pure and lives in
  *    {@link file://./editable-actions.ts}.
- * 3. **Caret capture/restore in model coordinates**, so a surgical patch can rewrite the DOM under a
- *    live caret without the caret jumping (see {@link file://./iframe-position.ts}).
- * 4. **Dismissing the caret.** Escape releases the active block (committing it), clears the selection
- *    and blurs the host, and the parent keeps the block selected (`studio-ui-guidelines.md` §8.3).
- *    The slash menu, an IME composition and a prop-bound host each claim Escape first.
+ * 3. **Caret capture/restore in model coordinates**, so a surgical patch can rewrite the DOM under
+ *    a live caret without the caret jumping (see {@link file://./iframe-position.ts}).
+ * 4. **Dismissing the caret.** Escape releases the active block (committing it), clears the
+ *    selection and blurs the host, and the parent keeps the block selected
+ *    (`studio-ui-guidelines.md` §8.3). The slash menu, an IME composition and a prop-bound host
+ *    each claim Escape first.
  *
  * A structural handler that is absent SUPPRESSES its action rather than falling back to the
  * browser's own restructuring — an unimplemented merge must leave the document untouched, never let
@@ -654,6 +655,12 @@ export function startEditableRoot(
   // Document tree, so the root must leave the native keystroke alone.
   const onBeforeInput = (e: InputEvent) => {
     if (!editingAllowed() || e.target instanceof HTMLInputElement) {
+      return;
+    }
+    /* A typed entry field is not in the document yet, so its history is the engine's own. */
+    const typedField =
+      e.target instanceof Element && e.target.closest("[data-jx-field-typed]") !== null;
+    if (typedField && (e.inputType === "historyUndo" || e.inputType === "historyRedo")) {
       return;
     }
     chipsBefore = null;

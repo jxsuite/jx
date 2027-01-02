@@ -428,3 +428,33 @@ function eventFor(chord: string): KeyboardEvent | null {
     shiftKey: parts.includes("shift"),
   });
 }
+
+describe("undo inside an entry field holding typing", () => {
+  const history = table(
+    { chord: "mod+z", scope: "global" },
+    { chord: "mod+y", scope: "global" },
+    { chord: "mod+s", scope: "global" },
+  );
+
+  function press(target: Element, init: KeyboardEventInit): KeyboardEvent {
+    const e = key(init);
+    Object.defineProperty(e, "target", { value: target });
+    return e;
+  }
+
+  test("is left to the browser, and every other chord still goes to Studio", () => {
+    const field = document.createElement("p");
+    field.dataset.jxFieldTyped = "";
+    for (const k of ["z", "y"]) {
+      expect(shouldForwardKey(press(field, { ctrlKey: true, key: k }), history, true)).toBe(false);
+    }
+    expect(shouldForwardKey(press(field, { ctrlKey: true, key: "s" }), history, true)).toBe(true);
+  });
+
+  test("goes to Studio while nothing has been typed", () => {
+    const untouched = document.createElement("p");
+    expect(shouldForwardKey(press(untouched, { ctrlKey: true, key: "z" }), history, true)).toBe(
+      true,
+    );
+  });
+});

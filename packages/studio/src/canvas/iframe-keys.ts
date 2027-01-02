@@ -29,8 +29,8 @@
  *   session live the stack is `["caret", "global"]`, nothing claims ⌘C/⌘X/⌘V, and the browser's own
  *   copy of the selected TEXT happens — the old `CLIPBOARD_CHORDS` contract, derived rather than
  *   listed.
- * - The bare editing keys (Backspace, Enter, the arrows) are `canvas`-scoped for the same reason and
- *   behave the same way.
+ * - The bare editing keys (Backspace, Enter, the arrows) are `canvas`-scoped for the same reason
+ *   and behave the same way.
  * - `format.*` is `caret`-scoped, so ⌘B forwards exactly while a caret exists and the host posts
  *   `applyFormat` back — the path the toolbar's own buttons have always taken.
  * - Escape is `canvas`-scoped alone (`selection.selectParent`), so with a caret live it is neither
@@ -109,6 +109,14 @@ export function frameScopeStack(sessionLive: boolean): readonly KeyScope[] {
   return sessionLive ? CARET_STACK : CANVAS_STACK;
 }
 
+/** Undo and redo, as {@link chordsFromEvent} spells them. */
+const HISTORY_CHORDS: ReadonlySet<string> = new Set(["mod+z", "mod+shift+z", "mod+y"]);
+
+/** Whether `target` is an open entry field holding typing. */
+function isTypedField(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-jx-field-typed]") !== null;
+}
+
 /**
  * Whether the parent's registry claims this keystroke.
  *
@@ -125,6 +133,11 @@ export function shouldForwardKey(
   }
   const chords = chordsFromEvent(e, table.mac);
   if (chords.length === 0) {
+    return false;
+  }
+  /* An entry's field reaches the document only when the caret leaves it, so until then the
+     browser's own undo is the one that holds the typing (studio.md §22.5). */
+  if (sessionLive && chords.some((chord) => HISTORY_CHORDS.has(chord)) && isTypedField(e.target)) {
     return false;
   }
   const stack = frameScopeStack(sessionLive);

@@ -125,7 +125,7 @@ The header, the footer and everything else the template draws are shown, dimmed 
 
 **Edit a field where the page shows it.** Wherever the template draws one of the entry's fields, you can change it there:
 
-- **Text**, such as the title, is outlined when you point at it. Click it and type, and when you click away what you typed is saved to that field, exactly as if you had typed it in the **Entry** tab. One :kbd[⌘Z] takes it back.
+- **Text**, such as the title, is outlined when you point at it. Click it and type, and when you click away what you typed is saved to that field, exactly as if you had typed it in the **Entry** tab. Saving with :kbd[⌘S] while you are still typing writes it too, and :kbd[⌘Z] while you type takes back your typing. After that, one :kbd[⌘Z] takes the whole change back.
 - **Part of a sentence.** In "Available in 6×8 to 14×40.", only the sizes are yours to type. The words around them belong to the template.
 - **Text inside a component**, such as a section heading, works the same way. Type in the field's part of it: if you type over the template's own words, nothing is saved.
 - **A row of a list** the entry holds, such as one of a product's specifications, is edited in its row. Add and remove rows in the **Entry** tab.
