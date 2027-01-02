@@ -44,6 +44,7 @@ import { isFunction, isJsonObject, isNonNullObject, isString } from "@jxsuite/sc
 import { errorMessage } from "@jxsuite/schema/parse";
 import { slugifyAscii } from "@jxsuite/schema/slug";
 import { getPlatform } from "../platform";
+import { sayNameTaken } from "./name-taken";
 import { commitProjectConfig } from "../tabs/project-config";
 import { projectState } from "../store";
 import { mountSchemaForm } from "../ui/schema-form";
@@ -89,6 +90,11 @@ export interface SettingsContribution {
            * means a collection's item everywhere else in Studio. Defaults to "entry".
            */
           noun?: string | undefined;
+          /**
+           * The `newEntry` key that names a project folder ("source"). Studio makes the folder with
+           * the entry, because a build refuses one that is not there.
+           */
+          folder?: string | undefined;
         }
       | undefined;
   };
@@ -302,9 +308,26 @@ function typedEntryKey(typed: string): string {
   return key;
 }
 
-/** A name another entry already has is refused in words: a silent refusal reads as a dead button. */
-function sayTaken(key: string): void {
-  notify.warn(`“${key}” already exists. Choose another name.`);
+/**
+ * Make the project folder a new entry names, with a placeholder file: Git keeps no empty folder, so
+ * a bare one would be missing again on the next clone.
+ */
+async function ensureEntryFolder(value: string): Promise<void> {
+  const folder = value.replace(/^\.\//u, "").replace(/\/+$/u, "");
+  // Only a folder inside the project: never a URL, an absolute path or a climb out of it.
+  if (folder === "" || folder.startsWith("/") || folder.includes(":") || folder.includes("..")) {
+    return;
+  }
+  const platform = getPlatform();
+  try {
+    // A listing of a missing folder throws on one host and is empty on another.
+    const entries = await platform.listDirectory(folder).catch(() => []);
+    if (entries.length === 0) {
+      await platform.writeFile(`${folder}/.gitkeep`, "");
+    }
+  } catch (error) {
+    notify.warn(`Could not create the folder ${folder} — ${errorMessage(error)}`);
+  }
 }
 
 /** Instantiate a newEntry template, substituting `${key}` in every string value. */
@@ -675,7 +698,7 @@ function actionsFor(record: SectionMount): ContributedActions {
         return;
       }
       if (target[slug]) {
-        sayTaken(slug);
+        sayNameTaken(slug);
         return;
       }
       const { providers, settings } = record.contribution;
@@ -689,6 +712,11 @@ function actionsFor(record: SectionMount): ContributedActions {
       selectedEntries.set(sectionKey, slug);
       newEntryOpen.delete(sectionKey);
       newEntryNames.delete(sectionKey);
+      const folderKey = settings.entry?.folder;
+      const folder = folderKey ? entry[folderKey] : undefined;
+      if (isString(folder)) {
+        void ensureEntryFolder(folder);
+      }
       done(`/${sectionKey}`);
     },
     editNew(value) {
@@ -721,7 +749,7 @@ function actionsFor(record: SectionMount): ContributedActions {
         return;
       }
       if (target[slug]) {
-        sayTaken(slug);
+        sayNameTaken(slug);
         refuse();
         return;
       }

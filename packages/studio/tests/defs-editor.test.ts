@@ -12,9 +12,9 @@
  * - Rendering is awaited. `renderDefsEditor` still returns void, as the registry's
  *   `render(container)` seam requires, and mounting is asynchronous underneath it; {@link settle}
  *   is the one place that knows how long that takes.
- * - An edit is made on the NATIVE control inside the kit element, never on the element. That is what
- *   a reader's edit is: the kit hears its own input's event and lets it bubble on, so a test that
- *   wrote the host's `value` property would be moving the control without telling it.
+ * - An edit is made on the NATIVE control inside the kit element, never on the element. That is
+ *   what a reader's edit is: the kit hears its own input's event and lets it bubble on, so a test
+ *   that wrote the host's `value` property would be moving the control without telling it.
  * - The selection, the two forms and the per-object add-row drafts are kept PER CONTAINER, so each
  *   test's fresh container starts cold. The lit version kept them per module, which is why the file
  *   it replaced had to drive selection through the list in a fixed order.
@@ -33,6 +33,7 @@ import { projectState } from "../src/store";
 import type { MockPlatformState } from "./harness";
 
 const { renderDefsEditor } = await import("../src/settings/defs-editor");
+const { resetNotifications, toasts } = await import("../src/services/notify");
 const { mountDefsSurface } = await import("../src/surfaces/settings-defs");
 
 /**
@@ -397,6 +398,72 @@ describe("creating a shape", () => {
 });
 
 // ─── Adding a field ──────────────────────────────────────────────────────────
+
+describe("a name already taken", () => {
+  const said = () => toasts.map((toast) => toast.message);
+  const taken = (name: string) => `“${name}” already exists. Choose another name.`;
+
+  test("a new shape says why it was refused", async () => {
+    resetNotifications();
+    const { container } = await withDefs(postDefs());
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "Post", "input");
+    key(control(part(container, "new-field")), "Enter");
+    await settle();
+
+    expect(said()).toEqual([taken("Post")]);
+  });
+
+  test("adding a field never replaces the one that has the name", async () => {
+    resetNotifications();
+    const { container, state } = await withDefs(postDefs());
+    await selectDef(container, "Post");
+    pointer(part(container, "add-open"), "click");
+    await settle();
+    setAndFire(part(container, "add-name"), "cover", "input");
+    pointer(part(container, "add-confirm"), "click");
+    await settle();
+
+    const def = objectAt(defs(), "Post");
+    expect(at(def, "properties", "cover")).toEqual({
+      format: "image",
+      type: "string",
+    });
+    expect(said()).toEqual([taken("cover")]);
+    expect(writes(state)).toBe(0);
+  });
+
+  test("nor a child of an object", async () => {
+    resetNotifications();
+    const { container } = await withDefs({
+      Post: {
+        properties: { meta: { properties: { year: { type: "number" } }, type: "object" } },
+        type: "object",
+      },
+    });
+    await selectDef(container, "Post");
+    setAndFire(draftName(container, "meta"), "year", "input");
+    key(control(draftName(container, "meta")), "Enter");
+    await settle();
+
+    const meta = objectAt(defs(), "Post", "properties", "meta");
+    expect(at(meta, "properties", "year")).toEqual({
+      type: "number",
+    });
+    expect(said()).toEqual([taken("year")]);
+  });
+
+  test("a rename onto one says why", async () => {
+    resetNotifications();
+    const { container } = await withDefs(postDefs());
+    await selectDef(container, "Post");
+    setAndFire(nameField(row(container, "title")), "cover");
+    await settle();
+
+    expect(said()).toEqual([taken("cover")]);
+  });
+});
 
 describe("adding a field", () => {
   test("a formatted, required field lands with its format and its requirement", async () => {

@@ -482,6 +482,31 @@ describe("map layout", () => {
     expect(Object.keys(connections())).toEqual(["main", "backup-store"]);
   });
 
+  test("an entry that names a folder gets it, so the build finds it", async () => {
+    const withFolder: SettingsContribution = {
+      ...mapContribution,
+      key: "content",
+      settings: {
+        ...mapContribution.settings,
+        entry: { folder: "source", newEntry: { source: "./content/${key}/" } },
+      },
+    };
+    platformState.files.set("content/posts/hello.md", "# Hello");
+    renderContributedSection(container, withFolder);
+    await settle();
+    for (const name of ["Team", "posts"]) {
+      pointer(part(container, "new-open"), "click");
+      await settle();
+      setAndFire(part(container, "new-field"), name, "input");
+      await settle();
+      key(control(part(container, "new-field")), "Enter");
+      await settle();
+    }
+    // The missing folder is made; a folder that already holds files is left as it is.
+    expect(platformState.files.has("content/team/.gitkeep")).toBe(true);
+    expect(platformState.files.has("content/posts/.gitkeep")).toBe(false);
+  });
+
   test("the half-typed new-entry name survives a redraw that arrives mid-typing", async () => {
     renderContributedSection(container, mapContribution);
     await settle();
