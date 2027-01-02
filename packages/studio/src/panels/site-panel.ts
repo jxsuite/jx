@@ -37,6 +37,8 @@
  * @docs studio/interface
  */
 
+import { openMenu } from "../surfaces/menu";
+import type { MenuRowProjection } from "../surfaces/menu";
 import { isNativeDocumentPath } from "@jxsuite/schema/jxn";
 import { nothing } from "lit-html";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
@@ -524,6 +526,48 @@ function openPath(path: string): void {
   void import("../files/files").then(({ openFileInTab }) => openFileInTab(path));
 }
 
+/**
+ * A component card's menu. A package component has no file here, so it has no menu either.
+ *
+ * Rename and Delete are the Files panel's own, with their dialogs: the rename rewrites every
+ * reference and the delete says what still uses the component. That panel is a developer panel and
+ * off the rail, so without this a component could be made here and never renamed or removed.
+ */
+function openComponentMenu(tagName: string, x: number, y: number): void {
+  const path = definitionPath(componentRegistry.find((entry) => entry.tagName === tagName));
+  if (!path) {
+    return;
+  }
+  const entry = { name: path.slice(path.lastIndexOf("/") + 1), path, type: "file" };
+  const row = (
+    id: string,
+    title: string,
+    run: () => void,
+    extra: Partial<MenuRowProjection> = {},
+  ): MenuRowProjection => ({
+    destructive: false,
+    disabled: false,
+    dividerAbove: false,
+    id,
+    run,
+    title,
+    ...extra,
+  });
+  const files = (act: "renameFile" | "deleteFile") => {
+    void import("../files/files").then((module) => module[act](entry, repaint));
+  };
+  openMenu({
+    label: "Component actions",
+    origin: { x, y },
+    region: "site",
+    rows: [
+      row("open", "Open", () => openPath(path)),
+      row("rename", "Rename\u2026", () => files("renameFile"), { dividerAbove: true }),
+      row("delete", "Delete", () => files("deleteFile"), { destructive: true }),
+    ],
+  });
+}
+
 const ACTIONS = {
   /* Add new (§9.1.1), through its command, so the `+`, the palette and ⌘N are one door. */
   add: () => {
@@ -542,6 +586,9 @@ const ACTIONS = {
     }
     // A package component has no definition in the project: its package is what there is to see.
     void runActiveReported("view.setActivity", { tab: "packages" }, "Site panel");
+  },
+  componentMenu: (tagName: string, x: number, y: number) => {
+    openComponentMenu(tagName, x, y);
   },
   openMedia: () => {
     void runActiveReported("view.setWorkspace", { workspace: "media" }, "Site panel");

@@ -47,7 +47,7 @@ import {
 } from "../src/workspace/workspace";
 import { initLayers } from "../src/ui/layers";
 import { formatByExtension, refreshFormats, setFormats } from "../src/format/format-host";
-import { defaultExtensionIn } from "../src/files/files";
+import { defaultExtensionIn, reloadFileInTab } from "../src/files/files";
 import { parseJxn } from "@jxsuite/schema/jxn";
 import { registerFileFormatCommands } from "../src/format/convert-file";
 import { cutEntry, registerFileMoveCommands, setCutEntry } from "../src/files/file-move";
@@ -1305,6 +1305,33 @@ describe("rename flow", () => {
     expect(renders).toBe(1);
   });
 
+  test("a re-read of the old path during the rename reports nothing", async () => {
+    const { handle } = await seededTree({ "pages/index.json": "{}" });
+    openTab({
+      document: { tagName: "div" },
+      documentPath: "pages/index.json",
+      id: "pages/index.json",
+    });
+    // A collaboration room reset re-reads the old path after the file has moved (collab.md §3).
+    const platform = getPlatform();
+    const rename = platform.renameFile.bind(platform);
+    platform.renameFile = async (from, to) => {
+      const report = await rename(from, to);
+      resetNotifications();
+      await reloadFileInTab(from);
+      return report;
+    };
+
+    const { field, wrapper } = await openRenameDialog("pages/index.json");
+    field.value = "home.json";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    wrapper.dispatchEvent(new Event("confirm"));
+    await flush();
+
+    expect(handle.state.files.has("pages/home.json")).toBe(true);
+    expect(problems.map((problem) => problem.message)).toEqual([]);
+  });
+
   test("renaming a folder takes the tabs and the selection inside it along", async () => {
     const { handle } = await seededTree({
       "assets/deep.json": "{}",
@@ -1500,6 +1527,35 @@ describe("rename flow", () => {
 // ─── Delete dialog ────────────────────────────────────────────────────────────
 
 describe("delete flow", () => {
+  test("a re-read of the file during its delete reports nothing", async () => {
+    const handle = installFsPlatform({ "pages/index.json": "{}" });
+    siteState();
+    seedTreeState();
+    await mountTree();
+    openTab({
+      document: { tagName: "div" },
+      documentPath: "pages/index.json",
+      id: "pages/index.json",
+    });
+    // A collaboration room reset re-reads the path after the file has gone (collab.md §3).
+    const platform = getPlatform();
+    const remove = platform.deleteFile.bind(platform);
+    platform.deleteFile = async (path) => {
+      await remove(path);
+      resetNotifications();
+      await reloadFileInTab(path);
+    };
+
+    await openMenuOn("pages/index.json");
+    await clickMenuRow("files.delete");
+    await flush();
+    dialogWrapper()!.dispatchEvent(new Event("confirm"));
+    await flush();
+
+    expect(handle.state.files.has("pages/index.json")).toBe(false);
+    expect(problems.map((problem) => problem.message)).toEqual([]);
+  });
+
   async function seededTree(seed: Record<string, string>, overrides = {}) {
     const handle = installFsPlatform(seed, overrides);
     siteState();

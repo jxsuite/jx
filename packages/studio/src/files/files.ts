@@ -46,7 +46,7 @@ import { notify } from "../services/notify";
 import { maybePromptJxsuiteUpdate } from "../packages/jxsuite-update";
 import { markLocalMutation, markLocalWrite } from "./fs-events";
 import { noteBufferRead } from "../project-state/buffer";
-import { deletePath } from "./based-writes";
+import { deletePath, isLeaving, whileLeaving } from "./based-writes";
 import { RenameRefusedError, renamesThroughHost, renameThroughHost } from "./rename-operation";
 import { notedListing } from "./asset-versions";
 import { ensureIgnoreLayers, isIgnoredEntry, resetIgnoreCache } from "./gitignore";
@@ -2348,9 +2348,11 @@ export async function commitRename(from: string, to: string): Promise<RenameResu
   let report: RenameResult;
   try {
     // One operation the host completes or rolls back, when it serves one (`project-state.md` §9).
-    report = (await renamesThroughHost())
-      ? await renameThroughHost(from, to)
-      : await getPlatform().renameFile(from, to);
+    report = await whileLeaving(from, async () =>
+      (await renamesThroughHost())
+        ? renameThroughHost(from, to)
+        : getPlatform().renameFile(from, to),
+    );
   } catch (error) {
     // A rollback that could not move the entry back left it at `to`: its tabs follow it there.
     if (error instanceof RenameRefusedError && error.refusal.unrestored?.includes(to) === true) {
@@ -2403,7 +2405,7 @@ export async function listRenameSiblings(
   }
 }
 
-async function renameFile(
+export async function renameFile(
   entry: { name: string; path: string; type: string },
   renderLeftPanel: () => void,
 ) {
@@ -2430,7 +2432,7 @@ async function renameFile(
   }
 }
 
-async function deleteFile(
+export async function deleteFile(
   entry: { name: string; path: string; type: string },
   renderLeftPanel: () => void,
 ) {
@@ -2801,6 +2803,15 @@ export async function reloadFileInTab(path: string, opts: { onlyIfChanged?: bool
         }
         tab.doc.dirty = false;
       } catch (error) {
+        /* A rename or a delete ends the path's collaboration room, and rejoining re-reads it before
+           the tab is re-keyed or closed. This window took the file away: nothing to report. */
+        if (
+          tab.documentPath !== path ||
+          ![...workspace.tabs.values()].includes(tab) ||
+          isLeaving(path)
+        ) {
+          return;
+        }
         // A tab that never read takes the file's new text: there is no document to keep.
         if (tab.doc.unread !== null && diskText !== "") {
           tab.doc.source = diskText;

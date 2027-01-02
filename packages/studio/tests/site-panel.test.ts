@@ -12,6 +12,7 @@
 import { flush, installMockPlatform, resetStudioState, resetWorkspaceWithTab } from "./harness";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { ReferencesResult, StudioPlatform } from "../src/types";
+import { initLayers } from "../src/ui/layers";
 import { SITE_CARD } from "./shared-fixtures";
 import type { ComponentEntry } from "../src/files/components";
 import type { NavigatorPanelDeps } from "../src/panels/panel-registry";
@@ -496,6 +497,33 @@ describe("Components", () => {
       type: "block",
     });
     expect(componentDragData("gone-away")).toBeNull();
+  });
+
+  test("a project component's card offers Open, Rename and Delete", async () => {
+    // The menu opens in the popover layer, which a bare panel mount does not build.
+    const layers = document.createElement("div");
+    layers.innerHTML = '<div id="layer-popover"></div>';
+    document.body.append(layers);
+    initLayers();
+    await paint();
+    const [card, packaged] = part("component-card");
+    const rightClick = async (element: Element) => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      await flush(4);
+      return event.defaultPrevented;
+    };
+    const rows = () => [
+      ...document.querySelectorAll<HTMLElement>("#layer-popover jx-menu-item[data-command-id]"),
+    ];
+
+    // A package component has no file here to rename or delete.
+    await rightClick(packaged!);
+    expect(rows()).toHaveLength(0);
+
+    expect(await rightClick(card!)).toBe(true);
+    expect(rows().map((row) => row.dataset.commandId)).toEqual(["open", "rename", "delete"]);
+    layers.remove();
   });
 });
 
