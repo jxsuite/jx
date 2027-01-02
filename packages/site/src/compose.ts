@@ -55,6 +55,7 @@ import { isNativeDocumentPath, parseNativeDocument } from "@jxsuite/schema/jxn";
 import type {
   JxDocument,
   JxElement,
+  JxMappedArray,
   JxHeadEntry,
   JxStateDefinition,
   ProjectConfig,
@@ -243,21 +244,37 @@ function refPath(ref: string): string {
 /**
  * Every custom-element tag a document tree names, root included.
  *
- * Text children are skipped, and so is a `null` an authored children array can still hold.
+ * A repeater's row template (`map`) and a `$switch`'s `cases` are walked with the children: the
+ * runtime renders from them, so a component named only there is one the page uses. Text children
+ * are skipped, and so is a `null` an authored children array can still hold.
  */
-function collectTagNames(node: JxElement | string, into: Set<string>): void {
+function collectTagNames(node: JxElement | JxMappedArray | string, into: Set<string>): void {
   if (!isNonNullObject(node)) {
     return;
   }
-  const { children, tagName } = node;
+  /* A repeater, whether it is a child or fills the whole children slot. */
+  if ("map" in node && isNonNullObject(node.map)) {
+    /* SAFETY: a repeater's `map` is its row template, which is an element. */
+    collectTagNames(node.map as JxElement, into);
+  }
+  /* SAFETY: every other key read below is optional and checked before use, so a repeater passing
+     through here reads as an element with none of them. */
+  const { cases, children, tagName } = node as JxElement;
   if (isString(tagName) && tagName.includes("-")) {
     into.add(tagName);
   }
-  /* A repeater filling the whole children slot names no tag of its own, and its row template
-     (`map`) is not walked, so only an array of children leads anywhere. */
   if (Array.isArray(children)) {
     for (const child of children) {
       collectTagNames(child, into);
+    }
+  } else if (isNonNullObject(children)) {
+    /* SAFETY: the only object `children` that is not a list and matters here is a repeater; any
+       other carries no `map` and is walked to nothing. */
+    collectTagNames(children as JxMappedArray, into);
+  }
+  if (isNonNullObject(cases)) {
+    for (const branch of Object.values(cases)) {
+      collectTagNames(branch, into);
     }
   }
 }

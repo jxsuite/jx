@@ -747,6 +747,33 @@ describe("component auto-discovery", () => {
     expect(refsOf(page)).toEqual(["./components/site-card.json"]);
   });
 
+  /* A repeater renders from `map` and a `$switch` from `cases`, neither of which is a child: a card
+     named only there drew as an empty element in the preview while the build drew it whole. */
+  test("a component named only by a repeater's row or a switch case is registered", async () => {
+    const page = await compose({
+      "components/site-card.json": CARD,
+      "components/site-note.json": JSON.stringify({ tagName: "site-note" }),
+      "components/site-tile.json": JSON.stringify({ tagName: "site-tile" }),
+      "pages/index.json": JSON.stringify({
+        children: [
+          {
+            children: { $prototype: "Array", items: [], map: { tagName: "site-card" } },
+            tagName: "div",
+          },
+          { $prototype: "Array", items: [], map: { tagName: "site-tile" } },
+          { $switch: "a", cases: { a: { tagName: "site-note" } }, tagName: "div" },
+        ],
+        tagName: "main",
+      }),
+    });
+
+    expect(refsOf(page)).toEqual([
+      "./components/site-card.json",
+      "./components/site-tile.json",
+      "./components/site-note.json",
+    ]);
+  });
+
   /*
    * The build gets this free by scanning HTML it has already rendered, and the canvas does not do it
    * at all. Here the definition has to be opened, so a component bringing a component is the case
