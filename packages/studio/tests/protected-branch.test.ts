@@ -156,6 +156,12 @@ describe("offerBranchForRefusedPush", () => {
     expect(opened).toEqual([]);
   });
 
+  test("spaces typed into the new branch's name become hyphens", async () => {
+    promptAnswer = "fix the footer";
+    await pb.offerBranchForRefusedPush(RULESET, { refresh, summary: "Fix" });
+    expect(calls[0]).toEqual(["gitCreateBranch", "fix-the-footer"]);
+  });
+
   test("a pull request the host could not open leaves the branch pushed, and says so", async () => {
     install({ createPullRequest: () => Promise.reject(new Error("422")) });
     promptAnswer = "studio/fix";

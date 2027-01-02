@@ -47,6 +47,7 @@ import {
   offerBranchForRefusedPush,
   reportRefusedPush,
   reviewBranchName,
+  typedBranchName,
 } from "./protected-branch";
 import { runDeploy } from "./publish-commands";
 import {
@@ -641,7 +642,7 @@ export async function publishAsBranch(
   return withGitVerb(async () => {
     let committed = false;
     try {
-      const result = await commitBranch({ branch: name, message });
+      const result = await commitBranch({ branch: typedBranchName(name), message });
       committed = true;
       await noteCommitted(taken);
       const open = plat.createPullRequest;
