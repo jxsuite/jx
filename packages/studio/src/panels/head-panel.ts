@@ -53,6 +53,8 @@ import {
 import type { StructuredBlockRead } from "./structured-data";
 import { pageRoute } from "./tab-strip";
 import { INPUT_DEBOUNCE } from "../ui/timing";
+import { deferEdit } from "../ui/pending-edits";
+import type { DeferredEdit } from "../ui/pending-edits";
 import { previewAssetSrc } from "../canvas/asset-refs";
 import { IMAGE_EXTENSIONS, extensionOf } from "../files/media-upload";
 import { renderPagePanelSurface, unmountPagePanelSurface } from "../surfaces/panel-page";
@@ -1223,7 +1225,7 @@ function urlRow(tab: Tab | null): PageRow | null {
 const _entries = new Map<string, JxHeadEntry>();
 
 /** Text edits waiting out {@link INPUT_DEBOUNCE}, one per row key. */
-const _pending = new Map<string, { commit: () => void; timer: ReturnType<typeof setTimeout> }>();
+const _pending = new Map<string, { commit: () => void; timer: DeferredEdit }>();
 
 /** The elements the add form offers, in the order a reader meets them. */
 const TAG_OPTIONS: SurfaceOption[] = [
@@ -1764,7 +1766,7 @@ const ISLANDS: PagePanelIslands = {
 /** Cancel every waiting text edit, without committing any of them. */
 function dropPending(): void {
   for (const { timer } of _pending.values()) {
-    clearTimeout(timer);
+    timer.cancel();
   }
   _pending.clear();
 }
@@ -1773,7 +1775,7 @@ function dropPending(): void {
 function flushPending(key: string): void {
   const waiting = _pending.get(key);
   if (waiting) {
-    clearTimeout(waiting.timer);
+    waiting.timer.cancel();
     _pending.delete(key);
   }
 }
@@ -1897,7 +1899,7 @@ const ACTIONS: PagePanelActions = {
       _pending.delete(key);
       _commits.get(key)?.commit(value);
     };
-    _pending.set(key, { commit, timer: setTimeout(commit, INPUT_DEBOUNCE) });
+    _pending.set(key, { commit, timer: deferEdit(commit, INPUT_DEBOUNCE) });
   },
   editTag: (value) => {
     _addTag = value;

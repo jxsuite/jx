@@ -552,6 +552,9 @@ export function startIframeInlineEdit(
     return true;
   };
 
+  /** The entry field the latest field session opened on, and what it drew then. */
+  let openField: { el: HTMLElement; drawn: string } | null = null;
+
   /**
    * Open a plain session on a collection page's text drawn from one field of the entry being
    * written (`data-jx-entry-field`, studio.md §22.5). What is typed is posted as that field's new
@@ -568,10 +571,15 @@ export function startIframeInlineEdit(
     const suffix = el.dataset.jxEntrySuffix ?? "";
     const drawn = el.textContent;
     channel.post({ field, kind: "editStart", path: [] });
+    openField = { drawn, el };
+    // Tells the key forwarder that undo now has typing of this session's to take back.
+    delete el.dataset.jxFieldTyped;
+    el.addEventListener("input", () => (el.dataset.jxFieldTyped = ""), { once: true });
     enterPlainSession(el, [], (_path, value, inPlace) => {
       if (inPlace) {
         return;
       }
+      delete el.dataset.jxFieldTyped;
       if (
         value.length < prefix.length + suffix.length ||
         !value.startsWith(prefix) ||
@@ -829,7 +837,18 @@ export function startIframeInlineEdit(
     if (msg.kind === "flushEdits") {
       // Commit anything the idle tick has not yet written, THEN acknowledge. The commit is posted
       // First, so a parent that has seen the acknowledgement has already applied the text.
-      root.flush();
+      /* A field's session writes only when it ends, so a save, an undo or a close that waits for
+         this answer has to end one that holds typing. */
+      if (
+        isEditing() &&
+        openField &&
+        getActiveElement() === openField.el &&
+        openField.el.textContent !== openField.drawn
+      ) {
+        stopEditing();
+      } else {
+        root.flush();
+      }
       channel.post({ kind: "flushComplete", reqId: msg.reqId });
       return;
     }

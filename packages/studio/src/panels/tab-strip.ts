@@ -82,7 +82,8 @@ import { showConfirmDialog, showSaveDiscardDialog } from "../ui/layers";
 import { openMenu } from "../surfaces/menu";
 import type { MenuHandle, MenuRowProjection } from "../surfaces/menu";
 import { saveFile } from "../files/file-ops";
-import { collabReadOnly } from "../collab/collab-session";
+import { flushCanvasEdits } from "../canvas/iframe-host";
+import { collabReadOnly, revertRoom } from "../collab/collab-session";
 import { imageEditorDirty } from "../media/image-editor";
 import { collabState } from "../collab/collab-state";
 import { elementAtPoint, rectOf } from "../utils/geometry";
@@ -1390,15 +1391,20 @@ export function shouldWarnOnClose(tab: Tab): boolean {
   if (residue || image) {
     return true;
   }
+  return !heldByPeers(tab);
+}
+
+/** Whether another client still holds `tab`'s document in the shared session. */
+function heldByPeers(tab: Tab): boolean {
   /* A peer is still in the document when it holds it (`rooms`), or, when it predates `rooms`, when it
      is focused on it. A peer that has left it still publishes its old `focusedPath` until it moves
      on, so focus alone is not the question (collab.md §2.4). */
-  const peersHere = state.peers.filter(({ state: peer }) =>
+  const peersHere = collabState(tab).peers.filter(({ state: peer }) =>
     peer.rooms === undefined
       ? peer.focusedPath === tab.documentPath
       : tab.documentPath !== null && peer.rooms.includes(tab.documentPath),
   );
-  return peersHere.length === 0;
+  return peersHere.length > 0;
 }
 
 /**
@@ -1446,11 +1452,15 @@ function saveUnavailableReason(tab: Tab): string | null {
 async function confirmClose(tab: Tab): Promise<boolean> {
   const cannotSave = saveUnavailableReason(tab);
   if (cannotSave) {
-    return showConfirmDialog("Changes Cannot Be Saved", cannotSave, {
+    const discard = await showConfirmDialog("Changes Cannot Be Saved", cannotSave, {
       cancelLabel: "Keep Editing",
       confirmLabel: "Close Without Saving",
       destructive: true,
     });
+    if (discard) {
+      await discardEdits(tab);
+    }
+    return discard;
   }
   const answer = await showSaveDiscardDialog(
     "Unsaved Changes",
@@ -1462,7 +1472,11 @@ async function confirmClose(tab: Tab): Promise<boolean> {
   }
   // A failed save must not close the tab: treating "Save" as "save and then close regardless" turns
   // A write error the user just watched into the loss the prompt existed to prevent.
-  return answer === "discard" || (await saveFile(tab));
+  if (answer === "discard") {
+    await discardEdits(tab);
+    return true;
+  }
+  return saveFile(tab);
 }
 
 /**
@@ -1501,6 +1515,8 @@ export async function requestClose(id: string) {
      The source view's commit parses through the format host before it assigns, and the next line
      reads the result, so this is awaited. */
   await commitTabBuffers(tab);
+  // The canvas caret and an entry field commit on a pause or a blur, and a chord moves neither.
+  await flushCanvasEdits(id);
   /* AND THE TAB MAY BE GONE, because that await is a window and everything below acts on `tab`.
      `closeAllTabs` (project switch, project close) and the preview slot's replacement both destroy
      a tab synchronously from an event this close is not ordered against, so the flush's own
@@ -1517,7 +1533,39 @@ export async function requestClose(id: string) {
   if (shouldWarnOnClose(tab) && !(await confirmClose(tab))) {
     return;
   }
+  // The same window again: the prompt and the revert both await, and the id may be another tab now.
+  if (workspace.tabs.get(id) !== tab) {
+    return;
+  }
   closeTab(id);
+}
+
+/** How long a close waits for the room to answer a revert. */
+const REVERT_WAIT_MS = 3000;
+
+/**
+ * Make "Close Without Saving" true for a co-edited document. Its unsaved edits live in the room,
+ * not in the tab: the room outlives the tab by a grace period, so reopening the file brought them
+ * back, and a project switch writes every room with unsaved edits (collab.md §4). A room somebody
+ * else still holds is left alone: a prompt can be asked then too (a buffer that will not parse, an
+ * image recipe), and reverting would throw away their work. A revert that fails, or never answers
+ * (a dropped connection loses the request), leaves the edits in the room, which is recoverable, so
+ * it does not block the close.
+ */
+async function discardEdits(tab: Tab): Promise<void> {
+  if (collabState(tab).active && heldByPeers(tab)) {
+    return;
+  }
+  try {
+    await Promise.race([
+      revertRoom(tab),
+      new Promise<void>((done) => {
+        setTimeout(done, REVERT_WAIT_MS);
+      }),
+    ]);
+  } catch (error) {
+    console.warn(`Could not discard the shared copy of ${tabLabel(tab)}`, error);
+  }
 }
 
 /**
@@ -1559,6 +1607,7 @@ export async function confirmCloseAll(action: string): Promise<boolean> {
   const open = [...workspace.tabs.values()];
   for (const tab of open) {
     await commitTabBuffers(tab);
+    await flushCanvasEdits(tab.id);
   }
   const unsaved = [...workspace.tabs.values()].filter((tab) => shouldWarnOnClose(tab));
   if (unsaved.length === 0) {
@@ -1575,12 +1624,16 @@ export async function confirmCloseAll(action: string): Promise<boolean> {
   if (saveable.length === 0) {
     // Nothing to offer: every dirty document in the set would be written without the text the
     // Author is looking at, so there is no honourable Save and the pair is the whole truth.
-    return showConfirmDialog(
+    const discard = await showConfirmDialog(
       "Changes Cannot Be Saved",
       `${action} closes every open document, and ${count}. ${blockedNames} cannot be ` +
         `saved at all, so saving would leave work behind. Closing discards it.`,
       { cancelLabel: "Keep Editing", confirmLabel: "Close Without Saving", destructive: true },
     );
+    if (discard) {
+      await Promise.all(unsaved.map((tab) => discardEdits(tab)));
+    }
+    return discard;
   }
   const answer = await showSaveDiscardDialog(
     "Unsaved Changes",
@@ -1598,6 +1651,7 @@ export async function confirmCloseAll(action: string): Promise<boolean> {
     return false;
   }
   if (answer === "discard") {
+    await Promise.all(unsaved.map((tab) => discardEdits(tab)));
     return true;
   }
   // The blocked ones are deliberately not attempted: `saveFile` would report success for a write
@@ -1607,5 +1661,6 @@ export async function confirmCloseAll(action: string): Promise<boolean> {
       return false;
     }
   }
+  await Promise.all(blocked.map((tab) => discardEdits(tab)));
   return true;
 }

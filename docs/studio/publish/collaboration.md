@@ -90,7 +90,7 @@ Renaming or moving a co-edited file inside the open project, on the dev server o
 Opening another project on the same dev server, from any tab, ends the sessions of the project before it. Each one with unsaved edits is saved first. If that save is refused because the file changed on disk in the meantime, those unsaved edits are lost.
 
 :::doc-warning
-On a shared dev server, unsaved co-edits live only in the server's memory. If everyone closes the file without saving, those edits are discarded shortly after, so save before you all walk away. Stopping the dev server discards them too. A tab that is still open keeps your edits, so save it once the server is back.
+On a shared dev server, unsaved co-edits live only in the server's memory. If everyone closes the file without saving, those edits are discarded shortly after, so save before you all walk away. Choosing **Close Without Saving** when nobody else has the file open discards them at once. Stopping the dev server discards them too. A tab that is still open keeps your edits, so save it once the server is back.
 :::
 
 ## Which setups support it

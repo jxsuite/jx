@@ -30,6 +30,7 @@
  * to the code that runs, so a chord and its behaviour cannot drift apart again.
  */
 
+import { flushPendingEdits } from "../ui/pending-edits";
 import { openInBrowserBlocked } from "../preview/browser-target";
 import { isFunction, isNonNullObject } from "@jxsuite/schema/guards";
 import { childIndex, childList, getNodeAtPath, parentElementPath, projectState } from "../store";
@@ -1130,6 +1131,19 @@ export function initShortcuts(registry: CommandRegistry, stageContext: StageCont
   document.addEventListener("focusin", followUse, true);
   document.addEventListener("input", followUse, true);
   document.addEventListener("keydown", (e) => {
+    // A chord moves no focus, so a field still waiting out its typing pause is written first.
+    if ((e.ctrlKey || e.metaKey) && !["Control", "Meta", "Alt", "Shift"].includes(e.key)) {
+      flushPendingEdits();
+    }
+    // A field that saves when left (a setting, a picture's alt text) has not been left: ⌘S says now.
+    const field = document.activeElement;
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === "s" &&
+      (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)
+    ) {
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     dispatchKey(registry, e);
     // Space is not a chord: it arms the stage pan only when nothing else has the key (§4.3).
     if (spaceArmsPan(e, registry.context())) {

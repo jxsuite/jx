@@ -16,10 +16,12 @@
  */
 
 import { INPUT_DEBOUNCE } from "./timing";
+import { deferEdit } from "./pending-edits";
+import type { DeferredEdit } from "./pending-edits";
 
 interface DraftEntry {
   value: string;
-  timer?: ReturnType<typeof setTimeout>;
+  timer?: DeferredEdit;
 }
 
 /** Active per-field drafts, keyed by a stable field key. */
@@ -50,7 +52,7 @@ export function setDraft(key: string, value: string): void {
 export function clearDraft(key: string): void {
   const d = _drafts.get(key);
   if (d?.timer) {
-    clearTimeout(d.timer);
+    d.timer.cancel();
   }
   _drafts.delete(key);
 }
@@ -66,9 +68,9 @@ export function scheduleDraftCommit(key: string, ms: number, commit: (v: string)
     return;
   }
   if (d.timer) {
-    clearTimeout(d.timer);
+    d.timer.cancel();
   }
-  d.timer = setTimeout(() => {
+  d.timer = deferEdit(() => {
     const cur = _drafts.get(key);
     if (!cur) {
       return;
@@ -88,7 +90,7 @@ export function commitField(key: string, commit: (v: string) => void): void {
     return;
   }
   if (d.timer) {
-    clearTimeout(d.timer);
+    d.timer.cancel();
   }
   const { value } = d;
   _drafts.delete(key);
@@ -114,29 +116,29 @@ export interface FieldCommits {
 export function fieldCommits(): FieldCommits {
   const pending = new Map<
     string,
-    { timer: ReturnType<typeof setTimeout>; value: string; write: (value: string) => void }
+    { timer: DeferredEdit; value: string; write: (value: string) => void }
   >();
   return {
     commit(key, value, write) {
       const entry = pending.get(key);
       if (entry) {
-        clearTimeout(entry.timer);
+        entry.timer.cancel();
         pending.delete(key);
       }
       write(value);
     },
     drop() {
       for (const entry of pending.values()) {
-        clearTimeout(entry.timer);
+        entry.timer.cancel();
       }
       pending.clear();
     },
     edit(key, value, write, ms = INPUT_DEBOUNCE) {
       const entry = pending.get(key);
       if (entry) {
-        clearTimeout(entry.timer);
+        entry.timer.cancel();
       }
-      const timer = setTimeout(() => {
+      const timer = deferEdit(() => {
         pending.delete(key);
         write(value);
       }, ms);
@@ -147,7 +149,7 @@ export function fieldCommits(): FieldCommits {
       const entries = [...pending.values()];
       pending.clear();
       for (const entry of entries) {
-        clearTimeout(entry.timer);
+        entry.timer.cancel();
         entry.write(entry.value);
       }
     },
