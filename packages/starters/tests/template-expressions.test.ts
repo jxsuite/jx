@@ -7,7 +7,9 @@ const sites = join(import.meta.dir, "..", "sites");
 describe("starter template expressions", () => {
   it("carry no escaped underscores, which would reach the built script", async () => {
     const escaped: string[] = [];
-    for await (const file of new Glob("*/{pages,layouts,components}/**/*.md").scan(sites)) {
+    for await (const file of new Glob("*/{pages,layouts,components,content}/**/*.{md,jxn}").scan(
+      sites,
+    )) {
       const text = await Bun.file(join(sites, file)).text();
       for (const [expression] of text.matchAll(/\$\{[^}\n]*\}/g)) {
         if (expression.includes(String.raw`\_`)) {

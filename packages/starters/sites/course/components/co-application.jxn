@@ -26,6 +26,7 @@ co-application {
             }
             "& input, & select, & textarea" {
                 width "100%"
+                boxSizing border-box
                 padding "0.8rem 0.95rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"

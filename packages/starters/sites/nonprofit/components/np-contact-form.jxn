@@ -24,6 +24,7 @@ np-contact-form {
         input type=text name=name placeholder="Your name" required="true" aria-label="Your name" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.85rem 1rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"
@@ -35,6 +36,7 @@ np-contact-form {
         input type=email name=email placeholder="Email address" required="true" aria-label="Email address" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.85rem 1rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"
@@ -46,6 +48,7 @@ np-contact-form {
         select name=interest aria-label="I'm interested in" {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.85rem 1rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"
@@ -61,6 +64,7 @@ np-contact-form {
         textarea name=message rows="4" placeholder="How can we help?" aria-label=Message {
             style {
                 width "100%"
+                boxSizing border-box
                 padding "0.85rem 1rem"
                 border "1px solid var(--color-border-strong)"
                 borderRadius "var(--radius-sm)"

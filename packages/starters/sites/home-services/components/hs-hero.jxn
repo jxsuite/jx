@@ -227,6 +227,7 @@ hs-hero {
                 input type=text name=name placeholder="Full name" aria-label="Full name" {
                     style {
                         width "100%"
+                        boxSizing border-box
                         padding "0.75rem 0.85rem"
                         border "1px solid var(--color-border-strong)"
                         borderRadius "var(--radius-sm)"
@@ -238,6 +239,7 @@ hs-hero {
                 input type=tel name=phone placeholder="Phone number" aria-label="Phone number" {
                     style {
                         width "100%"
+                        boxSizing border-box
                         padding "0.75rem 0.85rem"
                         border "1px solid var(--color-border-strong)"
                         borderRadius "var(--radius-sm)"
@@ -249,6 +251,7 @@ hs-hero {
                 select name=service aria-label="Service needed" {
                     style {
                         width "100%"
+                        boxSizing border-box
                         padding "0.75rem 0.85rem"
                         border "1px solid var(--color-border-strong)"
                         borderRadius "var(--radius-sm)"
@@ -271,6 +274,7 @@ hs-hero {
                 button type=submit "Request Service →" {
                     style {
                         width "100%"
+                        boxSizing border-box
                         backgroundColor "var(--color-primary)"
                         color "var(--color-text-white)"
                         padding "0.85rem 1.5rem"
