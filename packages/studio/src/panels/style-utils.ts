@@ -51,6 +51,8 @@ export interface CssMetaEntry {
   $show?: CssShowCondition[];
   $span?: number;
   $units?: string[];
+  /** A bare number is a value of its own (a multiple of the type size), as in `line-height: 1.5`. */
+  $unitless?: boolean;
   enum?: string[];
   examples?: string[];
   presets?: CssFontPreset[];

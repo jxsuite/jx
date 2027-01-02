@@ -811,6 +811,9 @@ function rowActions(key: string): RowActions | undefined {
 
 // ─── Widgets ─────────────────────────────────────────────────────────────────
 
+/** The unit menu's word for "no unit": the number multiplies the type size. */
+const NO_UNIT = "×";
+
 /** Whether a typed value is a bare number — the unit control's own test. */
 function isNumericValue(value: string): boolean {
   return /^-?\d*\.?\d*$/.test(value);
@@ -1217,14 +1220,21 @@ function fieldRow(
       const keywords = entry.$keywords ?? [];
       const match = UNIT_RE.exec(value);
       const isKeyword = !match && value !== "" && keywords.includes(value);
-      const currentUnit = isKeyword ? (units[0] ?? "") : (match?.[2] ?? units[0] ?? "");
+      const unitless = entry.$unitless === true;
+      const bareUnit = unitless ? "" : (units[0] ?? "");
+      // An unset field shows what it inherits, so its unit is the one the reader is looking at.
+      const shown = value === "" ? UNIT_RE.exec(placeholder) : match;
+      const currentUnit = isKeyword ? bareUnit : (shown?.[2] ?? bareUnit);
       row.widget = "group";
       row.value = unitDisplayValue(value, match, isKeyword);
       row.placeholder = unitPlaceholder(placeholder);
       row.hasChoices = units.length > 0 || keywords.length > 0;
-      row.choicesLabel = currentUnit || units[0] || "";
+      row.choicesLabel = currentUnit || (unitless ? NO_UNIT : (units[0] ?? ""));
       row.choicesHint = `Unit for ${row.label.toLowerCase()}`;
       actions.choices = [
+        ...(unitless
+          ? [{ checked: match !== null && !match[2], label: NO_UNIT, value: NO_UNIT }]
+          : []),
         ...units.map((u) => ({ checked: match !== null && u === currentUnit, label: u, value: u })),
         ...keywords.map((kw, index) => {
           const choice: StyleChoice = { checked: kw === value, label: kw, value: kw };
@@ -1242,7 +1252,7 @@ function fieldRow(
         }
         const numPart = UNIT_RE.exec(value)?.[1];
         if (numPart) {
-          opts.onCommit(numPart + chosen);
+          opts.onCommit(chosen === NO_UNIT ? numPart : numPart + chosen);
         }
       };
       {

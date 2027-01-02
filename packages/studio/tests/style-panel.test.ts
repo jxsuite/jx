@@ -2347,3 +2347,41 @@ describe("style panel: an open menu is reported by its row", () => {
     expect(state()).toBe("false");
   });
 });
+
+describe("unit rows", () => {
+  /** Type into a property's number field and leave it, as a reader does. */
+  async function type(c: HTMLElement, prop: string, value: string) {
+    const field = input(row(c, prop), "text");
+    fire(field, "input", value);
+    fire(field, "change");
+    await flush(4);
+  }
+
+  test("a bare line height stays a multiple of the type size, not pixels", async () => {
+    setupTab({ fontSize: "16px" });
+    const c = await renderPanel();
+    await toggleSection(section(c, "typography"), true);
+    await type(c, "lineHeight", "1.5");
+    expect(selectedNode().style?.lineHeight).toBe("1.5");
+    expect(chooser(row(c, "lineHeight"))?.textContent.trim()).toStartWith("×");
+  });
+
+  test("a line height given a unit keeps it, and can go back to none", async () => {
+    setupTab({ lineHeight: "24px" });
+    const c = await renderPanel();
+    await type(c, "lineHeight", "30");
+    expect(selectedNode().style?.lineHeight).toBe("30px");
+    await pickFrom(chooser(row(c, "lineHeight")), "×");
+    expect(selectedNode().style?.lineHeight).toBe("30");
+  });
+
+  test("an unset row takes the unit of the value it inherits", async () => {
+    setupTab({ letterSpacing: "0.2em", "@--md": {} }, { media: true });
+    activeTab.value!.session.ui.activeMedia = "md";
+    const c = await renderPanel();
+    await toggleSection(section(c, "typography"), true);
+    expect(chooser(row(c, "letterSpacing"))?.textContent.trim()).toStartWith("em");
+    await type(c, "letterSpacing", "0.3");
+    expect(nestedRule("@md").letterSpacing).toBe("0.3em");
+  });
+});

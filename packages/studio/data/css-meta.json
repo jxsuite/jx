@@ -732,6 +732,7 @@
       "$order": 30,
       "type": "string",
       "$units": ["px", "rem", "em", "%"],
+      "$unitless": true,
       "$keywords": ["normal"]
     },
     "letterSpacing": {
