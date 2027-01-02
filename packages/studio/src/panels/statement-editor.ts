@@ -21,10 +21,10 @@
  *
  * Two things the conversion settled, and each was a defect rather than a translation:
  *
- * - **The drag feedback finally draws.** `dragging`, `drop-above` and `drop-below` were class toggles
- *   with no rule in any stylesheet in the package, so a card being dragged looked exactly like one
- *   that was not. They are `data-dragging` and `data-drop` now, and the surface's own style block
- *   paints them.
+ * - **The drag feedback finally draws.** `dragging`, `drop-above` and `drop-below` were class
+ *   toggles with no rule in any stylesheet in the package, so a card being dragged looked exactly
+ *   like one that was not. They are `data-dragging` and `data-drop` now, and the surface's own
+ *   style block paints them.
  * - **The add-statement control is a menu, not a picker.** It was an `sp-picker` that had to reset
  *   its own value to `""` inside its change handler so the placeholder came back. A document's
  *   binding skips an equal write, so that trick cannot work here — and it should not have to:
@@ -948,8 +948,10 @@ export function mountStatementEditor(
 ): void {
   /* An entry the reader collapsed, or a handler they unbound, takes its host out of the page and
      nothing else in the chain hears about it — the panel around it simply renders something else.
-     Sweeping here is the one moment this module is guaranteed to run. */
-  disposeDetachedStatementEditors();
+     Sweeping here is the one moment this module is guaranteed to run. AFTER the caller's render,
+     though: the Events panel paints a handler's host before it is in the page, and a sweep run now
+     would take the editor painted a moment ago for a departed one. */
+  queueMicrotask(disposeDetachedStatementEditors);
   const safe = Array.isArray(statements) ? statements : [];
   const projection = flattenStatements(safe, onChange, opts);
   let hosts = islandHosts.get(host);

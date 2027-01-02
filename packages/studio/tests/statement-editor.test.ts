@@ -1080,6 +1080,19 @@ describe("the region id names the HOST, not the control", () => {
     expect(clickEditors[0]).not.toBe(inputEditors[0]);
   });
 
+  test("two handlers painted before their hosts are in the page both draw their cards", async () => {
+    // The Events panel fills each handler's host from `onNodeCreated`, so neither is attached yet.
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    for (const host of [first, second]) {
+      mountStatementEditor(host, [{ dispatchEvent: "done" }], () => {}, DEFAULT_OPTS);
+    }
+    document.body.append(first, second);
+    hosts.push(first, second);
+    await flush(6);
+    expect([cards(first).length, cards(second).length]).toEqual([1, 1]);
+  });
+
   test("a third host cannot appear without naming itself", async () => {
     // `region` is required on `StatementEditorOpts`, so the stamp is whatever the host said and
     // Nothing else. There is no default to fall back to being wrong about.
