@@ -9,14 +9,14 @@
  *
  * A row is the record, rendered:
  *
- * | Field      | Renders as                                                                 |
- * | ---------- | -------------------------------------------------------------------------- |
- * | `severity` | the glyph and the row's colour                                             |
- * | `message`  | the line                                                                   |
- * | `source`   | the group heading — "Save", "Source Control", "Canvas", "Assistant"        |
- * | `path`     | a button that opens the file it names                                      |
- * | `detail`   | a disclosure with the captured log (an Activity failure puts its log here) |
- * | `action`   | a REAL button, built from the command record, not a per-call-site closure  |
+ * | Field      | Renders as                                                                        |
+ * | ---------- | --------------------------------------------------------------------------------- |
+ * | `severity` | the glyph and the row's colour                                                    |
+ * | `message`  | the line                                                                          |
+ * | `source`   | the group heading — "Save", "Source Control", "Canvas", "Assistant"               |
+ * | `path`     | a button that opens the file it names                                             |
+ * | `detail`   | the captured log, shown under the message (an Activity failure puts its log here) |
+ * | `action`   | a REAL button, built from the command record, not a per-call-site closure         |
  *
  * **The recovery button is the command.** Its label is the command's title, its disabled state is
  * the command's `enablement`, and its tooltip is the command's `requires` sentence — four facts a
