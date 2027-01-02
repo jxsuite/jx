@@ -17,7 +17,7 @@ bl-author-bio {
         style display=flex gap="1.5rem" alignItems=center {
             @--sm flexDirection=column textAlign=center
         }
-        img src="${state.avatar}" alt="${state.name}" loading=lazy {
+        img src="${state.avatar}" alt="${state.name}" sizes="84px" loading=lazy {
             style {
                 display "${state.avatar ? 'block' : 'none'}"
                 width "84px"

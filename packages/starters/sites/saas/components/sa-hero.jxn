@@ -208,7 +208,7 @@ sa-hero {
                         }
                     }
                 }
-                img src="${state.image}" alt="${state.imageAlt}" loading=eager {
+                img src="${state.image}" alt="${state.imageAlt}" loading=eager fetchpriority=high {
                     style display=block width="100%" height=auto
                 }
             }

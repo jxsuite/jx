@@ -9,7 +9,7 @@ title: "About — Craft & Code Academy"
 :::::section{style.padding="clamp(3.5rem, 8vw, 6rem) 1.5rem"}
 ::::div{style.maxWidth="var(--max-width)" style.margin="0 auto" style.display="grid" style.gridTemplateColumns="1fr 1fr" style.gap="clamp(2rem, 5vw, 4rem)" style.alignItems="center" style.--md.gridTemplateColumns="1fr"}
 :::div
-::img{src="/images/about.jpg" alt="Students studying code together" loading="lazy" style.width="100%" style.height="auto" style.borderRadius="var(--radius)" style.display="block" style.border="1px solid var(--color-border)" style.boxShadow="0 24px 60px -30px rgba(15,20,36,0.5)"}
+::img{src="/images/about.jpg" alt="Students studying code together" loading="eager" fetchpriority="high" style.width="100%" style.height="auto" style.borderRadius="var(--radius)" style.display="block" style.border="1px solid var(--color-border)" style.boxShadow="0 24px 60px -30px rgba(15,20,36,0.5)"}
 :::
 
 :::div{style.fontSize="1.06rem" style.lineHeight="1.8"}

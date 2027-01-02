@@ -22,7 +22,6 @@ bit-menu-group {
                 letterSpacing "-0.01em"
                 margin "0"
                 color "var(--color-text-primary)"
-                whiteSpace nowrap
             }
         }
         span {
