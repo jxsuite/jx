@@ -7,9 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { renderNode } from "@jxsuite/runtime";
 import { prepareForEditMode } from "../src/utils/edit-display";
 
-interface Data {
-  author?: number | null;
-}
+type Data = Partial<Record<"author", number | null>>;
 
 /** The text the canvas draws for one element's `textContent` against `data`. */
 function drawn(textContent: string, data: Data): string | null {

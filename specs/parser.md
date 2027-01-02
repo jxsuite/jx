@@ -162,6 +162,10 @@ A value keeps what its quotes hold, spaces and line breaks included; a bare valu
 
 Coercion per the content-type schema: `number` strips currency symbols/commas (`null` for empty/invalid), `boolean` is `"true"` only, `array` is comma-split and trimmed with empty items dropped, and an item wrapped in double quotes keeps its commas (a doubled quote inside it is one quote). **Dates are not coerced here** — a `format: "date"` field is handled once for every format by the content loader (§9.3), which is the only place that holds both the entries and the schema. Entry ids resolve `idField` → `id` → `sku` → `slug` → `Slug` → row index.
 
+**`load` says what it reads past**, naming the file and line. A quote that never closes puts every later row inside one cell, so it is an error. A column named twice, a row with more or fewer values than the header, a value in a `number` column that is not a number, and a value in a `boolean` column other than `true` or `false` are warnings (the first ten of a file, then a count), and the rows load as `parse` reads them. A blank line is not a row problem. The source file is never changed.
+
+**Other content files are named the same way.** A JSON syntax error and a YAML front matter error name their line. A JSON file, or an item of a JSON list, that is not an object is an error. A Markdown file that opens front matter and never closes it is a warning, because its fields are read as body text.
+
 ---
 
 ## 5. `serializeJxMarkdown` — the single Jx → markdown serializer

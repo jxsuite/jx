@@ -386,6 +386,13 @@ Without a `format`, a date is just a string. `MarkdownCollection`'s default sort
 
 Every entry loaded from a file also carries `_meta.mtime`, the file's last modification time (`2025-03-04T16:00:00Z`). Each row of a CSV file, or item of a JSON array, shares its file's time. Feeds use it when an entry has no date, and the sitemap dates a page generated from the entry by it. An entry from a remote `https://` source has no file, so it has no `_meta.mtime`.
 
+## When a file is broken
+
+A message about a content file names the file, and the line when there is one to name. Your file is never changed by it.
+
+- **The build stops** on a JSON file with a syntax error, a JSON file or list item that is not an object, front matter that is not valid YAML, and a CSV quote that never closes. An unclosed quote would put every later row inside one cell.
+- **The build warns and goes on** about a CSV column named twice, a row with more or fewer values than the header, a value a `number` or `boolean` column cannot hold, and front matter that opens with `---` and never closes, whose fields are then read as body text.
+
 ## Relationships
 
 A schema field can reference another content type:

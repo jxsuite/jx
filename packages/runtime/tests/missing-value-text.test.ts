@@ -23,7 +23,7 @@ function render(doc: JxDocument, state: Parameters<typeof renderNode>[1]): HTMLE
 }
 
 interface Data {
-  author?: string | null;
+  author?: string | null | undefined;
 }
 
 describe("a text child with no value", () => {

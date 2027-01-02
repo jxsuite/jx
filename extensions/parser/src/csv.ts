@@ -16,6 +16,7 @@
  */
 
 import { parseListLine } from "@jxsuite/schema/list-line";
+import { lineAt } from "./source-lines.ts";
 import type { ValueEdit } from "@jxsuite/schema/format-registry";
 import type { ContentTypeSchema } from "@jxsuite/schema/types";
 import type { ContentLoaderEntry } from "./types.ts";
@@ -36,7 +37,7 @@ interface CsvField {
  * any padding), so the inch mark in `5" pipe` is text. A blank line is a row of one empty field,
  * except at the end of the file, where a trailing newline leaves only whitespace behind.
  */
-function scanRows(csv: string): CsvField[][] {
+function scanRows(csv: string, onUnclosedQuote?: (offset: number) => void): CsvField[][] {
   const rows: CsvField[][] = [];
   let row: CsvField[] = [];
   let rowStart = 0;
@@ -91,6 +92,7 @@ function scanRows(csv: string): CsvField[][] {
   if (csv.slice(rowStart).trim()) {
     if (inQuotes) {
       to = value.length;
+      onUnclosedQuote?.(fieldStart);
     }
     endField(csv.length);
     rows.push(row);
@@ -114,6 +116,100 @@ export function parseCSV(csv: string): Record<string, string>[] {
     }
     return obj;
   });
+}
+
+// ─── Problems ────────────────────────────────────────────────────────────────
+
+/** Something in a CSV source that loses or changes what was written, and the line it starts on. */
+export interface CsvProblem {
+  line: number;
+  /** Set when the file cannot be read as written: every row after this one is inside one cell. */
+  fatal?: true;
+  message: string;
+}
+
+/** A value {@link coerceCSVRows} reads as a number. */
+function isCsvNumber(raw: string): boolean {
+  return !Number.isNaN(Number(raw.replaceAll(/[$€£¥,\s]/g, "")));
+}
+
+/**
+ * What {@link parseCSV} reads past without a word: an open quote, a column named twice, a row with
+ * the wrong number of values, and a value its column's type turns into something else.
+ */
+export function csvProblems(csv: string, schema?: ContentTypeSchema): CsvProblem[] {
+  const problems: CsvProblem[] = [];
+  const [header, ...body] = scanRows(csv, (offset) => {
+    problems.push({
+      fatal: true,
+      line: lineAt(csv, offset),
+      message:
+        'a quote opens here and never closes. Close it, or write "" for a quote inside a quoted value',
+    });
+  });
+  if (!header) {
+    return problems;
+  }
+  const names = header.map((field) => field.value.trim());
+  for (const [i, name] of names.entries()) {
+    if (names.indexOf(name) !== i) {
+      problems.push({
+        line: 1,
+        message: `two columns are named "${name}", so only the last one is read. Rename one of them.`,
+      });
+    }
+  }
+  for (const fields of body) {
+    if (fields.length === 1 && fields[0]!.value === "") {
+      continue;
+    }
+    const line = lineAt(csv, fields[0]!.start);
+    if (fields.length !== names.length) {
+      const dropped = fields.length > names.length;
+      problems.push({
+        line,
+        message:
+          `this row has ${fields.length} value${fields.length === 1 ? "" : "s"} and the header ` +
+          `names ${names.length}, so ` +
+          `${dropped ? "the extra ones are left out" : "the missing ones are empty"}. Check its ` +
+          `commas, and quote a value that holds one.`,
+      });
+    }
+    for (const [i, name] of names.entries()) {
+      const raw = fields[i]?.value.trim() ?? "";
+      const type = schema?.properties?.[name]?.type;
+      if (raw !== "" && type === "number" && !isCsvNumber(raw)) {
+        problems.push({
+          line,
+          message: `"${name}" is a number column and "${raw}" is not a number, so it is empty.`,
+        });
+      } else if (raw !== "" && type === "boolean" && raw !== "true" && raw !== "false") {
+        problems.push({
+          line,
+          message: `"${name}" is a true/false column, so "${raw}" is read as false. Write true or false.`,
+        });
+      }
+    }
+  }
+  return problems;
+}
+
+/** How many problems one file prints before the rest are only counted. */
+const PROBLEMS_SHOWN = 10;
+
+/** Throw for a file that cannot be read as written, and warn about what reading it changes. */
+function reportCsvProblems(path: string, csv: string, schema?: ContentTypeSchema): void {
+  const problems = csvProblems(csv, schema);
+  const fatal = problems.find((problem) => problem.fatal);
+  if (fatal) {
+    throw new Error(`line ${fatal.line}: ${fatal.message}`);
+  }
+  for (const { line, message } of problems.slice(0, PROBLEMS_SHOWN)) {
+    console.warn(`${path}:${line}: ${message}`);
+  }
+  if (problems.length > PROBLEMS_SHOWN) {
+    console.warn(`${path}: ${problems.length - PROBLEMS_SHOWN} more problems like these.`);
+  }
 }
 
 // ─── Cell-level rewriting ────────────────────────────────────────────────────
@@ -305,10 +401,14 @@ export class Csv {
           `Failed to fetch CSV from ${path}: ${response.status} ${response.statusText}`,
         );
       }
-      return Csv.parse(await response.text(), options);
+      const remote = await response.text();
+      reportCsvProblems(path, remote, options.schema);
+      return Csv.parse(remote, options);
     }
     const { readFileSync } = await import("node:fs");
-    return Csv.parse(readFileSync(path, "utf8"), options);
+    const source = readFileSync(path, "utf8");
+    reportCsvProblems(path, source, options.schema);
+    return Csv.parse(source, options);
   }
 
   /** Runtime on-demand access: load the configured source. */

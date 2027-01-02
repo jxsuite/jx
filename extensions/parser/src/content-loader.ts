@@ -79,6 +79,7 @@ import {
 } from "./store-source.ts";
 import type { StoreDocuments } from "./store-source.ts";
 import { walkFiles } from "./walk.ts";
+import { frontmatterErrorLine, jsonErrorOffset, lineAt } from "./source-lines.ts";
 import { entriesForLocale, entriesOf } from "./content-data.ts";
 import type { ContentSectionData } from "./content-data.ts";
 
@@ -150,10 +151,29 @@ export interface ContentPathsSource {
  * @returns {ContentLoaderEntry[]} Array of ContentEntry shapes
  */
 function loadJSONEntries(filePath: string): ContentLoaderEntry[] {
-  // SAFETY: JSON.parse only ever yields JSON values; its `any` return type says nothing more.
-  const raw = JSON.parse(readFileSync(filePath, "utf8")) as JsonValue;
+  const text = readFileSync(filePath, "utf8");
+  let raw: JsonValue;
+  try {
+    // SAFETY: JSON.parse only ever yields JSON values; its `any` return type says nothing more.
+    raw = JSON.parse(text) as JsonValue;
+  } catch (error) {
+    const offset = jsonErrorOffset(text);
+    const where = offset === null ? "" : `line ${lineAt(text, offset)}: `;
+    throw new Error(`${where}${errorMessage(error)}`, { cause: error });
+  }
   if (Array.isArray(raw)) {
+    for (const [i, item] of raw.entries()) {
+      if (!isNonNullObject(item) || Array.isArray(item)) {
+        throw new Error(
+          `item ${i + 1} of the list is ${JSON.stringify(item)}. Each item is an object, such as ` +
+            `{"title": "…"}; fill it in or remove it`,
+        );
+      }
+    }
     return raw.map((item, i) => jsonEntry(item, `${basename(filePath, ".json")}-${i}`));
+  }
+  if (!isNonNullObject(raw)) {
+    throw new Error(`the file holds ${JSON.stringify(raw)}, not an object or a list of objects`);
   }
   // Single object file — filename is the id
   return [jsonEntry(raw, basename(filePath, ".json"))];
@@ -1616,7 +1636,7 @@ async function loadContentType(
     try {
       fileEntries = await loadFile(filePath, deferBody === true);
     } catch (error) {
-      throw unreadableFile(name, rel ?? filePath, error);
+      throw unreadableFile(name, rel ?? filePath, error, filePath);
     }
     stampMtime(fileEntries, filePath, mirror);
     loaded.push({ entries: fileEntries, filePath, rel });
@@ -1883,9 +1903,11 @@ async function loadRemoteSource(
  * The error for one file that would not load, with its path: a parse failure names a line and a
  * reason but never the file, and a vault is hundreds of them.
  */
-function unreadableFile(type: string, path: string, cause: unknown): Error {
+function unreadableFile(type: string, path: string, cause: unknown, filePath?: string): Error {
+  const line = filePath === undefined ? null : yamlErrorLine(filePath);
+  const where = line === null ? "" : `line ${line}: `;
   return new Error(
-    `Content type "${type}": cannot read "${path}": ${errorMessage(cause)}. Fix the file, or add it ` +
+    `Content type "${type}": cannot read "${path}": ${where}${errorMessage(cause)}. Fix the file, or add it ` +
       `to "exclude" if it is not a document (a templates folder, for example).`,
     { cause },
   );
@@ -1898,6 +1920,13 @@ function unknownFormatError(path: string, ext: string): Error {
       `Enable an extension providing this format in project.json "extensions", ` +
       `e.g. "@jxsuite/parser".`,
   );
+}
+
+/** The line of a document's front matter its YAML error is on, when it can still be read. */
+function yamlErrorLine(filePath: string): number | null {
+  return extname(filePath).toLowerCase() === ".md" && existsSync(filePath)
+    ? frontmatterErrorLine(readFileSync(filePath, "utf8"))
+    : null;
 }
 
 function errorMessage(cause: unknown): string {
