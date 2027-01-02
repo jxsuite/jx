@@ -10,6 +10,8 @@ $element {
         navExhibitions Expositions
         navVisit Visite
         navAbout "À propos"
+        openMenuLabel "Ouvrir le menu"
+        closeMenuLabel "Fermer le menu"
         homeHref "/fr-ca/"
         exhibitionsHref "/fr-ca/expositions/"
         visitHref "/fr-ca/visite/"

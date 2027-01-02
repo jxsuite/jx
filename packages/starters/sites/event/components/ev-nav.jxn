@@ -100,6 +100,7 @@ ev-nav {
             }
             a href="/schedule/" Schedule {
                 style {
+                    @--sm display=none
                     color "var(--color-text-muted)"
                     textDecoration none
                     fontWeight "600"
@@ -117,6 +118,50 @@ ev-nav {
                     @--sm display=none
                     transition "color 0.15s"
                     :hover color="var(--color-text-primary)"
+                }
+            }
+            button "☰" type=button popovertarget=ev-nav-menu aria-label="Open menu" {
+                style {
+                    display none
+                    alignItems center
+                    justifyContent center
+                    minWidth "2.25rem"
+                    margin "-0.5rem -0.5rem"
+                    flexShrink "0"
+                    minHeight "2.75rem"
+                    padding "0"
+                    border "0"
+                    backgroundColor transparent
+                    color inherit
+                    fontSize "1.35rem"
+                    cursor pointer
+                    @--sm display=inline-flex
+                }
+            }
+            div id=ev-nav-menu popover=auto {
+                style {
+                    position fixed
+                    inset "0 0 auto 0"
+                    width auto
+                    margin "0"
+                    padding "0.75rem 1.5rem 1.25rem"
+                    border "0"
+                    borderBottom "1px solid var(--color-border, currentColor)"
+                    backgroundColor "var(--color-bg-elev)"
+                    color "var(--color-text-primary)"
+                    textTransform none
+                    letterSpacing normal
+                    fontSize "1rem"
+                    :popover-open display=flex flexDirection=column
+                }
+                button "✕" type=button popovertarget=ev-nav-menu popovertargetaction=hide aria-label="Close menu" {
+                    style alignSelf=flex-end minWidth="2.75rem" minHeight="2.75rem" border="0" backgroundColor=transparent color=inherit fontSize="1.2rem" cursor=pointer
+                }
+                a href="/schedule/" "Schedule" {
+                    style display=block padding="0.7rem 0" color="var(--color-text-primary)" textDecoration=none fontWeight="600"
+                }
+                a href="/speakers/" "Speakers" {
+                    style display=block padding="0.7rem 0" color="var(--color-text-primary)" textDecoration=none fontWeight="600"
                 }
             }
             a href="/tickets/" "Get tickets" {

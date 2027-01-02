@@ -11,6 +11,8 @@ $element {
         navExhibitions المعارض
         navVisit الزيارة
         navAbout "عن المتحف"
+        openMenuLabel "فتح القائمة"
+        closeMenuLabel "إغلاق القائمة"
         homeHref "/ar/"
         exhibitionsHref "/ar/exhibitions/"
         visitHref "/ar/visit/"
