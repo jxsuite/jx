@@ -38,8 +38,16 @@ import {
   stringProperty,
 } from "../commands/command-args";
 import { beginActivity } from "../panels/activity-panel";
-import { buildRows, enabledSpecifiers } from "./extension-rows";
+import { installDependencies } from "../packages/ensure-deps";
+import { loadComponentRegistry } from "../files/components";
+import { buildRows, contentReadersOff, enabledSpecifiers } from "./extension-rows";
 import { getPlatform } from "../platform";
+import {
+  loadExtensionCatalog,
+  loadFormats,
+  refreshExtensionUi,
+  refreshFormats,
+} from "../format/format-host";
 import { notify } from "../services/notify";
 import { notifySettingsDocument } from "./section-registry";
 import { updateSiteConfig } from "../site-context";
@@ -88,6 +96,27 @@ function enableable(): string[] {
   return buildRows()
     .filter((row) => row.unavailable === undefined)
     .map((row) => row.name);
+}
+
+/**
+ * Turn on the extension that reads the `content` section, when no enabled one does.
+ *
+ * A collection is only a declaration until something reads it: without that, its pages have no
+ * entries and a `ContentEntry` finds nothing. Which package reads it is the catalogue's answer, not
+ * a name written here. A backend that offers none is left alone.
+ *
+ * @returns The files the enable wrote, `[]` when there was nothing to turn on.
+ * @throws {Error} When every reader the backend knows is one it cannot run, or the enable fails.
+ */
+export async function enableContentExtension(): Promise<string[]> {
+  await loadExtensionCatalog();
+  const off = contentReadersOff();
+  const offer = off.find((row) => row.unavailable === undefined) ?? off[0];
+  if (!offer) {
+    return [];
+  }
+  await enableExtension(offer.specifier);
+  return [..._lastEnableWrote];
 }
 
 /**
@@ -207,6 +236,21 @@ export async function disableExtension(specifier: string): Promise<void> {
     _inFlight = null;
     notifySettingsDocument();
   }
+}
+
+/**
+ * Install the project's dependencies again, and read again what comes from `node_modules`: the
+ * formats, the extension settings and the components.
+ */
+export async function reinstallDependencies(): Promise<void> {
+  if (!(await installDependencies("Installing dependencies"))) {
+    return;
+  }
+  refreshFormats();
+  refreshExtensionUi(getPlatform());
+  await loadFormats();
+  await loadComponentRegistry();
+  notify.success("Dependencies installed.");
 }
 
 /**
@@ -372,11 +416,23 @@ export function extensionCommands(): AnyCommand[] {
         removeExtensionPackage(stringArg("packages.remove", args, "package")),
       title: "Remove Package",
     },
+    {
+      category: "Project",
+      group: "7_settings_extensions",
+      id: "packages.install",
+      level: "project",
+      menus: ["palette"],
+      requires: "an open project",
+      enablement: (ctx) => ctx.project.open && Boolean(getPlatform().installDependencies),
+      undo: "none",
+      run: async () => reinstallDependencies(),
+      title: "Reinstall Dependencies",
+    },
   ];
 }
 
 /**
- * Register the three records.
+ * Register the records.
  *
  * @param {CommandRegistry} registry
  */

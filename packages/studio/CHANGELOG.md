@@ -1,5 +1,47 @@
 # Changelog
 
+## [16.0.0](https://github.com/jxsuite/jx/compare/studio-v15.4.0...studio-v16.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125))
+
+### Features
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125)) ([ad77148](https://github.com/jxsuite/jx/commit/ad77148b6ab6ba3183e595666519028a33fa69ab))
+* **compiler:** precache what a precached page loads ([#1139](https://github.com/jxsuite/jx/issues/1139)) ([6103bb0](https://github.com/jxsuite/jx/commit/6103bb03185a6d23a25b01fdfc4afa4556f0e76b))
+
+
+### Bug Fixes
+
+* **compiler:** draw repeated and switched elements inside svg ([#1137](https://github.com/jxsuite/jx/issues/1137)) ([889a398](https://github.com/jxsuite/jx/commit/889a39854e8ffd6866bf82f57fb8ae0abe965dd7))
+* **compiler:** load the styles of a component first drawn in the browser ([#1138](https://github.com/jxsuite/jx/issues/1138)) ([06b94ba](https://github.com/jxsuite/jx/commit/06b94ba3749ffae600548eebae07500cb37cfad2))
+* **studio:** do not offer Create Translation for an entry that serves every language ([#1211](https://github.com/jxsuite/jx/issues/1211)) ([a9b787d](https://github.com/jxsuite/jx/commit/a9b787d46a7ebee5e98ebd925906c1811c611e96))
+* **studio:** drag onto the canvas and reorder in the Outline with a mouse ([#1224](https://github.com/jxsuite/jx/issues/1224)) ([183d052](https://github.com/jxsuite/jx/commit/183d052d0e9318bd18c3afb423b0cfc452da8e59))
+* **studio:** draw every statement card's controls and Delete button ([#1230](https://github.com/jxsuite/jx/issues/1230)) ([09617e9](https://github.com/jxsuite/jx/commit/09617e9a0d9f2200e94b7d0a7e683be57489cd86))
+* **studio:** fix what the design and logic docs walk found ([#1204](https://github.com/jxsuite/jx/issues/1204)) ([3059c19](https://github.com/jxsuite/jx/commit/3059c19085c02739ae66fb9b6ca8d625d4263093))
+* **studio:** fix what the editing docs walk found ([#1201](https://github.com/jxsuite/jx/issues/1201)) ([e94f5d7](https://github.com/jxsuite/jx/commit/e94f5d7f59e2066d36f6d4b00fa9ed4183a2f99e))
+* **studio:** let the empty space below the Files tree take a drop ([#1226](https://github.com/jxsuite/jx/issues/1226)) ([9b81df9](https://github.com/jxsuite/jx/commit/9b81df997fc953516a2aa7b81f6da5bfa8e53bcd))
+* **studio:** match the interface, projects and data docs ([#1209](https://github.com/jxsuite/jx/issues/1209)) ([91ddad1](https://github.com/jxsuite/jx/commit/91ddad1f7ccbfb7e18bcab408122a10add4bc428))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/ai bumped to 1.0.5
+    * @jxsuite/collab bumped to 1.0.5
+    * @jxsuite/create bumped to 2.2.1
+    * @jxsuite/erase bumped to 0.4.5
+    * @jxsuite/formulas bumped to 0.0.50
+    * @jxsuite/markup bumped to 2.0.5
+    * @jxsuite/protocol bumped to 8.3.2
+    * @jxsuite/runtime bumped to 11.0.0
+    * @jxsuite/schema bumped to 10.0.0
+    * @jxsuite/site bumped to 5.1.2
+    * @jxsuite/ui bumped to 0.26.0
+
 ## [15.4.0](https://github.com/jxsuite/jx/compare/studio-v15.3.0...studio-v15.4.0) (2027-01-01)
 
 

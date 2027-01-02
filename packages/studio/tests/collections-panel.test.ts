@@ -477,6 +477,28 @@ describe("mounting", () => {
     expect(host.firstElementChild).toBe(first);
   });
 
+  /* The first paint of the Content workspace comes from outside the Navigator's effect. It reads a
+     library that is not loaded yet, asking for it wakes the effect before the paint returns, and
+     the effect paints too. Two mounts would leave a second list that nothing updates. */
+  test("a repaint that lands inside the first paint draws one list, not two", async () => {
+    const record = getPanel("collections")!;
+    let armed = false;
+    const draw = () => {
+      record.afterRender!({ deps: NO_DEPS, doc: null, rerender: draw }, host);
+    };
+    const runner = effect(() => {
+      record.track?.(null);
+      if (armed) {
+        draw();
+      }
+    });
+    stopPainting = () => runner.effect.stop();
+    armed = true;
+    draw();
+    await flush(10);
+    expect(parts("collections")).toHaveLength(1);
+  });
+
   test("a new box remounts, and a reset takes the panel down", async () => {
     await paint();
     const other = document.createElement("div");

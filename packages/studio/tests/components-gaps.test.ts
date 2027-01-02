@@ -3,6 +3,7 @@ import { installMockPlatform, resetStudioState } from "./harness";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { setProjectState } from "../src/store";
 import * as components from "../src/files/components";
+import { problems, resetNotifications } from "../src/services/notify";
 import type { ComponentMeta } from "../src/types";
 
 describe("loadComponentRegistry", () => {
@@ -75,5 +76,42 @@ describe("loadComponentRegistry", () => {
 
     expect(components.componentRegistry).toEqual(seeded);
     expect(components._componentRegistryLoaded).toBe(true);
+  });
+});
+
+describe("a component file that does not read", () => {
+  beforeEach(() => {
+    resetNotifications();
+    resetStudioState({ projectRoot: "my-site" });
+  });
+
+  test("is named in a Problem, which goes once the file reads again", async () => {
+    const files = {
+      "components/card.json": '{ "tagName": "x-card"',
+      "components/nav.json": '{ "tagName": "x-nav" }',
+      // A data file kept beside the components is not one of them.
+      "components/rows.csv": '"',
+      // Nobody has written this one yet, so it is not reported.
+      "components/new.json": "",
+    };
+    installMockPlatform({
+      discoverComponents: async () => [{ path: "components/nav.json", tagName: "x-nav" }],
+      listDirectory: async (dir: string) =>
+        dir === "components"
+          ? Object.keys(files).map((path) => ({ name: path, path, type: "file" as const }))
+          : [],
+      // SAFETY: the registry reads only the paths `listDirectory` above returned, which are these keys.
+      readFile: async (path: string) => files[path as keyof typeof files],
+    });
+
+    await components.loadComponentRegistry();
+
+    expect(problems.map((problem) => problem.message)).toEqual([
+      "Could not read components/card.json, so its component is missing from the project.",
+    ]);
+
+    files["components/card.json"] = '{ "tagName": "x-card" }';
+    await components.loadComponentRegistry();
+    expect(problems).toEqual([]);
   });
 });

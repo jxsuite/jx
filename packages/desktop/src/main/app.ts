@@ -426,6 +426,10 @@ export async function startApp(
   const awaitingGrant: string[] = [];
   /** One folder prompt at a time, each of which may replace the backend. */
   let grantChain: Promise<void> = Promise.resolve();
+  /** The app is on its way out, so a backend ending is expected. */
+  let quitting = false;
+  /** The backend ended on its own, and the app closes once the user has read why. */
+  let backendLost = false;
   /** Notices on screen, which a `quit` waits for, or the user would never get to read them. */
   let noticesShowing = 0;
   let quitAfterNotices = false;
@@ -472,7 +476,7 @@ export async function startApp(
       })
       .finally(() => {
         noticesShowing -= 1;
-        if (quitAfterNotices && noticesShowing === 0) {
+        if ((quitAfterNotices || backendLost) && noticesShowing === 0) {
           app.quit();
         }
       });
@@ -538,7 +542,10 @@ export async function startApp(
       app.quit();
     }
   });
-  app.on("will-quit", () => backend?.kill());
+  app.on("will-quit", () => {
+    quitting = true;
+    backend?.kill();
+  });
 
   /* After `whenReady`, so a macOS double-click that launched the app has had its `open-file` first:
      without that the launch's own welcome window opens beside the project. An `open-file` that comes
@@ -675,6 +682,7 @@ export async function startApp(
         if (noticesShowing > 0) {
           quitAfterNotices = true;
         } else {
+          quitting = true;
           app.quit();
         }
         break;
@@ -706,12 +714,24 @@ export async function startApp(
     const child = spawn(args.backend, backendEnv);
     backend = child;
     child.onMessage(onBackend);
-    // A backend that is gone leaves windows with nothing to talk to; end rather than show them.
-    // One this app replaced on purpose is not that.
+    // A backend that is gone leaves windows with nothing to talk to, so the app ends, saying why
+    // First: a window that just vanishes reads as a crash with nothing to report. The notice holds
+    // Nothing up, so the windows stay and their unsaved text can still be copied. One this app
+    // Replaced on purpose is not that.
     child.onExit(() => {
-      if (backend === child) {
-        app.quit();
+      if (backend !== child) {
+        return;
       }
+      if (quitting) {
+        app.quit();
+        return;
+      }
+      backendLost = true;
+      notify(
+        ready
+          ? "Jx Studio's background process stopped, so Jx Studio has to close. If you can, copy anything you have not saved. Then choose OK and open Jx Studio again."
+          : "Jx Studio couldn't start its background process, so it has to close. Choose OK, then open Jx Studio again. If this keeps happening, reinstall it.",
+      );
     });
   }
 

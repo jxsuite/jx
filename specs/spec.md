@@ -2,9 +2,9 @@
 
 ## Declarative Document Object Model — JSON Edition
 
-**Version:** 0.11.10-draft\
+**Version:** 0.11.12-draft\
 **Status:** Partial\
-**Updated:** 2027-01-01\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 ---
@@ -3322,6 +3322,8 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ## Changelog
 
+- **0.11.12-draft** (2027-01-02) — §11.2b: IndexedDB entries may share a database, each with its own store; a connection gives way to an upgrade and opens again when next used, and getStore takes the transaction's options.
+- **0.11.11-draft** (2027-01-02) — §11.2: built pages and components resolve every built-in data prototype the interpreter does; a component reads storage and cookies before it takes its props, so a supplied prop wins and is stored; and storage or cookies the browser refuses leave an entry at its default.
 - **0.11.10-draft** (2027-01-01) — §6.1: the interpreter writes an element property or instance prop from one whole expression with the expression’s own type.
 - **0.11.9-draft** (2027-01-01) — A Jx Notation writer refuses a document it cannot read back.
 - **0.11.8-draft** (2027-01-01) — §19.9: under trace, an unpicked target makes the steps that need it perform nothing, on every aggregate item, and a step left with no value reports none.
@@ -3524,4 +3526,4 @@ This rewrites the mutating handlers of Appendix A's idiom using `$expression`, l
 
 ---
 
-_Jx Specification v0.11.10-draft — subject to revision_
+_Jx Specification v0.11.12-draft — subject to revision_

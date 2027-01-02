@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.3](https://github.com/jxsuite/jx/compare/connector-v1.1.2...connector-v1.1.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **connector:** keep the built-in database providers valid beside another extension's ([#1228](https://github.com/jxsuite/jx/issues/1228)) ([e24253a](https://github.com/jxsuite/jx/commit/e24253a079967e75d06664b87e42a4f77f80895b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.0.0
+
 ## [1.1.2](https://github.com/jxsuite/jx/compare/connector-v1.1.1...connector-v1.1.2) (2027-01-01)
 
 

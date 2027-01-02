@@ -32,6 +32,7 @@ import {
   derivationCommands,
   derivationOfPane,
   derivedTarget,
+  forgetTranslationProbes,
   deriveRefusal,
   installDerivationEffects,
   noopDerivationDeps,
@@ -1975,6 +1976,24 @@ describe("the locale companion — a different FILE, and only when it is there",
     await settleProbe();
 
     expect(existsAsked).toEqual(["pages/fr/index.json", "pages/fr/index.json"]);
+    expect(derivationOfPane(SECONDARY_PANE)?.status).toBe("ready");
+  });
+
+  /* The other way a file appears: "Create Translation" writes it while the companion is looking at
+     the gap. Nothing about the question changes, so the command has to say the answer is stale. */
+  test("forgetting the probes asks about a translation that has just been written", async () => {
+    twoPanes();
+    multilingual("en", "fr");
+    localeCompanionOn("fr");
+    applyDerivation(SECONDARY_PANE, deps);
+    await settleProbe();
+    expect(derivationOfPane(SECONDARY_PANE)?.status).toBe("unavailable");
+
+    filesOnDisk.add("pages/fr/index.json");
+    forgetTranslationProbes();
+    applyDerivation(SECONDARY_PANE, deps);
+    await settleProbe();
+
     expect(derivationOfPane(SECONDARY_PANE)?.status).toBe("ready");
   });
 

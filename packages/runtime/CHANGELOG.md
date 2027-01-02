@@ -1,5 +1,30 @@
 # Changelog
 
+## [11.0.0](https://github.com/jxsuite/jx/compare/runtime-v10.3.0...runtime-v11.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125))
+
+### Features
+
+* **compiler:** compile every built-in data prototype ([#1125](https://github.com/jxsuite/jx/issues/1125)) ([ad77148](https://github.com/jxsuite/jx/commit/ad77148b6ab6ba3183e595666519028a33fa69ab))
+
+
+### Bug Fixes
+
+* **runtime:** give IndexedDB entries that share a database their own stores ([#1126](https://github.com/jxsuite/jx/issues/1126)) ([b243976](https://github.com/jxsuite/jx/commit/b2439762385882b729d3e15a61d6906fc688616e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @jxsuite/schema bumped to 10.0.0
+  * devDependencies
+    * @jxsuite/erase bumped to 0.4.5
+
 ## [10.3.0](https://github.com/jxsuite/jx/compare/runtime-v10.2.1...runtime-v10.3.0) (2027-01-01)
 
 

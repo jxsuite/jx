@@ -329,6 +329,10 @@ export function i18nCommands(): AnyCommand[] {
           title: `New ${localeLabel(locale)} translation`,
         });
         if (created !== null) {
+          const { rescanParity } = await import("../panels/i18n-panel");
+          rescanParity();
+          const { forgetTranslationProbes } = await import("../workspace/pane-derive");
+          forgetTranslationProbes();
           await openFileInTab(created);
         }
       },
@@ -365,7 +369,8 @@ export function i18nCommands(): AnyCommand[] {
       category: "Project",
       id: "i18n.addLocale",
       level: "project",
-      menus: ["palette"],
+      /* No palette row: the row of this name is `i18n.promptAddLocale`, below. */
+      menus: [],
       group: "7_settings",
       /* THE ONE RECORD HERE THAT IS NOT GATED ON `isMultilingual`, and the reason the gate is
          spelled out at each record rather than applied to the family: a project declaring zero or
@@ -411,6 +416,24 @@ export function i18nCommands(): AnyCommand[] {
         _lastAddLocaleWrote = await addProjectLocale(tag);
       },
       title: "Add Language",
+    },
+    {
+      /* The palette's door. `i18n.addLocale` takes a tag the palette cannot prompt for, and giving
+         that argument up would let the assistant "add a language" by opening a dialog, which is
+         not a tool (studio-ui-guidelines.md §12.4). Without this a project with no language yet
+         had nothing in the palette at all. */
+      category: "Project",
+      group: "7_settings",
+      id: "i18n.promptAddLocale",
+      level: "project",
+      menus: ["palette"],
+      requires: "an open project",
+      run: async () => {
+        const { openProjectSettings } = await import("../settings/settings-document");
+        await openProjectSettings("locales");
+      },
+      title: "Add Language",
+      when: (ctx) => ctx.project.open,
     },
     {
       args: argsSchema(

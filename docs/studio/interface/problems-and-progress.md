@@ -19,6 +19,7 @@ code:
   - packages/studio/src/surfaces/statusbar.ts
   - packages/studio/src/services/connection.ts
   - packages/studio/src/services/module-report.ts
+  - packages/studio/src/files/component-problems.ts
 ---
 
 # Problems and progress
@@ -65,7 +66,7 @@ Each row gives you:
 - an icon and color for how bad it is;
 - the message;
 - **the file it came from**, as a button that opens it;
-- **a detail** you can unfold, when there's captured output behind the message (a validator's report, a command's log);
+- **a detail** under the message, when there's captured output behind it (a validator's report, a command's log). A long one scrolls inside its row;
 - **a recovery button** when there's something to run, either a **Retry** or a **Fix**, again labeled with the command's own name. A Problem with nothing to run shows no button at all;
 - a **×** that dismisses that row alone.
 
@@ -79,17 +80,21 @@ Problems belong to the project you have open. Closing the project clears them, s
 
 Some Problems are about the document rather than about Studio. Saving a file checks its [popovers](/docs/framework/concepts/overlays) and files what it finds under **Popover**: a panel whose base style sets `display`, which cancels the browser's own hiding and lays the panel out on every page; `popovertarget` on an element that cannot invoke one; a target naming no popover; an exit animation that will be cut short.
 
-Where the fix is mechanical the row carries a **Fix** button that performs it in one step you can undo with one press: moving `display` into `:popover-open`, removing attributes that do nothing where they are, writing `popover="auto"`. Where it is not, the row is a sentence with no button, because a button that does not do what it says is worse than none. Which panel a control should point at is your decision, not something Studio can guess.
+Where the fix is mechanical the row carries a **Fix** button that performs it in one step you can undo with one press, and the document is checked again, so the row leaves the list: moving `display` into `:popover-open`, removing attributes that do nothing where they are, writing `popover="auto"`. Where it is not, the row is a sentence with no button, because a button that does not do what it says is worse than none. Which panel a control should point at is your decision, not something Studio can guess.
 
 Saving also checks every element whose tag is chosen by a formula, and files a warning under **Expressions** when the same file writes the value that choice reads. The row has no **Fix** button, because which write is wrong is your decision.
 
 A save also files advice under **Modules**. A function whose **Source** is a relative path to a script file gets a note that the module could be the document's [own script](/docs/studio/logic/code#a-documents-script), and a function marked to load late gets one when the script it is in loads with the page anyway. These rows are advice about a document that is right as it stands. They carry no **Fix** button, and they go away when the next save finds nothing to say. The one error filed under **Modules** is a module script the build would refuse: a second client or server script, or one nested inside another element instead of at the top of the page.
 
-You can run the same check on demand: press :kbd[⌘K] and choose **Check Popovers**. **Check Accessibility** is its neighbor and files under **Accessibility** instead, with the WCAG criterion behind each finding; the rules it applies are listed on the [Accessibility](/docs/framework/concepts/accessibility) page, and `jx validate` applies the same ones. Both are also tools of the [AI assistant](/docs/studio/ai): ask it to check the open page and it runs the same command, reads back the rows it filed, and can fix what it finds in the same request.
+You can run the same check on demand: press :kbd[⌘K] and type `>Check Popovers`. **Check Accessibility** is its neighbor and files under **Accessibility** instead, with the WCAG criterion behind each finding; the rules it applies are listed on the [Accessibility](/docs/framework/concepts/accessibility) page, and `jx validate` applies the same ones. Both are also tools of the [AI assistant](/docs/studio/ai): ask it to check the open page and it runs the same command, reads back the rows it filed, and can fix what it finds in the same request.
+
+### A component that does not read
+
+A file under `components/` with a mistake Studio cannot parse would otherwise just be missing from the Components list. A Problem names the file and gives the parser's reason, and it goes once the file reads again.
 
 ### Losing the backend
 
-The desktop app talks to a small local server for everything that touches your files. If that connection drops, whether the machine slept or a long job tied the server up, a Problem appears saying so, and Studio reconnects on its own. Once it does, the Problem is retired and a toast says you're back.
+Studio talks to a small local server for everything that touches your files: the desktop app carries its own, and in the browser it is the dev server you start from a terminal. If that connection drops, whether the machine slept, a long job tied the server up or you stopped the dev server, a Problem appears saying so, and Studio reconnects on its own. Once it does, the Problem is retired and a toast says you're back.
 
 It matters that it says anything at all. There was a stretch where a lost connection was completely silent: file operations neither succeeded nor failed, so a button like **Open Project** simply did nothing, with no error anywhere and no way back except restarting the app. Editing in an already-open document keeps working while the connection is down; anything that reads or writes a file will fail until it returns, and now it fails visibly.
 

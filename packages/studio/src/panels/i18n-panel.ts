@@ -134,10 +134,20 @@ interface ParityScan {
 let scanned: ParityScan | null = null;
 let scanning: string | null = null;
 
+/** Counts invalidations, so a walk that was overtaken does not land over a newer one. */
+let generation = 0;
+
 /** Forget the scan, so the next render takes a fresh one. The Rescan button, and every test. */
 export function refreshParityScan(): void {
+  generation += 1;
   scanned = null;
   scanning = null;
+}
+
+/** A translation was just written: take a fresh scan and repaint, so its cell stops saying missing. */
+export function rescanParity(): void {
+  refreshParityScan();
+  rerender();
 }
 
 /**
@@ -149,22 +159,33 @@ export function refreshParityScan(): void {
  * empty produced the same sentence, and only one of them is true.
  */
 async function takeScan(root: string, rerender: () => void): Promise<void> {
+  const asked = generation;
+  let taken: ParityScan;
   try {
-    const scan = await scanLibrary(PARITY_DIRS, getPlatform());
-    scanned = {
-      declared: await readDeclaredKeys(scan.files),
+    /* A project that has no `content/` (or no `pages/`) yet has nothing there to translate, which
+       is not a partial answer. A folder the project does list still reports a failed read. */
+    const present = new Set(projectState?.projectDirs);
+    const absent = new Set(PARITY_DIRS.filter((dir) => !present.has(dir)));
+    const scan = await scanLibrary(PARITY_DIRS, getPlatform(), absent);
+    const declared = await readDeclaredKeys(scan.files);
+    taken = {
+      declared,
       failures: scan.failures,
       files: scan.files,
       root,
     };
   } catch (error) {
-    scanned = {
+    taken = {
       declared: new Map(),
       failures: [{ dir: PARITY_DIRS.join(", "), error: errorMessage(error) }],
       files: [],
       root,
     };
   }
+  if (asked !== generation) {
+    return;
+  }
+  scanned = taken;
   scanning = null;
   rerender();
 }

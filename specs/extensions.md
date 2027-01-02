@@ -2,9 +2,9 @@
 
 ## Extension Packages, Schema Composition, and the Capability Contract
 
-**Version:** 0.5.46-draft\
+**Version:** 0.5.49-draft\
 **Status:** Partial\
-**Updated:** 2026-12-30\
+**Updated:** 2027-01-02\
 **License:** MIT
 
 Supersedes v1 ("Format-Extension Classes and the Capability Contract"). The format-class contract from v1 survives unchanged (§6–§8); v2 adds the package layer around it: extension packages, manifest-driven registration, JSON-Schema composition, project sections, server mounts, and the studio settings vocabulary. The relationships vocabulary has a companion spec: [relationships.md](./relationships.md).
@@ -908,6 +908,9 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ## Changelog
 
+- **0.5.49-draft** (2027-01-02) — §12 a database provider names the connections section with an entrySchema, as the first-party D1, Supabase and SQLite providers now do.
+- **0.5.48-draft** (2027-01-02) — The guestbook example declares its table in the data section, closed to the data mount, and posts to its own mount.
+- **0.5.47-draft** (2027-01-02) — §5.3: the schema generator emits no format-name enum, so the example of a generated enum is now the connection provider names.
 - **0.5.46-draft** (2026-12-30) — §9.1 a provider's entrySchema can describe one of its section's keys its own way, or set it to false to leave it out of the entry form.
 - **0.5.45-draft** (2026-12-30) — §7 a format may declare store: true, reading an external store itself and claiming no extension; §8 projectData receives openStore, and such a format's load receives store, loadDocument and excluded.
 - **0.5.44-draft** (2026-12-30) — env and root reach load, projectData, assets, head and emit; a remote source that cannot be read fails the load, and an authoring host may ask for the last copy instead (keepLast) (§7, §8).
@@ -993,4 +996,4 @@ External standards this specification binds itself to. Vocabulary and cell gramm
 
 ---
 
-_Jx Extensions Specification v0.5.46-draft_
+_Jx Extensions Specification v0.5.49-draft_
