@@ -819,7 +819,8 @@ function fit(): void {
   const tabs = root.querySelector<HTMLElement>('[part="workspaces"]');
   if (scope.workspaceWords === "off") {
     // The words came off last, so they return first: before any command does.
-    if (tabs && room >= _tabsWidth - rectOf(tabs).width + FIT_HYSTERESIS) {
+    // With no tabs drawn there is nothing to keep short, and the commands must not wait on them.
+    if (!tabs || room >= _tabsWidth - rectOf(tabs).width + FIT_HYSTERESIS) {
       scope.workspaceWords = "on";
       scheduleFit();
       return;
