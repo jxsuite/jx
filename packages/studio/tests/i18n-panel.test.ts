@@ -710,6 +710,26 @@ describe("the scan", () => {
     expect(parts(await paintSettled(), "row")).toHaveLength(1);
   });
 
+  test("a walk that a newer one overtook does not land over it", async () => {
+    const gate = Promise.withResolvers<null>();
+    installMockPlatform(
+      {
+        listDirectory: async () => {
+          await gate.promise;
+          return [];
+        },
+      },
+      {},
+    );
+    await paint();
+    installMockPlatform({}, SEED);
+    rescanParity();
+    await paintSettled();
+    gate.resolve(null);
+    await flush(4);
+    expect(parts(await paintSettled(), "row")).toHaveLength(3);
+  });
+
   test("a project switch re-reads rather than drawing the previous project's files", async () => {
     await paintSettled();
     installMockPlatform({}, { "pages/only.json": "{}" });

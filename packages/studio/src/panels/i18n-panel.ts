@@ -160,6 +160,7 @@ export function rescanParity(): void {
  */
 async function takeScan(root: string, rerender: () => void): Promise<void> {
   const asked = generation;
+  let taken: ParityScan;
   try {
     /* A project that has no `content/` (or no `pages/`) yet has nothing there to translate, which
        is not a partial answer. A folder the project does list still reports a failed read. */
@@ -167,26 +168,24 @@ async function takeScan(root: string, rerender: () => void): Promise<void> {
     const absent = new Set(PARITY_DIRS.filter((dir) => !present.has(dir)));
     const scan = await scanLibrary(PARITY_DIRS, getPlatform(), absent);
     const declared = await readDeclaredKeys(scan.files);
-    if (asked !== generation) {
-      return;
-    }
-    scanned = {
+    taken = {
       declared,
       failures: scan.failures,
       files: scan.files,
       root,
     };
   } catch (error) {
-    if (asked !== generation) {
-      return;
-    }
-    scanned = {
+    taken = {
       declared: new Map(),
       failures: [{ dir: PARITY_DIRS.join(", "), error: errorMessage(error) }],
       files: [],
       root,
     };
   }
+  if (asked !== generation) {
+    return;
+  }
+  scanned = taken;
   scanning = null;
   rerender();
 }

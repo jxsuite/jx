@@ -18,7 +18,7 @@ import type { CommandArgValues } from "../src/commands/command-args";
 import { makeContext } from "../src/commands/context";
 import { problems, resetNotifications } from "../src/services/notify";
 import { childList } from "../src/state";
-import { activeTab } from "../src/workspace/workspace";
+import { activeTab, closeAllTabs } from "../src/workspace/workspace";
 import { isString } from "@jxsuite/schema/guards";
 import type { JxAttributeValue, JxElement, JxMutableNode, JxStyle } from "@jxsuite/schema/types";
 
@@ -207,6 +207,20 @@ describe("document.repairPopoverDisplay", () => {
     expect(forRule("base-display")).toHaveLength(0);
   });
 
+  test("leaves a dialog row standing, named by the same file", () => {
+    const doc = docWith({ ...GOOD, display: "flex" });
+    childList(doc).push({ children: [], style: { display: "grid" }, tagName: "dialog" });
+    const tab = openTab(doc);
+    const path = tab.documentPath ?? undefined;
+    reportPopoverProblems(tab.doc.document, path);
+    const dialogs = problems.filter((p) => p.key?.startsWith("dialog.")).map((p) => p.key);
+    expect(dialogs).not.toHaveLength(0);
+    void run("document.repairPopoverDisplay", { path: ["children", 1] });
+    expect(forRule("base-display")).toHaveLength(0);
+    expect(problems.filter((p) => p.key?.startsWith("dialog.")).map((p) => p.key)).toEqual(dialogs);
+    expect(problems.every((p) => p.path === path)).toBe(true);
+  });
+
   test("refuses a row that is about another document", () => {
     openTab(docWith({ ...GOOD, display: "flex" }));
     expect(() =>
@@ -306,5 +320,37 @@ describe("document.checkPopovers", () => {
       data: [],
       summary: "No popover problems found in this document.",
     });
+  });
+});
+
+describe("the repair records", () => {
+  const REPAIRS = [
+    "document.repairPopoverDisplay",
+    "document.repairPopoverInvoker",
+    "document.repairPopoverMode",
+  ];
+
+  test("each is offered only with a document open", () => {
+    const open = makeContext({ document: { open: true } });
+    const shut = makeContext({ document: { open: false } });
+    expect(popoverCommands().length).toBeGreaterThan(REPAIRS.length);
+    for (const record of popoverCommands()) {
+      expect(record.when?.(open)).toBe(true);
+      expect(record.when?.(shut)).toBe(false);
+    }
+  });
+
+  test("each refuses a call that names no element", () => {
+    openTab(docWith(GOOD));
+    for (const id of REPAIRS) {
+      expect(() => run(id)).toThrow('argument "path"');
+    }
+  });
+
+  test("each refuses when no document is open", () => {
+    closeAllTabs();
+    for (const id of REPAIRS) {
+      expect(() => run(id, { path: ["children", 1] })).toThrow("needs an open document");
+    }
   });
 });
