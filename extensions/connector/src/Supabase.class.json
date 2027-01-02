@@ -10,7 +10,9 @@
   "connector": {
     "provider": "supabase",
     "kind": "postgres",
-    "module": "@jxsuite/connector/supabase"
+    "module": "@jxsuite/connector/supabase",
+    "section": "connections",
+    "entrySchema": { "type": "object" }
   },
 
   "$defs": {
