@@ -52,17 +52,10 @@ export function unclosedFrontmatter(source: string): boolean {
   );
 }
 
-/** The line a field is written on, in front matter or in a JSON object, or null. */
-export function fieldLine(source: string, field: string): number | null {
-  const name = field.replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
-  const found = new RegExp(String.raw`^(?:${name}[ \t]*:|[ \t]*"${name}"[ \t]*:)`, "m").exec(
-    source,
-  );
-  return found ? lineAt(source, found.index) : null;
-}
-
+/* The string branch takes plain runs whole: one repetition per character overflows the matcher on a
+   long string. */
 const JSON_TOKEN =
-  /\s*(?:([{}[\]:,])|("(?:[^"\\\t\r\n]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*")|(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null))/y;
+  /\s*(?:([{}[\]:,])|("[^"\\\t\r\n]*(?:\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4})[^"\\\t\r\n]*)*")|(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null))/y;
 
 /**
  * The offset of the first thing in `text` that is not JSON, or null when all of it is. `JSON.parse`

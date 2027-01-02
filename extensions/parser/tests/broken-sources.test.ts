@@ -7,7 +7,6 @@ import { Markdown } from "../src/markdown.ts";
 import { FormatRegistry } from "@jxsuite/schema/format-registry";
 import { loadContentSection } from "../src/content-loader.ts";
 import {
-  fieldLine,
   frontmatterErrorLine,
   jsonErrorOffset,
   lineAt,
@@ -109,10 +108,15 @@ describe("source lines", () => {
     expect(unclosedFrontmatter("---\n\nSome text\n")).toBe(false);
   });
 
-  test("finds the line a field is written on", () => {
-    expect(fieldLine("---\ntitle: A\norder: first\n---\n", "order")).toBe(3);
-    expect(fieldLine('{\n  "a.b": 1\n}', "a.b")).toBe(2);
-    expect(fieldLine("---\n---\n", "missing")).toBeNull();
+  test("finds an error after a very long string", () => {
+    const text = `{"a":"${"x".repeat(2e6)}",\n"b":1,}`;
+    expect(lineAt(text, jsonErrorOffset(text) ?? 0)).toBe(2);
+  });
+
+  test("passes a spreadsheet's unnamed columns, and names a part number", () => {
+    expect(csvProblems("a,b,,\n1,2,,\n")).toEqual([]);
+    const integer = { properties: { n: { type: "integer" } }, type: "object" } as const;
+    expect(csvProblems("n\n1.5\nabc\n7\n", integer).map((problem) => problem.line)).toEqual([2, 3]);
   });
 
   test("Markdown.load warns about front matter that never closes", async () => {

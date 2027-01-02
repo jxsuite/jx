@@ -128,9 +128,23 @@ export interface CsvProblem {
   message: string;
 }
 
-/** A value {@link coerceCSVRows} reads as a number. */
-function isCsvNumber(raw: string): boolean {
-  return !Number.isNaN(Number(raw.replaceAll(/[$€£¥,\s]/g, "")));
+/** The number a cell holds once currency symbols and separators are gone, or null. */
+function csvNumber(raw: string): number | null {
+  const n = Number(raw.replaceAll(/[$€£¥,\s]/g, ""));
+  return Number.isNaN(n) ? null : n;
+}
+
+/** Line numbers for offsets asked in rising order, so a long file is counted once. */
+function lineCounter(csv: string): (offset: number) => number {
+  let line = 1;
+  let next = csv.indexOf("\n");
+  return (offset) => {
+    while (next !== -1 && next < offset) {
+      line += 1;
+      next = csv.indexOf("\n", next + 1);
+    }
+    return line;
+  };
 }
 
 /**
@@ -152,18 +166,20 @@ export function csvProblems(csv: string, schema?: ContentTypeSchema): CsvProblem
   }
   const names = header.map((field) => field.value.trim());
   for (const [i, name] of names.entries()) {
-    if (names.indexOf(name) !== i) {
+    // A spreadsheet's trailing commas leave columns with no name, which hold nothing to lose.
+    if (name !== "" && names.indexOf(name) !== i) {
       problems.push({
         line: 1,
         message: `two columns are named "${name}", so only the last one is read. Rename one of them.`,
       });
     }
   }
+  const lineOf = lineCounter(csv);
   for (const fields of body) {
     if (fields.length === 1 && fields[0]!.value === "") {
       continue;
     }
-    const line = lineAt(csv, fields[0]!.start);
+    const line = lineOf(fields[0]!.start);
     if (fields.length !== names.length) {
       const dropped = fields.length > names.length;
       problems.push({
@@ -178,10 +194,15 @@ export function csvProblems(csv: string, schema?: ContentTypeSchema): CsvProblem
     for (const [i, name] of names.entries()) {
       const raw = fields[i]?.value.trim() ?? "";
       const type = schema?.properties?.[name]?.type;
-      if (raw !== "" && type === "number" && !isCsvNumber(raw)) {
+      if (raw !== "" && type === "number" && csvNumber(raw) === null) {
         problems.push({
           line,
           message: `"${name}" is a number column and "${raw}" is not a number, so it is empty.`,
+        });
+      } else if (raw !== "" && type === "integer" && !Number.isInteger(csvNumber(raw))) {
+        problems.push({
+          line,
+          message: `"${name}" is a whole-number column and "${raw}" is not a whole number.`,
         });
       } else if (raw !== "" && type === "boolean" && raw !== "true" && raw !== "false") {
         problems.push({
@@ -310,13 +331,7 @@ export function coerceCSVRows(
         }
         if (def.type === "number") {
           const raw = String(data[key] ?? "").trim();
-          if (raw === "") {
-            data[key] = null;
-          } else {
-            const cleaned = raw.replaceAll(/[$€£¥,\s]/g, "");
-            const n = Number(cleaned);
-            data[key] = Number.isNaN(n) ? null : n;
-          }
+          data[key] = raw === "" ? null : csvNumber(raw);
         } else if (def.type === "boolean") {
           data[key] = String(data[key] ?? "").trim() === "true";
         } else if (def.type === "array") {

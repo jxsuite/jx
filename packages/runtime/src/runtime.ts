@@ -2314,7 +2314,7 @@ export function renderNode(
         def,
         () => {
           const value = evaluateValueTemplate(def, state);
-          textNode.textContent = value === null || value === undefined ? "" : templateText(value);
+          textNode.textContent = shownText(value);
         },
         () => {
           textNode.textContent = "";
@@ -2610,7 +2610,7 @@ function renderTemplatedChild(
       retire();
       if (!Array.isArray(value)) {
         // One whole expression with no value writes nothing, as a built page does (compiler.md §8.1).
-        anchor.textContent = value === null || value === undefined ? "" : templateText(value);
+        anchor.textContent = shownText(value);
         return;
       }
       anchor.textContent = "";
@@ -2632,6 +2632,11 @@ function renderTemplatedChild(
  * A single expression's value as the text its template interpolates to: a template literal's own
  * conversion, so a Symbol still throws where `String()` would print it.
  */
+/** What one whole expression shows as text: nothing when there is no value (compiler.md §8.1). */
+function shownText(value: JxScopeValue): string {
+  return value === null || value === undefined ? "" : templateText(value);
+}
+
 function templateText(value: JxScopeValue): string {
   /* SAFETY: not a claim that the value is a string. A template literal converts whatever it is
      handed, and the cast only names a type the literal accepts without a lint exemption. */

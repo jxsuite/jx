@@ -47,11 +47,20 @@ function scaffold() {
     "content/work/full.md",
     "---\ntitle: Full\nauthor: Ada\ncover: /a.jpg\ndate: May 1\nlink: /about/\n---\n\nBody.\n",
   );
+  write("content/work/quoted.md", '---\ntitle: Quoted\ncover: ""\nlink: ""\n---\n\nBody.\n');
   write(
     "pages/work/[slug].json",
     JSON.stringify({
+      $head: [
+        {
+          attributes: { content: "${state.entry.data.cover}", property: "og:image" },
+          tagName: "meta",
+        },
+      ],
       $paths: { contentType: "work", field: "id", param: "slug" },
       children: [
+        { id: "bio", innerHTML: "${state.entry.data.author}", tagName: "div" },
+        { id: "who", tagName: "span", textContent: "${state.entry.data.who.name}" },
         { tagName: "h1", textContent: "${state.entry.data.title}" },
         { id: "author", tagName: "span", textContent: "${state.entry.data.author}" },
         { children: ["${state.entry.data.date}"], id: "date", tagName: "time" },
@@ -105,6 +114,8 @@ async function visit(slug: string) {
     href: document.querySelector("#more")!.getAttribute("href"),
     src: document.querySelector("img")!.getAttribute("src"),
     text: document.body.textContent,
+    ogImage: /<meta[^>]*og:image[^>]*>/.exec(html)?.[0] ?? null,
+    who: document.querySelector("#who")!.textContent,
   };
 }
 
@@ -121,8 +132,15 @@ describe("a built entry page with fields missing", () => {
     expect(errors).toEqual([]);
   });
 
+  it("writes no address for one written as empty text", async () => {
+    const page = await visit("quoted");
+    expect([page.src, page.href, page.ogImage]).toEqual([null, null, null]);
+  });
+
   it.each([["bare"], ["empty"]])("%s writes nothing for what it lacks", async (slug) => {
     const page = await visit(slug);
+    expect(page.ogImage).toBeNull();
+    expect(page.who).toBe("");
     expect(page.author).toBe("");
     expect(page.date).toBe("");
     expect(page.src).toBeNull();

@@ -151,7 +151,8 @@ export interface ContentPathsSource {
  * @returns {ContentLoaderEntry[]} Array of ContentEntry shapes
  */
 function loadJSONEntries(filePath: string): ContentLoaderEntry[] {
-  const text = readFileSync(filePath, "utf8");
+  // A byte order mark is how some editors save UTF-8, not part of the JSON.
+  const text = readFileSync(filePath, "utf8").replace(/^\u{FEFF}/u, "");
   let raw: JsonValue;
   try {
     // SAFETY: JSON.parse only ever yields JSON values; its `any` return type says nothing more.
