@@ -569,6 +569,13 @@ export const CANVAS_OVERLAY_CSS = `
   dialog[data-jx-dialog-open] {
     display: block;
   }
+  /* A de-linked anchor is no longer :any-link, so it loses the browser's own link look. Without
+     this a link that a document never colours reads as plain text here and as a blue underlined
+     link on the built page. */
+  a[data-jx-href] {
+    color: LinkText;
+    text-decoration: underline;
+  }
 }
 /* SHOWN IN PLACE, and the position declaration is what makes that true.
 
@@ -652,7 +659,9 @@ export function syncCanvasOverlayCss(doc: Document): void {
   const style = doc.createElement("style");
   style.id = CANVAS_OVERLAY_STYLE_ID;
   style.textContent = CANVAS_OVERLAY_CSS;
-  doc.head.append(style);
+  /* FIRST in the head, so `jx-canvas-ua` is declared before any layer a page's own CSS names. The
+     earlier a layer is declared the weaker it is, and these rules stand in for the browser's. */
+  doc.head.prepend(style);
 }
 
 /** Id of the injected git-diff change-mark stylesheet. */

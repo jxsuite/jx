@@ -2076,6 +2076,15 @@ describe("CANVAS_OVERLAY_CSS — the canvas UA substitute", () => {
     expect(layer).toContain("display: none");
   });
 
+  test("a de-linked anchor keeps the link look, inside the layer an author style beats", () => {
+    const css = overlaySheet();
+    const layer = css.slice(
+      css.indexOf("@layer jx-canvas-ua"),
+      css.indexOf("[data-jx-popover][data-jx-popover-open]"),
+    );
+    expect(layer).toMatch(/a\[data-jx-href\] \{\s*color: LinkText;\s*text-decoration: underline;/);
+  });
+
   test("an open panel is pinned out of its parent's flex alignment", () => {
     // Measured, not reasoned: every drawer in the fleet sits in its header's flex row, and
     // `align-items: center` centred a 904px panel on a 64px header — half of it above the artboard
@@ -2115,6 +2124,15 @@ describe("syncCanvasOverlayCss", () => {
 
   afterEach(() => {
     sheet()?.remove();
+  });
+
+  test("it goes in ahead of the page's CSS, so a page's own cascade layers beat it", () => {
+    const page = document.createElement("style");
+    page.textContent = "@layer base { a { color: red } }";
+    document.head.append(page);
+    syncCanvasOverlayCss(document);
+    expect(document.head.firstElementChild).toBe(sheet()!);
+    page.remove();
   });
 
   test("every render of every mode installs it, because every mode de-links", async () => {

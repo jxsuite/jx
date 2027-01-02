@@ -54,6 +54,9 @@ style {
     lineHeight "1.6"
     color "var(--color-text-primary)"
     backgroundColor "var(--color-bg)"
+    a {
+        color "var(--color-primary)"
+    }
     table {
         width "100%"
         borderCollapse collapse
