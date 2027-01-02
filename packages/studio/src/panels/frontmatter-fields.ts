@@ -16,6 +16,9 @@
  * array is a comma-separated line — so it does not: it asks here and draws the answer. (The
  * Document Header card that once drew the same rows above the canvas is gone, studio.md §4.2.)
  *
+ * A value its field's control cannot write back (a list of numbers, a mixed list, an object) is a
+ * read-only row showing that value, because any edit would replace it with a string.
+ *
  * It replaces `renderFmField`, which was a lit template and could therefore only ever have ONE of
  * the two hosts. The Page panel was the last one, and the renderer went with it.
  */
@@ -62,8 +65,13 @@ export interface FmFieldSet {
   hasSchema: boolean;
 }
 
-/* The type of a key no schema declares, read from the value it holds. Typed as text, a number or
-   a list drew an empty field, and editing it wrote a string over what was there. */
+function isStringList(value: JsonValue | undefined): boolean {
+  return Array.isArray(value) && value.every((item) => isString(item));
+}
+
+/* The type of a key no schema declares, read from the value it holds. "string" is also the answer
+   for an object and for a list of anything but strings, which no control edits: `projectFmField`
+   draws those read-only. */
 function heldType(value: JsonValue | undefined): string {
   if (isBoolean(value)) {
     return "boolean";
@@ -71,7 +79,7 @@ function heldType(value: JsonValue | undefined): string {
   if (isNumber(value)) {
     return "number";
   }
-  return Array.isArray(value) && value.every((item) => isString(item)) ? "array" : "string";
+  return isStringList(value) ? "array" : "string";
 }
 
 /**
@@ -146,8 +154,11 @@ export function collectFmFields(
 export interface FmRowView {
   /** The visible label, already carrying the required marker where the schema asks for one. */
   label: string;
-  /** Which control the row draws. */
-  kind: "text" | "number" | "boolean" | "select" | "media";
+  /**
+   * Which control the row draws. `readout` is no control at all: a value the field's control could
+   * not write back, shown as JSON.
+   */
+  kind: "text" | "number" | "boolean" | "select" | "media" | "readout";
   /**
    * Whether the value is set on this document — studio-ui-guidelines.md §4.2's dot, and the row's
    * only clear affordance.
@@ -203,6 +214,38 @@ function blankRow(label: string): FmRowView {
   };
 }
 
+function isNumeric(entry: FmSchemaEntry): boolean {
+  return entry.type === "number" || entry.type === "integer";
+}
+
+/**
+ * Whether the control {@link projectFmField} draws for a field can write the value it holds back.
+ * The checks follow the order of that function's branches. A string or an absent value always
+ * passes, because every control starts from one.
+ */
+function canWriteBack(
+  entry: FmSchemaEntry,
+  value: JsonValue | undefined,
+  isReference: boolean,
+): boolean {
+  if (value === undefined || value === null || isString(value)) {
+    return true;
+  }
+  if (isReference) {
+    return false;
+  }
+  if (entry.type === "boolean") {
+    return isBoolean(value);
+  }
+  if (entry.type === "array") {
+    return isStringList(value);
+  }
+  if (Array.isArray(entry.enum) || isMediaFormat(entry.format)) {
+    return false;
+  }
+  return isNumeric(entry) && isNumber(value);
+}
+
 /**
  * One schema-driven frontmatter field, as the row that draws it and the read that commits it.
  *
@@ -225,13 +268,20 @@ export function projectFmField(
   const row = blankRow(label + (requiredFields.has(field) ? " *" : ""));
   row.isSet = value !== undefined && value !== "" && value !== false;
   const asText = (raw: string | boolean): JsonValue | undefined => String(raw) || undefined;
+  const collection = referenceTarget(entry);
+
+  if (!canWriteBack(entry, value, collection !== null)) {
+    row.kind = "readout";
+    row.isSet = true;
+    row.value = JSON.stringify(value);
+    return { parse: () => value, row };
+  }
 
   /* A relationship to another collection is a PICKER, not a text box. Before this branch existed a
      `$ref` field fell through to the textfield at the bottom of this function, so the author typed
      an entry id from memory with no way to see what ids exist and no sign when the one they typed
      was wrong. The choices are `ui/form-controls.ts`'s read, shared with the control the entry
      editor and the settings forms draw. */
-  const collection = referenceTarget(entry);
   if (collection !== null) {
     const current = text(value);
     const state = referenceEntryState(collection, opts.rerender);
@@ -303,7 +353,7 @@ export function projectFmField(
     return { parse: asText, row };
   }
 
-  if (entry.type === "number") {
+  if (isNumeric(entry)) {
     row.kind = "number";
     row.value = value === undefined ? "" : String(value);
     return {
