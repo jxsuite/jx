@@ -64,7 +64,8 @@ void mock.module("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
 const { setProjectState } = await import("../src/store");
 const { effect } = await import("../src/reactivity");
 const { getPanel, resetPanels } = await import("../src/panels/panel-registry");
-const { loadComponentRegistry, noteComponentSaved } = await import("../src/files/components");
+const { componentPathOf, loadComponentRegistry, noteComponentSaved } =
+  await import("../src/files/components");
 const { loadFormats, refreshFormats } = await import("../src/format/format-host");
 const { invalidateMediaCache } = await import("../src/ui/media-picker");
 const { closeAllTabs } = await import("../src/workspace/workspace");
@@ -430,6 +431,22 @@ describe("Components", () => {
     } finally {
       previewFor.mockImplementation(renderPreview);
     }
+  });
+
+  test("a definition deleted outside leaves the registry", async () => {
+    const path = CARD.path!;
+    let found = [CARD];
+    /* SAFETY: the registry keeps this answer as it is, as for the fixture in `project` above. */
+    const discoverComponents = (async () => found) as StudioPlatform["discoverComponents"];
+    await project({ discoverComponents }, { [path]: "{}" });
+    invalidateSiteIndex([path], true);
+    await flush(6);
+    expect(componentPathOf("site-card")).toBe(path);
+    found = [];
+    await getPlatform().deleteFile(path);
+    invalidateSiteIndex([path], true);
+    await flush(6);
+    expect(componentPathOf("site-card")).toBeUndefined();
   });
 
   test("a preview that failed once fills on the next paint", async () => {
@@ -972,7 +989,6 @@ describe("staying current", () => {
       await flush(10);
       expect(scans).toBe(settled);
       expect(part("component-card").length).toBeGreaterThan(0);
-      const { componentPathOf } = await import("../src/files/components");
       expect(componentPathOf("site-card")).toBe("components/ui/site-card.json");
     } finally {
       live.stop();

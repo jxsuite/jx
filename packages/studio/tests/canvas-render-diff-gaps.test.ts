@@ -65,10 +65,16 @@ void mock.module("../src/canvas/canvas-live-render.js", () => ({
   resolveCanvasDocument: () => Promise.resolve(null),
 }));
 
+/** The flushes and frame releases, in the order they happened. */
+const realmSteps: string[] = [];
+
 void mock.module("../src/canvas/iframe-host.js", () => ({
   resumeCanvasCaret: () => false,
   requestTemplateEval: () => Promise.resolve(null),
-  flushCanvasEdits: () => Promise.resolve(),
+  flushCanvasEdits: () => {
+    realmSteps.push("flush");
+    return Promise.resolve();
+  },
   commitActiveEditSession: () => {},
   /* Stubbed although this file never calls them: a PARTIAL mock of a module the graph reaches is a
      load error rather than a missing stub at call time. */
@@ -83,6 +89,9 @@ void mock.module("../src/canvas/iframe-host.js", () => ({
   postRedefineElementToLiveHosts: () => 0,
   postStyleUpdateToStylebookHosts: () => 0,
   postSiteStyleToLiveHosts: () => 0,
+  releaseAllCanvasHosts: () => {
+    realmSteps.push("release");
+  },
   releaseCanvasHosts: () => 0,
   requestCanvasEval: () => Promise.resolve(null),
   setToolbarRefresh: () => {},
@@ -185,7 +194,8 @@ void mock.module("../src/content/entry-editor.js", () => ({
   titleFirst: (schema: JsonSchema) => schema,
 }));
 
-const { initCanvasRender, renderCanvas } = await import("../src/canvas/canvas-render");
+const { initCanvasRender, renderCanvas, replaceCanvasRealms } =
+  await import("../src/canvas/canvas-render");
 const { createCommandRegistry } = await import("../src/commands/registry");
 const { makeContext } = await import("../src/commands/context");
 const { setActiveRegistry } = await import("../src/commands/active-registry");
@@ -259,6 +269,14 @@ beforeEach(() => {
 
 afterEach(() => {
   closeAllTabs();
+});
+
+describe("replaceCanvasRealms", () => {
+  test("commits pending text before it releases the frames", async () => {
+    realmSteps.length = 0;
+    await replaceCanvasRealms();
+    expect(realmSteps).toEqual(["flush", "release"]);
+  });
 });
 
 // ─── The non-iframe editor modes ──────────────────────────────────────────────

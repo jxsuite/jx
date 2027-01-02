@@ -371,6 +371,7 @@ void mock.module("../src/canvas/iframe-host.js", () => ({
   requestCanvasEval: () => Promise.resolve(null),
   /* The non-lazy way out of `liveHosts`: `panels/pane-grid.ts` calls it as a cell is
      disposed, so it is on the import graph of anything that mounts the shell. */
+  releaseAllCanvasHosts: () => {},
   releaseCanvasHosts: () => 0,
   setToolbarRefresh: () => {},
 }));

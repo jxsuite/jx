@@ -144,6 +144,8 @@ import {
   postOpenSlash,
   postRedefineElementToLiveHosts,
   postStyleUpdateToStylebookHosts,
+  flushCanvasEdits,
+  releaseAllCanvasHosts,
   releaseCanvasHosts,
 } from "./iframe-host";
 import { findEnclosingRepeater } from "../editor/repeater-scope";
@@ -1048,6 +1050,18 @@ export function redefineElementOnCanvases(doc: JxMutableNode, base: string): num
     renderCanvas(pane.id);
   }
   return posted;
+}
+
+/**
+ * Draw every pane in a fresh frame, committing any text still being typed first. For a component
+ * that no longer exists: a redefinition cannot take a tag away, only a new realm can.
+ */
+export async function replaceCanvasRealms(): Promise<void> {
+  await Promise.all(workspace.panes.map((pane) => flushCanvasEdits(pane.activeTabId)));
+  releaseAllCanvasHosts();
+  for (const pane of workspace.panes) {
+    renderCanvas(pane.id);
+  }
 }
 
 /**

@@ -203,6 +203,7 @@ export async function bootStudio(opts: {
       captured.canvasRenderCtx = ctx;
     },
     redefineElementOnCanvases: mock(() => 0),
+    replaceCanvasRealms: mock(() => Promise.resolve()),
     registerSelectionSetCommand: mock(() => {}),
     renderCanvas: mock(() => {}),
     renderOverlays: mock(() => {}),
