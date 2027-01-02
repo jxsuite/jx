@@ -19,6 +19,7 @@ code:
   - packages/studio/src/surfaces/statusbar.ts
   - packages/studio/src/services/connection.ts
   - packages/studio/src/services/module-report.ts
+  - packages/studio/src/files/component-problems.ts
 ---
 
 # Problems and progress
@@ -87,9 +88,13 @@ A save also files advice under **Modules**. A function whose **Source** is a rel
 
 You can run the same check on demand: press :kbd[⌘K] and type `>Check Popovers`. **Check Accessibility** is its neighbor and files under **Accessibility** instead, with the WCAG criterion behind each finding; the rules it applies are listed on the [Accessibility](/docs/framework/concepts/accessibility) page, and `jx validate` applies the same ones. Both are also tools of the [AI assistant](/docs/studio/ai): ask it to check the open page and it runs the same command, reads back the rows it filed, and can fix what it finds in the same request.
 
+### A component that does not read
+
+A file under `components/` with a mistake Studio cannot parse would otherwise just be missing from the Components list. A Problem names the file and gives the parser's reason, and it goes once the file reads again.
+
 ### Losing the backend
 
-The desktop app talks to a small local server for everything that touches your files. If that connection drops, whether the machine slept or a long job tied the server up, a Problem appears saying so, and Studio reconnects on its own. Once it does, the Problem is retired and a toast says you're back.
+Studio talks to a small local server for everything that touches your files: the desktop app carries its own, and in the browser it is the dev server you start from a terminal. If that connection drops, whether the machine slept, a long job tied the server up or you stopped the dev server, a Problem appears saying so, and Studio reconnects on its own. Once it does, the Problem is retired and a toast says you're back.
 
 It matters that it says anything at all. There was a stretch where a lost connection was completely silent: file operations neither succeeded nor failed, so a button like **Open Project** simply did nothing, with no error anywhere and no way back except restarting the app. Editing in an already-open document keeps working while the connection is down; anything that reads or writes a file will fail until it returns, and now it fails visibly.
 

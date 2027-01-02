@@ -239,7 +239,7 @@ describe("showProgressModal", () => {
 });
 
 describe("call sites", () => {
-  test("only the four dependency-install modules open the blocking modal", async () => {
+  test("only the three dependency-install modules open the blocking modal", async () => {
     const root = join(import.meta.dir, "..");
     const callers: string[] = [];
     for await (const path of new Bun.Glob("src/**/*.ts").scan({ cwd: root })) {
@@ -254,7 +254,6 @@ describe("call sites", () => {
     expect(callers.toSorted()).toEqual([
       "src/packages/ensure-deps.ts",
       "src/packages/jxsuite-update.ts",
-      "src/packages/pull-package-sync.ts",
       "src/settings/dependencies-editor.ts",
     ]);
   });

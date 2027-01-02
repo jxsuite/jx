@@ -38,9 +38,10 @@ export interface ProgressModalHandle {
   log: (chunk: string) => void;
   /**
    * Record the failure as a Problem (message + captured log) and close the modal. A `key` names
-   * what failed, so a later success can take the Problem off the list.
+   * what failed, so a later success can take the Problem off the list. `action` is the command the
+   * Problem's button runs to try again.
    */
-  fail: (message: string, key?: string) => void;
+  fail: (message: string, key?: string, action?: string) => void;
   /** Close the modal and mark the operation done (success path). */
   done: () => void;
   /** The Activity entry this operation is recorded in, which outlives the modal. */
@@ -120,14 +121,17 @@ export function showProgressModal(opts: ProgressModalOptions): ProgressModalHand
       activity.done();
       close();
     },
-    fail(message: string, key?: string) {
+    fail(message: string, key?: string, action?: string) {
       // The error view is not rendered here any more: it is the Problems row, with the log as its
-      // `detail`, and it is still on screen tomorrow. Three of the four call sites hand over a
+      // `detail`, and it is still on screen tomorrow. Callers that hand over a
       // CAPTURED LOG as their message — `result.log ?? "Install failed"` — so a multi-line one
       // Is split the way the old view split it: "<title> failed" as the headline, the whole text
       // As the detail. A Problems list whose first row is 400 lines of `bun` output is not a list.
       const text = message.trim();
-      const keyed = key === undefined ? {} : { key };
+      const keyed = {
+        ...(key !== undefined && { key }),
+        ...(action !== undefined && { action }),
+      };
       if (text === "" || text.includes("\n")) {
         activity.log(text);
         activity.fail(`${opts.title} failed`, keyed);
