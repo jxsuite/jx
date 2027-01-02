@@ -798,7 +798,7 @@ Template strings in text node children are reactive:
 { "children": ["Welcome, ${state.name}!"] }
 ```
 
-A string member that is one whole `${…}` and resolves to an array stands for the nodes the array holds, which are spliced in where the string stood, every member of the array and in every tier: the site build's template pass replaces the string with them, and the interpreter draws them in its place and replaces only that range when the value changes. A value that is not an array leaves the member a text node.
+A string member that is one whole `${…}` and resolves to an array stands for the nodes the array holds, which are spliced in where the string stood, every member of the array and in every tier: the site build's template pass replaces the string with them, and the interpreter draws them in its place and replaces only that range when the value changes. A value that is not an array leaves the member a text node, and one whole `${…}` that is `null` or `undefined` leaves it empty.
 
 When all children are bare strings with no element siblings, prefer the simpler `textContent` representation instead.
 

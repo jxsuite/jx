@@ -246,6 +246,16 @@ export interface ConvertArgs extends ConvertOptions {
   root: string;
 }
 
+const USAGE = "Usage: jx convert <paths…> --to jxn|json [--dry-run] [--drop-comments]";
+
+const OPTIONS = new Set(["--to", "--root", "--dry-run", "--drop-comments"]);
+
+/** The first option `jx convert` does not have, when the arguments name one. */
+function unknownOption(argv: readonly string[]): string | undefined {
+  // A bare `--` only ends the options.
+  return argv.find((arg) => arg.startsWith("-") && arg !== "--" && !OPTIONS.has(arg));
+}
+
 /**
  * Read `jx convert`'s arguments.
  *
@@ -253,6 +263,10 @@ export interface ConvertArgs extends ConvertOptions {
  * @returns What was asked, or null when it does not say.
  */
 export function parseConvertArgs(argv: readonly string[]): ConvertArgs | null {
+  // A misspelled `--dry-run` would otherwise convert the files it was asked only to list.
+  if (unknownOption(argv) !== undefined) {
+    return null;
+  }
   const paths: string[] = [];
   let to: string | undefined;
   let root = process.cwd();
@@ -266,7 +280,9 @@ export function parseConvertArgs(argv: readonly string[]): ConvertArgs | null {
       index += 1;
       root = resolve(argv[index] ?? root);
     } else if (arg.startsWith("--")) {
-      flags.add(arg);
+      if (arg !== "--") {
+        flags.add(arg);
+      }
     } else {
       paths.push(arg);
     }
@@ -294,9 +310,17 @@ export async function runConvert(
   argv: readonly string[],
   print: (line: string) => void = console.log,
 ): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    print(USAGE);
+    return 0;
+  }
   const args = parseConvertArgs(argv);
   if (!args) {
-    print("Usage: jx convert <paths…> --to jxn|json [--dry-run] [--drop-comments]");
+    const unknown = unknownOption(argv);
+    if (unknown !== undefined) {
+      print(`Unknown option: ${unknown}`);
+    }
+    print(USAGE);
     return 2;
   }
   let rows: ConvertRow[];

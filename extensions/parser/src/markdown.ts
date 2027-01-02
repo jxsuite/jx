@@ -16,6 +16,7 @@
  */
 
 import { compileExclude } from "./content-rules.ts";
+import { unclosedFrontmatter } from "./source-lines.ts";
 import { transpileJxMarkdown } from "./transpile.ts";
 import { serializeJxMarkdown } from "./serialize.ts";
 import type { SerializeOptions } from "./serialize.ts";
@@ -115,6 +116,12 @@ export class Markdown {
     const { processMarkdown, readFrontmatter } = await import("./md.ts");
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(path, "utf8");
+    if (unclosedFrontmatter(source)) {
+      console.warn(
+        `${path}:1: the front matter opens with "---" and never closes, so its fields were read ` +
+          `as body text. Add a line with "---" after the last field.`,
+      );
+    }
     const _meta: ContentLoaderEntry["_meta"] = {};
     if (options.deferBody) {
       const { frontmatter, slug } = readFrontmatter(source, path, options.sourceRoot);

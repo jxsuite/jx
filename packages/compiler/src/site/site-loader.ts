@@ -83,14 +83,20 @@ export function loadProjectConfig(projectRoot: string) {
   const configPath = projectFilePath(projectRoot);
 
   if (!existsSync(configPath)) {
-    throw new Error(`No project.jxn or project.json in ${projectRoot}`);
+    throw new Error(
+      `No project.jxn or project.json in ${projectRoot}. Run the command in your project folder ` +
+        `or give it that folder's path. \`bun create @jxsuite <folder>\` makes a new project.`,
+    );
   }
 
   let raw: ProjectConfig;
   try {
     raw = parseProjectSource(readFileSync(configPath, "utf8"), configPath);
   } catch (error) {
-    throw new Error(`Invalid ${basename(configPath)}: ${errorMessage(error)}`, { cause: error });
+    throw new Error(
+      `Invalid ${basename(configPath)}: ${errorMessage(error)}\nFix that file and run the command again.`,
+      { cause: error },
+    );
   }
 
   // Deep merge with defaults. The `...raw` spread carries every author-declared key through
