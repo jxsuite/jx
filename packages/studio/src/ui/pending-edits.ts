@@ -39,3 +39,26 @@ export function flushPendingEdits(): void {
     }
   }
 }
+
+/** The fields that write when they are left: project settings and a picture's details. */
+const WRITES_ON_LEAVE = "[part=settings], [part=media-library] [part=detail]";
+
+/**
+ * For the page's unload, where nothing is left and so no `change` comes: watch what is typed into
+ * the fields that write on it, and return the call that hands the focused one its `change`. It
+ * answers true when there was something to write, so the unload can be held long enough to write
+ * it.
+ */
+export function watchTypedFields(root: Document): () => boolean {
+  const typed = new WeakSet<EventTarget>();
+  root.addEventListener("input", (e) => e.target && typed.add(e.target), true);
+  root.addEventListener("change", (e) => e.target && typed.delete(e.target), true);
+  return () => {
+    const field = root.activeElement;
+    if (!field || !typed.has(field) || !field.closest(WRITES_ON_LEAVE)) {
+      return false;
+    }
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  };
+}

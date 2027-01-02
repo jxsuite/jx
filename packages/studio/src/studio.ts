@@ -11,7 +11,7 @@
  * code view, so `services/monaco-lazy` loads it (and `monaco-setup`'s worker + language
  * registration) on first use by source mode, the function editor, or the formula workspace.
  */
-import { flushPendingEdits } from "./ui/pending-edits";
+import { flushPendingEdits, watchTypedFields } from "./ui/pending-edits";
 import { errorMessage } from "@jxsuite/schema/parse";
 import { installModulePreloadBatcher } from "./services/module-preloads";
 import { getPanel } from "./panels/panel-registry";
@@ -749,12 +749,16 @@ export function hasUnsavedTabs(): boolean {
   return false;
 }
 
+const commitTypedField = watchTypedFields(document);
+
 window.addEventListener("beforeunload", (e: BeforeUnloadEvent) => {
   // The session, so a relaunch reopens what was open (§14.8). Before the prompt, not after: the
   // Author may cancel the close, and the record is the same either way.
   flushSession();
   flushPendingEdits();
-  if (hasUnsavedTabs()) {
+  // A setting still being typed is written now, and the prompt gives the write time to land.
+  const writing = commitTypedField();
+  if (writing || hasUnsavedTabs()) {
     // The HTML standard's trigger for the leave-page prompt; the legacy `returnValue` is deprecated.
     e.preventDefault();
   }
