@@ -530,7 +530,8 @@ export function syncEditModeCss(doc: Document, mode: CanvasMode): void {
 export const CANVAS_OVERLAY_STYLE_ID = "jx-canvas-overlay-css";
 
 /**
- * The rules that stand in for the UA behaviour a de-linked overlay has just lost.
+ * The UA rules the canvas corrects so it matches the built page: mostly stand-ins for what a
+ * de-linked overlay or anchor has just lost, plus the wrapping an editing host would add.
  *
  * **This sheet's predicate IS the predicate of `setCanvasDelinkPopovers` /
  * `setCanvasDelinkCommands` — every mode — and that is the invariant to keep.** An attribute
@@ -575,6 +576,14 @@ export const CANVAS_OVERLAY_CSS = `
   a[data-jx-href] {
     color: LinkText;
     text-decoration: underline;
+  }
+  /* The browser gives every editing host its own wrapping (break-word, and a break at a
+     non-breaking space), and everything inside inherits it. The built page has no editing host, so a
+     long word that overflows there must overflow here too. */
+  [contenteditable]:not([contenteditable="false"]) {
+    overflow-wrap: inherit;
+    line-break: inherit;
+    -webkit-nbsp-mode: normal;
   }
 }
 /* SHOWN IN PLACE, and the position declaration is what makes that true.
