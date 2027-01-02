@@ -91,7 +91,7 @@ const {
   postSiteStyleToLiveHosts,
   postStyleUpdateToStylebookHosts,
   requestCanvasEval,
-  setNativeDragEnterHandler,
+  shieldCanvasesForDrag,
 } = await import("../src/canvas/iframe-host");
 
 const STYLEBOOK_GENERATED = () => ({
@@ -388,16 +388,14 @@ describe("canvasUrl-change rebuild", () => {
 // ─── Stylebook message gates ─────────────────────────────────────────────────
 
 describe("stylebook message gates", () => {
-  test("nativeDragEnter from a stylebook host never reaches the bridge", async () => {
-    const enters: unknown[] = [];
-    setNativeDragEnterHandler((host) => enters.push(host));
+  test("a stylebook canvas is never a drag target", () => {
     const canvasEl = document.createElement("div");
     document.body.append(canvasEl);
     mountStylebookCanvas(1, STYLEBOOK_GENERATED(), canvasEl, 800);
-    const ch = channels.at(-1)!;
-    ch.deliver({ kind: "ready" });
-    ch.deliver({ kind: "nativeDragEnter" });
-    expect(enters).toHaveLength(0);
+    channels.at(-1)!.deliver({ kind: "ready" });
+    const { restore, surfaces } = shieldCanvasesForDrag();
+    expect(surfaces).not.toContain(canvasEl);
+    restore();
   });
 
   test("an unknown message kind is ignored", async () => {

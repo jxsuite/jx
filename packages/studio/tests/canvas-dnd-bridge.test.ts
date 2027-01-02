@@ -58,6 +58,12 @@ type Call =
 
 const monitors: MonitorConfig[] = [];
 void mock.module("@atlaskit/pragmatic-drag-and-drop/element/adapter", () => ({
+  dropTargetForElements: ({ element }: { element: unknown }) => {
+    dropTargets.push(element);
+    return () => {
+      dropTargets.splice(dropTargets.indexOf(element), 1);
+    };
+  },
   monitorForElements: (cfg: MonitorConfig) => {
     monitors.push(cfg);
     return () => {};
@@ -71,11 +77,10 @@ let hostAt: FakeHost | null = fakeHost;
 /** The tab each fake host is rendering — what `dragHostTab` answers. */
 const hostTabs = new Map<FakeHost, HostTab>();
 let dragSeq = 5;
-// The native-drag-enter handler the bridge installs via setNativeDragEnterHandler.
-let nativeEnterHandler: ((host: FakeHost) => void) | null = null;
-// The session sawIframeDragOver reports as iframe-driven (-1 = none; set to a seq to simulate the
-// Native over/drop stream having been routed to the iframe).
-let iframeDroveSeq = -1;
+// What the canvas shield did: whether it is up, and the surfaces made into drop targets.
+let shielded = false;
+const surface = { id: "surface" };
+const dropTargets: unknown[] = [];
 
 /** The first recorded call of kind `fn`, optionally the first one that also satisfies `where`. */
 function callOf<K extends Call["fn"]>(
@@ -123,9 +128,14 @@ void mock.module("../src/canvas/iframe-host", () => ({
     return hostAt;
   },
   postDragMessage: (host: FakeHost, msg: ParentToIframe) => calls.push({ fn: "post", host, msg }),
-  sawIframeDragOver: (seq: number) => seq === iframeDroveSeq,
-  setNativeDragEnterHandler: (fn: (host: FakeHost) => void) => {
-    nativeEnterHandler = fn;
+  shieldCanvasesForDrag: () => {
+    shielded = true;
+    return {
+      restore: () => {
+        shielded = false;
+      },
+      surfaces: [surface],
+    };
   },
 }));
 
@@ -143,15 +153,17 @@ const { buildDragMessages, isCancelDrop, registerCanvasDndBridge } =
 const { closeAllTabs, openTab } = await import("../src/workspace/workspace");
 
 /** A pragmatic monitor location with the cursor at (clientX, clientY). */
-const loc = (x: number, y: number) => ({ current: { input: { clientX: x, clientY: y } } });
+const loc = (x: number, y: number, targets: unknown[] = ["surface"]) => ({
+  current: { dropTargets: targets, input: { clientX: x, clientY: y } },
+});
 
 beforeEach(() => {
   monitors.length = 0;
   calls.length = 0;
   hostAt = fakeHost;
   dragSeq = 5;
-  nativeEnterHandler = null;
-  iframeDroveSeq = -1;
+  shielded = false;
+  dropTargets.length = 0;
   registerCanvasDndBridge();
 });
 
@@ -425,17 +437,10 @@ describe("registerCanvasDndBridge — coordinator", () => {
     expect(moved!.host).toBe(hostB);
   });
 
-  test("CANCEL (Escape snap-back): onDrop with current==initial tears down without a drop", () => {
+  test("CANCEL (Escape): onDrop over no drop target tears down without a drop", () => {
     m().onDragStart({ location: loc(300, 250), source: { data: { type: "block" } } });
     calls.length = 0;
-    // Pragmatic resets current to initial on cancel → equal coords.
-    m().onDrop({
-      location: {
-        current: { input: { clientX: 9, clientY: 9 } },
-        initial: { input: { clientX: 9, clientY: 9 } },
-      },
-      source: { data: { type: "block" } },
-    });
+    m().onDrop({ location: loc(9, 9, []), source: { data: { type: "block" } } });
     expect(callOf("post", (c) => c.msg.kind === "drop")).toBeUndefined();
     expect(callOf("post", (c) => c.msg.kind === "dragEnd")).toBeTruthy();
     expect(callOf("ghostClear")).toBeTruthy();
@@ -454,122 +459,28 @@ describe("registerCanvasDndBridge — coordinator", () => {
   });
 });
 
-describe("nativeDragEnter — native stream entered an unclaimed iframe", () => {
-  test("binds the pending drag when the parent never bound a host (palette → canvas jump)", () => {
-    // The drag starts off every canvas: no session, but the source is retained as pending.
-    hostAt = null;
-    m().onDragStart({ location: loc(5, 5), source: { data: { type: "block" } } });
-    expect(callOf("begin")).toBeUndefined();
-    calls.length = 0;
-    // The cursor crossed onto the iframe unseen; the iframe announces it.
-    nativeEnterHandler!(fakeHost);
-    const begin = callOf("begin");
-    expect(begin!.host).toBe(fakeHost);
-    expect(begin!.src).toEqual({ type: "block" });
-  });
-
-  test("migrates a session bound to another panel (dragEnd old + dragStart new)", () => {
-    const hostA: FakeHost = { id: "A" };
-    const hostB: FakeHost = { id: "B" };
-    hostAt = hostA;
-    m().onDragStart({ location: loc(150, 60), source: { data: { type: "block" } } });
-    calls.length = 0;
-    nativeEnterHandler!(hostB);
-    const ended = callOf("post", (c) => c.msg.kind === "dragEnd");
-    expect(ended!.host).toBe(hostA);
-    const begun = callOf("begin");
-    expect(begun!.host).toBe(hostB);
-  });
-
-  test("is a no-op when already bound to that host (dragStart already posted)", () => {
+describe("canvas shield", () => {
+  test("canvases are shielded and made drop targets for the drag, then restored", () => {
     m().onDragStart({ location: loc(300, 250), source: { data: { type: "block" } } });
-    calls.length = 0;
-    nativeEnterHandler!(fakeHost);
-    expect(calls).toHaveLength(0);
-  });
-
-  test("is a no-op with no parent drag in flight (e.g. an OS file drag)", () => {
-    nativeEnterHandler!(fakeHost);
-    expect(calls).toHaveLength(0);
-  });
-
-  test("is a no-op after the drag ended (pending cleared in onDrop)", () => {
-    m().onDragStart({ location: loc(300, 250), source: { data: { type: "block" } } });
+    expect(shielded).toBe(true);
+    expect(dropTargets).toEqual([surface]);
     m().onDrop({ location: loc(300, 250), source: { data: { type: "block" } } });
-    calls.length = 0;
-    nativeEnterHandler!(fakeHost);
-    expect(calls).toHaveLength(0);
-  });
-});
-
-describe("iframe-driven drop (native routing) — onDrop defers to the in-flight dropResult", () => {
-  test("skips cancel/drop even on a snap-back location and keeps the retained srcData", () => {
-    m().onDragStart({ location: loc(300, 250), source: { data: { type: "block" } } });
-    // The begin bumped the mock seq to 6; mark the iframe as having driven that session.
-    iframeDroveSeq = 6;
-    calls.length = 0;
-    // Pragmatic saw no dragover over the iframe, so current snapped back to initial (a false
-    // Cancel) — the bridge must trust the iframe's in-flight dropResult instead.
-    m().onDrop({
-      location: {
-        current: { input: { clientX: 9, clientY: 9 } },
-        initial: { input: { clientX: 9, clientY: 9 } },
-      },
-      source: { data: { type: "block" } },
-    });
-    expect(callOf("post")).toBeUndefined();
-    expect(callOf("end")).toBeUndefined();
-    expect(callOf("ghostClear")).toBeUndefined();
+    expect(shielded).toBe(false);
+    expect(dropTargets).toEqual([]);
   });
 
-  test("falls back to a full teardown when no dropResult ever arrives (Escape over the iframe)", async () => {
-    m().onDragStart({ location: loc(300, 250), source: { data: { type: "block" } } });
-    iframeDroveSeq = 6;
-    calls.length = 0;
-    m().onDrop({ location: loc(300, 250), source: { data: { type: "block" } } });
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 300);
-    });
-    const ended = callOf("post", (c) => c.msg.kind === "dragEnd");
-    expect(ended!.host).toBe(fakeHost);
-    expect(callOf("end")).toBeTruthy();
-    expect(callOf("ghostClear")).toBeTruthy();
-    expect(callOf("clearIndicator")).toBeTruthy();
-  });
-
-  test("the fallback no-ops when a NEW session started before the window elapsed", async () => {
-    m().onDragStart({ location: loc(300, 250), source: { data: { type: "block" } } });
-    iframeDroveSeq = 6;
-    m().onDrop({ location: loc(300, 250), source: { data: { type: "block" } } });
-    calls.length = 0;
-    // A new drag began (the mock's currentDragSession now reports a different seq).
-    dragSeq = 99;
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 300);
-    });
-    expect(callOf("post", (c) => c.msg.kind === "dragEnd")).toBeUndefined();
-    expect(callOf("end")).toBeUndefined();
+  test("a drag the canvas does not take leaves it alone", () => {
+    m().onDragStart({ location: loc(300, 250), source: { data: { type: "file-node" } } });
+    expect(shielded).toBe(false);
+    expect(dropTargets).toEqual([]);
   });
 });
 
 describe("isCancelDrop (pure)", () => {
-  test("no initial → not a cancel", () => {
-    expect(isCancelDrop(loc(10, 10))).toBe(false);
+  test("no drop target → cancel", () => {
+    expect(isCancelDrop(loc(5, 6, []))).toBe(true);
   });
-  test("current==initial → cancel", () => {
-    expect(
-      isCancelDrop({
-        current: { input: { clientX: 5, clientY: 6 } },
-        initial: { input: { clientX: 5, clientY: 6 } },
-      }),
-    ).toBe(true);
-  });
-  test("current!=initial → real drop", () => {
-    expect(
-      isCancelDrop({
-        current: { input: { clientX: 5, clientY: 6 } },
-        initial: { input: { clientX: 5, clientY: 99 } },
-      }),
-    ).toBe(false);
+  test("over a drop target → real drop", () => {
+    expect(isCancelDrop(loc(5, 6))).toBe(false);
   });
 });

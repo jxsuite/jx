@@ -58,6 +58,7 @@ interface DropTargetRegistration extends Releasable {
   element: Element;
   canDrop: (args: DragArgs) => boolean;
   getData: (args: DragArgs) => DragData;
+  getIsSticky?: () => boolean;
   onDragEnter: (args: DragArgs) => void;
   onDrag: (args: DragArgs) => void;
   onDrop: () => void;
@@ -254,9 +255,10 @@ describe("registerLayersDnD — registration", () => {
   test("registers a draggable + drop target per row and one monitor", async () => {
     const { rows } = await setupLayers();
     expect(draggables).toHaveLength(4);
-    expect(dropTargets).toHaveLength(4);
+    // One per row, and the tree itself.
+    expect(dropTargets).toHaveLength(5);
     expect(monitors).toHaveLength(1);
-    expect(view.dndCleanups).toHaveLength(5);
+    expect(view.dndCleanups).toHaveLength(6);
     // Combined cleanups run both halves without throwing
     for (const cleanup of view.dndCleanups) {
       cleanup();
@@ -269,6 +271,12 @@ describe("registerLayersDnD — registration", () => {
       path: ["children", 0, "children", 0],
       type: "tree-node",
     });
+  });
+
+  test("a row stays the target while the drag is inside the tree", async () => {
+    const { rows } = await setupLayers();
+    // The gap a row opens moves it out from under the cursor; the release must still count.
+    expect(dropFor(rows[0]!).getIsSticky?.()).toBe(true);
   });
 
   /*
@@ -297,7 +305,7 @@ describe("registerLayersDnD — registration", () => {
     }
     // And the rows are registered again, so the release is a re-registration and not a teardown.
     expect(draggables).toHaveLength(rows.length * 2);
-    expect(view.dndCleanups).toHaveLength(rows.length + 1);
+    expect(view.dndCleanups).toHaveLength(rows.length + 2);
   });
 
   test("two calls inside one frame register the rows once, not twice", async () => {
@@ -315,7 +323,7 @@ describe("registerLayersDnD — registration", () => {
     expect(draggables).toHaveLength(drags * 2);
     expect(dropTargets).toHaveLength(drops * 2);
     expect(monitors).toHaveLength(mons * 2);
-    expect(view.dndCleanups).toHaveLength(drags + 1);
+    expect(view.dndCleanups).toHaveLength(drags + 2);
   });
 
   test("canDrag rejects drags starting on the row's verb cluster", async () => {
