@@ -20,6 +20,7 @@ import {
   CANVAS_OVERLAY_STYLE_ID,
   EDIT_PLACEHOLDER_CSS,
   EDIT_PLACEHOLDER_STYLE_ID,
+  EMPTY_SLOT_SELECTOR,
   injectHead,
   installCanvasImageRetry,
   makeStamper,
@@ -1635,6 +1636,20 @@ describe("syncEditModeCss", () => {
     expect(sheet()!.textContent).toContain("Type / for commands");
     syncEditModeCss(document, "edit");
     expect(document.head.querySelectorAll(`#${EDIT_PLACEHOLDER_STYLE_ID}`)).toHaveLength(1);
+  });
+
+  test("a template's empty slot is marked; a filled one and a component's own are not", () => {
+    const host = document.createElement("div");
+    host.innerHTML =
+      '<slot data-jx-path="1"></slot><slot data-jx-path="2"><p></p></slot><slot></slot>';
+    expect([...host.children].map((el) => el.matches(EMPTY_SLOT_SELECTOR))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    syncEditModeCss(document, "design");
+    expect(sheet()!.textContent).toContain('content: "Slot: content goes here"');
+    expect(sheet()!.textContent).toContain('content: "Slot " attr(name) ": content goes here"');
   });
 
   test("the text placeholder is gated on DOM emptiness, and yields to the active block", () => {

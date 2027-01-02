@@ -253,6 +253,11 @@ export function invalidateLayoutCache() {
    layout's markup instantiates. */
 const LAYOUT_SOURCE_DIRS = ["layouts/", "components/"];
 
+/** Whether a project path is a template file, or the folder that holds them. */
+export function isLayoutFile(path: string): boolean {
+  return /^(?:\.\/)?layouts(?:\/|$)/.test(path);
+}
+
 /**
  * Drop the cached layouts a batch of changed files can make wrong.
  *
@@ -269,7 +274,11 @@ export function invalidateLayoutCacheFor(paths?: readonly string[]): boolean {
     paths === undefined ||
     paths.some((raw) => {
       const path = raw.replace(/^\.\//, "");
-      return layoutCache.has(path) || LAYOUT_SOURCE_DIRS.some((dir) => path.startsWith(dir));
+      /* A renamed or deleted folder is reported as itself, without a file under it. */
+      return (
+        layoutCache.has(path) ||
+        LAYOUT_SOURCE_DIRS.some((dir) => path.startsWith(dir) || `${path}/` === dir)
+      );
     });
   if (touches) {
     layoutCache.clear();

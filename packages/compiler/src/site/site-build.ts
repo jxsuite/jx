@@ -188,7 +188,7 @@ import { lowerSiteState, resolvePrototypes } from "./prototype-resolver.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
 import { literalReplacement, SIZED_IMAGE_CSS, transformImageNodes } from "./image-transform.ts";
-import { withSocialImage } from "./social-image.ts";
+import { withAbsoluteImages, withSocialImage } from "./social-image.ts";
 import { collectCspSources, emptyCspSources } from "./csp.ts";
 import { resolveShadowMode } from "../shadow.ts";
 import {
@@ -2574,13 +2574,14 @@ async function compilePage(
      requires is present. */
   const imageConfig = projectConfig.images as ImageConfig;
   // A social image too large for crawlers is resized, and its size stated (§8.4.4).
-  const mergedHead = await withSocialImage(mergedHeadBase, {
+  const sizedHead = await withSocialImage(mergedHeadBase, {
     images: { cache: imageCache, config: imageConfig, metaCache: imageMetaCache ?? undefined },
     mounts: assetMounts,
     projectRoot,
     siteUrl: pageSiteUrl,
     stores,
   });
+  const mergedHead = withAbsoluteImages(sizedHead, pageSiteUrl);
 
   // Merge project-level $media into the layout document so responsive queries are available
   if (projectConfig.$media) {

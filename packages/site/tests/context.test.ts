@@ -63,6 +63,18 @@ describe("injectContext", () => {
     expect(doc.state?.$page).toMatchObject({ pagination: paging, url: "/blog/2" });
   });
 
+  test("a switcher link keeps a # from a file name part of the path", () => {
+    const doc: JxDocument = {};
+    const i18n = { defaultLocale: "en", locales: ["en", "fr"], routing: "prefix-always" as const };
+    injectContext(doc, baseProject, { urlPattern: "/en/a#b/" }, null, i18n, [
+      { locale: "en", urlPattern: "/en/a#b/" },
+      { locale: "fr", urlPattern: "/fr/a#b/" },
+    ]);
+    expect(doc.state?.$page).toMatchObject({
+      alternates: [{ url: "/en/a%23b/" }, { url: "/fr/a%23b/" }],
+    });
+  });
+
   test("an unpaged route has no pagination key", () => {
     const doc: JxDocument = {};
     injectContext(doc, baseProject, baseRoute);

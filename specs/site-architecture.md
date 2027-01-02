@@ -1161,6 +1161,10 @@ The `type` is the format's media type without its parameters, and the `href` is 
 
 A link preview is drawn before the image has been fetched, so Open Graph's `og:image:width` and `og:image:height` let a consumer reserve the card's box without downloading the picture. They are a fact about the file, not a decision, so the build states them instead of leaving a page to type them twice and let them drift when the image is replaced.
 
+**A file name is path text.** A `#`, `?` or `%` in a route (`pages/a#b.md`) is percent-encoded wherever the build writes the route as a URL (canonical link, `og:url`, sitemap, language alternates, export links), so it is not read as a fragment, a query or an escape.
+
+**A social image is written as a full address.** When the project sets `url`, a site-absolute `og:image`, `og:image:url`, `og:image:secure_url`, `twitter:image` or `twitter:image:src` that the steps below leave as written is prefixed with it, folder included, because a consumer reads the tag away from the page. Without a `url` it is left as written.
+
 After the head is merged, the build looks at `<meta property="og:image">`. When the head holds neither `og:image:width` nor `og:image:height` and the image is one the build can open, it writes both after `og:image`, as the size a viewer sees (an EXIF orientation that turns the image on its side has already exchanged the two).
 
 - **Local only.** The image is read when its content is a site-absolute path (`/og/card.png`), or an absolute URL under the project's own `url` (`${state.$site.url}/og/card.png`, with that `url`'s path removed), and the file exists under `public/` or an extension's asset mount (extensions.md §8.5). An image in an external store follows storage.md §7. A query or fragment is dropped and a percent-encoded path is decoded. A remote image, a scheme-relative URL, a `data:` URI, a path that climbs out of `public/` and a file that does not exist state no size, because a wrong size is worse than none.
@@ -1750,6 +1754,7 @@ Studio provides redirect management as a document:
 
 - Table of all redirects with source, destination, and status columns
 - Add/edit/delete with inline editing
+- A source starts with `/`, and neither a source nor a destination contains whitespace; a batch holding one that does is refused, and nothing is written
 - Validation: warns about redirect chains, loops, and conflicts with existing pages
 - Import: paste from `_redirects` format or CSV
 

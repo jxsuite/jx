@@ -211,6 +211,9 @@ describe("commit", () => {
       [{ destination: "", source: "/a", status: "301" }, "A destination is required."],
       [{ destination: "/b", source: "/a", status: "999" }, "Status must be one of"],
       [{ destination: "/z", source: "/old", status: "301" }, "Duplicate source."],
+      [{ destination: "/b", source: "old-page", status: "301" }, "A source path starts with /"],
+      [{ destination: "/b", source: "/old page", status: "301" }, "cannot contain spaces"],
+      [{ destination: "/new page", source: "/a", status: "301" }, "cannot contain spaces"],
     ];
     for (const [cells, expected] of cases) {
       const state = setup({ "/old": "/new" });
@@ -224,6 +227,21 @@ describe("commit", () => {
       expect(writtenRedirects(state)).toEqual({ "/old": "/new" });
       resetProjectConfigDocument();
     }
+  });
+
+  test("a rule already in the file does not block another edit, and a domain source is kept", async () => {
+    const state = setup({ "old page": "/new" });
+    const result = await createRedirectsSource().commit({
+      ...emptyBatch(),
+      inserts: [
+        { cells: { destination: "/b", source: "https://old.example.com/*" }, tempKey: "t1" },
+      ],
+    });
+    expect(result.inserts).toEqual([{ ok: true, tempKey: "t1" }]);
+    expect(writtenRedirects(state)).toEqual({
+      "https://old.example.com/*": "/b",
+      "old page": "/new",
+    });
   });
 
   test("a refusal marks every kind of pending change, not just the offending one", async () => {

@@ -1674,6 +1674,30 @@ describe("filesystem events drop the derived caches", () => {
   });
 });
 
+describe("a template changed on disk", () => {
+  test("redraws the pages it frames; a component does not ask for it", async () => {
+    openShellTab();
+    await flush();
+    expect(fsWatcher, "the boot must subscribe to the backend watcher").not.toBeNull();
+    scheduleCanvasRenderMock.mockClear();
+    fsWatcher!([{ isDir: false, path: "components/card.json", type: "change" }]);
+    expect(scheduleCanvasRenderMock).not.toHaveBeenCalled();
+    fsWatcher!([{ isDir: false, path: "layouts/frame.json", type: "unlink" }]);
+    expect(scheduleCanvasRenderMock).toHaveBeenCalledWith(PRIMARY_PANE);
+  });
+});
+
+describe("a template in the batch while a component is open", () => {
+  test("leaves the component's pane, so its caret stays", async () => {
+    openShellTab(undefined, { documentPath: "components/card.json", id: "card-tab" });
+    await flush();
+    scheduleCanvasRenderMock.mockClear();
+    fsWatcher!([{ isDir: false, path: "layouts/frame.json", type: "change" }]);
+    expect(scheduleCanvasRenderMock.mock.calls).toEqual([]);
+    closeAllTabs();
+  });
+});
+
 describe("a file written after a build check", () => {
   test("forgets the check", async () => {
     expect(fsWatcher, "the boot must subscribe to the backend watcher").not.toBeNull();

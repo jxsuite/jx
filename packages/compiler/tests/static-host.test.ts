@@ -186,6 +186,12 @@ describe("outputUrlPath", () => {
     expect(outputUrlPath(out, join(out, "about.md"))).toBe("/about.md");
   });
 
+  test("keeps a # or ? in a file name part of the path", () => {
+    const out = join("/site", "dist");
+    expect(outputUrlPath(out, join(out, "a#b", "index.md"))).toBe("/a%23b/index.md");
+    expect(outputUrlPath(out, join(out, "p%c.md"))).toBe("/p%25c.md");
+  });
+
   test("percent-encodes what a URL cannot carry, as the canonical link does", () => {
     const out = join("/site", "dist");
     expect(outputUrlPath(out, join(out, "kb", "a b", "index.md"))).toBe("/kb/a%20b/index.md");

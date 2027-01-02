@@ -656,6 +656,12 @@ describe("withBase", () => {
 });
 
 describe("siteAbsoluteUrl", () => {
+  test("escapes the characters of a file name that a URL would read as syntax", () => {
+    expect(siteAbsoluteUrl("/a#b/", "https://x.dev/")).toBe("https://x.dev/a%23b/");
+    expect(siteAbsoluteUrl("/q?x", "https://x.dev/")).toBe("https://x.dev/q%3Fx");
+    expect(siteAbsoluteUrl("/50% off", "https://x.dev/")).toBe("https://x.dev/50%25%20off");
+  });
+
   test("keeps the base's path, which §5.2 resolution would discard", () => {
     /* `new URL("/about", "https://x.dev/m/site/")` is `https://x.dev/about`: an absolute-path
        reference replaces the whole path. That is right for the RFC and wrong for a canonical link,
