@@ -57,6 +57,23 @@ function scaffold() {
     }),
   );
   write(
+    "pages/live.json",
+    JSON.stringify({
+      children: [
+        { id: "text", tagName: "p", textContent: "${state.note}" },
+        { children: ["${state.note}"], id: "child", tagName: "p" },
+        { id: "titled", tagName: "p", title: "${state.note}" },
+        {
+          onclick: { $prototype: "Function", body: "state.note = 'later'" },
+          tagName: "button",
+          textContent: "Go",
+        },
+      ],
+      state: { note: null },
+      tagName: "div",
+    }),
+  );
+  write(
     "pages/work/[slug].json",
     JSON.stringify({
       $head: [
@@ -64,6 +81,7 @@ function scaffold() {
           attributes: { content: "${state.entry.data.cover}", property: "og:image" },
           tagName: "meta",
         },
+        { attributes: { href: "${state.entry.data.link}", rel: "author" }, tagName: "link" },
       ],
       $paths: { contentType: "work", field: "id", param: "slug" },
       children: [
@@ -77,6 +95,7 @@ function scaffold() {
           attributes: { alt: "", src: "${state.entry.data.cover}" },
           tagName: "img",
         },
+        { id: "prop-image", src: "${state.entry.data.cover}", tagName: "img" },
         {
           attributes: { href: "${state.entry.data.link}" },
           id: "more",
@@ -98,11 +117,11 @@ function scaffold() {
   );
 }
 
-/** The built page as a visitor ends up with it: its markup, with its module (if any) run. */
-async function visit(slug: string) {
-  const dir = resolve(DIR, "dist/work", slug);
+/** A built page's markup in a fresh window, with its module (if any) run. */
+async function open(path: string) {
+  const dir = resolve(DIR, "dist", path);
   const html = readFileSync(resolve(dir, "index.html"), "utf8");
-  const win = new Window({ url: `https://example.com/work/${slug}/` });
+  const win = new Window({ url: `https://example.com/${path}/` });
   Object.assign(globalThis, {
     CustomEvent: win.CustomEvent,
     Element: win.Element,
@@ -116,8 +135,15 @@ async function visit(slug: string) {
   if (html.includes("./app.js")) {
     await import(resolve(dir, "app.js"));
   }
-  const { document } = win;
+  return { document: win.document, html };
+}
+
+/** The built entry page as a visitor ends up with it. */
+async function visit(slug: string) {
+  const { document, html } = await open(`work/${slug}`);
   return {
+    authorLink: /<link[^>]*rel="author"[^>]*>/.exec(html)?.[0] ?? null,
+    propSrc: document.querySelector("#prop-image")!.getAttribute("src"),
     author: document.querySelector("#author")!.textContent,
     date: document.querySelector("#date")!.textContent,
     href: document.querySelector("#more")!.getAttribute("href"),
@@ -143,7 +169,21 @@ describe("a built entry page with fields missing", () => {
 
   it("writes no address for one written as empty text", async () => {
     const page = await visit("quoted");
-    expect([page.src, page.href, page.ogImage]).toEqual([null, null, null]);
+    expect([page.src, page.propSrc, page.href, page.ogImage, page.authorLink]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("writes nothing where a page's own script reads a value that is not there", async () => {
+    const { document, html } = await open("live");
+    expect(html).toContain("data-bind");
+    expect(document.querySelector("#text")!.textContent).toBe("");
+    expect(document.querySelector("#child")!.textContent).toBe("");
+    expect(document.querySelector("#titled")!.getAttribute("title")).toBeNull();
   });
 
   it.each([["bare"], ["empty"]])("%s writes nothing for what it lacks", async (slug) => {
@@ -153,6 +193,8 @@ describe("a built entry page with fields missing", () => {
     expect(page.author).toBe("");
     expect(page.date).toBe("");
     expect(page.src).toBeNull();
+    expect(page.propSrc).toBeNull();
+    expect(page.authorLink).toBeNull();
     expect(page.href).toBeNull();
     expect(page.text).not.toMatch(/\b(?:null|undefined)\b/);
   });
