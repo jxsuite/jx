@@ -86,7 +86,7 @@
       "minWidth": "0"
     },
     "& [part=\"readout\"]": {
-      "$description": "A derived value set as text in the field's place, monospaced because a URL is read character by character.",
+      "$description": "A value set as text in the field's place, monospaced because a URL or a stored list is read character by character.",
       "display": "block",
       "padding": "2px 0",
       "overflow": "hidden",
@@ -556,11 +556,12 @@
                           }
                         },
                         "readout": {
-                          "$description": "A value the document derives rather than stores, such as a page's URL, which is its file's place under `pages/`. Shown, never edited here: an editable URL would be a rename, and a rename is the file tree's.",
+                          "$description": "A value shown, never edited here. Either the document derives it, such as a page's URL, which is its file's place under `pages/` (an editable URL would be a rename, and a rename is the file tree's), or it is a stored frontmatter value no control can write back, such as a list of numbers or an object. The `title` carries the whole value, because the row cuts a long one off.",
                           "tagName": "output",
                           "attributes": {
                             "part": "readout",
-                            "aria-label": "${$map.item.label}"
+                            "aria-label": "${$map.item.label}",
+                            "title": "${$map.item.value}"
                           },
                           "textContent": "${$map.item.value}"
                         },

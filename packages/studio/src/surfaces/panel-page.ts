@@ -69,7 +69,9 @@ export interface PageRow {
   label: string;
   /**
    * Which control the row draws. `textarea` is a multiline text field, not a second element;
-   * `readout` is no control at all, a value the document derives (a page's URL) shown as text.
+   * `readout` is no control at all: a value shown as text, either one the document derives (a
+   * page's URL) or a stored one no control can write back (a frontmatter list of numbers, an
+   * object).
    * `field` is one field of a collection's entry, drawn as a chip that drags an element showing it
    * onto the page; its {@link PageRow.value} is what the field holds ("text", "image").
    */

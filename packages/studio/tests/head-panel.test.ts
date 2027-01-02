@@ -1066,6 +1066,23 @@ describe("frontmatter section", () => {
     expect(tab.doc.content.frontmatter.cities).toEqual(["York", "Lititz"]);
   });
 
+  test("a list of numbers and an object are shown read-only; the clear dot deletes them", async () => {
+    const tab = setupContentTab({ geo: { lat: 40.2 }, sizes: [1, 2] }, false);
+    for (const [key, shown] of [
+      ["geo", '{"lat":40.2}'],
+      ["sizes", "[1,2]"],
+    ] as const) {
+      const drawn = await draw({ tagName: "div" });
+      const fm = section(drawn.host, "frontmatter")!;
+      const readout = row(fm, key).querySelector('[part="readout"]');
+      expect(readout?.textContent).toBe(shown);
+      expect(readout?.getAttribute("title")).toBe(shown);
+      expect(row(fm, key).querySelector('[part="widget"]')).toBeNull();
+      clearRow(fm, key);
+      expect(key in tab.doc.content.frontmatter).toBe(false);
+    }
+  });
+
   test("schema-driven fields draw type-specific controls and the required marker", async () => {
     setupContentTab({ draft: true, extra: "loose", tags: ["a", "b"], title: "skip me" });
     const drawn = await draw({ tagName: "div" });
