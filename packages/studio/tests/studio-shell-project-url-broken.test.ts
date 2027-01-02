@@ -23,7 +23,7 @@ await bootStudio({
 await waitFor(() => activeTab.value?.id === "pages/broken.json");
 
 describe("?file= naming a page that does not parse", () => {
-  test("opens its text in Code view with a Problem", () => {
+  test("opens its text in Code view and says why", () => {
     const tab = activeTab.value!;
     expect(tab.doc.source).toBe(HALF_WRITTEN);
     expect(tab.session.ui.canvasMode).toBe("source");

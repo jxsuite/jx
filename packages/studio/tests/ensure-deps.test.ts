@@ -178,6 +178,8 @@ describe("installDependencies", () => {
     installMockPlatform();
     expect(await installDependencies("Installing")).toBe(false);
     expect(card()).toBeNull();
+    expect(problems).toEqual([]);
+    expect(activities).toEqual([]);
   });
 
   test("says the install failed when the host gives no reason", async () => {

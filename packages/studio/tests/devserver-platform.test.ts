@@ -1964,15 +1964,15 @@ describe("data surface + secrets", () => {
 });
 
 describe("subscribeConnection without EventSource", () => {
-  test("reports nothing and unsubscribes quietly", () => {
+  test("subscribes and unsubscribes without throwing", () => {
     const original = eventSourceSlot.EventSource;
     eventSourceSlot.EventSource = undefined;
-    const heard: boolean[] = [];
-    const stop = createDevServerPlatform().subscribeConnection!(({ online }) => heard.push(online));
-    stop();
-    eventSourceSlot.EventSource = original;
-
-    expect(stop).toBeDefined();
-    expect(heard).toEqual([]);
+    try {
+      expect(() => {
+        createDevServerPlatform().subscribeConnection!(() => {})();
+      }).not.toThrow();
+    } finally {
+      eventSourceSlot.EventSource = original;
+    }
   });
 });

@@ -116,10 +116,6 @@ describe("a component file that does not read", () => {
   });
 
   test("is found in a sub-folder and in Jx Notation, and one that cannot be read is skipped", async () => {
-    const files = {
-      "components/forms/field.jxn": "} }",
-      "components/locked.json": "{",
-    };
     installMockPlatform({
       discoverComponents: async () => [],
       listDirectory: async (dir: string) => {
@@ -131,11 +127,12 @@ describe("a component file that does not read", () => {
         }
         return [{ name: "field.jxn", path: "components/forms/field.jxn", type: "file" as const }];
       },
+      // One half-written component, and one the host will not open.
       readFile: async (path: string) => {
         if (path === "components/locked.json") {
           throw new Error("EACCES");
         }
-        return path in files ? "} }" : "";
+        return "} }";
       },
     });
 
@@ -146,7 +143,17 @@ describe("a component file that does not read", () => {
     ]);
   });
 
-  test("is not looked for where the project has no components folder", async () => {
+  test("is cleared where the project no longer has a components folder", async () => {
+    installMockPlatform({
+      discoverComponents: async () => [],
+      listDirectory: async () => [
+        { name: "card.json", path: "components/card.json", type: "file" as const },
+      ],
+      readFile: async () => "{",
+    });
+    await components.loadComponentRegistry();
+    expect(problems).toHaveLength(1);
+
     installMockPlatform({
       discoverComponents: async () => [],
       listDirectory: async () => {
@@ -178,13 +185,14 @@ describe("a component file that does not read", () => {
     await flush();
     broken = false;
     const newer = components.loadComponentRegistry();
+    await newer;
     listed.resolve(null);
-    await Promise.all([older, newer]);
+    await older;
 
     expect(problems).toEqual([]);
   });
 
-  test("check that itself fails leaves the registry loaded", async () => {
+  test("list the check cannot read does not lose the scanned components", async () => {
     installMockPlatform({
       discoverComponents: async () => [{ path: "components/nav.json", tagName: "x-nav" }],
       // A host answering with no list at all.
