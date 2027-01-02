@@ -4094,8 +4094,12 @@ describe("cross-frame drag session (Phase 4c)", () => {
     const { restore, surfaces } = shieldCanvasesForDrag();
     expect(surfaces).toContain(canvasEl);
     expect(host.iframe.style.pointerEvents).toBe("none");
+    /* WebKit sends a drag nothing over a cross-origin frame, so the surface is marked for the
+       stylesheet's cover too. */
+    expect(canvasEl.dataset.jxDragShield).toBe("");
     restore();
     expect(host.iframe.style.pointerEvents).toBe("");
+    expect(canvasEl.dataset.jxDragShield).toBeUndefined();
   });
 
   test("clearDropIndicator hides the host's indicator", async () => {

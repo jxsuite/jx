@@ -548,6 +548,10 @@ function isDragTarget(host: HostState): boolean {
  * is on its own origin wherever Studio is served with a per-project one. Without this the drag goes
  * dead at the canvas's edge: no preview, and the drop is refused. With it the parent keeps the drag
  * and forwards the cursor to the iframe as messages.
+ *
+ * `pointer-events: none` is not enough in WebKit, which delivers no drag events at all over a
+ * cross-origin frame however it is styled. So each surface also carries `data-jx-drag-shield`,
+ * which lays a transparent pseudo-element over the frame (`styles/canvas.css`).
  */
 export function shieldCanvasesForDrag() {
   const shielded: HTMLIFrameElement[] = [];
@@ -559,6 +563,7 @@ export function shieldCanvasesForDrag() {
       continue;
     }
     iframe.style.pointerEvents = "none";
+    surface.dataset.jxDragShield = "";
     shielded.push(iframe);
     surfaces.push(surface);
   }
@@ -566,6 +571,9 @@ export function shieldCanvasesForDrag() {
     restore: () => {
       for (const iframe of shielded) {
         iframe.style.pointerEvents = "";
+      }
+      for (const surface of surfaces) {
+        delete surface.dataset.jxDragShield;
       }
     },
     surfaces,
