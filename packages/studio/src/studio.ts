@@ -140,6 +140,7 @@ import {
   openFileInPane,
   openFileInTab,
   openLastSessionOrHome,
+  noteFileRemoved,
   reloadCleanTab,
   reloadFileInTab,
   setSessionWorkspaceShow,
@@ -1163,8 +1164,7 @@ function ensureFsSync() {
       invalidatePageIndexFor(paths);
     },
     onContentChange: reloadCleanTab,
-    // The re-read confirms the file is gone, and closes a tab that has nothing unsaved.
-    onFileRemoved: reloadCleanTab,
+    onFileRemoved: noteFileRemoved,
     // A component rewritten on disk reaches every canvas frame that defined it.
     onDocumentChange: (path) => {
       void liveComponents.changedOnDisk(path);

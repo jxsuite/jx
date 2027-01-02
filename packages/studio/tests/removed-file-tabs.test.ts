@@ -8,7 +8,7 @@ void mock.module("../src/services/notify.js", () =>
   notifyModule((call) => statusMessages.push(call.message)),
 );
 
-const { reloadCleanTab, reloadFileInTab } = await import("../src/files/files");
+const { noteFileRemoved, reloadCleanTab, reloadFileInTab } = await import("../src/files/files");
 const { fileIsGone } = await import("../src/files/deleted-tabs");
 const { noteBufferRead, noteDiskHash } = await import("../src/project-state/buffer");
 
@@ -62,10 +62,19 @@ describe("a tab whose file another writer took away", () => {
   test("keeps, and names, a tab whose unsaved work raised no conflict", async () => {
     installMockPlatform({}, {});
     open("data/rows.csv").doc.dirty = true;
-    await reloadFileInTab("data/rows.csv");
-    reloadCleanTab("data/rows.csv");
-    await settle();
+    await noteFileRemoved("data/rows.csv");
     expect(workspace.tabs.has("data/rows.csv")).toBe(true);
+    expect(statusMessages).toEqual([
+      "rows.csv was removed from disk while it had unsaved edits. Saving writes it again.",
+    ]);
+  });
+
+  test("leaves the tab of a file that was only replaced for a moment", async () => {
+    installMockPlatform({}, { "pages/index.json": "{}" });
+    open("pages/index.json");
+    await noteFileRemoved("pages/index.json");
+    expect(workspace.tabs.has("pages/index.json")).toBe(true);
+    expect(statusMessages).toEqual([]);
   });
 
   test("never answers a dot file, which no listing carries, as gone", async () => {

@@ -2767,6 +2767,24 @@ export function reloadCleanTab(path: string): void {
 }
 
 /**
+ * Another writer removed a file: close its tab, or say that the tab's unsaved work is all that is
+ * left. Unlike {@link reloadCleanTab} this hears about edited tabs too.
+ */
+export async function noteFileRemoved(path: string): Promise<void> {
+  if (isCollabPath(path)) {
+    return;
+  }
+  imageFileChanged(path);
+  for (const tab of workspace.tabs.values()) {
+    // Asked of the listings: a program that saves by replacing the file removes it for a moment.
+    if (tab.documentPath === path && (await fileIsGone(path))) {
+      closeTabOfRemovedFile(tab, path);
+      return;
+    }
+  }
+}
+
+/**
  * Reload an already-open tab from disk without changing the active tab. Used to refresh after AI
  * assistant writes to a file, an external change, or a reconnect.
  *
