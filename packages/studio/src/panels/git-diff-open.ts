@@ -7,7 +7,7 @@
  * The Diff lens (`workspace/pane-derive.ts`) asks the same two questions.
  */
 
-import { isJsonObject } from "@jxsuite/schema/guards";
+import { isJsonObject, isString } from "@jxsuite/schema/guards";
 import { formatForPath } from "../format/format-host";
 import { isViewableMedia } from "../media/media-open";
 
@@ -70,8 +70,39 @@ function holdsDataOnly(text: string): boolean {
   } catch {
     return false;
   }
-  return !(
-    isJsonObject(value) && ["tagName", "children", "$elements", "$defs"].some((key) => key in value)
+  return !isElementTree(value);
+}
+
+/**
+ * Whether a JSON file's root is that of an element tree. A record may well have a field named
+ * `tagName` or `children`, so each of the two counts only when it holds what a document's does.
+ */
+function isElementTree(value: unknown): boolean {
+  if (!isJsonObject(value)) {
+    return false;
+  }
+  const { children, tagName } = value;
+  // A tag is a name, or the `$expression` that chooses one.
+  if (isString(tagName) || isJsonObject(tagName) || "$elements" in value || "$defs" in value) {
+    return true;
+  }
+  if (Array.isArray(children)) {
+    return children.every((child) => isChildNode(child));
+  }
+  // The whole slot may be one mapped list, or a template that resolves to the children.
+  if (isString(children)) {
+    return children.includes("${");
+  }
+  return isJsonObject(children) && children.$prototype === "Array";
+}
+
+/** Text, an element, a `$switch`, a mapped list or a reference: what `children` holds. */
+function isChildNode(child: unknown): boolean {
+  if (isString(child) || typeof child === "number") {
+    return true;
+  }
+  return (
+    isJsonObject(child) && ["tagName", "$switch", "$prototype", "$ref"].some((key) => key in child)
   );
 }
 

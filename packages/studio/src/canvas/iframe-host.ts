@@ -1596,6 +1596,9 @@ export function needsReleaseReconcile(
  * patch's `redrawPaths` (§4.1), so it takes the ordinary `replaceSubtree` path and adds no
  * rendering mechanism.
  *
+ * Never posted as an echo: a refused in-place commit calls this with its suppression still armed,
+ * and an echoed `$props` op draws nothing.
+ *
  * @param {HostState} state - The host whose tab owns the document.
  * @param {JxPath} path - The component instance's document path.
  * @returns {void}
@@ -1609,12 +1612,18 @@ function reconcileInstance(state: HostState, path: JxPath): void {
   if (!node) {
     return;
   }
-  withRedraw([path], () =>
-    postPatchToHosts(
-      [{ key: "$props", op: "set-key", path, value: cloneValue(node.$props) }],
-      tab.id,
-    ),
-  );
+  const echo = echoOrigin;
+  echoOrigin = null;
+  try {
+    withRedraw([path], () =>
+      postPatchToHosts(
+        [{ key: "$props", op: "set-key", path, value: cloneValue(node.$props) }],
+        tab.id,
+      ),
+    );
+  } finally {
+    echoOrigin = echo;
+  }
 }
 
 /**
@@ -1671,6 +1680,25 @@ function onCommitRefused(state: HostState, path: JxPath, reason: RefusalReason):
   if (redrawBlock(state, path)) {
     notify.info(REFUSAL_MESSAGES[reason], { key: "canvas.binding-kept", source: "Canvas" });
   }
+}
+
+/**
+ * A prop commit from `state`'s canvas was refused, so the instance is drawn again from the document
+ * ({@link reconcileInstance}) and the author is told. The redraw ends the caret's session, which
+ * commits once more and is refused again: {@link refusedRedraw} counts that one as answered.
+ */
+function onPropCommitRefused(state: HostState, path: JxPath): void {
+  const at = serializeJxPath(path);
+  if (!needsRefusalRedraw(refusedRedraw, state, at)) {
+    return;
+  }
+  const before = state.pendingPatches;
+  reconcileInstance(state, path);
+  refusedRedraw =
+    state.pendingPatches > before
+      ? { awaiting: state.pendingPatches, host: state, path: at }
+      : null;
+  notify.info(REFUSAL_MESSAGES.source, { key: "canvas.binding-kept", source: "Canvas" });
 }
 
 /**
@@ -3194,15 +3222,17 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
       // A $props change reaches the instance as a prop write, which rewrites the text of the marker
       // The caret is typing in (and a rebuild would replace the marker outright) — so an in-place
       // Commit is echo-suppressed exactly as a page block's is. The instance re-renders for real on
-      // Release.
+      // Release. A refused commit is the exception: it is drawn again at once, in place or not.
+      let refused = false;
       const applyProp = () =>
         applyInlinePropCommit(hostTab(state), msg.path, msg.prop, msg.value, () => {
-          reconcileInstance(state, msg.path);
-          notify.info(REFUSAL_MESSAGES.source, { key: "canvas.binding-kept", source: "Canvas" });
+          refused = true;
+          onPropCommitRefused(state, msg.path);
         });
       if (msg.inPlace) {
         withEchoSuppressed(state, [msg.path], applyProp);
-        propEchoPending = serializeJxPath(msg.path);
+        // A refused commit left no suppressed render for the release to make good.
+        propEchoPending = refused ? null : serializeJxPath(msg.path);
         return;
       }
       const releasedAt = serializeJxPath(msg.path);
@@ -3224,7 +3254,8 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
        * stops a commit → patch → disturb → re-commit loop, and keeps undo clean), so the fix is to
        * re-render without transacting.
        */
-      const reconciles = needsReleaseReconcile(transacted, propEchoPending, releasedAt);
+      // A refused release has already been answered with a redraw.
+      const reconciles = !refused && needsReleaseReconcile(transacted, propEchoPending, releasedAt);
       if (reconciles) {
         reconcileInstance(state, msg.path);
       }
@@ -3237,7 +3268,7 @@ function handleMessage(state: HostState, msg: IframeToParent): void {
        * click again. The next `editStart` tells us whether that is what happened. (The reconcile
        * was missing from this condition, so a second slot clicked after an idle commit died.)
        */
-      propRebuildAt = transacted || reconciles ? releasedAt : null;
+      propRebuildAt = transacted || refused || reconciles ? releasedAt : null;
       return;
     }
     case "editMerge": {

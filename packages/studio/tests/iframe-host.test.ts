@@ -3270,6 +3270,45 @@ describe("iframe canvas inline-edit bridge", () => {
       });
     });
 
+    test("a refused in-place commit draws the instance from the document at once, and once", async () => {
+      const { resetNotifications, toasts } = await import("../src/services/notify");
+      await withStage((tab) => {
+        resetNotifications();
+        setTransactGate(() => "source-canonical");
+        try {
+          channels[0]!.deliver({ ...commit, inPlace: true, value: "Typed" });
+          // The redraw ends the frame's session, whose release commits the same text again.
+          channels[0]!.deliver({ ...commit, value: "Typed" });
+
+          const patches = postsOfKind(channels[0]!, "patch");
+          expect(patches).toHaveLength(1);
+          const [patch] = patches;
+          expect(patch!.forwardOps).toEqual([
+            {
+              key: "$props",
+              op: "set-key",
+              path: PATH,
+              value: { tags: ["a", "b"], title: "Local" },
+            },
+          ]);
+          expect(patch!.redrawPaths).toEqual([PATH]);
+          // Not an echo, or the frame would skip it and leave the typed text on the page.
+          expect(patch).not.toHaveProperty("echoPaths");
+          expect(toasts.filter((n) => n.message.startsWith("The Code view holds"))).toHaveLength(1);
+          expect(elementChildren(tab.doc.document)[0]!.$props?.title).toBe("Local");
+
+          // Once the frame has answered, a later refusal is drawn again.
+          channels[0]!.deliver({ gen: 99, kind: "patchComplete" });
+          channels[0]!.posts.length = 0;
+          channels[0]!.deliver({ ...commit, inPlace: true, value: "Again" });
+          expect(postsOfKind(channels[0]!, "patch")).toHaveLength(1);
+        } finally {
+          setTransactGate(null);
+          resetNotifications();
+        }
+      });
+    });
+
     test("an ordinary $props edit posts a patch that names nothing to redraw", async () => {
       // The Inspector's edit: the instance takes the write in place (§4.1).
       await withStage((tab) => {

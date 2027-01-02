@@ -20,6 +20,29 @@ describe("canRenderComparison", () => {
     expect(canRenderComparison("pages/index.json", "not json yet")).toBe(true);
   });
 
+  test("a record with a field named children or tagName is still compared as text", () => {
+    for (const text of [
+      '{ "name": "Lee", "children": [{ "name": "Ada" }] }',
+      '{ "name": "Lee", "children": 3 }',
+      '{ "name": "Lee", "children": "two" }',
+      '{ "name": "Lee", "children": { "eldest": "Ada" } }',
+      '{ "name": "Lee", "tagName": 7 }',
+    ]) {
+      expect(canRenderComparison("content/families/lee.json", text)).toBe(false);
+    }
+  });
+
+  test("a document with no tagName of its own is drawn for the children it holds", () => {
+    for (const text of [
+      '{ "children": [{ "tagName": "p" }, "text", 4] }',
+      '{ "children": [{ "$switch": { "$ref": "#/state/a" }, "cases": {} }] }',
+      '{ "children": { "$prototype": "Array", "items": [], "map": { "tagName": "li" } } }',
+      '{ "children": "${state.entry.$children}" }',
+    ]) {
+      expect(canRenderComparison("pages/index.json", text)).toBe(true);
+    }
+  });
+
   test("a .json document and a format-backed one have a visual half", () => {
     expect(canRenderComparison("pages/index.json")).toBe(true);
   });
