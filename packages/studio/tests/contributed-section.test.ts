@@ -507,6 +507,56 @@ describe("map layout", () => {
     expect(platformState.files.has("content/posts/.gitkeep")).toBe(false);
   });
 
+  async function createIn(source: string, overrides: Parameters<typeof installMockPlatform>[0]) {
+    ({ state: platformState } = installMockPlatform(overrides));
+    resetNotifications();
+    renderContributedSection(container, {
+      ...mapContribution,
+      key: "content",
+      settings: {
+        ...mapContribution.settings,
+        entry: { folder: "source", newEntry: { source } },
+      },
+    });
+    await settle();
+    pointer(part(container, "new-open"), "click");
+    await settle();
+    setAndFire(part(container, "new-field"), "team", "input");
+    await settle();
+    key(control(part(container, "new-field")), "Enter");
+    await settle();
+  }
+  const written = () => [...platformState.files.keys()].filter((path) => path.endsWith(".gitkeep"));
+
+  test("a host that cannot list a missing folder still gets it made", async () => {
+    await createIn("./content/${key}/", {
+      listDirectory: async () => {
+        throw new Error("no such folder");
+      },
+    });
+    expect(written()).toEqual(["content/team/.gitkeep"]);
+  });
+
+  test("a folder that cannot be made is said, and the type is still created", async () => {
+    await createIn("./content/${key}/", {
+      writeFile: async (path, content) => {
+        if (path.endsWith(".gitkeep")) {
+          throw new Error("disk is read only");
+        }
+        platformState.files.set(path, content);
+      },
+    });
+    expect(toasts.map((toast) => toast.message)).toEqual([
+      "Could not create the folder content/team — disk is read only",
+    ]);
+    expect(Object.keys(config().content ?? {})).toEqual(["team"]);
+  });
+
+  test("a source outside the project makes no folder", async () => {
+    await createIn("../shared/${key}/", {});
+    expect(written()).toEqual([]);
+  });
+
   test("the half-typed new-entry name survives a redraw that arrives mid-typing", async () => {
     renderContributedSection(container, mapContribution);
     await settle();
