@@ -160,6 +160,7 @@ describe("image-transform", () => {
       expect(img.attributes.sizes).toBeUndefined();
       expect(img.attributes.width).toBe("1200");
       expect(img.attributes.height).toBe("800");
+      expect(img.attributes["data-jx-sized"]).toBe("");
       expect(img.attributes.loading).toBe("lazy");
       expect(img.attributes.decoding).toBe("async");
       expect(result.imageRefs.size).toBe(1);
@@ -280,6 +281,7 @@ describe("image-transform", () => {
 
       expect(imgOf(doc).attributes.width).toBe("400");
       expect(imgOf(doc).attributes.height).toBe("300");
+      expect(imgOf(doc).attributes["data-jx-sized"]).toBeUndefined();
     });
 
     test("does not add lazy loading when loading is eager", async () => {
@@ -576,7 +578,7 @@ describe("image-transform", () => {
       expect(doc.innerHTML).toContain('<source type="image/webp"');
       expect(doc.innerHTML).toContain('loading="lazy"');
       expect(doc.innerHTML).toContain('decoding="async"');
-      expect(doc.innerHTML).toContain('width="1200" height="800"');
+      expect(doc.innerHTML).toContain('width="1200" height="800" data-jx-sized');
       // The <img> fallback carries no candidate list, exactly as in the node path.
       expect(/<img[^>]*srcset=/.test(doc.innerHTML)).toBe(false);
     });
@@ -986,7 +988,7 @@ describe("image-transform", () => {
         'srcset="/cdn-cgi/image/width=640,quality=75,fit=scale-down,format=auto/images/hero.png?v=abcd1234',
       );
       expect(doc.innerHTML).toContain('src="/images/hero.png"');
-      expect(doc.innerHTML).toContain('width="1200" height="800"');
+      expect(doc.innerHTML).toContain('width="1200" height="800" data-jx-sized');
       expect(doc.innerHTML).toContain('loading="lazy"');
       expect(processImage).not.toHaveBeenCalled();
     });

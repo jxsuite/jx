@@ -187,7 +187,7 @@ import { SLOT_ATTR, isDeclarationAtRule, isKeyframesAtRule } from "@jxsuite/runt
 import { lowerSiteState, resolvePrototypes } from "./prototype-resolver.ts";
 import type { BuildRequestCache } from "./build-time-request.ts";
 import { classEntrySource, locateClass, readsBuildContext } from "./external-class.ts";
-import { literalReplacement, transformImageNodes } from "./image-transform.ts";
+import { literalReplacement, SIZED_IMAGE_CSS, transformImageNodes } from "./image-transform.ts";
 import { withSocialImage } from "./social-image.ts";
 import { collectCspSources, emptyCspSources } from "./csp.ts";
 import { resolveShadowMode } from "../shadow.ts";
@@ -2585,6 +2585,12 @@ async function compilePage(
   // Merge project-level $media into the layout document so responsive queries are available
   if (projectConfig.$media) {
     layoutDoc.$media = { ...projectConfig.$media, ...layoutDoc.$media };
+  }
+
+  // The variant pass writes `width` and `height`; this keeps them from becoming a used height.
+  // Spliced before the script below, so the script still precedes the page's first `<style>`.
+  if (imageConfig.optimize) {
+    mergedHead.splice(2, 0, { tagName: "style", textContent: SIZED_IMAGE_CSS });
   }
 
   // Declaring a pure color-scheme query opts the page into the forced-scheme contract: restore
