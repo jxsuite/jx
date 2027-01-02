@@ -4102,6 +4102,15 @@ describe("cross-frame drag session (Phase 4c)", () => {
     expect(canvasEl.dataset.jxDragShield).toBeUndefined();
   });
 
+  /* Happy DOM does not hit-test, so the rule that makes the mark cover the frame is read from the
+     sheet. Without it the mark does nothing and WebKit drags reach nothing. */
+  test("the shield's mark has a cover over the frame in the stylesheet", async () => {
+    const css = await Bun.file(new URL("../styles/canvas.css", import.meta.url)).text();
+    expect(css).toMatch(
+      /\[data-jx-drag-shield\]::after\s*\{[^}]*position: absolute;[^}]*inset: 0;/,
+    );
+  });
+
   test("clearDropIndicator hides the host's indicator", async () => {
     const { canvasEl, host } = await readyHostAt(4);
     const seq = beginDragSession(host, { type: "block" }, { fragment: {}, type: "block" });

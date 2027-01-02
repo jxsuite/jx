@@ -275,6 +275,31 @@ describe("editing interactions", () => {
     expect(execCommand).toHaveBeenCalledWith("insertText", false, "bold");
   });
 
+  /** Open a plain session on `el` and collect what it commits. */
+  function startPlain(): (string | null)[] {
+    const posted: (string | null)[] = [];
+    startEditing(
+      el,
+      ["children", 0],
+      {
+        onCommit: (_path, _children, textContent) => posted.push(textContent),
+        onEnd: () => {},
+        onInsert: () => {},
+        onSplit: () => {},
+      },
+      { plainText: true },
+    );
+    return posted;
+  }
+
+  test("a no-break space between two words does not stop later spaces being stored plain", () => {
+    el.textContent = "10\u00A0km";
+    const posted = startPlain();
+    el.textContent = "10\u00A0km\u00A0 away";
+    stopEditing();
+    expect(posted).toEqual(["10\u00A0km  away"]);
+  });
+
   test.each([
     // What Firefox and WebKit leave behind for typed spaces, and what is stored for it.
     ["room\u00A0 alpha", "room  alpha"],
@@ -283,37 +308,15 @@ describe("editing interactions", () => {
     // A no-break space between two words is not one of those, so it is the author's.
     ["10\u00A0km away", "10\u00A0km away"],
   ])("a plain session stores the spaces an engine typed as plain spaces: %j", (typed, stored) => {
-    const posted: (string | null)[] = [];
-    startEditing(
-      el,
-      ["children", 0],
-      {
-        onCommit: (_path, _children, textContent) => posted.push(textContent),
-        onEnd: () => {},
-        onInsert: () => {},
-        onSplit: () => {},
-      },
-      { plainText: true },
-    );
+    const posted = startPlain();
     el.textContent = typed;
     stopEditing();
     expect(posted).toEqual([stored]);
   });
 
   test("a plain session leaves a value that already held a no-break space as it was typed", () => {
-    const posted: (string | null)[] = [];
     el.textContent = "5\u00A0 kg";
-    startEditing(
-      el,
-      ["children", 0],
-      {
-        onCommit: (_path, _children, textContent) => posted.push(textContent),
-        onEnd: () => {},
-        onInsert: () => {},
-        onSplit: () => {},
-      },
-      { plainText: true },
-    );
+    const posted = startPlain();
     el.textContent = "5\u00A0 kg net";
     stopEditing();
     expect(posted).toEqual(["5\u00A0 kg net"]);
