@@ -59,6 +59,20 @@ describe("a tab whose file another writer took away", () => {
     );
   });
 
+  test("keeps, and names, a tab whose unsaved work raised no conflict", async () => {
+    installMockPlatform({}, {});
+    open("data/rows.csv").doc.dirty = true;
+    await reloadFileInTab("data/rows.csv");
+    reloadCleanTab("data/rows.csv");
+    await settle();
+    expect(workspace.tabs.has("data/rows.csv")).toBe(true);
+  });
+
+  test("never answers a dot file, which no listing carries, as gone", async () => {
+    installMockPlatform({}, {});
+    expect(await fileIsGone(".gitignore")).toBe(false);
+  });
+
   test("keeps the tab of a file that is there and could not be read", async () => {
     installMockPlatform(
       {

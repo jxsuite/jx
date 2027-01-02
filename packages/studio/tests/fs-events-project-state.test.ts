@@ -266,6 +266,26 @@ describe("startFsSync beside a project state subscription", () => {
     stop();
   });
 
+  test("a folder another writer removed names the open files under it", async () => {
+    const host = fakeHost();
+    installMockPlatform({
+      subscribeFileEvents: () => () => {},
+      subscribeProjectState: host.subscribe,
+    });
+    resetStudioState();
+    const removed: string[] = [];
+    const stop = startFsSync({
+      onFileRemoved: (path) => removed.push(path),
+      renderLeftPanel: () => {},
+    });
+    await settle();
+    resetWorkspaceWithTab({ tagName: "div" }, { documentPath: "dir/c.json", id: "c" });
+    host.emit({ docId: "d9", isDir: true, origin: "external", path: "dir", type: "fileRemoved" });
+    await settle();
+    expect(removed).toEqual(["dir/c.json"]);
+    stop();
+  });
+
   test("a snapshot after a restart reloads the files it changed, and no directory", async () => {
     const host = fakeHost();
     installMockPlatform({

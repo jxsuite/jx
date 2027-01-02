@@ -6,6 +6,8 @@ import { toRaw } from "../reactivity";
 import { closeTab, workspace } from "../workspace/workspace";
 import { getPlatform } from "../platform";
 import { notify } from "../services/notify";
+import { flushPendingEdits } from "../ui/pending-edits";
+import { conflictProblemKey } from "../project-state/buffer";
 import { moveRecentFiles } from "../recent-projects";
 import { projectState } from "../store";
 import { imageEditorDirty } from "../media/image-editor";
@@ -27,13 +29,18 @@ const holdsUnsaved = (tab: Tab) => tab.doc.dirty || imageEditorDirty(tab) || tab
 
 /**
  * Whether the project's listings say nothing is at `path`. A listing that fails says nothing, so
- * the answer is then `false`: a file that only could not be read keeps its tab.
+ * the answer is then `false`: a file that only could not be read keeps its tab. Listings leave dot
+ * entries out, so a dot path is never answered as gone.
  */
 export async function fileIsGone(path: string): Promise<boolean> {
   const platform = getPlatform();
+  const segments = slashed(path).split("/");
+  if (segments.some((name) => name.startsWith("."))) {
+    return false;
+  }
   let dir = ".";
   try {
-    for (const name of slashed(path).split("/")) {
+    for (const name of segments) {
       const entries = await platform.listDirectory(dir);
       if (!entries.some((entry) => entry.name === name)) {
         return true;
@@ -48,12 +55,29 @@ export async function fileIsGone(path: string): Promise<boolean> {
 
 /**
  * Close a tab whose file another writer took away (a branch without it, another program) and say
- * so. A tab with unsaved edits stays: they are the only copy left.
+ * so. A tab with unsaved work stays, since that is the only copy left, unless the author said to
+ * `discard` it.
+ *
+ * @docs studio/publish/source-control
  */
-export function closeTabOfRemovedFile(tab: Tab, path: string): void {
+export function closeTabOfRemovedFile(
+  tab: Tab,
+  path: string,
+  { discard = false }: { discard?: boolean } = {},
+): void {
+  // Typing still inside its pause is unsaved work too.
+  flushPendingEdits();
   // A caller may hold the raw tab the workspace hands out through a reactive proxy.
   const entry = [...workspace.tabs].find(([, open]) => toRaw(open) === toRaw(tab));
-  if (!entry || tab.documentPath !== path || holdsUnsaved(tab)) {
+  if (!entry || tab.documentPath !== path) {
+    return;
+  }
+  if (!discard && holdsUnsaved(tab)) {
+    // The key of the conflict notice, which this says again where there is none to raise.
+    notify.warn(
+      `${path.split("/").pop()} was removed from disk while it had unsaved edits. Saving writes it again.`,
+      { key: conflictProblemKey(path), path, source: "Save", tier: "problem" },
+    );
     return;
   }
   closeTab(entry[0]);

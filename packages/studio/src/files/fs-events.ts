@@ -434,7 +434,16 @@ export function startFsSync(ctx: FsSyncContext): () => void {
           touched.delete(event.path);
         } else if (event.type === "fileRemoved") {
           forgetKnown(event.path, event.isDir);
-          if (!event.isDir) {
+          if (event.isDir) {
+            // A folder's removal is one event (project-state.md §4.2), so its open files are named here.
+            for (const tab of workspace.tabs.values()) {
+              const held = tab.documentPath;
+              if (!own && held?.startsWith(`${event.path}/`)) {
+                noteDiskHash(workspace.tabs.values(), held, null, { rev: event.rev });
+                ctx.onFileRemoved?.(held);
+              }
+            }
+          } else {
             noteDiskHash(workspace.tabs.values(), event.path, null, { own, rev: event.rev });
             if (!own) {
               ctx.onFileRemoved?.(event.path);

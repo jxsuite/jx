@@ -190,8 +190,7 @@ function resolveConflict(tab: Tab, path: string, output: string): Promise<boolea
       const { closeTabOfRemovedFile, fileIsGone } = await import("./deleted-tabs");
       // A file that is gone has no copy to take: the edits are discarded with its tab.
       if (await fileIsGone(path)) {
-        tab.doc.dirty = false;
-        closeTabOfRemovedFile(tab, path);
+        closeTabOfRemovedFile(tab, path, { discard: true });
         return;
       }
       await reloadFileInTab(path);

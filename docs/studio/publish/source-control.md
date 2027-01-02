@@ -5,6 +5,7 @@ spec:
   - studio.md#5.5
   - studio.md#21
 code:
+  - packages/studio/src/files/deleted-tabs.ts
   - packages/studio/src/publish/source-control.ts
   - packages/studio/src/publish/publish-workspace.ts
   - packages/studio/src/publish/review-changes.ts
