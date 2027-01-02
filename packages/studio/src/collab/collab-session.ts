@@ -882,6 +882,10 @@ export function ensureCollab(tab: Tab): void {
   if (!platform?.collab || !tab.documentPath || isProjectConfigPath(tab.documentPath)) {
     return;
   }
+  // A file that did not parse is a stand-in here, which no room may be given.
+  if (tab.doc.unread !== null) {
+    return;
+  }
   const runtime = runtimeFor(tab);
   if (runtime.watcherInstalled) {
     return;

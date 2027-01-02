@@ -250,12 +250,13 @@ describe("a JSON tab carries its file's layout", () => {
 describe("the parse boundary at a tab", () => {
   const DECOMPOSED = '{\n  "tagName": "main",\n  "state": { "e\\u0301tat": "e\\u0301" }\n}\n';
 
-  test("a file with a repeated key does not open, and says which key", async () => {
+  test("a file with a repeated key opens only as its text, and says which key", async () => {
     resetNotifications();
     installPlatform({ "pages/dup.json": '{ "tagName": "main", "state": {}, "state": {} }\n' });
     siteState();
     await openFileInTab("pages/dup.json");
-    expect(activeTab.value).toBeNull();
+    // No canvas to edit it in, so no save can drop one of the two members.
+    expect(activeTab.value?.capabilities.modes).toEqual(["source"]);
     const reported = [...toasts, ...problems].find((n) => n.message.includes("pages/dup.json"));
     expect(reported?.detail).toContain('duplicate key "state"');
   });

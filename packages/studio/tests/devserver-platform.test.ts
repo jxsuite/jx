@@ -1962,3 +1962,17 @@ describe("data surface + secrets", () => {
     await expect(p.setSecrets({ set: { X: "1" } })).rejects.toThrow("bad name");
   });
 });
+
+describe("subscribeConnection without EventSource", () => {
+  test("subscribes and unsubscribes without throwing", () => {
+    const original = eventSourceSlot.EventSource;
+    eventSourceSlot.EventSource = undefined;
+    try {
+      expect(() => {
+        createDevServerPlatform().subscribeConnection!(() => {})();
+      }).not.toThrow();
+    } finally {
+      eventSourceSlot.EventSource = original;
+    }
+  });
+});

@@ -157,6 +157,23 @@ describe("session attach", () => {
     expect(collabState(tab).active).toBe(false);
   });
 
+  /* A file that did not parse is an empty stand-in, which a room must never be seeded with. */
+  test("an unread document joins no room", async () => {
+    const hub = createMockCollabHub();
+    installMockPlatform({ collab: hub.capability });
+    const tab = openTab({
+      document: { tagName: "div" },
+      documentPath: PATH,
+      id: PATH,
+      source: "{ broken",
+      unread: "Unexpected token",
+    });
+    await settleCollab();
+
+    expect(collabState(tab).active).toBe(false);
+    expect(hub.connectionCount(PATH)).toBe(0);
+  });
+
   /*
    * `project.json` is declared out of replication (specs/collab.md). It is the one document whose
    * edits arrive from surfaces that are not the canvas and whose value the studio itself reads to
