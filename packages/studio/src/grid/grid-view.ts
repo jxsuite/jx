@@ -468,7 +468,9 @@ export function createGridView(host: HTMLElement, controller: GridController): G
   });
 
   // Group edit bursts (paste, range clear) into single undo entries. The burst's cellEdited
-  // Events run synchronously inside the triggering event, so a microtask reliably closes it.
+  // Events run synchronously inside the triggering event, and the group closes in the next task. Not
+  // In a microtask: for a real key press or paste the browser runs microtasks between one listener
+  // And the next, so the group would close before the engine's own listener had edited anything.
   let groupOpen = false;
   const openBurstGroup = () => {
     if (groupOpen) {
@@ -476,10 +478,10 @@ export function createGridView(host: HTMLElement, controller: GridController): G
     }
     groupOpen = true;
     buffer.beginGroup();
-    queueMicrotask(() => {
+    setTimeout(() => {
       groupOpen = false;
       buffer.endGroup();
-    });
+    }, 0);
   };
   host.addEventListener("paste", openBurstGroup, true);
   host.addEventListener(
